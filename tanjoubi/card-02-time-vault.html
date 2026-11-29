@@ -241,7 +241,7 @@
     .mascot-bubble {
       margin: 14px auto 0;
       display: inline-block;
-      max-width: 540px;
+      max-width: 560px;
       padding: 8px 16px;
       border-radius: 999px;
       background: rgba(246, 196, 92, 0.12);
@@ -451,7 +451,6 @@
       border-top: 1px solid rgba(255, 255, 255, 0.07);
     }
 
-    /* Letter / Time Capsule Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -561,7 +560,6 @@
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
-    /* Animasi amplop terbang saat membalas / menyegel surat */
     .send-anim-overlay {
       position: fixed;
       inset: 0;
@@ -720,7 +718,7 @@
       </p>
 
       <div class="mascot-bubble" id="mascotBubble">
-        ✨ Nyalakan Musik Abadi di atas &amp; ketuk kapsul 2026 untuk membaca surat ulang tahunmu!
+        ✨ Selamat datang di brankas 5 Desember! Ketuk kapsul 2026 untuk membuka pesan khususmu.
       </div>
     </section>
 
@@ -732,7 +730,6 @@
     <section class="vault-grid" id="vaultGrid"></section>
   </main>
 
-  <!-- MODAL BACA / EDIT / BALAS / SEGEL KAPSUL -->
   <div class="modal-backdrop" id="vaultModal" role="dialog" aria-modal="true">
     <div class="letter-modal">
       <div class="modal-header">
@@ -749,20 +746,23 @@
 
   <script>
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzRZARyG5DkxQzzvdTvYRcfj1uk6oCzxBO37T-NV2zh_6SJa8s6k319SGUSf8JdpMA/exec";
-    const STORAGE_KEY = "virsagi_time_vault_v2";
+    const STORAGE_KEY = "virsagi_time_vault_v3";
+    const TANJOUBI_ACCESS_CODE = "SAGI0512";
 
+    // Surat khusus 5 Desember: mengapresiasi kesabaran menunggu, menyelipkan kode akses menu Tanjoubi,
+    // serta memberi petunjuk manis bahwa surat cinta utuh & kartu-kartu selanjutnya menanti.
     const DEFAULT_LETTER_2026 =
-      "Selamat ulang tahun untuk manusia terfavoritku!\n\n" +
-      "Tahun lalu kita udah dikasih trial ujian hidup yang lumayan ekstrem lewat sakitku, dan kamu terbukti lulus dengan nilai cumlaude karena tetap stay dan nggak kabur. Makasih banyak ya udah jadi suster, dokter, sekaligus badut penghibur paling setia pas aku lagi ringsek-ringseknya.\n\n" +
-      "Nah, karena kamu sudah lolos uji kelayakan tingkat tinggi, maka di usiamu yang baru ini aku mau ngasih bocoran: semoga ini jadi tahun terakhir kamu merayakan ulang tahun dengan status pacar. Tahun depan, mari kita semogakan bareng-bareng biar statusnya naik pangkat jadi pasangan sah di KTP.\n\n" +
-      "Semoga semesta mendukung dompet dan rencana kita, biar tahun depan kita nggak cuma rebutan takjil, tapi resmi rebutan selimut di rumah yang sama.\n\n" +
-      "Happy birthday, sayang 🤗🥰🥳";
+      "Selamat ulang tahun ya, sayangku yang paling bikin hari-hari aku penuh warna 🤗🥰🥳\n\n" +
+      "Makasih banyak sudah sabar menunggu sampai detik ini. Aku tahu kamu pasti penasaran banget, apalagi pas lihat ada kejutan baru yang mulai muncul. Senyum dulu dong—hari ini milik kamu sepenuhnya.\n\n" +
+      "Di balik pintu rahasia Tanjoubi, sudah ada 12 kartu konstelasi yang aku siapkan khusus buat kamu. Nah, supaya pintunya mau kebuka, pakai kode akses ini ya:\n\n" +
+      "🔑 KODE AKSES TANJOUBI: " + TANJOUBI_ACCESS_CODE + "\n\n" +
+      "Petunjuk kecil buat kamu: surat cinta yang lebih panjang dan penuh kejutan sudah menanti di dalam sana, dan beberapa bab berikutnya siap dibuka pelan-pelan—jadi nikmati pelan-pelan ya, jangan buru-buru habis dalam satu malam ✨💛";
 
     const DEFAULT_CAPSULES = [
       {
         year: 2026,
-        title: "Surat untuk Manusia Terfavorit • 5 Des 2026",
-        teaser: "Dari suster, dokter, & badut terpercaya—menuju rebutan selimut di rumah yang sama.",
+        title: "Tiket Emas & Kode Rahasia • 5 Des 2026",
+        teaser: "Ucapan selamat sudah menunggu + kode akses gerbang 12 kartu Tanjoubi.",
         letter_body: DEFAULT_LETTER_2026,
         reply_note: "",
         author: "Dari Virgo untuk Sagittarius ♍×♐"
@@ -801,19 +801,20 @@
       }
     ];
 
-    // --- MUSIK LATAR ROMANTIS ABADI (ETERNAL AMBIENT SYNTH) ---
+    // --- MUSIK LATAR ROMANTIS ABADI (AUTO-PLAY + BISA DI-PAUSE) ---
     let musicCtx = null;
     let musicTimer = null;
     let isMusicPlaying = false;
     let chordIndex = 0;
 
-    // Progresi akord romantis lembut (Cmaj9 -> Am9 -> Fmaj7 -> G6)
     const ROMANTIC_CHORDS = [
       [261.63, 329.63, 392.00, 493.88, 587.33],
       [220.00, 261.63, 329.63, 392.00, 493.88],
       [174.61, 220.00, 261.63, 349.23, 440.00],
       [196.00, 246.94, 293.66, 392.00, 440.00]
     ];
+
+    const eternalMusicBtn = document.getElementById("eternalMusicBtn");
 
     function playEternalChord() {
       if (!musicCtx || !isMusicPlaying) return;
@@ -845,16 +846,15 @@
         osc.connect(noteGain);
         noteGain.connect(masterGain);
 
-        // Petikan melodi lembut di nada atas dengan jeda kecil
         const startOffset = idx * 0.16;
         osc.start(now + startOffset);
         osc.stop(now + 4.5);
       });
     }
 
-    const eternalMusicBtn = document.getElementById("eternalMusicBtn");
-    eternalMusicBtn.addEventListener("click", async () => {
-      if (!isMusicPlaying) {
+    async function startEternalMusic() {
+      if (isMusicPlaying) return;
+      try {
         if (!musicCtx) {
           musicCtx = new (window.AudioContext || window.webkitAudioContext)();
         }
@@ -863,14 +863,46 @@
         }
         isMusicPlaying = true;
         eternalMusicBtn.classList.add("playing");
-        eternalMusicBtn.textContent = "🎶 Musik Abadi: ON";
+        eternalMusicBtn.textContent = "🎶 Musik Abadi: ON (Pause)";
+        clearInterval(musicTimer);
         playEternalChord();
         musicTimer = setInterval(playEternalChord, 4200);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function pauseEternalMusic() {
+      isMusicPlaying = false;
+      clearInterval(musicTimer);
+      eternalMusicBtn.classList.remove("playing");
+      eternalMusicBtn.textContent = "⏸ Musik Abadi: PAUSED";
+    }
+
+    eternalMusicBtn.addEventListener("click", async () => {
+      if (!isMusicPlaying) {
+        await startEternalMusic();
       } else {
+        pauseEternalMusic();
+      }
+    });
+
+    // Coba autoplay saat halaman dimuat; jika browser memblokir sampai ada interaksi, mulai otomatis saat sentuhan pertama
+    window.addEventListener("DOMContentLoaded", async () => {
+      const ok = await startEternalMusic();
+      if (!ok || (musicCtx && musicCtx.state !== "running")) {
         isMusicPlaying = false;
         clearInterval(musicTimer);
         eternalMusicBtn.classList.remove("playing");
         eternalMusicBtn.textContent = "🎵 Musik Abadi: OFF";
+        const unlockOnce = async () => {
+          await startEternalMusic();
+          document.removeEventListener("pointerdown", unlockOnce);
+          document.removeEventListener("keydown", unlockOnce);
+        };
+        document.addEventListener("pointerdown", unlockOnce, { once: true });
+        document.addEventListener("keydown", unlockOnce, { once: true });
       }
     });
 
@@ -909,7 +941,6 @@
       return { days, hours, mins, secs };
     }
 
-    // --- ANIMASI AMPLOP TERBANG & SPARKLES ---
     const sendAnimOverlay = document.getElementById("sendAnimOverlay");
     const flyingEnvelope = document.getElementById("flyingEnvelope");
 
@@ -928,13 +959,12 @@
       }, 1200);
     }
 
-    // --- MASCOT INTERACTION ---
     const mascotBubble = document.getElementById("mascotBubble");
     const MASCOT_QUOTES = [
-      "♍ Virgo bilang: Surat 2026 sudah siap dibaca dan bisa kamu edit kapan saja!",
-      "♐ Sagittarius bilang: Dari suster & badut terpercaya menuju rebutan selimut satu rumah!",
+      "♍ Virgo bilang: Ada kode rahasia di dalam kapsul 2026 buat buka menu Tanjoubi!",
+      "♐ Sagittarius bilang: Kalau mau baca suratnya hening, klik tombol Pause musik di atas ya!",
       "✨ Kamu bisa menitipkan surat rahasia di kapsul 2027–2030 dari sekarang lho!",
-      "🎶 Coba nyalakan Musik Abadi di pojok atas biar baca suratnya makin terasa."
+      "💌 Jangan lupa tulis balasanmu biar tersimpan abadi di brankas."
     ];
     let quoteIdx = 0;
 
@@ -972,7 +1002,6 @@
       }
     }
 
-    // --- RENDER GRID KAPSUL ---
     const vaultGrid = document.getElementById("vaultGrid");
 
     function renderVaultGrid() {
@@ -1079,7 +1108,6 @@
       sayMascot(`🎉 Kapsul tahun ${nextYear} berhasil ditambahkan ke brankas abadi!`);
     });
 
-    // --- MODAL BACA / EDIT / BALAS / SEGEL ---
     const vaultModal = document.getElementById("vaultModal");
     const modalYearTag = document.getElementById("modalYearTag");
     const modalTitle = document.getElementById("modalTitle");
@@ -1313,7 +1341,6 @@
         .replace(/"/g, "&quot;");
     }
 
-    // --- ANIMASI LANGIT BINTANG ---
     const starCanvas = document.getElementById("starfield");
     const sCtx = starCanvas.getContext("2d");
     let stars = [];
