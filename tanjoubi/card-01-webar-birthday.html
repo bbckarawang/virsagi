@@ -545,18 +545,14 @@
       touch-action: none;
     }
 
+    /* Video tetap aktif merender frame di balik kanvas agar mobile selalu meng-update pixelnya */
     #arVideo {
       position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: none;
-      z-index: 1;
-    }
-
-    #arVideo.mirrored {
-      transform: scaleX(-1);
+      width: 1px;
+      height: 1px;
+      opacity: 0.01;
+      pointer-events: none;
+      z-index: 0;
     }
 
     #arOverlayCanvas {
@@ -578,7 +574,8 @@
       text-align: center;
       color: var(--muted);
       gap: 10px;
-      z-index: 2;
+      z-index: 4;
+      pointer-events: none;
     }
 
     .ar-options {
@@ -801,6 +798,112 @@
       playSongBtn.textContent = "⏸ Jeda Lagu";
     });
 
+    // --- EFEK SUARA SORAKAN "HORE" & TEPUK TANGAN (TANPA TEKS/TOMBOL) ---
+    let sfxCtx = null;
+    let cheersInterval = null;
+
+    function getSfxContext() {
+      if (!sfxCtx) {
+        sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (sfxCtx.state === "suspended") {
+        sfxCtx.resume();
+      }
+      return sfxCtx;
+    }
+
+    function playSingleClap(ctx, delaySec = 0, intensity = 0.7) {
+      const startTime = ctx.currentTime + delaySec;
+      const duration = 0.085;
+      const bufferSize = Math.floor(ctx.sampleRate * duration);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+
+      for (let i = 0; i < bufferSize; i++) {
+        const env = Math.pow(1 - i / bufferSize, 2.5);
+        data[i] = (Math.random() * 2 - 1) * env * intensity;
+      }
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const bandpass = ctx.createBiquadFilter();
+      bandpass.type = "bandpass";
+      bandpass.frequency.setValueAtTime(1400 + Math.random() * 700, startTime);
+      bandpass.Q.setValueAtTime(1.1, startTime);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.42 * intensity, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+      noise.connect(bandpass);
+      bandpass.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(startTime);
+    }
+
+    function playCelebrationAudio(durationSec = 12) {
+      const ctx = getSfxContext();
+      const now = ctx.currentTime;
+
+      // 1. Sorakan "Horeee!" paduan beberapa suara hangat
+      const cheerBufferSize = Math.floor(ctx.sampleRate * durationSec);
+      const cheerBuffer = ctx.createBuffer(1, cheerBufferSize, ctx.sampleRate);
+      const out = cheerBuffer.getChannelData(0);
+
+      for (let i = 0; i < cheerBufferSize; i++) {
+        const t = i / ctx.sampleRate;
+        const fadeIn = Math.min(1, t / 0.8);
+        const fadeOut = t > durationSec - 2.2 ? Math.max(0, (durationSec - t) / 2.2) : 1;
+        const swell = fadeIn * fadeOut;
+
+        // Harmoni vokal sorakan "hore" yang naik-turun meriah
+        const pitchRise = t < 1.2 ? 260 + t * 90 : 350 + Math.sin(t * 2.8) * 35;
+        const v1 = Math.sin(2 * Math.PI * pitchRise * t) * 0.16;
+        const v2 = Math.sin(2 * Math.PI * (pitchRise * 1.25) * t) * 0.12;
+        const v3 = Math.sin(2 * Math.PI * (pitchRise * 1.5) * t) * 0.1;
+        const crowd = (Math.random() * 2 - 1) * 0.55;
+
+        out[i] = (crowd + v1 + v2 + v3) * swell;
+      }
+
+      const cheerSrc = ctx.createBufferSource();
+      cheerSrc.buffer = cheerBuffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(840, now);
+      filter.Q.setValueAtTime(0.8, now);
+
+      const cheerGain = ctx.createGain();
+      cheerGain.gain.setValueAtTime(0.01, now);
+      cheerGain.gain.linearRampToValueAtTime(0.32, now + 0.45);
+      cheerGain.gain.setValueAtTime(0.28, now + durationSec - 2.2);
+      cheerGain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+
+      cheerSrc.connect(filter);
+      filter.connect(cheerGain);
+      cheerGain.connect(ctx.destination);
+      cheerSrc.start(now);
+
+      // 2. Tepuk tangan ramai beruntun selama 12 detik
+      const totalMs = durationSec * 1000;
+      const startMs = Date.now();
+      clearInterval(cheersInterval);
+
+      cheersInterval = setInterval(() => {
+        const elapsed = Date.now() - startMs;
+        if (elapsed >= totalMs) {
+          clearInterval(cheersInterval);
+          return;
+        }
+        const clapsCount = 3 + Math.floor(Math.random() * 3);
+        for (let c = 0; c < clapsCount; c++) {
+          playSingleClap(ctx, c * 0.048 + Math.random() * 0.025, 0.6 + Math.random() * 0.4);
+        }
+      }, 200);
+    }
+
     // --- TABS ---
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -991,11 +1094,13 @@
       }
       celebrationBanner.classList.add("show");
       startBlowEffects();
+      playCelebrationAudio(12);
     }
 
     function relightCandles() {
       isBlown = false;
       clearInterval(shootingInterval);
+      clearInterval(cheersInterval);
       candles.forEach((c) => c.classList.remove("blown"));
       orbitRing.classList.remove("active");
       celebrationBanner.classList.remove("show");
@@ -1114,7 +1219,7 @@
       requestAnimationFrame(loopEffects);
     })();
 
-    // --- KAMERA AR + AUTO FACE TRACKING + SELFIE CAPTURE ---
+    // --- KAMERA AR + AUTO FACE TRACKING + DIRECT CANVAS CAPTURE ---
     const videoEl = document.getElementById("arVideo");
     const arCanvas = document.getElementById("arOverlayCanvas");
     const arCtx = arCanvas.getContext("2d");
@@ -1168,8 +1273,8 @@
 
     function resizeArCanvas() {
       const rect = document.getElementById("arViewport").getBoundingClientRect();
-      arCanvas.width = Math.max(1, rect.width);
-      arCanvas.height = Math.max(1, rect.height);
+      arCanvas.width = Math.max(1, Math.round(rect.width));
+      arCanvas.height = Math.max(1, Math.round(rect.height));
     }
 
     async function startCamera() {
@@ -1182,8 +1287,6 @@
           audio: false
         });
         videoEl.srcObject = camStream;
-        videoEl.classList.toggle("mirrored", facingMode === "user");
-        videoEl.style.display = "block";
         arPlaceholder.style.display = "none";
 
         await new Promise((resolve) => {
@@ -1316,8 +1419,34 @@
       ctx.restore();
     }
 
-    function drawArOverlay(ctx, w, h) {
-      ctx.clearRect(0, 0, w, h);
+    function drawCoverVideo(ctx, video, targetW, targetH, mirror) {
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      if (!vw || !vh) return false;
+      const scale = Math.max(targetW / vw, targetH / vh);
+      const drawW = vw * scale;
+      const drawH = vh * scale;
+      const offsetX = (targetW - drawW) / 2;
+      const offsetY = (targetH - drawH) / 2;
+
+      ctx.save();
+      if (mirror) {
+        ctx.translate(targetW, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, offsetX, offsetY, drawW, drawH);
+      ctx.restore();
+      return true;
+    }
+
+    function drawArComposite(ctx, w, h) {
+      ctx.fillStyle = "#080c1b";
+      ctx.fillRect(0, 0, w, h);
+
+      // Gambar video kamera langsung ke kanvas utama sehingga tampilan & hasil capture 100% identik
+      if (camStream && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+        drawCoverVideo(ctx, videoEl, w, h, facingMode === "user");
+      }
 
       petals.forEach((p) => {
         p.y += p.speedY;
@@ -1358,58 +1487,13 @@
     (function loopAr() {
       resizeArCanvas();
       updateFaceTracking();
-      drawArOverlay(arCtx, arCanvas.width, arCanvas.height);
+      drawArComposite(arCtx, arCanvas.width, arCanvas.height);
       requestAnimationFrame(loopAr);
     })();
 
-    function drawCoverSource(sctx, source, srcW, srcH, targetW, targetH, mirror) {
-      if (!srcW || !srcH) return false;
-      const scale = Math.max(targetW / srcW, targetH / srcH);
-      const drawW = srcW * scale;
-      const drawH = srcH * scale;
-      const offsetX = (targetW - drawW) / 2;
-      const offsetY = (targetH - drawH) / 2;
-
-      sctx.save();
-      if (mirror) {
-        sctx.translate(targetW, 0);
-        sctx.scale(-1, 1);
-      }
-      sctx.drawImage(source, offsetX, offsetY, drawW, drawH);
-      sctx.restore();
-      return true;
-    }
-
-    document.getElementById("captureBtn").addEventListener("click", async () => {
-      const snapCanvas = document.createElement("canvas");
-      const w = arCanvas.width || 600;
-      const h = arCanvas.height || 800;
-      snapCanvas.width = w;
-      snapCanvas.height = h;
-      const sctx = snapCanvas.getContext("2d");
-
-      sctx.fillStyle = "#080c1b";
-      sctx.fillRect(0, 0, w, h);
-
-      let drewCamera = false;
-      const track = camStream ? camStream.getVideoTracks()[0] : null;
-
-      if (track && typeof window.ImageCapture === "function") {
-        try {
-          const ic = new window.ImageCapture(track);
-          const bitmap = await ic.grabFrame();
-          drewCamera = drawCoverSource(sctx, bitmap, bitmap.width, bitmap.height, w, h, facingMode === "user");
-          if (bitmap.close) bitmap.close();
-        } catch (_) {}
-      }
-
-      if (!drewCamera && camStream && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
-        drewCamera = drawCoverSource(sctx, videoEl, videoEl.videoWidth, videoEl.videoHeight, w, h, facingMode === "user");
-      }
-
-      drawArOverlay(sctx, w, h);
-
-      const dataUrl = snapCanvas.toDataURL("image/png");
+    document.getElementById("captureBtn").addEventListener("click", () => {
+      // Langsung salin hasil kanvas yang sudah memuat kamera + mahkota + kelopak
+      const dataUrl = arCanvas.toDataURL("image/png");
       document.getElementById("capturedImg").src = dataUrl;
       document.getElementById("downloadLink").href = dataUrl;
       document.getElementById("previewModal").classList.add("show");
