@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>VirSagi Cosmic Aquarium v10</title>
+  <title>VirSagi Cosmic Aquarium v11</title>
   <style>
     :root {
       --bg-dark: #060a17;
@@ -582,16 +582,16 @@
 
   <script>
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw_jaTY7_ITivXfI5qxY8dv_okQCSji4Qol-HB3ooeF8KmiJM3rjEAejrmdznk9RqfM/exec";
-    const LOCAL_KEY = "virsagi_aquarium_state_v6";
+    const LOCAL_KEY = "virsagi_aquarium_state_v7";
     const TEN_MINUTES_SEC = 600;
 
-    // Rate penurunan poin per detik saat aktif
+    // Rate penurunan poin per detik (lebih santai sesuai ritme makan 3x sehari)
     const ACTIVE_DECAY_PER_SEC = {
-      hunger: 0.32,
-      cleanBase: 0.24,
-      cleanSnail: 0.14,
-      moodBase: 0.26,
-      moodBoosted: 0.15
+      hunger: 0.035,
+      cleanBase: 0.06,
+      cleanSnail: 0.03,
+      moodBase: 0.05,
+      moodBoosted: 0.025
     };
 
     const NOTE_SCALES = {
@@ -613,9 +613,9 @@
     };
 
     const FOODS = [
-      { id: "pellet", name: "Pelet Dasar", cost: 15, hunger: 26, mood: 8, color: "#fbbf24", desc: "Pelet harian untuk menaikkan kenyang." },
-      { id: "krill", name: "Cacing Beku / Krill", cost: 35, hunger: 40, mood: 16, color: "#fb7185", desc: "Favorit! Kenyang naik lebih cepat + mood bertambah." },
-      { id: "nectar", name: "Nektar Nebula", cost: 60, hunger: 30, mood: 24, color: "#e879f9", buff: "glow", desc: "Efek 45 detik: sirip berpendar kosmik & renang lebih cepat!" },
+      { id: "pellet", name: "Pelet Dasar", cost: 15, hunger: 28, mood: 8, color: "#fbbf24", desc: "Porsi harian untuk menaikkan kenyang dengan santai." },
+      { id: "krill", name: "Cacing Beku / Krill", cost: 35, hunger: 42, mood: 16, color: "#fb7185", desc: "Favorit! Kenyang naik lebih banyak + mood bertambah." },
+      { id: "nectar", name: "Nektar Nebula", cost: 60, hunger: 32, mood: 24, color: "#e879f9", buff: "glow", desc: "Efek 45 detik: sirip berpendar kosmik & renang lebih cepat!" },
       { id: "star_jelly", name: "Jeli Bintang Sagittarius", cost: 50, hunger: 45, mood: 32, color: "#f472b6", desc: "Camilan berkilau yang bikin ikan langsung ceria & lompat senang!" },
       { id: "tonic", name: "Ramuan Pemulih", cost: 40, hunger: 65, mood: 28, clean: 20, color: "#34d399", desc: "Memulihkan ikan dari mode Kritis / Terdampar di Karang." },
       { id: "water_change", name: "Ganti Air & Lap Kaca", cost: 20, hunger: 0, mood: 14, clean: 42, color: "#38bdf8", desc: "Menyegarkan air akuarium & membersihkan kaca agar ikan lebih lincah." }
@@ -709,6 +709,13 @@
 
     function todayStr() {
       return new Date().toISOString().slice(0, 10);
+    }
+
+    function getMealSessionLabel(hour = new Date().getHours()) {
+      if (hour >= 5 && hour < 11) return "Makan Pagi";
+      if (hour >= 11 && hour < 16) return "Makan Siang";
+      if (hour >= 16 && hour < 22) return "Makan Malam";
+      return "Camilan Malam";
     }
 
     function createRandomTrait() {
@@ -821,6 +828,7 @@
     let simonFlash = -1;
     let simonShowing = false;
     let mossClusters = [];
+    let mossRespawnAt = 0;
     let sandSpots = [];
     let lastChestCoinTime = Date.now();
     let lastPassiveCoinTime = Date.now();
@@ -1001,7 +1009,7 @@
       if (Date.now() < fish.digWiggleUntil) return "Menggali Pasir ⛏️";
       if (Date.now() < fish.lookAtScreenUntil) return "Menatapmu 👀";
       if (fish.pointerTarget) return "Penasaran";
-      if (state.hunger < 35) return "Cari Makan 🍽️";
+      if (state.hunger < 35) return `Waktunya ${getMealSessionLabel()} 🍽️`;
       if (state.cleanliness < 35) return "Butuh Air Bersih ✨";
       if (state.mood < 45 && state.equipped_decor?.shelter !== "none") return "Istirahat di Rumah";
       return DYNAMIC_HABITS[habitCycleIdx % DYNAMIC_HABITS.length];
@@ -1014,9 +1022,9 @@
       const elapsedHours = elapsedSec / 3600;
 
       if (elapsedHours > 72) {
-        state.hunger = Math.max(55, Number(state.hunger) || 75);
-        state.cleanliness = Math.max(55, Number(state.cleanliness) || 80);
-        state.mood = Math.max(55, Number(state.mood) || 75);
+        state.hunger = Math.max(60, Number(state.hunger) || 80);
+        state.cleanliness = Math.max(60, Number(state.cleanliness) || 80);
+        state.mood = Math.max(60, Number(state.mood) || 80);
         state.status = "healthy";
         state.critical_since = null;
         state.last_updated = now;
@@ -1031,7 +1039,9 @@
           ? ACTIVE_DECAY_PER_SEC.moodBoosted
           : ACTIVE_DECAY_PER_SEC.moodBase;
 
-        state.hunger = Math.max(0, +(state.hunger - elapsedSec * ACTIVE_DECAY_PER_SEC.hunger).toFixed(1));
+        // Peluruhan kenyang saat absen dibuat lebih lembut agar sesuai ritme makan 3x/hari
+        const awayHungerRate = ACTIVE_DECAY_PER_SEC.hunger * 0.55;
+        state.hunger = Math.max(0, +(state.hunger - elapsedSec * awayHungerRate).toFixed(1));
         state.cleanliness = Math.max(0, +(state.cleanliness - elapsedSec * cleanRate).toFixed(1));
         state.mood = Math.max(0, +(state.mood - elapsedSec * moodRate).toFixed(1));
       }
@@ -1193,7 +1203,6 @@
           const json = await res.json();
           if (json && json.ok && json.data) {
             const remoteState = normalizeState(json.data);
-            // Pakai data lokal jika lebih baru agar progres terakhir tidak tertimpa data lama
             if (!localState || (localState.last_updated || 0) <= (remoteState.last_updated || 0)) {
               state = remoteState;
             }
@@ -1245,12 +1254,13 @@
         state.stats_count.krill = (state.stats_count.krill || 0) + 1;
       }
       if (state.status === "critical") {
-        state.hunger = Math.max(45, state.hunger);
-        state.cleanliness = Math.max(45, state.cleanliness);
+        state.hunger = Math.max(55, state.hunger);
+        state.cleanliness = Math.max(55, state.cleanliness);
         state.status = "healthy";
         state.critical_since = null;
       }
 
+      const mealLabel = getMealSessionLabel();
       if (food.hunger > 0) {
         for (let i = 0; i < 10; i++) {
           pellets.push({
@@ -1278,7 +1288,7 @@
       spawnSparkle(fish.x, fish.y - 24, food.color || "#34d399", badgeText);
       registerCareAction(4);
       playCuteChirp();
-      setNote(food.hunger > 0 ? `Menikmati ${food.name}!` : `Air & kaca akuarium segar kembali!`);
+      setNote(food.hunger > 0 ? `Sesi ${mealLabel}: menikmati ${food.name}!` : `Air & kaca akuarium segar kembali!`);
       renderAll();
       syncToSheet(true);
     }
@@ -1303,36 +1313,38 @@
       syncToSheet(true);
     }
 
-    function buildOrganicMossClusters() {
-      mossClusters = [];
-      for (let i = 0; i < 7; i++) {
-        const cx = 115 + Math.random() * (canvas.width - 230);
-        const cy = 95 + Math.random() * (canvas.height - 180);
-        const lobes = [];
-        const count = 14;
-        const baseSeed = Math.random() * 10;
-        for (let k = 0; k < count; k++) {
-          const ang = (k / count) * Math.PI * 2;
-          const wave = 18 + Math.sin(k * 2.4 + baseSeed) * 8 + Math.cos(k * 3.7) * 5;
-          lobes.push({
-            x: Math.cos(ang) * wave * (0.9 + Math.random() * 0.35),
-            y: Math.sin(ang) * wave * 0.72
-          });
-        }
-        const specks = Array.from({ length: 8 }, () => ({
-          dx: (Math.random() - 0.5) * 24,
-          dy: (Math.random() - 0.5) * 16,
-          r: 1.5 + Math.random() * 2.5
-        }));
-        mossClusters.push({
-          x: cx,
-          y: cy,
-          rot: (Math.random() - 0.5) * 0.7,
-          lobes,
-          specks,
-          wiped: 0
+    function createSingleMossCluster() {
+      const cx = 115 + Math.random() * (canvas.width - 230);
+      const cy = 95 + Math.random() * (canvas.height - 180);
+      const lobes = [];
+      const count = 14;
+      const baseSeed = Math.random() * 10;
+      for (let k = 0; k < count; k++) {
+        const ang = (k / count) * Math.PI * 2;
+        const wave = 18 + Math.sin(k * 2.4 + baseSeed) * 8 + Math.cos(k * 3.7) * 5;
+        lobes.push({
+          x: Math.cos(ang) * wave * (0.9 + Math.random() * 0.35),
+          y: Math.sin(ang) * wave * 0.72
         });
       }
+      const specks = Array.from({ length: 8 }, () => ({
+        dx: (Math.random() - 0.5) * 24,
+        dy: (Math.random() - 0.5) * 16,
+        r: 1.5 + Math.random() * 2.5
+      }));
+      return {
+        x: cx,
+        y: cy,
+        rot: (Math.random() - 0.5) * 0.7,
+        lobes,
+        specks,
+        wiped: 0
+      };
+    }
+
+    function buildOrganicMossClusters(count = 7) {
+      mossClusters = Array.from({ length: count }, () => createSingleMossCluster());
+      mossRespawnAt = 0;
     }
 
     function startMinigame(mode) {
@@ -1346,6 +1358,7 @@
       mgTimer = 25;
       mgTargets = [];
       mossClusters = [];
+      mossRespawnAt = 0;
       sandSpots = [];
       simonSeq = [];
       simonStep = 0;
@@ -1389,8 +1402,8 @@
           });
         }
       } else if (mode === "clean") {
-        setNote("Swipe kiri-kanan / atas-bawah menyapu lumut organik di kaca!");
-        buildOrganicMossClusters();
+        setNote("Swipe kiri-kanan / atas-bawah menyapu lumut! Lumut baru akan muncul terus sampai waktu habis.");
+        buildOrganicMossClusters(7);
       } else if (mode === "simon") {
         const scale = NOTE_SCALES[simonScaleMode] || NOTE_SCALES.four;
         setNote(`Ikuti nada (${scale.map(n => n.label).join(" - ")})! Tunggu urutan selesai lalu ketuk ulang.`);
@@ -1474,6 +1487,8 @@
       if (!activeMinigame) return;
       const earned = Math.max(finished ? 10 : 0, mgScore);
       activeMinigame = null;
+      mossClusters = [];
+      mossRespawnAt = 0;
       fish.digTarget = null;
       fish.digWiggleUntil = 0;
       const stageWrap = document.querySelector(".stage-wrap");
@@ -1521,7 +1536,7 @@
       document.getElementById("weatherChip").textContent = `✨ Cuaca: ${weather}`;
       const statusMap = {
         healthy: "Status: Sehat",
-        hungry: "Status: Lapar",
+        hungry: `Status: Lapar (${getMealSessionLabel()})`,
         critical: "Status: Kritis / Terdampar",
         gone: "Status: Pergi ke Bintang"
       };
@@ -1535,7 +1550,10 @@
       if (activeTab === "care") {
         box.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <div style="font-weight:700;">Varian Makanan & Perawatan</div>
+            <div>
+              <div style="font-weight:700;">Varian Makanan & Perawatan</div>
+              <div class="item-desc">Ritme santai ala 3x makan sehari (Pagi, Siang, Malam) — sekarang: <b>${getMealSessionLabel()}</b>.</div>
+            </div>
             ${state.status === "gone" ? `<button class="primary" id="btnHatch">🐣 Tetaskan / Adopsi Ikan Baru</button>` : ""}
           </div>
           <div class="shop-grid" id="foodGrid"></div>
@@ -1564,7 +1582,7 @@
           { id: "bubbles", name: "🫧 Tangkap Gelembung", desc: "Klik gelembung emas/bintang sebelum menghilang (25 detik)." },
           { id: "rings", name: "✨ Tuntun Lewat Ring Rasi", desc: "Arahkan ikan menembus cincin cahaya rasi bintang." },
           { id: "dig", name: "⛏️ Gali Harta Pasir", desc: "Gosok gundukan pasir agar ikan menukik menggali mutiara!" },
-          { id: "clean", name: "🧽 Bersihkan Lumut Kaca", desc: "Swipe kiri-kanan & atas-bawah menyapu lumut di kaca." },
+          { id: "clean", name: "🧽 Bersihkan Lumut Kaca", desc: "Swipe lumut di kaca — lumut baru muncul terus sampai waktu habis!" },
           { id: "simon", name: "🌟 Ikuti Irama Bintang", desc: "Tirukan urutan nada rasi bintang untuk panen koin." }
         ];
         box.innerHTML = `
@@ -3035,6 +3053,17 @@
       if (activeMinigame === "clean") {
         fish.currentCurrentX = 0;
         fish.currentCurrentY = 0;
+        const activeMossCount = mossClusters.filter(m => m.wiped < 100).length;
+        if (activeMossCount === 0) {
+          if (mossRespawnAt === 0) {
+            mossRespawnAt = now + 750;
+          } else if (now >= mossRespawnAt) {
+            buildOrganicMossClusters(6);
+            spawnSparkle(canvas.width * 0.5, 95, "#34d399", "Lumut baru muncul!");
+          }
+        } else {
+          mossRespawnAt = 0;
+        }
       } else {
         fish.currentCurrentX *= 0.94;
         fish.currentCurrentY *= 0.94;
@@ -3479,7 +3508,7 @@
           toast(`⚠️ ${state.pet_name} kelaparan & masuk mode Kritis! Segera beri makan!`);
         } else if (state.hunger > 0 && state.hunger < 38 && state.status === "healthy") {
           state.status = "hungry";
-          setNote(`${state.pet_name} mulai lapar nih, yuk kasih camilan!`);
+          setNote(`${state.pet_name} waktunya ${getMealSessionLabel().toLowerCase()} nih, yuk kasih makan!`);
         } else if (state.hunger >= 38 && state.status === "hungry") {
           state.status = "healthy";
         }
