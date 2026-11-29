@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Card 01 — WebAR Birthday & Candle (VirSagi)</title>
+  <style>
+    :root {
+      --bg-dark: #070913;
+      --panel: rgba(16, 22, 43, 0.84);
+      --border: rgba(255, 255, 255, 0.13);
+      --gold: #f6c45c;
+      --rose: #ff7aa2;
+      --violet: #9b87f5;
+      --teal: #5ce1e6;
+      --text: #f5f7fc;
+      --muted: #9aa6c8;
+      --font: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: var(--font);
+      background: radial-gradient(circle at 50% 10%, #231b42 0%, var(--bg-dark) 60%, #04050b 100%);
+      color: var(--text);
+      padding-bottom: 56px;
+      overflow-x: hidden;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 12px;
+      z-index: 30;
+      max-width: 920px;
+      margin: 14px auto 22px;
+      padding: 10px 16px;
+      border-radius: 16px;
+      background: rgba(10, 14, 29, 0.86);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .btn-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.88rem;
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .btn-link:hover {
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .card-tag {
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+    }
+
+    .wrap {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 0 18px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .header-box {
+      text-align: center;
+      padding: 22px 18px;
+      border-radius: 22px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+
+    .header-box h1 {
+      font-size: clamp(1.55rem, 3.8vw, 2.25rem);
+      margin-bottom: 8px;
+    }
+
+    .header-box p {
+      color: var(--muted);
+      max-width: 620px;
+      margin: 0 auto;
+      font-size: 0.95rem;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .tab-btn {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: rgba(18, 25, 48, 0.75);
+      color: var(--muted);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn.active {
+      color: #090c18;
+      background: linear-gradient(90deg, var(--gold), #ffd986);
+      border-color: transparent;
+    }
+
+    .stage-panel {
+      display: none;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 20px;
+      backdrop-filter: blur(12px);
+    }
+
+    .stage-panel.active {
+      display: block;
+    }
+
+    /* Cake & Firework Stage */
+    .cake-stage {
+      position: relative;
+      min-height: 430px;
+      border-radius: 18px;
+      background: radial-gradient(circle at 50% 35%, rgba(246, 196, 92, 0.14), rgba(8, 11, 24, 0.95) 72%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 36px;
+      overflow: hidden;
+    }
+
+    #fireworksCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .celebration-banner {
+      position: absolute;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      opacity: 0;
+      transition: all 0.45s ease;
+      z-index: 5;
+      text-align: center;
+      width: 92%;
+      pointer-events: none;
+    }
+
+    .celebration-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .celebration-banner h2 {
+      font-size: clamp(1.3rem, 3.2vw, 1.9rem);
+      color: var(--gold);
+      text-shadow: 0 4px 20px rgba(246, 196, 92, 0.35);
+    }
+
+    .celebration-banner p {
+      font-size: 0.9rem;
+      color: #e9eefc;
+      margin-top: 4px;
+    }
+
+    /* Cake Illustration */
+    .cake-wrap {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .candles-row {
+      display: flex;
+      gap: 22px;
+      margin-bottom: -2px;
+      z-index: 3;
+    }
+
+    .candle {
+      position: relative;
+      width: 14px;
+      height: 46px;
+      border-radius: 6px 6px 3px 3px;
+      background: repeating-linear-gradient(
+        45deg,
+        #fff4d6,
+        #fff4d6 6px,
+        #ff7aa2 6px,
+        #ff7aa2 12px
+      );
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    .flame {
+      position: absolute;
+      top: -22px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 14px;
+      height: 22px;
+      border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+      background: radial-gradient(circle at 50% 70%, #fff7b2, #ffae2b 55%, #ff5722 100%);
+      box-shadow: 0 0 18px #ffae2b, 0 0 36px rgba(255, 138, 43, 0.65);
+      transform-origin: bottom center;
+      animation: flicker 0.32s infinite alternate ease-in-out;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .candle.blown .flame {
+      opacity: 0;
+      transform: translateX(-50%) scale(0.1);
+      animation: none;
+    }
+
+    .smoke {
+      position: absolute;
+      top: -26px;
+      left: 50%;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(220, 228, 245, 0.55);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .candle.blown .smoke {
+      animation: smokeRise 1.6s ease-out forwards;
+    }
+
+    @keyframes flicker {
+      0% { transform: translateX(-50%) rotate(-4deg) scaleX(0.96) scaleY(1.02); }
+      50% { transform: translateX(-50%) rotate(3deg) scaleX(1.04) scaleY(0.95); }
+      100% { transform: translateX(-50%) rotate(-2deg) scaleX(0.98) scaleY(1.05); }
+    }
+
+    @keyframes smokeRise {
+      0% {
+        opacity: 0.7;
+        transform: translate(-50%, 0) scale(0.7);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-45%, -68px) scale(2.4);
+      }
+    }
+
+    .cake-tier-top {
+      width: 176px;
+      height: 54px;
+      border-radius: 14px 14px 6px 6px;
+      background: linear-gradient(180deg, #ff9ebb, #e65c8a);
+      position: relative;
+      box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.12);
+    }
+
+    .icing-drip {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 18px;
+      border-radius: 14px 14px 10px 10px;
+      background: #fff5e4;
+    }
+
+    .cake-tier-bottom {
+      width: 224px;
+      height: 68px;
+      border-radius: 10px 10px 16px 16px;
+      background: linear-gradient(180deg, #7c5cff, #4e35b8);
+      border-top: 4px solid #ffd479;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff3c4;
+      font-weight: 700;
+      font-size: 0.9rem;
+      letter-spacing: 0.06em;
+    }
+
+    .cake-plate {
+      width: 264px;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.25));
+      margin-top: 4px;
+    }
+
+    .mic-meter {
+      width: 100%;
+      max-width: 340px;
+      margin: 16px auto 0;
+    }
+
+    .mic-meter-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .meter-track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--teal), var(--gold), var(--rose));
+      transition: width 0.08s linear;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .action-btn {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: rgba(28, 38, 72, 0.9);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    .action-btn:hover {
+      border-color: var(--gold);
+      transform: translateY(-1px);
+    }
+
+    .action-btn.primary {
+      background: linear-gradient(90deg, var(--gold), #ffcf6e);
+      color: #0b0e1a;
+      border-color: transparent;
+    }
+
+    .status-note {
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 12px;
+    }
+
+    /* AR Camera Stage */
+    .ar-viewport {
+      position: relative;
+      width: 100%;
+      max-width: 560px;
+      aspect-ratio: 3 / 4;
+      margin: 0 auto;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #090d1c;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      touch-action: none;
+    }
+
+    #arVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    #arVideo.mirrored {
+      transform: scaleX(-1);
+    }
+
+    #arOverlayCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 3;
+    }
+
+    .ar-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      color: var(--muted);
+      gap: 10px;
+      z-index: 2;
+    }
+
+    .ar-options {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .chip {
+      cursor: pointer;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      font-family: inherit;
+    }
+
+    .chip.active {
+      background: rgba(246, 196, 92, 0.2);
+      border-color: var(--gold);
+      color: var(--gold);
+      font-weight: 600;
+    }
+
+    .preview-modal {
+      margin-top: 18px;
+      text-align: center;
+      display: none;
+    }
+
+    .preview-modal.show {
+      display: block;
+    }
+
+    .preview-modal img {
+      max-width: 260px;
+      border-radius: 14px;
+      border: 1px solid var(--gold);
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="btn-link" href="index.html">← Kembali ke Hub</a>
+    <span class="card-tag">CARD 01 • 5 DESEMBER</span>
+  </header>
+
+  <main class="wrap">
+    <section class="header-box">
+      <h1>Selamat Ulang Tahun, Sagittarius Girl</h1>
+      <p>
+        Buat permintaan kecil di dalam hati, lalu tiup lilinnya lewat mikrofon HP—atau lanjut ke mode
+        kamera untuk berfoto dengan mahkota &amp; kelopak bunga.
+      </p>
+    </section>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="cakeTab">🎂 Kue &amp; Tiup Lilin</button>
+      <button class="tab-btn" data-tab="arTab">📸 Kamera &amp; Efek AR</button>
+    </div>
+
+    <!-- TAB 1: KUE & TIUP LILIN -->
+    <section class="stage-panel active" id="cakeTab">
+      <div class="cake-stage" id="cakeStage">
+        <canvas id="fireworksCanvas"></canvas>
+
+        <div class="celebration-banner" id="celebrationBanner">
+          <h2>✨ Happy Birthday! ✨</h2>
+          <p>Semoga langkahmu selalu ringan, penuh arah, dan ditemani hal-hal baik.</p>
+        </div>
+
+        <div class="cake-wrap">
+          <div class="candles-row" id="candlesRow">
+            <div class="candle"><div class="flame"></div><div class="smoke"></div></div>
+            <div class="candle"><div class="flame"></div><div class="smoke"></div></div>
+            <div class="candle"><div class="flame"></div><div class="smoke"></div></div>
+          </div>
+          <div class="cake-tier-top">
+            <div class="icing-drip"></div>
+          </div>
+          <div class="cake-tier-bottom">05 • DEC • SAGITTARIUS</div>
+          <div class="cake-plate"></div>
+        </div>
+      </div>
+
+      <div class="mic-meter">
+        <div class="mic-meter-label">
+          <span>Sensitivitas Tiupan / Suara</span>
+          <span id="micLevelText">0%</span>
+        </div>
+        <div class="meter-track">
+          <div class="meter-fill" id="meterFill"></div>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <button class="action-btn primary" id="toggleMicBtn">🎙️ Aktifkan Mic untuk Tiup</button>
+        <button class="action-btn" id="manualBlowBtn">💨 Tiup Lilin Sekarang</button>
+        <button class="action-btn" id="relightBtn">🕯️ Nyalakan Ulang</button>
+      </div>
+
+      <p class="status-note" id="cakeStatus">
+        Arahkan tiupan lembut ke mikrofon HP atau tekan tombol "Tiup Lilin Sekarang".
+      </p>
+    </section>
+
+    <!-- TAB 2: KAMERA & EFEK AR -->
+    <section class="stage-panel" id="arTab">
+      <div class="ar-viewport" id="arViewport">
+        <video id="arVideo" playsinline autoplay muted></video>
+        <canvas id="arOverlayCanvas"></canvas>
+        <div class="ar-placeholder" id="arPlaceholder">
+          <strong>Kamera Belum Aktif</strong>
+          <span>Nyalakan kamera depan atau belakang, lalu seret mahkota di layar untuk menyesuaikan posisinya.</span>
+        </div>
+      </div>
+
+      <div class="ar-options">
+        <button class="chip active" data-effect="crown">👑 Mahkota + Kelopak</button>
+        <button class="chip" data-effect="petals">🌸 Hujan Kelopak Bunga</button>
+        <button class="chip" data-effect="stars">✨ Mahkota &amp; Bintang</button>
+      </div>
+
+      <div class="controls-row">
+        <button class="action-btn primary" id="startCamBtn">📷 Nyalakan Kamera</button>
+        <button class="action-btn" id="switchCamBtn">🔄 Ganti Kamera</button>
+        <button class="action-btn primary" id="captureBtn">📸 Capture Foto</button>
+      </div>
+
+      <p class="status-note" id="arStatus">
+        Tips: Sentuh &amp; geser area mahkota di layar untuk memindahkannya pas di atas kepala.
+      </p>
+
+      <div class="preview-modal" id="previewModal">
+        <p style="font-size:0.88rem; color:var(--gold); font-weight:600;">Hasil Capture Siap Disimpan:</p>
+        <img id="capturedImg" alt="Hasil foto AR ulang tahun" />
+        <div style="margin-top:10px;">
+          <a id="downloadLink" class="btn-link" download="virsagi-birthday-ar.png">⬇ Unduh Gambar</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Navigasi Tab
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".stage-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "arTab") resizeArCanvas();
+        if (btn.dataset.tab === "cakeTab") resizeFireworks();
+      });
+    });
+
+    // --- KUE, TIUPAN MIC & KEMBANG API ---
+    const candles = Array.from(document.querySelectorAll(".candle"));
+    const celebrationBanner = document.getElementById("celebrationBanner");
+    const cakeStatus = document.getElementById("cakeStatus");
+    const meterFill = document.getElementById("meterFill");
+    const micLevelText = document.getElementById("micLevelText");
+    const fwCanvas = document.getElementById("fireworksCanvas");
+    const fwCtx = fwCanvas.getContext("2d");
+
+    let isBlown = false;
+    let audioCtx = null;
+    let analyser = null;
+    let micStream = null;
+    let micRafId = null;
+    let particles = [];
+
+    function resizeFireworks() {
+      const rect = document.getElementById("cakeStage").getBoundingClientRect();
+      fwCanvas.width = Math.max(1, rect.width);
+      fwCanvas.height = Math.max(1, rect.height);
+    }
+
+    function spawnFireworkBurst(x, y) {
+      const colors = ["#f6c45c", "#ff7aa2", "#5ce1e6", "#b69eff", "#fff2b2"];
+      for (let i = 0; i < 42; i++) {
+        const angle = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.2;
+        const speed = Math.random() * 4.2 + 1.5;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.8,
+          alpha: 1,
+          decay: Math.random() * 0.018 + 0.012,
+          color: colors[i % colors.length],
+          size: Math.random() * 3 + 1.5
+        });
+      }
+    }
+
+    function launchCelebrationFireworks() {
+      resizeFireworks();
+      const w = fwCanvas.width;
+      const h = fwCanvas.height;
+      spawnFireworkBurst(w * 0.25, h * 0.28);
+      setTimeout(() => spawnFireworkBurst(w * 0.75, h * 0.24), 220);
+      setTimeout(() => spawnFireworkBurst(w * 0.5, h * 0.2), 450);
+    }
+
+    function blowOutCandles() {
+      if (isBlown) return;
+      isBlown = true;
+      candles.forEach((c) => c.classList.add("blown"));
+      celebrationBanner.classList.add("show");
+      cakeStatus.textContent = "Lilin padam! Selamat ulang tahun—semoga semua harapan baik terwujud.";
+      launchCelebrationFireworks();
+    }
+
+    function relightCandles() {
+      isBlown = false;
+      candles.forEach((c) => c.classList.remove("blown"));
+      celebrationBanner.classList.remove("show");
+      cakeStatus.textContent = "Lilin dinyalakan kembali. Tiup lagi kapan pun kamu mau.";
+    }
+
+    document.getElementById("manualBlowBtn").addEventListener("click", blowOutCandles);
+    document.getElementById("relightBtn").addEventListener("click", relightCandles);
+
+    async function toggleMicrophone() {
+      if (micStream) {
+        micStream.getTracks().forEach((t) => t.stop());
+        micStream = null;
+        if (audioCtx) audioCtx.close();
+        audioCtx = null;
+        cancelAnimationFrame(micRafId);
+        meterFill.style.width = "0%";
+        micLevelText.textContent = "0%";
+        document.getElementById("toggleMicBtn").textContent = "🎙️ Aktifkan Mic untuk Tiup";
+        cakeStatus.textContent = "Mikrofon dimatikan.";
+        return;
+      }
+
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = audioCtx.createMediaStreamSource(micStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        document.getElementById("toggleMicBtn").textContent = "⏹ Matikan Mic";
+        cakeStatus.textContent = "Mikrofon aktif! Coba tiup ke arah mic HP.";
+
+        let blowFrames = 0;
+        const monitor = () => {
+          analyser.getByteFrequencyData(dataArray);
+          let sum = 0;
+          for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+          const avg = sum / dataArray.length;
+          const pct = Math.min(100, Math.round((avg / 110) * 100));
+          meterFill.style.width = pct + "%";
+          micLevelText.textContent = pct + "%";
+
+          if (!isBlown && pct > 42) {
+            blowFrames++;
+            if (blowFrames >= 4) {
+              blowOutCandles();
+              blowFrames = 0;
+            }
+          } else {
+            blowFrames = Math.max(0, blowFrames - 1);
+          }
+
+          micRafId = requestAnimationFrame(monitor);
+        };
+        monitor();
+      } catch (err) {
+        cakeStatus.textContent = "Akses mikrofon tidak diizinkan/tersedia. Kamu tetap bisa pakai tombol 'Tiup Lilin Sekarang'.";
+      }
+    }
+
+    document.getElementById("toggleMicBtn").addEventListener("click", toggleMicrophone);
+
+    // Loop animasi kembang api
+    (function loopFireworks() {
+      resizeFireworks();
+      fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.06;
+        p.alpha -= p.decay;
+
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        fwCtx.save();
+        fwCtx.globalAlpha = Math.max(0, p.alpha);
+        fwCtx.fillStyle = p.color;
+        fwCtx.beginPath();
+        fwCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        fwCtx.fill();
+        fwCtx.restore();
+      }
+
+      requestAnimationFrame(loopFireworks);
+    })();
+
+    // --- KAMERA & EFEK AR ---
+    const videoEl = document.getElementById("arVideo");
+    const arCanvas = document.getElementById("arOverlayCanvas");
+    const arCtx = arCanvas.getContext("2d");
+    const arPlaceholder = document.getElementById("arPlaceholder");
+    const arStatus = document.getElementById("arStatus");
+
+    let camStream = null;
+    let facingMode = "user";
+    let currentEffect = "crown";
+    let crownPos = { x: 0.5, y: 0.24 };
+    let isDraggingCrown = false;
+
+    const petals = Array.from({ length: 28 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: Math.random() * 6 + 4,
+      speedY: Math.random() * 0.003 + 0.0018,
+      drift: Math.random() * 0.002 - 0.001,
+      rot: Math.random() * Math.PI * 2,
+      color: Math.random() < 0.5 ? "#ff9ebb" : "#ffd685"
+    }));
+
+    function resizeArCanvas() {
+      const rect = document.getElementById("arViewport").getBoundingClientRect();
+      arCanvas.width = Math.max(1, rect.width);
+      arCanvas.height = Math.max(1, rect.height);
+    }
+
+    async function startCamera() {
+      if (camStream) {
+        camStream.getTracks().forEach((t) => t.stop());
+      }
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode },
+          audio: false
+        });
+        videoEl.srcObject = camStream;
+        videoEl.classList.toggle("mirrored", facingMode === "user");
+        videoEl.style.display = "block";
+        arPlaceholder.style.display = "none";
+        resizeArCanvas();
+        arStatus.textContent = "Kamera aktif! Geser mahkota di layar lalu tekan Capture Foto.";
+      } catch (e) {
+        arStatus.textContent = "Kamera tidak bisa dibuka (pastikan pakai HTTPS & izinkan akses kamera). Efek tetap tampil di kanvas.";
+        resizeArCanvas();
+      }
+    }
+
+    document.getElementById("startCamBtn").addEventListener("click", startCamera);
+    document.getElementById("switchCamBtn").addEventListener("click", () => {
+      facingMode = facingMode === "user" ? "environment" : "user";
+      if (camStream) startCamera();
+    });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        currentEffect = chip.dataset.effect;
+      });
+    });
+
+    // Geser mahkota di kanvas
+    function getPointerNorm(e) {
+      const rect = arCanvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: Math.min(0.88, Math.max(0.12, (clientX - rect.left) / rect.width)),
+        y: Math.min(0.85, Math.max(0.12, (clientY - rect.top) / rect.height))
+      };
+    }
+
+    arCanvas.addEventListener("pointerdown", (e) => {
+      crownPos = getPointerNorm(e);
+      isDraggingCrown = true;
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!isDraggingCrown) return;
+      crownPos = getPointerNorm(e);
+    });
+    window.addEventListener("pointerup", () => {
+      isDraggingCrown = false;
+    });
+
+    function drawCrown(ctx, cx, cy, size) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      const w = size;
+      const h = size * 0.56;
+
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.5, h * 0.35);
+      ctx.lineTo(-w * 0.55, -h * 0.25);
+      ctx.lineTo(-w * 0.22, h * 0.05);
+      ctx.lineTo(0, -h * 0.55);
+      ctx.lineTo(w * 0.22, h * 0.05);
+      ctx.lineTo(w * 0.55, -h * 0.25);
+      ctx.lineTo(w * 0.5, h * 0.35);
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(0, -h * 0.55, 0, h * 0.35);
+      grad.addColorStop(0, "#fff0a8");
+      grad.addColorStop(0.55, "#f6c45c");
+      grad.addColorStop(1, "#d88a22");
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#fff7d6";
+      ctx.stroke();
+
+      // Permata kecil di mahkota
+      const gems = [
+        { x: 0, y: -h * 0.14, c: "#ff6b9d" },
+        { x: -w * 0.24, y: h * 0.15, c: "#5ce1e6" },
+        { x: w * 0.24, y: h * 0.15, c: "#b69eff" }
+      ];
+      gems.forEach((g) => {
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, Math.max(3, size * 0.045), 0, Math.PI * 2);
+        ctx.fillStyle = g.c;
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    function drawArFrame(ctx, w, h) {
+      ctx.clearRect(0, 0, w, h);
+
+      // Kelopak / bintang jatuh
+      petals.forEach((p) => {
+        p.y += p.speedY;
+        p.x += p.drift;
+        p.rot += 0.02;
+        if (p.y > 1.05) {
+          p.y = -0.05;
+          p.x = Math.random();
+        }
+        if (p.x < -0.05) p.x = 1.05;
+        if (p.x > 1.05) p.x = -0.05;
+
+        const px = p.x * w;
+        const py = p.y * h;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(p.rot);
+        if (currentEffect === "stars") {
+          ctx.fillStyle = "#ffe082";
+          ctx.beginPath();
+          ctx.arc(0, 0, p.r * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.r, p.r * 0.55, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+
+      if (currentEffect === "crown" || currentEffect === "stars") {
+        drawCrown(ctx, crownPos.x * w, crownPos.y * h, Math.min(w, h) * 0.26);
+      }
+
+      // Badge tanggal di pojok bawah
+      ctx.save();
+      ctx.font = "600 13px sans-serif";
+      ctx.fillStyle = "rgba(255, 244, 214, 0.88)";
+      ctx.fillText("♐ 5 Desember • VirSagi Birthday", 16, h - 16);
+      ctx.restore();
+    }
+
+    (function loopAr() {
+      resizeArCanvas();
+      drawArFrame(arCtx, arCanvas.width, arCanvas.height);
+      requestAnimationFrame(loopAr);
+    })();
+
+    // Capture Foto (menggabungkan video kamera + overlay AR)
+    document.getElementById("captureBtn").addEventListener("click", () => {
+      const snapCanvas = document.createElement("canvas");
+      const w = arCanvas.width || 600;
+      const h = arCanvas.height || 800;
+      snapCanvas.width = w;
+      snapCanvas.height = h;
+      const sctx = snapCanvas.getContext("2d");
+
+      if (camStream && videoEl.readyState >= 2) {
+        sctx.save();
+        if (facingMode === "user") {
+          sctx.translate(w, 0);
+          sctx.scale(-1, 1);
+        }
+        sctx.drawImage(videoEl, 0, 0, w, h);
+        sctx.restore();
+      } else {
+        sctx.fillStyle = "#0b1021";
+        sctx.fillRect(0, 0, w, h);
+      }
+
+      drawArFrame(sctx, w, h);
+
+      const dataUrl = snapCanvas.toDataURL("image/png");
+      document.getElementById("capturedImg").src = dataUrl;
+      document.getElementById("downloadLink").href = dataUrl;
+      document.getElementById("previewModal").classList.add("show");
+      arStatus.textContent = "Foto berhasil di-capture! Kamu bisa mengunduhnya di bawah.";
+    });
+  </script>
+</body>
+</html>
