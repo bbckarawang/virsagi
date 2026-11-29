@@ -585,6 +585,15 @@
     const LOCAL_KEY = "virsagi_aquarium_state_v6";
     const TEN_MINUTES_SEC = 600;
 
+    // Rate penurunan poin per detik saat aktif
+    const ACTIVE_DECAY_PER_SEC = {
+      hunger: 0.32,
+      cleanBase: 0.24,
+      cleanSnail: 0.14,
+      moodBase: 0.26,
+      moodBoosted: 0.15
+    };
+
     const NOTE_SCALES = {
       four: [
         { label: "Do", freq: 261.63 },
@@ -1001,9 +1010,10 @@
     function applyElapsedDecay() {
       const now = Date.now();
       const prev = Number(state.last_updated) || now;
-      const elapsedHours = Math.max(0, (now - prev) / 3600000);
+      const elapsedSec = Math.max(0, (now - prev) / 1000);
+      const elapsedHours = elapsedSec / 3600;
 
-      if (elapsedHours > 72 || state.hunger < 12) {
+      if (elapsedHours > 72) {
         state.hunger = Math.max(55, Number(state.hunger) || 75);
         state.cleanliness = Math.max(55, Number(state.cleanliness) || 80);
         state.mood = Math.max(55, Number(state.mood) || 75);
@@ -1013,11 +1023,17 @@
         return;
       }
 
-      // Dipercepat agar ikan lebih sering lapar & butuh perhatian saat dibuka kembali
-      if (elapsedHours > 0.01 && state.status !== "gone") {
-        state.hunger = Math.max(0, +(state.hunger - elapsedHours * 14.5).toFixed(1));
-        state.cleanliness = Math.max(0, +(state.cleanliness - elapsedHours * 11.0).toFixed(1));
-        state.mood = Math.max(0, +(state.mood - elapsedHours * 12.5).toFixed(1));
+      if (elapsedSec > 1 && state.status !== "gone") {
+        const cleanRate = state.equipped_decor?.companion === "glass_snail"
+          ? ACTIVE_DECAY_PER_SEC.cleanSnail
+          : ACTIVE_DECAY_PER_SEC.cleanBase;
+        const moodRate = (state.equipped_decor?.companion === "baby_jelly" || state.equipped_decor?.shelter === "crystal_cave")
+          ? ACTIVE_DECAY_PER_SEC.moodBoosted
+          : ACTIVE_DECAY_PER_SEC.moodBase;
+
+        state.hunger = Math.max(0, +(state.hunger - elapsedSec * ACTIVE_DECAY_PER_SEC.hunger).toFixed(1));
+        state.cleanliness = Math.max(0, +(state.cleanliness - elapsedSec * cleanRate).toFixed(1));
+        state.mood = Math.max(0, +(state.mood - elapsedSec * moodRate).toFixed(1));
       }
 
       if (state.status !== "gone") {
@@ -1131,6 +1147,7 @@
         cleanliness: Number(raw.cleanliness ?? def.cleanliness),
         mood: Number(raw.mood ?? def.mood),
         active_days: Number(raw.active_days ?? def.active_days),
+        last_updated: Number(raw.last_updated ?? def.last_updated),
         unlocked_skins: parseJsonField(raw.unlocked_skins, def.unlocked_skins),
         owned_items: parseJsonField(raw.owned_items, def.owned_items),
         equipped_decor: { ...def.equipped_decor, ...parseJsonField(raw.equipped_decor, {}) },
@@ -1142,6 +1159,7 @@
     }
 
     function saveLocal() {
+      state.last_updated = Date.now();
       localStorage.setItem(LOCAL_KEY, JSON.stringify(state));
     }
 
@@ -1163,18 +1181,26 @@
 
     async function loadFromSheet() {
       const cached = localStorage.getItem(LOCAL_KEY);
+      let localState = null;
       if (cached) {
-        state = normalizeState(JSON.parse(cached));
+        localState = normalizeState(JSON.parse(cached));
+        state = localState;
       }
+
       if (WEB_APP_URL && !WEB_APP_URL.includes("PASTE_YOUR")) {
         try {
           const res = await fetch(`${WEB_APP_URL}?action=get_aquarium`);
           const json = await res.json();
           if (json && json.ok && json.data) {
-            state = normalizeState(json.data);
+            const remoteState = normalizeState(json.data);
+            // Pakai data lokal jika lebih baru agar progres terakhir tidak tertimpa data lama
+            if (!localState || (localState.last_updated || 0) <= (remoteState.last_updated || 0)) {
+              state = remoteState;
+            }
           }
         } catch (_) {}
       }
+
       applyElapsedDecay();
       claimVirgoGiftIfAny();
       rollRandomWeatherAndEvent();
@@ -1888,7 +1914,6 @@
 
       if (sh === "clam") {
         const openAngle = 0.28 + Math.sin(t * 2.2) * 0.07;
-        // Soft aura behind pearl
         const aura = ctx.createRadialGradient(0, -10, 2, 0, -10, 32);
         aura.addColorStop(0, "rgba(254, 249, 195, 0.65)");
         aura.addColorStop(1, "rgba(244, 114, 182, 0)");
@@ -1897,7 +1922,6 @@
         ctx.arc(0, -10, 32, 0, Math.PI * 2);
         ctx.fill();
 
-        // Bottom shell with ridges
         const botGrad = ctx.createLinearGradient(0, -14, 0, 4);
         botGrad.addColorStop(0, "#f472b6");
         botGrad.addColorStop(1, "#9d174d");
@@ -1906,7 +1930,6 @@
         ctx.ellipse(0, 0, 46, 15, 0, 0, Math.PI);
         ctx.fill();
 
-        // Glowing Pearl inside
         ctx.shadowColor = "#fef08a";
         ctx.shadowBlur = 14;
         const pearlGrad = ctx.createRadialGradient(-3, -10, 1, 0, -8, 9);
@@ -1919,7 +1942,6 @@
         ctx.fill();
         ctx.shadowBlur = 0;
 
-        // Top shell hinged
         ctx.save();
         ctx.translate(-36, -2);
         ctx.rotate(-openAngle);
@@ -1941,7 +1963,6 @@
         }
         ctx.restore();
       } else if (sh === "crystal_cave") {
-        // Rocky arch base
         ctx.fillStyle = "#1e1b4b";
         ctx.beginPath();
         ctx.arc(0, 2, 42, Math.PI, 0);
@@ -1972,7 +1993,6 @@
           ctx.closePath();
           ctx.fill();
 
-          // Facet highlight
           ctx.fillStyle = "rgba(255,255,255,0.28)";
           ctx.beginPath();
           ctx.moveTo(0, -c.h);
@@ -1984,7 +2004,6 @@
         });
         ctx.shadowBlur = 0;
 
-        // Glowing cave entrance
         ctx.fillStyle = "#090d16";
         ctx.beginPath();
         ctx.arc(0, 0, 21, Math.PI, 0);
@@ -1993,24 +2012,20 @@
         ctx.lineWidth = 2;
         ctx.stroke();
       } else if (sh === "castle") {
-        // Main stone keep with gradient
         const wallGrad = ctx.createLinearGradient(0, -65, 0, 0);
         wallGrad.addColorStop(0, "#64748b");
         wallGrad.addColorStop(1, "#334155");
         ctx.fillStyle = wallGrad;
         ctx.fillRect(-34, -46, 68, 46);
 
-        // Battlements
         for (let bx = -32; bx <= 24; bx += 14) {
           ctx.fillRect(bx, -52, 9, 6);
         }
 
-        // Side Towers
         ctx.fillStyle = "#475569";
         ctx.fillRect(-44, -64, 18, 64);
         ctx.fillRect(26, -64, 18, 64);
 
-        // Roofs & Animated Flags
         [[-35, -64], [35, -64]].forEach(([tx, ty], idx) => {
           ctx.fillStyle = "#a855f7";
           ctx.beginPath();
@@ -2020,7 +2035,6 @@
           ctx.closePath();
           ctx.fill();
 
-          // Flagpole & waving pennant
           ctx.strokeStyle = "#fde047";
           ctx.lineWidth = 1.5;
           ctx.beginPath();
@@ -2038,7 +2052,6 @@
           ctx.fill();
         });
 
-        // Glowing windows
         ctx.fillStyle = "#fef08a";
         ctx.shadowColor = "#fde047";
         ctx.shadowBlur = 8;
@@ -2046,7 +2059,6 @@
         ctx.fillRect(32, -50, 6, 9);
         ctx.shadowBlur = 0;
 
-        // Arched Gate
         ctx.fillStyle = "#0f172a";
         ctx.beginPath();
         ctx.arc(0, 0, 15, Math.PI, 0);
@@ -2057,7 +2069,6 @@
       } else if (sh === "shipwreck") {
         ctx.save();
         ctx.rotate(-0.14);
-        // Hull with wood planks
         const hullGrad = ctx.createLinearGradient(0, -24, 0, 6);
         hullGrad.addColorStop(0, "#b45309");
         hullGrad.addColorStop(1, "#451a03");
@@ -2070,7 +2081,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // Cabin & Portholes
         ctx.fillStyle = "#78350f";
         ctx.fillRect(-36, -32, 26, 13);
         ctx.fillStyle = "#fef08a";
@@ -2080,7 +2090,6 @@
           ctx.fill();
         });
 
-        // Mast & Tattered Cosmic Sail
         ctx.strokeStyle = "#d97706";
         ctx.lineWidth = 4;
         ctx.beginPath();
@@ -2098,18 +2107,15 @@
         ctx.fill();
         ctx.restore();
       } else if (sh === "celestial_pagoda") {
-        // Multi-tiered celestial pagoda with glowing lanterns
         const tiers = [
           { y: -22, w: 68, h: 14 },
           { y: -44, w: 52, h: 13 },
           { y: -64, w: 36, h: 12 }
         ];
-        // Pillars
         ctx.fillStyle = "#991b1b";
         ctx.fillRect(-22, -44, 6, 44);
         ctx.fillRect(16, -44, 6, 44);
 
-        // Entrance
         ctx.fillStyle = "#090d16";
         ctx.beginPath();
         ctx.arc(0, 0, 14, Math.PI, 0);
@@ -2125,7 +2131,6 @@
           ctx.closePath();
           ctx.fill();
 
-          // Hanging lanterns on bottom tier
           if (idx === 0) {
             [-tr.w * 0.48, tr.w * 0.48].forEach((lx, li) => {
               const swing = Math.sin(t * 3 + li) * 2;
@@ -2154,13 +2159,11 @@
         ctx.translate(snail.x, baseY);
         ctx.scale(snail.dir, 1);
 
-        // Foot
         ctx.fillStyle = "#fbbf24";
         ctx.beginPath();
         ctx.ellipse(0, 0, 15, 5.5, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Spiral Crystal Shell
         const shellGrad = ctx.createRadialGradient(-2, -7, 1, -2, -7, 10);
         shellGrad.addColorStop(0, "#f0abfc");
         shellGrad.addColorStop(0.6, "#9333ea");
@@ -2176,7 +2179,6 @@
         ctx.arc(-2, -7, 5, 0, Math.PI * 1.5);
         ctx.stroke();
 
-        // Antennae
         const antWiggle = Math.sin(t * 5) * 2;
         ctx.strokeStyle = "#fde68a";
         ctx.lineWidth = 1.6;
@@ -2195,7 +2197,6 @@
           ctx.save();
           ctx.translate(nx, ny);
           ctx.scale(dir, 1);
-          // Tail
           ctx.fillStyle = "#fb7185";
           ctx.beginPath();
           ctx.moveTo(-8, 0);
@@ -2203,12 +2204,10 @@
           ctx.lineTo(-14, 4 + Math.sin(t * 14 + i) * 2);
           ctx.closePath();
           ctx.fill();
-          // Body
           ctx.fillStyle = "#0ea5e9";
           ctx.beginPath();
           ctx.ellipse(0, 0, 10, 4.5, 0, 0, Math.PI * 2);
           ctx.fill();
-          // Glowing Neon Stripe
           ctx.strokeStyle = "#67e8f9";
           ctx.lineWidth = 2;
           ctx.beginPath();
@@ -2233,7 +2232,6 @@
         ctx.ellipse(0, 0, 16 - pulse * 2.5, 12 + pulse * 2, 0, Math.PI, 0);
         ctx.fill();
 
-        // Tentacles
         ctx.strokeStyle = "rgba(244, 114, 182, 0.72)";
         ctx.lineWidth = 1.6;
         [-8, -3, 3, 8].forEach((tx, idx) => {
@@ -2257,13 +2255,11 @@
         ctx.quadraticCurveTo(6, -2, 0, 6);
         ctx.quadraticCurveTo(-5, 13, 2, 16);
         ctx.stroke();
-        // Head & Snout
         ctx.fillStyle = "#f59e0b";
         ctx.beginPath();
         ctx.arc(3, -11, 5.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillRect(6, -12, 6, 3);
-        // Back fin flutter
         ctx.fillStyle = "#fde047";
         ctx.beginPath();
         ctx.ellipse(-4, 0, 4 + Math.sin(t * 16) * 1.5, 5, 0, 0, Math.PI * 2);
@@ -2400,7 +2396,6 @@
 
       const bd = state.equipped_decor.backdrop;
       if (bd === "ruins") {
-        // Greek/Cosmic Temple Columns + Arch + Glowing Runes
         const drawColumn = (cx, topY, botY, cw) => {
           const cg = ctx.createLinearGradient(cx, topY, cx + cw, topY);
           cg.addColorStop(0, "rgba(148, 163, 184, 0.34)");
@@ -2408,10 +2403,8 @@
           cg.addColorStop(1, "rgba(71, 85, 105, 0.34)");
           ctx.fillStyle = cg;
           ctx.fillRect(cx, topY, cw, botY - topY);
-          // Capital & Base
           ctx.fillRect(cx - 6, topY - 8, cw + 12, 8);
           ctx.fillRect(cx - 6, botY - 8, cw + 12, 8);
-          // Fluting lines
           ctx.strokeStyle = "rgba(15, 23, 42, 0.32)";
           ctx.lineWidth = 1.5;
           for (let fx = cx + 7; fx < cx + cw - 4; fx += 7) {
@@ -2423,11 +2416,9 @@
         };
         drawColumn(115, h - 195, h - 42, 34);
         drawColumn(215, h - 175, h - 42, 30);
-        // Broken Arch Lintel
         ctx.fillStyle = "rgba(148, 163, 184, 0.28)";
         ctx.fillRect(105, h - 208, 150, 12);
         drawColumn(660, h - 215, h - 42, 38);
-        // Floating Cosmic Rune Orb
         ctx.save();
         ctx.translate(180, h - 145 + Math.sin(t * 2) * 6);
         ctx.strokeStyle = "rgba(192, 132, 252, 0.55)";
@@ -2454,7 +2445,6 @@
           ctx.quadraticCurveTo(midX, h - 40 - height * 0.5, topX, h - 40 - height);
           ctx.stroke();
 
-          // Kelp leaves along stem
           ctx.fillStyle = "rgba(52, 211, 153, 0.32)";
           for (let lf = 1; lf <= 4; lf++) {
             const ly = h - 40 - (height * lf) / 5;
@@ -2473,7 +2463,6 @@
         ctx.fillStyle = neb;
         ctx.fillRect(0, 0, w, h);
 
-        // Sagittarius Archer Constellation Lines
         const stars = [
           [w * 0.28, h * 0.28], [w * 0.35, h * 0.22], [w * 0.42, h * 0.29],
           [w * 0.36, h * 0.38], [w * 0.49, h * 0.24], [w * 0.56, h * 0.18]
@@ -2490,7 +2479,6 @@
           ctx.fill();
         });
       } else if (bd === "atlantis_palace") {
-        // Glass Palace Dome & Pearl Pillars
         ctx.save();
         ctx.translate(w * 0.48, h - 42);
         const domeGrad = ctx.createRadialGradient(0, -110, 10, 0, -90, 120);
@@ -2504,7 +2492,6 @@
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        // Pearl pillars
         [-75, -35, 35, 75].forEach(px => {
           ctx.fillStyle = "rgba(226, 232, 240, 0.32)";
           ctx.fillRect(px - 6, -70, 12, 70);
@@ -2522,17 +2509,14 @@
       if (orn === "coin_chest") {
         ctx.save();
         ctx.translate(92, h - 42);
-        // Chest Box
         const woodGrad = ctx.createLinearGradient(0, -28, 0, 0);
         woodGrad.addColorStop(0, "#b45309");
         woodGrad.addColorStop(1, "#78350f");
         ctx.fillStyle = woodGrad;
         ctx.fillRect(-26, -24, 52, 24);
-        // Gold Trim
         ctx.strokeStyle = "#fbbf24";
         ctx.lineWidth = 2.5;
         ctx.strokeRect(-26, -24, 52, 24);
-        // Open Lid
         ctx.fillStyle = "#92400e";
         ctx.beginPath();
         ctx.moveTo(-26, -24);
@@ -2542,7 +2526,6 @@
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // Glowing Gold Coins Mound
         ctx.shadowColor = "#fde047";
         ctx.shadowBlur = 12;
         ctx.fillStyle = "#fde047";
@@ -2580,7 +2563,6 @@
         });
         ctx.restore();
       } else if (orn === "star_bubble") {
-        // Crystal bubble fountain base
         ctx.fillStyle = "#38bdf8";
         ctx.beginPath();
         ctx.moveTo(548, h - 42);
@@ -2611,7 +2593,6 @@
         ctx.beginPath();
         ctx.arc(0, 0, 15, 0, Math.PI * 2);
         ctx.stroke();
-        // Sagittarius arrow
         ctx.rotate(-t * 1.3);
         ctx.strokeStyle = "#f472b6";
         ctx.lineWidth = 2.5;
@@ -2776,7 +2757,6 @@
         });
       }
 
-      // Main Pet Fish
       if (state.status !== "gone") {
         const now = Date.now();
         const skin = SKINS.find(s => s.id === state.equipped_skin) || SKINS[0];
@@ -3454,6 +3434,20 @@
       startMinigame("simon");
     };
 
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        saveLocal();
+      } else {
+        applyElapsedDecay();
+        renderTopStats();
+        saveLocal();
+      }
+    });
+
+    window.addEventListener("pagehide", () => {
+      saveLocal();
+    });
+
     let habitCycleIdx = 0;
     const DYNAMIC_HABITS = [
       "Petualang Lincah",
@@ -3467,11 +3461,15 @@
       onlineElapsedSec += 1;
       updateOnlineTimerDisplay();
 
-      // Penurunan real-time yang terasa aktif agar pacar tidak bosan memberi makan & merawat
       if (state.status !== "gone") {
-        const cleanFactor = state.equipped_decor.companion === "glass_snail" ? 0.14 : 0.24;
-        const moodFactor = (state.equipped_decor.companion === "baby_jelly" || state.equipped_decor.shelter === "crystal_cave") ? 0.15 : 0.26;
-        state.hunger = Math.max(0, +(state.hunger - 0.32).toFixed(1));
+        const cleanFactor = state.equipped_decor.companion === "glass_snail"
+          ? ACTIVE_DECAY_PER_SEC.cleanSnail
+          : ACTIVE_DECAY_PER_SEC.cleanBase;
+        const moodFactor = (state.equipped_decor.companion === "baby_jelly" || state.equipped_decor.shelter === "crystal_cave")
+          ? ACTIVE_DECAY_PER_SEC.moodBoosted
+          : ACTIVE_DECAY_PER_SEC.moodBase;
+
+        state.hunger = Math.max(0, +(state.hunger - ACTIVE_DECAY_PER_SEC.hunger).toFixed(1));
         state.cleanliness = Math.max(0, +(state.cleanliness - cleanFactor).toFixed(1));
         state.mood = Math.max(0, +(state.mood - moodFactor).toFixed(1));
 
@@ -3489,9 +3487,8 @@
         if (onlineElapsedSec % 12 === 0) {
           habitCycleIdx = (habitCycleIdx + 1) % DYNAMIC_HABITS.length;
         }
-        state.last_updated = Date.now();
         renderTopStats();
-        if (onlineElapsedSec % 15 === 0) saveLocal();
+        if (onlineElapsedSec % 3 === 0) saveLocal();
       }
 
       if (onlineElapsedSec > 0 && onlineElapsedSec % TEN_MINUTES_SEC === 0) {
