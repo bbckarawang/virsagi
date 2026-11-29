@@ -7,10 +7,13 @@
   <style>
     :root {
       --bg-deep: #070913;
-      --bg-card: rgba(16, 22, 42, 0.78);
-      --bg-card-hover: rgba(25, 35, 66, 0.92);
-      --border-subtle: rgba(255, 255, 255, 0.11);
-      --border-gold: rgba(246, 196, 92, 0.45);
+      --bg-locked: rgba(13, 18, 36, 0.72);
+      --bg-locked-hover: rgba(20, 27, 52, 0.86);
+      --bg-unlocked: linear-gradient(155deg, rgba(16, 54, 62, 0.88), rgba(43, 33, 18, 0.86));
+      --bg-unlocked-hover: linear-gradient(155deg, rgba(22, 74, 84, 0.95), rgba(62, 46, 22, 0.94));
+      --border-subtle: rgba(255, 255, 255, 0.1);
+      --border-unlocked: rgba(92, 225, 230, 0.52);
+      --border-gold: rgba(246, 196, 92, 0.55);
       --text-main: #f4f6fb;
       --text-muted: #9aa5c4;
       --accent-gold: #f6c45c;
@@ -45,15 +48,134 @@
       pointer-events: none;
     }
 
+    /* Gerbang Kode Akses */
+    .gate-screen {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    body.is-authenticated .gate-screen {
+      display: none;
+    }
+
+    .gate-card {
+      width: 100%;
+      max-width: 430px;
+      padding: 30px 24px;
+      border-radius: 26px;
+      background: rgba(14, 20, 42, 0.9);
+      border: 1px solid rgba(246, 196, 92, 0.35);
+      backdrop-filter: blur(16px);
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .gate-lock-icon {
+      width: 62px;
+      height: 62px;
+      margin: 0 auto 14px;
+      border-radius: 20px;
+      display: grid;
+      place-items: center;
+      font-size: 1.8rem;
+      background: rgba(246, 196, 92, 0.12);
+      border: 1px solid rgba(246, 196, 92, 0.35);
+    }
+
+    .gate-card h1 {
+      font-size: 1.45rem;
+      margin-bottom: 8px;
+      color: #fff6dc;
+    }
+
+    .gate-card p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+    }
+
+    .code-form {
+      display: grid;
+      gap: 12px;
+    }
+
+    .code-input {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(6, 9, 20, 0.85);
+      color: var(--accent-gold);
+      font-family: inherit;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .code-input:focus {
+      outline: none;
+      border-color: var(--accent-gold);
+    }
+
+    .unlock-btn {
+      cursor: pointer;
+      width: 100%;
+      padding: 12px 18px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(90deg, var(--accent-gold), #ffd57e);
+      color: #090c18;
+      font-family: inherit;
+      font-size: 0.94rem;
+      font-weight: 700;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .unlock-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(246, 196, 92, 0.28);
+    }
+
+    .code-error {
+      min-height: 20px;
+      font-size: 0.82rem;
+      color: #ff8aa8;
+      margin-top: 8px;
+    }
+
+    .gate-back {
+      display: inline-block;
+      margin-top: 14px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.84rem;
+    }
+
+    .gate-back:hover {
+      color: var(--text-main);
+    }
+
+    /* Konten Utama Tanjoubi */
     .container {
       position: relative;
       z-index: 1;
       max-width: 1040px;
       margin: 0 auto;
       padding: 14px 20px 0;
+      display: none;
     }
 
-    /* Sticky Topbar Head */
+    body.is-authenticated .container {
+      display: block;
+    }
+
     .topbar {
       position: sticky;
       top: 12px;
@@ -127,7 +249,6 @@
       gap: 6px;
     }
 
-    /* Hero Header */
     .hero {
       text-align: center;
       padding: 26px 18px 32px;
@@ -185,7 +306,7 @@
       height: 100%;
       width: 0%;
       border-radius: 999px;
-      background: linear-gradient(90deg, var(--accent-violet), var(--accent-gold));
+      background: linear-gradient(90deg, var(--accent-teal), var(--accent-gold));
       transition: width 0.5s ease;
     }
 
@@ -212,7 +333,7 @@
       margin-bottom: 2px;
     }
 
-    /* Cards Grid */
+    /* Cards Grid — Warna jelas dibedakan antara Sudah Terbuka vs Belum Terbuka */
     .cards-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
@@ -227,29 +348,36 @@
       gap: 14px;
       padding: 20px;
       border-radius: var(--radius);
-      background: var(--bg-card);
-      border: 1px solid var(--border-subtle);
       text-decoration: none;
       color: inherit;
-      transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+      transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease, box-shadow 0.22s ease;
     }
 
-    .card-item.unlocked:hover,
-    .card-item.available-today:hover {
+    /* Warna kartu yang SUDAH TERBUKA: terang, hangat, beraksen emerald-teal & emas */
+    .card-item.is-opened {
+      background: var(--bg-unlocked);
+      border: 1px solid var(--border-unlocked);
+      box-shadow: 0 8px 26px rgba(92, 225, 230, 0.08);
+    }
+
+    .card-item.is-opened:hover {
       transform: translateY(-3px);
-      background: var(--bg-card-hover);
+      background: var(--bg-unlocked-hover);
       border-color: var(--border-gold);
+      box-shadow: 0 12px 30px rgba(246, 196, 92, 0.14);
     }
 
-    .card-item.available-today {
-      border-color: rgba(246, 196, 92, 0.65);
-      box-shadow: 0 0 24px rgba(246, 196, 92, 0.09);
-    }
-
-    .card-item.locked {
-      opacity: 0.72;
+    /* Warna kartu yang BELUM TERBUKA: gelap & tenang tanpa bocoran isi */
+    .card-item.is-sealed {
+      background: var(--bg-locked);
+      border: 1px solid var(--border-subtle);
+      opacity: 0.78;
       cursor: pointer;
-      background: rgba(12, 17, 34, 0.65);
+    }
+
+    .card-item.is-sealed:hover {
+      background: var(--bg-locked-hover);
+      border-color: rgba(255, 255, 255, 0.22);
     }
 
     .card-top {
@@ -263,10 +391,18 @@
       font-size: 0.78rem;
       font-weight: 700;
       letter-spacing: 0.08em;
-      color: var(--accent-gold);
-      background: rgba(246, 196, 92, 0.12);
       padding: 4px 10px;
       border-radius: 999px;
+    }
+
+    .card-item.is-opened .card-num {
+      color: #062126;
+      background: linear-gradient(90deg, var(--accent-teal), var(--accent-gold));
+    }
+
+    .card-item.is-sealed .card-num {
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.06);
     }
 
     .badge {
@@ -276,20 +412,14 @@
       border-radius: 999px;
     }
 
-    .badge-unlocked {
-      background: rgba(92, 225, 230, 0.14);
+    .badge-opened {
+      background: rgba(92, 225, 230, 0.18);
       color: var(--accent-teal);
-      border: 1px solid rgba(92, 225, 230, 0.3);
+      border: 1px solid rgba(92, 225, 230, 0.45);
     }
 
-    .badge-today {
-      background: rgba(246, 196, 92, 0.2);
-      color: var(--accent-gold);
-      border: 1px solid rgba(246, 196, 92, 0.45);
-    }
-
-    .badge-locked {
-      background: rgba(255, 255, 255, 0.07);
+    .badge-sealed {
+      background: rgba(255, 255, 255, 0.05);
       color: var(--text-muted);
       border: 1px solid rgba(255, 255, 255, 0.1);
     }
@@ -297,22 +427,24 @@
     .card-title {
       font-size: 1.08rem;
       font-weight: 700;
+      margin-top: 12px;
       margin-bottom: 6px;
     }
 
     .card-desc {
       font-size: 0.88rem;
-      color: var(--text-muted);
+      color: #d7e4ec;
     }
 
-    .mystery-box {
+    .sealed-plaque {
       margin-top: 8px;
-      padding: 12px 14px;
+      padding: 14px;
       border-radius: 12px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px dashed rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px dashed rgba(255, 255, 255, 0.12);
       color: var(--text-muted);
       font-size: 0.84rem;
+      text-align: center;
     }
 
     .card-footer {
@@ -321,13 +453,17 @@
       justify-content: space-between;
       font-size: 0.82rem;
       padding-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
       color: var(--text-muted);
     }
 
     .card-cta {
       font-weight: 600;
-      color: var(--text-main);
+      color: var(--accent-gold);
+    }
+
+    .card-item.is-sealed .card-cta {
+      color: var(--text-muted);
     }
 
     .toast {
@@ -372,7 +508,30 @@
 <body>
   <canvas id="starfield"></canvas>
 
-  <main class="container">
+  <!-- GERBANG KODE AKSES -->
+  <section class="gate-screen" id="gateScreen">
+    <div class="gate-card">
+      <div class="gate-lock-icon">🔐</div>
+      <h1>Gerbang Konstelasi Tanjoubi</h1>
+      <p>Masukkan kode rahasia untuk membuka 12 kartu spesial ulang tahun.</p>
+      <form class="code-form" id="codeForm">
+        <input
+          type="text"
+          id="accessCodeInput"
+          class="code-input"
+          autocomplete="off"
+          placeholder="MASUKKAN KODE"
+          required
+        />
+        <button type="submit" class="unlock-btn">Buka Pintu Tanjoubi</button>
+      </form>
+      <div class="code-error" id="codeError"></div>
+      <a class="gate-back" href="../index.html">← Kembali ke VirSagi</a>
+    </div>
+  </section>
+
+  <!-- HALAMAN 12 KARTU (SETELAH KODE VALID) -->
+  <main class="container" id="mainContainer">
     <div class="topbar">
       <a class="back-link" href="../index.html">← Kembali ke VirSagi</a>
       <div class="status-pills">
@@ -386,8 +545,7 @@
       <div class="zodiac-tag">♍ Virgo × Sagittarius ♐ • 5 Desember</div>
       <h1>12 Kartu Konstelasi Ulang Tahun</h1>
       <p>
-        Isi setiap kartu disimpan sebagai kejutan sampai waktunya tiba. Satu kartu baru terbuka setiap hari—dan
-        kartu yang sudah terbuka bisa selalu kamu buka ulang kapan saja.
+        Satu kartu baru terbuka setiap hari—dan kartu yang sudah terbuka bisa selalu kamu buka ulang kapan saja.
       </p>
       <div class="progress-wrap">
         <div class="progress-meta">
@@ -407,7 +565,7 @@
       </div>
       <div class="rule-item">
         <span>Kejutan Terjaga</span>
-        Detail isi kartu disembunyikan sampai kartunya benar-benar kamu buka.
+        Kartu yang belum dibuka tidak menampilkan bocoran isi maupun petunjuk.
       </div>
       <div class="rule-item">
         <span>Terbuka Selamanya</span>
@@ -423,124 +581,65 @@
   <script>
     const CONFIG = {
       START_DATE: "2026-12-05",
+      ACCESS_CODE: "SAGI0512",
+      AUTH_KEY: "virsagi_tanjoubi_auth_v1",
       STORAGE_KEY: "virsagi_tanjoubi_state_v2",
-      APPS_SCRIPT_URL: ""
+      APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzRZARyG5DkxQzzvdTvYRcfj1uk6oCzxBO37T-NV2zh_6SJa8s6k319SGUSf8JdpMA/exec"
     };
 
+    // Detail kartu hanya muncul setelah kartu tersebut benar-benar terbuka
     const CARDS = [
-      {
-        id: 1,
-        code: "CARD 01",
-        title: "WebAR Birthday & Candle",
-        hint: "Kue, tiupan angin, dan kejutan di balik kamera.",
-        desc: "Kue ulang tahun interaktif, tiup lilin lewat mikrofon hingga padam & berkembang api, lalu efek kamera & capture foto.",
-        file: "card-01-webar-birthday.html",
-        tag: "Hari Pertama • AR"
-      },
-      {
-        id: 2,
-        code: "CARD 02",
-        title: "Annual Time Vault (2026–∞)",
-        hint: "Brankas waktu yang membuka satu segel tiap tahun.",
-        desc: "Surat ulang tahun 2026 terbuka hari ini, sementara segel 2027 dan tahun berikutnya menunggu waktunya.",
-        file: "card-02-time-vault.html",
-        tag: "Brankas Tahunan"
-      },
-      {
-        id: 3,
-        code: "CARD 03",
-        title: "Suara yang Selalu Ada",
-        hint: "Sebuah rekaman suara yang tidak pakai gombal berlebihan.",
-        desc: "Voice note jujur dan hangat khusus untukmu.",
-        file: "card-03-voice-note.html",
-        tag: "Voice Note"
-      },
-      {
-        id: 4,
-        code: "CARD 04",
-        title: "Lagu AI + Visualizer",
-        hint: "Nada yang dibuatkan khusus dan menari bersama visual.",
-        desc: "Memutar lagu AI spesial lengkap dengan visualizer dan lirik.",
-        file: "card-04-ai-song.html",
-        tag: "Lagu & Visual"
-      },
-      {
-        id: 5,
-        code: "CARD 05",
-        title: "Jukebox Lagu Favoritmu",
-        hint: "Daftar lagu yang sering nemenin harimu.",
-        desc: "Kumpulan lagu favoritmu lengkap dengan catatan kecil di tiap lagunya.",
-        file: "card-05-favorite-songs.html",
-        tag: "Playlist"
-      },
-      {
-        id: 6,
-        code: "CARD 06",
-        title: "Lampiran Foto: Realita",
-        hint: "Potongan hari biasa dan sesi studio yang tersimpan rapi.",
-        desc: "Galeri lampiran foto keseharian dan foto studio dengan filter & viewer.",
-        file: "card-06-photo-real.html",
-        tag: "Lampiran Foto"
-      },
-      {
-        id: 7,
-        code: "CARD 07",
-        title: "Lampiran Foto: Imajinasi",
-        hint: "Versi paling kreatif, penuh warna, dan tak terduga.",
-        desc: "Galeri lampiran foto AI dan cosplay dengan filter & viewer.",
-        file: "card-07-photo-fantasy.html",
-        tag: "Lampiran Foto"
-      },
-      {
-        id: 8,
-        code: "CARD 08",
-        title: "Botol Surat ke Laut",
-        hint: "Pesan yang dilempar dan bisa kembali di tanggal tak terduga.",
-        desc: "Lempar surat ke laut dan biarkan muncul kembali di tanggal acak.",
-        file: "card-08-message-bottle.html",
-        tag: "Pesan Acak"
-      },
-      {
-        id: 9,
-        code: "CARD 09",
-        title: "Pohon Harapan Tahunan",
-        hint: "Benih doa tahunan yang bisa ditandai saat terwujud.",
-        desc: "Tulis harapan ulang tahun tiap tahun dan pantau yang sudah terwujud.",
-        file: "card-09-wishing-tree.html",
-        tag: "Doa & Harapan"
-      },
-      {
-        id: 10,
-        code: "CARD 10",
-        title: "Misi Mosaik Foto",
-        hint: "Ratusan kotak kecil menunggu satu gambar utuh.",
-        desc: "Jepret warna/petunjuk acak beberapa kali hingga grid mosaik menyusun foto utuh.",
-        file: "card-10-photo-mosaic.html",
-        tag: "Teka-Teki Mosaik"
-      },
-      {
-        id: 11,
-        code: "CARD 11",
-        title: "Interactive Spatial Audio",
-        hint: "Gelombang & bunga yang merespons suara secara langsung.",
-        desc: "Halaman gelap minimalis dengan particle wave / bunga digital reaktif terhadap frekuensi suara.",
-        file: "card-11-spatial-audio.html",
-        tag: "Audio Reaktif"
-      },
-      {
-        id: 12,
-        code: "CARD 12",
-        title: "Planetarium Pribadi Sagittarius",
-        hint: "Kubah bintang di ujung jari.",
-        desc: "Jelajahi langit malam dan rasi bintang interaktif langsung di browser.",
-        file: "card-12-planetarium.html",
-        tag: "Planetarium"
-      }
+      { id: 1, code: "CARD 01", title: "WebAR Birthday & Candle", desc: "Kue ulang tahun interaktif, tiup lilin lewat mikrofon, lalu efek kamera & capture foto.", file: "card-01-webar-birthday.html", tag: "Bab I" },
+      { id: 2, code: "CARD 02", title: "Annual Time Vault (2026–∞)", desc: "Brankas surat ulang tahun tahunan yang membuka satu segel setiap 5 Desember.", file: "card-02-time-vault.html", tag: "Bab II" },
+      { id: 3, code: "CARD 03", title: "Suara yang Selalu Ada", desc: "Rekaman suara hangat dan jujur khusus untukmu.", file: "card-03-voice-note.html", tag: "Bab III" },
+      { id: 4, code: "CARD 04", title: "Lagu AI + Visualizer", desc: "Lagu spesial lengkap dengan visualisasi dan lirik.", file: "card-04-ai-song.html", tag: "Bab IV" },
+      { id: 5, code: "CARD 05", title: "Jukebox Lagu Favoritmu", desc: "Kumpulan lagu favoritmu lengkap dengan catatan kecil di tiap lagunya.", file: "card-05-favorite-songs.html", tag: "Bab V" },
+      { id: 6, code: "CARD 06", title: "Lampiran Foto: Realita", desc: "Potongan hari biasa dan momen berkesan yang tersimpan rapi.", file: "card-06-photo-real.html", tag: "Bab VI" },
+      { id: 7, code: "CARD 07", title: "Lampiran Foto: Imajinasi", desc: "Versi paling kreatif, penuh warna, dan tak terduga.", file: "card-07-photo-fantasy.html", tag: "Bab VII" },
+      { id: 8, code: "CARD 08", title: "Botol Surat ke Laut", desc: "Pesan yang dilempar ke laut dan muncul kembali di waktu tak terduga.", file: "card-08-message-bottle.html", tag: "Bab VIII" },
+      { id: 9, code: "CARD 09", title: "Pohon Harapan Tahunan", desc: "Harapan ulang tahun tiap tahun dan catatan yang sudah terwujud.", file: "card-09-wishing-tree.html", tag: "Bab IX" },
+      { id: 10, code: "CARD 10", title: "Misi Mosaik Foto", desc: "Susun kepingan mosaik hingga membentuk gambar utuh.", file: "card-10-photo-mosaic.html", tag: "Bab X" },
+      { id: 11, code: "CARD 11", title: "Interactive Spatial Audio", desc: "Visual reaktif yang menari mengikuti suara.", file: "card-11-spatial-audio.html", tag: "Bab XI" },
+      { id: 12, code: "CARD 12", title: "Planetarium Pribadi Sagittarius", desc: "Langit malam dan rasi bintang interaktif khusus untukmu.", file: "card-12-planetarium.html", tag: "Bab XII" }
     ];
 
     const urlParams = new URLSearchParams(window.location.search);
     const isPreview = urlParams.get("preview") === "1";
     if (isPreview) document.body.classList.add("is-preview");
+
+    function isAuthenticated() {
+      if (isPreview) return true;
+      try {
+        return sessionStorage.getItem(CONFIG.AUTH_KEY) === "1" || localStorage.getItem(CONFIG.AUTH_KEY) === "1";
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function setAuthenticated() {
+      try {
+        sessionStorage.setItem(CONFIG.AUTH_KEY, "1");
+        localStorage.setItem(CONFIG.AUTH_KEY, "1");
+      } catch (_) {}
+      document.body.classList.add("is-authenticated");
+    }
+
+    document.getElementById("codeForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inputVal = document.getElementById("accessCodeInput").value.trim().toUpperCase();
+      const errorEl = document.getElementById("codeError");
+      if (inputVal === CONFIG.ACCESS_CODE.toUpperCase()) {
+        errorEl.textContent = "";
+        setAuthenticated();
+        renderCards();
+      } else {
+        errorEl.textContent = "Kode belum tepat. Cek lagi kode rahasianya ya ✨";
+      }
+    });
+
+    if (isAuthenticated()) {
+      document.body.classList.add("is-authenticated");
+    }
 
     function getLocalDateStr(dateObj = new Date()) {
       const y = dateObj.getFullYear();
@@ -697,37 +796,32 @@
         const anchor = document.createElement("a");
         anchor.href = card.file;
 
-        let statusClass = "locked";
-        let badgeHtml = `<span class="badge badge-locked">Tersembunyi</span>`;
-        let ctaText = "Buka Misteri";
+        let cardToneClass = "is-sealed";
+        let badgeHtml = `<span class="badge badge-sealed">Terkunci</span>`;
+        let ctaText = canOpenToday ? "Buka Kartu" : "Tunggu Besok";
 
         if (isPreview) {
-          statusClass = "unlocked";
-          badgeHtml = `<span class="badge badge-today">Preview</span>`;
-          ctaText = "Buka Kartu →";
+          cardToneClass = "is-opened";
+          badgeHtml = `<span class="badge badge-opened">Preview</span>`;
+          ctaText = "Buka →";
         } else if (isUnlocked) {
-          statusClass = "unlocked";
-          badgeHtml = `<span class="badge badge-unlocked">Sudah Dibuka</span>`;
+          cardToneClass = "is-opened";
+          badgeHtml = `<span class="badge badge-opened">✦ Terbuka</span>`;
           ctaText = "Buka Ulang →";
-        } else if (canOpenToday) {
-          statusClass = "available-today";
-          badgeHtml = `<span class="badge badge-today">Bisa Dibuka Hari Ini</span>`;
-          ctaText = "Buka Kartu Ini →";
-        } else {
-          ctaText = "Tunggu Besok";
         }
 
+        // Tanpa bocoran judul asli, deskripsi, petunjuk, maupun tag sebelum terbuka
         const bodyHtml = revealContent
           ? `
-            <h2 class="card-title" style="margin-top: 12px;">${card.title}</h2>
+            <h2 class="card-title">${card.title}</h2>
             <p class="card-desc">${card.desc}</p>
           `
           : `
-            <h2 class="card-title" style="margin-top: 12px;">Kejutan ${card.code}</h2>
-            <div class="mystery-box">✦ ${card.hint}</div>
+            <h2 class="card-title">Kartu Misteri</h2>
+            <div class="sealed-plaque">✦ • ✦ • ✦</div>
           `;
 
-        anchor.className = `card-item ${statusClass}`;
+        anchor.className = `card-item ${cardToneClass}`;
         anchor.innerHTML = `
           <div>
             <div class="card-top">
@@ -737,7 +831,7 @@
             ${bodyHtml}
           </div>
           <div class="card-footer">
-            <span>${revealContent ? card.tag : "Isi Disembunyikan"}</span>
+            <span>${revealContent ? card.tag : "•••"}</span>
             <span class="card-cta">${ctaText}</span>
           </div>
         `;
