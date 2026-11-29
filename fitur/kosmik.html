@@ -113,7 +113,7 @@ input[type=range]{flex:1;accent-color:var(--dust);cursor:pointer}
   </header>
 
   <div class="dock" id="dock">
-    <!-- Bar Harapan Terpisah (Lebih Aestetik & Tidak Kaku) -->
+    <!-- Bar Harapan Terpisah -->
     <section class="wish-bar" aria-label="Harapan langit">
       <div class="wish-head" id="wish-toggle-row">
         <div class="wish-title"><span>✦</span><span>Langitkan Harapan</span></div>
@@ -174,7 +174,7 @@ var $=function(i){return document.getElementById(i)};
 var cv=$('sky'),cx=cv.getContext('2d'),dock=$('dock'),head=document.querySelector('header');
 var W,H,dpr=Math.min(window.devicePixelRatio||1,2);
 var calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-var stars=[],meteors=[],particles=[],shockwaves=[];
+var stars=[],meteors=[],particles=[],shockwaves=[],morningMotes=[];
 var auroraTimer=0;
 
 function size(){
@@ -186,6 +186,10 @@ function size(){
   for(var i=0;i<n;i++){
     stars.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.4+.3,p:Math.random()*6.28,s:Math.random()*1.5+.5});
   }
+  morningMotes=[];
+  for(var j=0;j<28;j++){
+    morningMotes.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2,sp:.25+Math.random()*.45,p:Math.random()*6.28});
+  }
 }
 size();
 addEventListener('resize',size);
@@ -195,26 +199,30 @@ var c={x:W/2,y:H*.36},target={x:W/2,y:H*.36},moved=false;
 var ang=0,dir=1,gap=110,gapNow=110,sky={top:0,h:H};
 var wishes=[],wishScreenPos=[],selectedWish=null;
 
-// Deteksi Fenomena Langka Berdasarkan Jam
+// 4 Fenomena Langit Otomatis Sesuai Jam Aktivitas:
+// 1. 05:00 - 06:59 : Fajar Bintang (saat bangun tidur)
+// 2. 12:00 - 13:59 : Gerhana Cincin Siang (waktu makan siang)
+// 3. 16:00 - 18:29 : Senja Pulang (saat pulang kerja)
+// 4. 20:00 - 22:29 : Rasi Malam Tenang (jam santai malam, berhenti sebelum jam tidur)
 var rareMode=null;
 function checkRareTime(){
-  var now=new Date(),h=now.getHours(),m=now.getMinutes();
+  var now=new Date(),mins=now.getHours()*60+now.getMinutes();
   var rb=$('rare-badge');
-  if((h===11&&m===11)||(h===23&&m===23)){
-    rareMode='1111';
-    rb.textContent='✧ Portal '+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+  if(mins>=300 && mins<420){ // 05:00 - 06:59
+    rareMode='dawn_wake';
+    rb.textContent='🌅 Fajar Bintang';
     rb.hidden=false;
-  }else if(h===0){
-    rareMode='eclipse';
-    rb.textContent='🌑 Gerhana Tengah Malam';
+  }else if(mins>=720 && mins<840){ // 12:00 - 13:59
+    rareMode='noon_halo';
+    rb.textContent='☀️ Cincin Siang';
     rb.hidden=false;
-  }else if(h>=17&&h<=18){
-    rareMode='dusk';
-    rb.textContent='🌇 Senja Kosmik';
+  }else if(mins>=960 && mins<1110){ // 16:00 - 18:29
+    rareMode='commute_dusk';
+    rb.textContent='🌇 Senja Pulang';
     rb.hidden=false;
-  }else if(h>=3&&h<=4){
-    rareMode='dawn';
-    rb.textContent='🌠 Hujan Bintang Sunyi';
+  }else if(mins>=1200 && mins<1350){ // 20:00 - 22:29
+    rareMode='evening_web';
+    rb.textContent='✦ Rasi Malam';
     rb.hidden=false;
   }else{
     rareMode=null;
@@ -224,7 +232,7 @@ function checkRareTime(){
 checkRareTime();
 setInterval(checkRareTime,15000);
 
-// Fenomena Kosmis: Meteor, Supernova, Big Bang, Aurora
+// Fenomena Kosmis Tombol: Meteor, Supernova, Big Bang, Aurora
 function spawnMeteor(count){
   for(var i=0;i<(count||1);i++){
     setTimeout(function(){
@@ -269,7 +277,7 @@ function triggerBigBang(){
 }
 
 function triggerAurora(){
-  auroraTimer=420; // ~7 detik
+  auroraTimer=420;
   if(soundOn){note(392,.06,3);note(493.88,.05,3.2);}
 }
 
@@ -473,7 +481,6 @@ function addW(){
 $('wadd').onclick=addW;
 $('wtxt').onkeydown=function(e){if(e.key==='Enter')addW();};
 
-// Sembunyikan semua dari langit
 $('wclr').onclick=function(){
   wishes=[];
   $('wish-card').hidden=true;
@@ -492,7 +499,6 @@ $('wclr').onclick=function(){
     });
 };
 
-// Pulihkan kembali harapan yang disembunyikan
 $('wres').onclick=function(){
   if(!SCRIPT_URL){
     status('Mode lokal tidak memiliki arsip tersembunyi.');
@@ -563,9 +569,11 @@ function frame(t){
   gapNow+=(gap-gapNow)*.06*dt;
   ang+=dir*.012*k*dt;
 
-  // Latar kosmik (berubah saat Senja Kosmik)
+  // Latar kosmik (menyesuaikan nuansa Fajar / Senja Pulang)
   var bg=cx.createRadialGradient(c.x,c.y,0,c.x,c.y,Math.max(W,H));
-  if(rareMode==='dusk'){
+  if(rareMode==='dawn_wake'){
+    bg.addColorStop(0,'#283b5c');bg.addColorStop(.5,'#191845');bg.addColorStop(1,'#0e0929');
+  }else if(rareMode==='commute_dusk'){
     bg.addColorStop(0,'#4a1d5e');bg.addColorStop(.5,'#2a1042');bg.addColorStop(1,'#140826');
   }else{
     bg.addColorStop(0,'#2d1558');bg.addColorStop(.5,'#1a0b3d');bg.addColorStop(1,'#10072a');
@@ -581,7 +589,7 @@ function frame(t){
   nb2.addColorStop(0,'rgba(255,162,79,.07)');nb2.addColorStop(1,'rgba(0,0,0,0)');
   cx.fillStyle=nb2;cx.fillRect(0,0,W,H);
 
-  // Aurora Kosmik (jika diaktifkan)
+  // Aurora Kosmik (tombol manual)
   if(auroraTimer>0){
     auroraTimer-=dt;
     var aa=Math.min(1,auroraTimer/60)*.26;
@@ -609,20 +617,42 @@ function frame(t){
     cx.fillRect(s.x,s.y,s.r,s.r);
   }
 
-  // Fenomena Langka: Gerhana Tengah Malam (00:00)
-  if(rareMode==='eclipse'){
-    var pulse=24+Math.sin(t/800)*3;
-    var eg=cx.createRadialGradient(c.x,c.y,pulse*.6,c.x,c.y,pulse*2.2);
-    eg.addColorStop(0,'rgba(255,227,159,.45)');
-    eg.addColorStop(1,'rgba(0,0,0,0)');
-    cx.fillStyle=eg;cx.beginPath();cx.arc(c.x,c.y,pulse*2.2,0,6.28);cx.fill();
-    cx.fillStyle='#10072a';cx.beginPath();cx.arc(c.x,c.y,pulse*.75,0,6.28);cx.fill();
-    cx.strokeStyle='rgba(255,227,159,.65)';cx.lineWidth=1.2;cx.stroke();
+  // Fenomena Otomatis 1: Fajar Bintang (05:00 - 06:59)
+  if(rareMode==='dawn_wake'){
+    var dg=cx.createLinearGradient(0,top,0,top+sky.h);
+    dg.addColorStop(0,'rgba(255,214,153,.14)');
+    dg.addColorStop(.55,'rgba(159,217,182,.08)');
+    dg.addColorStop(1,'rgba(0,0,0,0)');
+    cx.fillStyle=dg;cx.fillRect(0,top,W,sky.h);
+
+    for(var mIdx=0;mIdx<morningMotes.length;mIdx++){
+      var mo=morningMotes[mIdx];
+      mo.y-=mo.sp*dt;
+      if(mo.y<top){mo.y=top+sky.h;mo.x=Math.random()*W;}
+      var ma=.35+.35*Math.sin(t/700+mo.p);
+      cx.fillStyle='rgba(255,232,185,'+ma.toFixed(2)+')';
+      cx.beginPath();cx.arc(mo.x,mo.y,mo.r,0,6.28);cx.fill();
+    }
   }
 
-  // Fenomena Langka: Hujan Bintang Sunyi (03:00 - 04:59)
-  if(rareMode==='dawn'&&Math.random()<.015){
-    meteors.push({x:Math.random()*W*1.2,y:-20,vx:-(3+Math.random()*3),vy:4+Math.random()*3,l:1});
+  // Fenomena Otomatis 2: Cincin Siang (12:00 - 13:59)
+  if(rareMode==='noon_halo'){
+    var hr=34+Math.sin(t/700)*4;
+    var hg=cx.createRadialGradient(c.x,c.y,hr*.5,c.x,c.y,hr*2.4);
+    hg.addColorStop(0,'rgba(255,227,159,.26)');
+    hg.addColorStop(1,'rgba(0,0,0,0)');
+    cx.fillStyle=hg;cx.beginPath();cx.arc(c.x,c.y,hr*2.4,0,6.28);cx.fill();
+    cx.strokeStyle='rgba(255,227,159,.45)';cx.lineWidth=1.5;
+    cx.beginPath();cx.arc(c.x,c.y,hr,0,6.28);cx.stroke();
+  }
+
+  // Fenomena Otomatis 3: Senja Pulang (16:00 - 18:29)
+  if(rareMode==='commute_dusk'){
+    var sg=cx.createLinearGradient(0,top,W,top+sky.h);
+    sg.addColorStop(0,'rgba(255,162,79,.12)');
+    sg.addColorStop(.5,'rgba(180,90,150,.08)');
+    sg.addColorStop(1,'rgba(255,162,79,.12)');
+    cx.fillStyle=sg;cx.fillRect(0,top,W,sky.h);
   }
 
   // Rasi harapan
@@ -644,7 +674,7 @@ function frame(t){
     cx.fillText(shortLabel,p.x,p.y+18);
   });
 
-  // Orbit Virgo & Sagittarius
+  // Orbit Virgo & Sagittarius (tanpa titik pusat di tengah)
   var qv=Math.floor(ang/.7854),qs=Math.floor(-ang*1.6/.7854);
   if(qv!==lvs){lvs=qv;if(soundOn)note(130.81*Math.pow(2,PENTA[((qv%8)+8)%8]/12),.09,2.2);}
   if(qs!==lss){lss=qs;if(soundOn)note(392*Math.pow(2,PENTA[((qs%8)+8)%8]/12),.05,1.2);}
@@ -664,17 +694,18 @@ function frame(t){
   cx.strokeStyle='rgba(242,234,255,'+(la*.7).toFixed(2)+')';cx.lineWidth=1;
   cx.setLineDash([4,6]);cx.beginPath();cx.moveTo(vx,vy);cx.lineTo(sx,sy);cx.stroke();cx.setLineDash([]);
 
-  cx.fillStyle='rgba(242,234,255,.8)';cx.beginPath();cx.arc(c.x,c.y,2,0,6.28);cx.fill();
+  // Fenomena Otomatis 4: Rasi Malam Tenang (20:00 - 22:29) — busur cahaya lembut di antara dua bintang
+  if(rareMode==='evening_web'){
+    var mx=(vx+sx)/2,my=(vy+sy)/2-26+Math.sin(t/900)*6;
+    cx.strokeStyle='rgba(255,227,159,.35)';cx.lineWidth=1.2;
+    cx.beginPath();
+    cx.moveTo(vx,vy);
+    cx.quadraticCurveTo(mx,my,sx,sy);
+    cx.stroke();
+  }
+
   glow(vx,vy,tab==='v'?13:9,'rgb(159,217,182)');
   glow(sx,sy,tab==='s'?13:9,'rgb(255,162,79)');
-
-  // Cincin Portal 11:11 / 23:23
-  if(rareMode==='1111'){
-    var pr=20+Math.sin(t/300)*4;
-    cx.strokeStyle='rgba(255,227,159,.7)';cx.lineWidth=1.5;
-    cx.beginPath();cx.arc(vx,vy,pr,0,6.28);cx.stroke();
-    cx.beginPath();cx.arc(sx,sy,pr,0,6.28);cx.stroke();
-  }
 
   cx.font='600 12px Figtree,sans-serif';cx.textAlign='center';
   cx.fillStyle='#9fd9b6';cx.fillText('♍',vx,vy-24);
