@@ -1,0 +1,1937 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VirSagi GPS Art Constellation Tracker — Karawang</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Plus Jakarta Sans & Cinzel (untuk nuansa mitologi/astrologi) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Leaflet.js CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            myth: ['"Cinzel"', 'serif'],
+          },
+          colors: {
+            cosmic: {
+              950: '#050814',
+              900: '#070b19',
+              800: '#0e152e',
+              700: '#162147',
+            },
+            virgo: '#00f2fe',
+            sagi: '#fbbf24',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: #070b19;
+      color: #f8fafc;
+      overflow: hidden;
+      height: 100dvh;
+      width: 100vw;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Map Container */
+    #map {
+      height: 100%;
+      width: 100%;
+      background: #070b19;
+      z-index: 1;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(14, 21, 46, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+
+    /* Leaflet Customizations */
+    .leaflet-control-attribution {
+      background: rgba(7, 11, 25, 0.7) !important;
+      color: #64748b !important;
+      font-size: 9px !important;
+      border-top-left-radius: 8px;
+    }
+    .leaflet-control-attribution a {
+      color: #94a3b8 !important;
+    }
+    .leaflet-popup-content-wrapper {
+      background: rgba(14, 21, 46, 0.95) !important;
+      backdrop-filter: blur(12px);
+      color: #f8fafc !important;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px !important;
+      box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.8) !important;
+      padding: 0 !important;
+    }
+    .leaflet-popup-content {
+      margin: 0 !important;
+      width: 270px !important;
+    }
+    .leaflet-popup-tip {
+      background: rgba(14, 21, 46, 0.95) !important;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .leaflet-popup-close-button {
+      color: #94a3b8 !important;
+      top: 10px !important;
+      right: 10px !important;
+      font-size: 18px !important;
+    }
+
+    /* Star Marker Animations */
+    .star-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .star-pin:hover {
+      transform: scale(1.25);
+    }
+    .star-pulse-virgo {
+      animation: pulseVirgo 2.4s infinite;
+    }
+    .star-pulse-sagi {
+      animation: pulseSagi 2.4s infinite;
+    }
+    .star-pulse-dual {
+      animation: pulseDual 2.8s infinite;
+    }
+
+    @keyframes pulseVirgo {
+      0% { box-shadow: 0 0 0 0 rgba(0, 242, 254, 0.7); }
+      70% { box-shadow: 0 0 0 14px rgba(0, 242, 254, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(0, 242, 254, 0); }
+    }
+    @keyframes pulseSagi {
+      0% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7); }
+      70% { box-shadow: 0 0 0 14px rgba(251, 191, 36, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
+    }
+    @keyframes pulseDual {
+      0% { box-shadow: 0 0 0 0 rgba(0, 242, 254, 0.7), 0 0 0 0 rgba(251, 191, 36, 0.7); }
+      70% { box-shadow: 0 0 0 16px rgba(0, 242, 254, 0), 0 0 0 10px rgba(251, 191, 36, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(0, 242, 254, 0), 0 0 0 0 rgba(251, 191, 36, 0); }
+    }
+
+    /* Glowing SVG Polylines in Leaflet */
+    .glow-line-virgo {
+      filter: drop-shadow(0 0 6px #00f2fe) drop-shadow(0 0 12px rgba(0, 242, 254, 0.6));
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: all 0.5s ease;
+    }
+    .glow-line-sagi {
+      filter: drop-shadow(0 0 6px #fbbf24) drop-shadow(0 0 12px rgba(251, 191, 36, 0.6));
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: all 0.5s ease;
+    }
+
+    /* Celestial Mythology Overlay Glow */
+    .myth-overlay-svg {
+      pointer-events: none;
+      transition: opacity 1s ease-in-out;
+    }
+
+    /* Bottom Sheet Transition */
+    .bottom-sheet {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Celebration Shooting Star Canvas */
+    #celebrationCanvas {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased select-none">
+
+  <!-- Shooting Star / Celebration Canvas -->
+  <canvas id="celebrationCanvas"></canvas>
+
+  <!-- Main App Wrapper -->
+  <div class="relative w-full h-full flex flex-col">
+
+    <!-- TOP FLOATING HUD HEADER -->
+    <header class="absolute top-3 left-3 right-3 z-[500] pointer-events-none flex flex-col gap-2">
+      <div class="pointer-events-auto bg-cosmic-900/85 backdrop-blur-xl border border-white/10 rounded-2xl p-3 shadow-2xl flex flex-wrap items-center justify-between gap-2">
+        
+        <!-- Brand & Title -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-virgo/20 via-indigo-500/20 to-sagi/20 border border-white/15 flex items-center justify-center shadow-inner">
+            <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2L14.2 8.8L21 11L14.2 13.2L12 20L9.8 13.2L3 11L9.8 8.8L12 2Z" stroke="url(#gradLogo)" stroke-width="1.8" stroke-linejoin="round"/>
+              <defs>
+                <linearGradient id="gradLogo" x1="3" y1="2" x2="21" y2="20" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#00f2fe"/>
+                  <stop offset="1" stop-color="#fbbf24"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div>
+            <h1 class="font-myth text-sm sm:text-base font-bold tracking-wider bg-gradient-to-r from-virgo via-white to-sagi bg-clip-text text-transparent leading-tight">
+              VirSagi Karawang
+            </h1>
+            <p id="gpsStatusText" class="text-[11px] text-slate-400 flex items-center gap-1.5">
+              <span id="gpsIndicatorDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+              <span>Mencari sinyal GPS...</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Progress Counters & Quick Actions -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <!-- Virgo Badge -->
+          <button onclick="focusConstellation('virgo')" class="px-2.5 py-1.5 rounded-xl bg-virgo/10 border border-virgo/30 hover:bg-virgo/20 transition flex items-center gap-1.5" title="Fokus Rasi Virgo">
+            <span class="text-virgo text-xs font-bold">♍</span>
+            <span id="virgoProgressBadge" class="text-xs font-bold text-virgo">0/9</span>
+          </button>
+
+          <!-- Sagi Badge -->
+          <button onclick="focusConstellation('sagittarius')" class="px-2.5 py-1.5 rounded-xl bg-sagi/10 border border-sagi/30 hover:bg-sagi/20 transition flex items-center gap-1.5" title="Fokus Rasi Sagitarius">
+            <span class="text-sagi text-xs font-bold">♐</span>
+            <span id="sagiProgressBadge" class="text-xs font-bold text-sagi">0/12</span>
+          </button>
+
+          <!-- Mythology Overlay Toggle -->
+          <button id="btnToggleMyth" onclick="toggleMythologyPreview()" class="p-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/15 text-slate-200 transition relative" title="Preview Ilustrasi Mitologi Rasi">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+          </button>
+
+          <!-- Sync & Memory Card Menu Button -->
+          <button onclick="openModal('syncModal')" class="p-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/15 text-slate-200 transition" title="Sinkronisasi Pasangan & Kartu Kenangan">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Secondary Sub-Bar: Simulation Toggle & Recenter -->
+      <div class="flex items-center justify-between px-1">
+        <div class="pointer-events-auto flex items-center gap-1.5">
+          <button id="simToggleBtn" onclick="toggleSimulationMode()" class="px-3 py-1.5 rounded-full text-[11px] font-semibold backdrop-blur-md border transition flex items-center gap-1.5 bg-cosmic-900/80 border-white/10 text-slate-300 hover:border-white/30 shadow-lg">
+            <span id="simDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span id="simLabel">Mode Simulasi: OFF</span>
+          </button>
+
+          <button id="mythBannerBadge" onclick="toggleMythologyPreview()" class="hidden px-3 py-1.5 rounded-full text-[11px] font-semibold backdrop-blur-md border border-purple-400/40 bg-purple-950/80 text-purple-200 shadow-lg items-center gap-1">
+            <span>✨ Ilustrasi Rasi Aktif</span>
+          </button>
+        </div>
+
+        <div class="pointer-events-auto flex items-center gap-1.5">
+          <button onclick="locateUser()" class="p-2 rounded-full bg-cosmic-900/85 backdrop-blur-md border border-white/15 text-white hover:bg-cosmic-800 shadow-lg" title="Posisi Saya">
+            <svg class="w-4 h-4 text-virgo" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </button>
+          <button onclick="resetMapView()" class="px-3 py-1.5 rounded-full bg-cosmic-900/85 backdrop-blur-md border border-white/15 text-[11px] font-medium text-slate-200 hover:bg-cosmic-800 shadow-lg">
+            Peta Karawang
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- INTERACTIVE LEAFLET MAP -->
+    <main id="map" class="flex-1"></main>
+
+    <!-- BOTTOM DRAWER / DESTINATIONS LIST -->
+    <section id="bottomDrawer" class="bottom-sheet fixed bottom-0 left-0 right-0 z-[500] bg-cosmic-900/95 backdrop-blur-2xl border-t border-white/15 rounded-t-3xl shadow-[0_-15px_40px_rgba(0,0,0,0.85)] flex flex-col max-h-[78dvh] translate-y-[calc(100%-76px)]">
+      
+      <!-- Drawer Handle & Summary Header -->
+      <div onclick="toggleDrawer()" class="cursor-pointer px-5 pt-3 pb-3.5 flex flex-col items-center border-b border-white/5">
+        <div class="w-10 h-1 rounded-full bg-slate-600 mb-2.5"></div>
+        <div class="w-full flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold text-white">Daftar Titik Rasi Bintang</span>
+            <span id="totalProgressText" class="text-xs px-2 py-0.5 rounded-full bg-white/10 text-slate-300 font-medium">0 / 20 Titik</span>
+          </div>
+          <div class="flex items-center gap-1 text-xs text-virgo font-semibold">
+            <span id="drawerToggleText">Buka Daftar</span>
+            <svg id="drawerChevron" class="w-4 h-4 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Tabs -->
+      <div class="px-4 py-2.5 flex items-center gap-2 overflow-x-auto border-b border-white/5 shrink-0">
+        <button onclick="setFilter('all')" data-filter="all" class="filter-btn active px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white text-cosmic-950 transition shrink-0">
+          Semua Titik
+        </button>
+        <button onclick="setFilter('virgo')" data-filter="virgo" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-virgo/10 text-virgo border border-virgo/30 hover:bg-virgo/20 transition shrink-0">
+          ♍ Virgo (9)
+        </button>
+        <button onclick="setFilter('sagittarius')" data-filter="sagittarius" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-sagi/10 text-sagi border border-sagi/30 hover:bg-sagi/20 transition shrink-0">
+          ♐ Sagitarius (12)
+        </button>
+        <button onclick="setFilter('unvisited')" data-filter="unvisited" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 border border-white/10 hover:bg-white/10 transition shrink-0">
+          Belum Dikunjungi
+        </button>
+        <button onclick="setFilter('visited')" data-filter="visited" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 transition shrink-0">
+          Sudah Clock-In ✓
+        </button>
+      </div>
+
+      <!-- Destinations Cards Container -->
+      <div id="destinationsList" class="p-4 overflow-y-auto space-y-2.5 flex-1 pb-8">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+  </div>
+
+  <!-- MODAL 1: CLOCK-IN CONFIRMATION & MEMORY NOTE -->
+  <div id="checkinModal" class="fixed inset-0 z-[1000] hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="bg-cosmic-800 border border-white/15 rounded-3xl w-full max-w-md p-5 shadow-2xl transform transition-all">
+      <div class="flex items-start justify-between mb-3">
+        <div>
+          <span id="modalConstellationTag" class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-virgo/20 text-virgo">VIRGO • V1</span>
+          <h3 id="modalLocationName" class="text-lg font-bold text-white mt-1.5 leading-snug">Summarecon Villaggio Outlets</h3>
+          <p id="modalLocationRole" class="text-xs text-slate-400">Puncak Kepala Rasi Virgo</p>
+        </div>
+        <button onclick="closeModal('checkinModal')" class="p-1.5 rounded-full bg-white/5 text-slate-400 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Distance Status Banner -->
+      <div id="modalDistanceBanner" class="mb-4 p-3 rounded-2xl bg-cosmic-900/90 border border-white/10 flex items-center justify-between text-xs">
+        <span class="text-slate-400">Jarak dari posisimu:</span>
+        <span id="modalDistanceValue" class="font-bold text-virgo">42 meter (Dalam Radius ✓)</span>
+      </div>
+
+      <!-- Who Checked In -->
+      <div class="mb-4">
+        <label class="block text-xs font-semibold text-slate-300 mb-2">Siapa yang hadir di titik bintang ini?</label>
+        <div class="grid grid-cols-3 gap-2" id="visitorSelector">
+          <button type="button" onclick="selectVisitor('Berdua 💑')" data-visitor="Berdua 💑" class="visitor-btn active py-2.5 px-2 rounded-xl border border-virgo bg-virgo/15 text-white text-xs font-bold transition text-center">
+            Berdua 💑
+          </button>
+          <button type="button" onclick="selectVisitor('Aku 🧑')" data-visitor="Aku 🧑" class="visitor-btn py-2.5 px-2 rounded-xl border border-white/10 bg-cosmic-900/60 text-slate-300 text-xs font-semibold transition text-center">
+            Aku 🧑
+          </button>
+          <button type="button" onclick="selectVisitor('Pasanganku 👩')" data-visitor="Pasanganku 👩" class="visitor-btn py-2.5 px-2 rounded-xl border border-white/10 bg-cosmic-900/60 text-slate-300 text-xs font-semibold transition text-center">
+            Pasanganku 👩
+          </button>
+        </div>
+      </div>
+
+      <!-- Optional Memory Note -->
+      <div class="mb-5">
+        <label for="memoryNoteInput" class="block text-xs font-semibold text-slate-300 mb-1.5">Catatan Kenangan Singkat (Opsional)</label>
+        <input id="memoryNoteInput" type="text" maxlength="80" placeholder="Misal: Ngopi sore sambil hujan rintik..." class="w-full px-3.5 py-2.5 rounded-xl bg-cosmic-900 border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-virgo transition" />
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-2.5">
+        <button onclick="closeModal('checkinModal')" class="flex-1 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-semibold transition">
+          Batal
+        </button>
+        <button id="confirmCheckinBtn" onclick="confirmCheckin()" class="flex-[2] py-3 px-4 rounded-xl bg-gradient-to-r from-virgo to-cyan-400 text-cosmic-950 font-bold text-xs shadow-lg shadow-virgo/25 hover:brightness-110 transition">
+          ✨ Kunci Bintang Ini
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: SYNC & MEMORY CARD EXPORT -->
+  <div id="syncModal" class="fixed inset-0 z-[1000] hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
+    <div class="bg-cosmic-800 border border-white/15 rounded-3xl w-full max-w-lg p-5 shadow-2xl my-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🌌</span>
+          <h3 class="font-myth text-base font-bold text-white">Kenangan & Sinkronisasi</h3>
+        </div>
+        <button onclick="closeModal('syncModal')" class="p-1.5 rounded-full bg-white/5 text-slate-400 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Section 1: Generate Memory Card PNG -->
+      <div class="p-4 rounded-2xl bg-gradient-to-br from-cosmic-900 to-indigo-950/60 border border-white/10 mb-4">
+        <h4 class="text-sm font-bold text-white mb-1">🖼️ Kartu Peta Kenangan (PNG)</h4>
+        <p class="text-xs text-slate-400 mb-3">Cetak gambar rasi bintang Virgo & Sagitarius Karawang yang sudah kalian nyalakan beserta tanggal kencannya.</p>
+        <button onclick="generateMemoryCard()" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-virgo via-indigo-400 to-sagi text-cosmic-950 font-bold text-xs shadow-lg hover:brightness-110 transition">
+          ✨ Buat & Unduh Kartu Kenangan
+        </button>
+        <div id="memoryCardPreviewContainer" class="hidden mt-3 flex flex-col items-center">
+          <canvas id="memoryCardCanvas" class="w-full rounded-xl border border-white/20 shadow-xl"></canvas>
+          <a id="downloadCardLink" download="VirSagi-Karawang-Memory.png" class="mt-2.5 w-full text-center py-2 rounded-xl bg-emerald-500 text-cosmic-950 font-bold text-xs">
+            ⬇️ Simpan Gambar ke Galeri
+          </a>
+        </div>
+      </div>
+
+      <!-- Section 2: Couple Sync (Merge JSON Progress) -->
+      <div class="p-4 rounded-2xl bg-cosmic-900/80 border border-white/10 mb-4">
+        <h4 class="text-sm font-bold text-white mb-1">💑 Gabungkan Progres dengan Pasangan</h4>
+        <p class="text-xs text-slate-400 mb-3">Salin kode progresmu dan kirim ke WhatsApp pasangan, lalu tempel kode miliknya di sini untuk menggabungkan bintang kalian!</p>
+        
+        <div class="flex gap-2 mb-3">
+          <button onclick="copyProgressCode()" class="flex-1 py-2 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold border border-white/10 transition">
+            📋 Salin Kode Progresku
+          </button>
+          <button onclick="resetAllProgress()" class="py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-semibold border border-rose-500/20 transition">
+            Reset
+          </button>
+        </div>
+
+        <div class="flex gap-2">
+          <input id="importCodeInput" type="text" placeholder="Tempel kode JSON pasangan di sini..." class="flex-1 px-3 py-2 rounded-xl bg-cosmic-950 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sagi" />
+          <button onclick="mergePartnerProgress()" class="px-4 py-2 rounded-xl bg-sagi text-cosmic-950 font-bold text-xs hover:brightness-110 transition shrink-0">
+            Gabungkan
+          </button>
+        </div>
+      </div>
+
+      <!-- Section 3: Google Apps Script Cloud Sync -->
+      <div class="p-3.5 rounded-2xl bg-emerald-950/30 border border-emerald-500/20 text-xs">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="font-bold text-emerald-300">☁️ Cloud Sync Google Sheets Aktif</span>
+          <button onclick="fetchFromGoogleSheets()" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 font-semibold transition">
+            🔄 Sync Sekarang
+          </button>
+        </div>
+        <p class="text-slate-400 mb-2">Setiap check-in otomatis tersimpan ke Spreadsheet bersama.</p>
+        <details>
+          <summary class="cursor-pointer text-[11px] text-slate-400 hover:text-slate-200">Ubah URL Web App (Opsional)</summary>
+          <div class="flex gap-2 mt-2">
+            <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/..." class="flex-1 px-3 py-2 rounded-xl bg-cosmic-950 border border-white/10 text-xs text-white" />
+            <button onclick="saveGasUrl()" class="px-3 py-2 rounded-xl bg-white/10 text-white font-semibold">Simpan</button>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastContainer" class="fixed top-28 left-1/2 -translate-x-1/2 z-[1200] flex flex-col items-center gap-2 pointer-events-none w-[90%] max-w-sm"></div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. DATA KOORDINAT RASI BINTANG KARAWANG (VIRGO & SAGITTARIUS)
+     * =========================================================================
+     */
+    const KARAWANG_CENTER = [-6.332382, 107.351776];
+    const CHECKIN_RADIUS_METERS = 150; // Radius validasi GPS nyata (150m)
+
+    // Master list of unique nodes (20 physical points; Start Point Adiarsa Timur is shared by V4 & S5)
+    const STARS_DATA = [
+      // VIRGO CONSTELLATION (9 Points: V1 - V9)
+      {
+        id: 'V1',
+        code: 'V1',
+        constellation: 'virgo',
+        name: 'Summarecon Villaggio Outlets',
+        role: 'Puncak Kepala Virgo',
+        address: 'Jl. Bulevar Summarecon Emerald, Kondangjaya',
+        lat: -6.3189,
+        lng: 107.3768
+      },
+      {
+        id: 'V2',
+        code: 'V2',
+        constellation: 'virgo',
+        name: 'Bulevar Summarecon Emerald',
+        role: 'Sudut Bahu Virgo',
+        address: 'Titik belok lurus ke arah barat daya',
+        lat: -6.3168,
+        lng: 107.3655
+      },
+      {
+        id: 'V3',
+        code: 'V3',
+        constellation: 'virgo',
+        name: 'City Garden Karawang',
+        role: 'Leher / Tengah Atas Virgo',
+        address: 'Jl. Johar Tim. / Jl. Tuparev No.453, Karawang Wetan',
+        lat: -6.3228,
+        lng: 107.3585
+      },
+      {
+        id: 'V4_S5',
+        code: 'V4 / S5',
+        constellation: 'both',
+        name: 'Start Point Adiarsa Timur (Bintang Spica)',
+        role: 'Pusat Spica Virgo & Penghubung Sagitarius',
+        address: 'Kawasan Adiarsa Timur, Karawang',
+        lat: -6.332382,
+        lng: 107.351776
+      },
+      {
+        id: 'V5',
+        code: 'V5',
+        constellation: 'virgo',
+        name: 'Sadane Coffee',
+        role: 'Siku Tangan Kiri Virgo',
+        address: 'Jl. Cisadane Raya No.216, Adiarsa Timur',
+        lat: -6.3342,
+        lng: 107.3494
+      },
+      {
+        id: 'V6',
+        code: 'V6',
+        constellation: 'virgo',
+        name: 'ALAZ Coffee & Garage',
+        role: 'Ujung Tangan Kiri Virgo',
+        address: 'Jl. Pasundan, Adiarsa Barat',
+        lat: -6.3358,
+        lng: 107.3428
+      },
+      {
+        id: 'V7',
+        code: 'V7',
+        constellation: 'virgo',
+        name: 'Vion Coffee Karawang',
+        role: 'Pinggul / Cabang Kaki Virgo',
+        address: 'Jl. HS. Ronggo Waluyo No.1, Puseurjaya',
+        lat: -6.3396,
+        lng: 107.3571
+      },
+      {
+        id: 'V8',
+        code: 'V8',
+        constellation: 'virgo',
+        name: 'La Madre Coffee & Roastery',
+        role: 'Ujung Kaki Kiri Virgo',
+        address: 'Jl. Jati Baru No.85, Sukaharja',
+        lat: -6.3458,
+        lng: 107.3547
+      },
+      {
+        id: 'V9',
+        code: 'V9',
+        constellation: 'virgo',
+        name: 'Perumnas Telukjambe / Pinayungan',
+        role: 'Ujung Kaki Kanan Virgo',
+        address: 'Area Perumnas Telukjambe / Pinayungan',
+        lat: -6.3435,
+        lng: 107.3685
+      },
+
+      // SAGITTARIUS CONSTELLATION (12 Points: S1 - S12, sharing V4_S5)
+      {
+        id: 'S1',
+        code: 'S1',
+        constellation: 'sagittarius',
+        name: 'Resinda Park Mall Karawang',
+        role: 'Ujung Anak Panah (Puncak Barat Laut)',
+        address: 'Purwadana, Telukjambe Timur',
+        lat: -6.3081,
+        lng: 107.3262
+      },
+      {
+        id: 'S2',
+        code: 'S2',
+        constellation: 'sagittarius',
+        name: 'Taman / Bundaran Galuh Mas',
+        role: 'Lengkungan Busur (Sisi Barat)',
+        address: 'Puseurjaya, Telukjambe Timur',
+        lat: -6.3302,
+        lng: 107.3195
+      },
+      {
+        id: 'S3',
+        code: 'S3',
+        constellation: 'sagittarius',
+        name: 'Taruma Leisure Waterpark',
+        role: 'Ujung Busur Bawah (Barat Daya)',
+        address: 'Kawasan Grand Taruma / Galuh Mas, Sukamakmur',
+        lat: -6.3498,
+        lng: 107.3168
+      },
+      {
+        id: 'S4',
+        code: 'S4',
+        constellation: 'sagittarius',
+        name: 'Perempatan Galuh Mas / Telukjambe',
+        role: 'Tali Busur / Tengah Barat',
+        address: 'Jl. Akses Telukjambe - Galuh Mas',
+        lat: -6.3385,
+        lng: 107.3340
+      },
+      {
+        id: 'S6',
+        code: 'S6',
+        constellation: 'sagittarius',
+        name: 'Tuparev / Karangpawitan',
+        role: 'Dada / Leher Sagitarius',
+        address: 'Koridor Jl. Tuparev - Karangpawitan',
+        lat: -6.3165,
+        lng: 107.3415
+      },
+      {
+        id: 'S7',
+        code: 'S7',
+        constellation: 'sagittarius',
+        name: 'Meet Up Coffee & Chill',
+        role: 'Sudut Badan Tengah (Segitiga Pusat)',
+        address: 'Kawasan Adiarsa Barat & Adiarsa Timur',
+        lat: -6.3445,
+        lng: 107.3510
+      },
+      {
+        id: 'S8',
+        code: 'S8',
+        constellation: 'sagittarius',
+        name: 'Jl. HS Ronggo Waluyo Timur',
+        role: 'Punggung / Ekor Busur',
+        address: 'Koridor Puseurjaya - Timur',
+        lat: -6.3390,
+        lng: 107.3650
+      },
+      {
+        id: 'S9',
+        code: 'S9',
+        constellation: 'sagittarius',
+        name: 'Karawang Wetan',
+        role: 'Ujung Panah / Sayap Timur',
+        address: 'Area Karawang Wetan',
+        lat: -6.3260,
+        lng: 107.3720
+      },
+      {
+        id: 'S10',
+        code: 'S10',
+        constellation: 'sagittarius',
+        name: 'Johar / Karawang Wetan Selatan',
+        role: 'Pinggul Belakang Sagitarius',
+        address: 'Koridor Johar - Lamaran',
+        lat: -6.3495,
+        lng: 107.3715
+      },
+      {
+        id: 'S11',
+        code: 'S11',
+        constellation: 'sagittarius',
+        name: 'Kampung Budaya & Wisata Alam',
+        role: 'Kaki Belakang Tengah (Sisi Selatan)',
+        address: 'Area Wadas hingga Sirnabaya, Telukjambe Timur',
+        lat: -6.3652,
+        lng: 107.3624
+      },
+      {
+        id: 'S12',
+        code: 'S12',
+        constellation: 'sagittarius',
+        name: 'Dirja Park & Resto Ciampel',
+        role: 'Ujung Kaki Terjauh (Tutup sebelum 18.00)',
+        address: 'Mulyasari, Kec. Ciampel',
+        lat: -6.4325,
+        lng: 107.3821
+      }
+    ];
+
+    // Constellation Line Connections (Edges between Star IDs)
+    // Allows non-sequential check-in: whenever both endpoints of an edge are visited, the segment lights up!
+    const VIRGO_EDGES = [
+      ['V1', 'V2'],
+      ['V2', 'V3'],
+      ['V3', 'V4_S5'],
+      ['V4_S5', 'V5'],
+      ['V5', 'V6'],
+      ['V4_S5', 'V7'],
+      ['V7', 'V8'],
+      ['V7', 'V9']
+    ];
+
+    const SAGITTARIUS_EDGES = [
+      ['S1', 'S2'],
+      ['S2', 'S3'],
+      ['S3', 'S4'],
+      ['S4', 'S1'],       // Bow silhouette
+      ['S1', 'S6'],       // Arrow shaft / upper body
+      ['S6', 'V4_S5'],    // Chest to center
+      ['S4', 'V4_S5'],    // Bowstring to center
+      ['V4_S5', 'S7'],    // Center triangle
+      ['S7', 'S8'],       // Torso base
+      ['V4_S5', 'S8'],    // Upper torso
+      ['S8', 'S9'],       // Eastern wing/tip
+      ['S8', 'S10'],      // Back hip
+      ['S10', 'S11'],     // Hind leg upper
+      ['S11', 'S12']      // Hind leg lower to Dirja Park
+    ];
+
+    /**
+     * =========================================================================
+     * 2. APPLICATION STATE & STORAGE
+     * =========================================================================
+     */
+    const STORAGE_KEY = 'virsagi_karawang_progress_v1';
+    const GAS_URL_KEY = 'virsagi_gas_webhook_v1';
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzdGssw_sxZ_Q-EF-MpuBQRLSaaz4D8DFXTtTLDupT9fuKe7hkAYgl2o66DG-G46hs/exec';
+
+    let state = {
+      visited: {}, // { [starId]: { timestamp, dateStr, visitor, note } }
+      userLat: null,
+      userLng: null,
+      gpsAccuracy: null,
+      simulationMode: false,
+      activeFilter: 'all',
+      drawerOpen: false,
+      mythPreviewManual: false,
+      selectedStarForModal: null,
+      selectedVisitor: 'Berdua 💑',
+      celebratedVirgo: false,
+      celebratedSagi: false
+    };
+
+    // Leaflet references
+    let map;
+    let userMarker = null;
+    let userAccuracyCircle = null;
+    let starMarkers = {};
+    let edgeLayers = [];
+    let mythologyOverlayLayer = null;
+
+    /**
+     * =========================================================================
+     * 3. WEB AUDIO API COSMIC CHIME (NO EXTERNAL FILES NEEDED)
+     * =========================================================================
+     */
+    function playCosmicChime(isComplete = false) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        const notes = isComplete
+          ? [523.25, 659.25, 783.99, 1046.50, 1318.51] // C5, E5, G5, C6, E6 celebratory arpeggio
+          : [587.33, 880.00, 1174.66]; // D5, A5, D6 gentle starry chime
+
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+
+          gain.gain.setValueAtTime(0.001, now + idx * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.11 + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 1.1);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now + idx * 0.11);
+          osc.stop(now + idx * 0.11 + 1.15);
+        });
+      } catch (e) {
+        // Ignore audio errors on restricted devices
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 4. HAVERSINE DISTANCE & GEOLOCATION
+     * =========================================================================
+     */
+    function calculateHaversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371e3; // Earth radius in meters
+      const φ1 = lat1 * Math.PI / 180;
+      const φ2 = lat2 * Math.PI / 180;
+      const Δφ = (lat2 - lat1) * Math.PI / 180;
+      const Δλ = (lon2 - lon1) * Math.PI / 180;
+
+      const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+                Math.cos(φ1) * Math.cos(φ2) *
+                Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+      return Math.round(R * c);
+    }
+
+    function formatDistance(meters) {
+      if (meters === null || meters === undefined) return 'Menunggu GPS...';
+      if (meters < 1000) return `${meters} m`;
+      return `${(meters / 1000).toFixed(2)} km`;
+    }
+
+    function initGeolocation() {
+      const statusText = document.getElementById('gpsStatusText');
+      const dot = document.getElementById('gpsIndicatorDot');
+
+      if (!('geolocation' in navigator)) {
+        statusText.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>GPS tidak didukung perangkat</span>`;
+        return;
+      }
+
+      navigator.geolocation.watchPosition(
+        (pos) => {
+          state.userLat = pos.coords.latitude;
+          state.userLng = pos.coords.longitude;
+          state.gpsAccuracy = Math.round(pos.coords.accuracy);
+
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          statusText.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>GPS Aktif (±${state.gpsAccuracy}m)</span>`;
+
+          updateUserMarkerOnMap();
+          renderDestinationsList();
+        },
+        (err) => {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          statusText.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>Izin GPS tertunda (Gunakan Simulasi)</span>`;
+        },
+        {
+          enableHighAccuracy: true,
+          maximumAge: 5000,
+          timeout: 15000
+        }
+      );
+    }
+
+    function updateUserMarkerOnMap() {
+      if (!map || state.userLat === null || state.userLng === null) return;
+
+      const latlng = [state.userLat, state.userLng];
+
+      if (!userMarker) {
+        const userIcon = L.divIcon({
+          className: 'custom-user-pin',
+          html: `
+            <div class="relative flex items-center justify-center w-6 h-6">
+              <span class="absolute w-6 h-6 rounded-full bg-sky-400/30 animate-ping"></span>
+              <span class="relative w-3.5 h-3.5 rounded-full bg-sky-400 border-2 border-white shadow-lg"></span>
+            </div>
+          `,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        });
+
+        userMarker = L.marker(latlng, { icon: userIcon, zIndexOffset: 1000 }).addTo(map);
+        userMarker.bindTooltip('Posisi Kamu Sekarang', { direction: 'top', offset: [0, -10] });
+
+        userAccuracyCircle = L.circle(latlng, {
+          radius: CHECKIN_RADIUS_METERS,
+          color: '#38bdf8',
+          weight: 1,
+          fillColor: '#38bdf8',
+          fillOpacity: 0.08,
+          dashArray: '4 4'
+        }).addTo(map);
+      } else {
+        userMarker.setLatLng(latlng);
+        userAccuracyCircle.setLatLng(latlng);
+      }
+    }
+
+    function locateUser() {
+      if (state.userLat !== null && state.userLng !== null) {
+        map.flyTo([state.userLat, state.userLng], 15, { duration: 1.2 });
+        showToast('Memusatkan peta ke posisimu saat ini', 'info');
+      } else {
+        showToast('Sinyal GPS belum terkunci. Pastikan lokasi HP aktif atau nyalakan Mode Simulasi.', 'warning');
+      }
+    }
+
+    function resetMapView() {
+      map.flyTo(KARAWANG_CENTER, 12.5, { duration: 1.2 });
+    }
+
+    /**
+     * =========================================================================
+     * 5. LEAFLET MAP & CONSTELLATION RENDERING
+     * =========================================================================
+     */
+    function initMap() {
+      map = L.map('map', {
+        center: KARAWANG_CENTER,
+        zoom: 12.5,
+        zoomControl: false,
+        attributionControl: true
+      });
+
+      // CartoDB Dark Matter Tile Layer (Real Karawang Streets in Dark Cosmic Theme)
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        subdomains: 'abcd',
+        maxZoom: 19
+      }).addTo(map);
+
+      // Add subtle zoom control on bottom right above drawer
+      L.control.zoom({ position: 'topright' }).addTo(map);
+
+      renderConstellationMap();
+    }
+
+    function getStarById(id) {
+      return STARS_DATA.find(s => s.id === id);
+    }
+
+    function renderConstellationMap() {
+      // 1. Clear existing edge layers
+      edgeLayers.forEach(layer => map.removeLayer(layer));
+      edgeLayers = [];
+
+      // 2. Draw Virgo Edges
+      VIRGO_EDGES.forEach(([idA, idB]) => {
+        const starA = getStarById(idA);
+        const starB = getStarById(idB);
+        if (!starA || !starB) return;
+
+        const bothVisited = Boolean(state.visited[idA] && state.visited[idB]);
+        const line = L.polyline(
+          [[starA.lat, starA.lng], [starB.lat, starB.lng]],
+          bothVisited
+            ? {
+                color: '#00f2fe',
+                weight: 4,
+                opacity: 0.95,
+                className: 'glow-line-virgo'
+              }
+            : {
+                color: '#00f2fe',
+                weight: 2,
+                opacity: 0.25,
+                dashArray: '6, 8'
+              }
+        ).addTo(map);
+
+        edgeLayers.push(line);
+      });
+
+      // 3. Draw Sagittarius Edges
+      SAGITTARIUS_EDGES.forEach(([idA, idB]) => {
+        const starA = getStarById(idA);
+        const starB = getStarById(idB);
+        if (!starA || !starB) return;
+
+        const bothVisited = Boolean(state.visited[idA] && state.visited[idB]);
+        const line = L.polyline(
+          [[starA.lat, starA.lng], [starB.lat, starB.lng]],
+          bothVisited
+            ? {
+                color: '#fbbf24',
+                weight: 4,
+                opacity: 0.95,
+                className: 'glow-line-sagi'
+              }
+            : {
+                color: '#fbbf24',
+                weight: 2,
+                opacity: 0.25,
+                dashArray: '6, 8'
+              }
+        ).addTo(map);
+
+        edgeLayers.push(line);
+      });
+
+      // 4. Render / Update Star Pins
+      STARS_DATA.forEach(star => {
+        const isVisited = Boolean(state.visited[star.id]);
+        const isVirgo = star.constellation === 'virgo';
+        const isSagi = star.constellation === 'sagittarius';
+        const isBoth = star.constellation === 'both';
+
+        let primaryColor = isVirgo ? '#00f2fe' : (isSagi ? '#fbbf24' : '#ffffff');
+        let pulseClass = isVisited
+          ? (isVirgo ? 'star-pulse-virgo' : (isSagi ? 'star-pulse-sagi' : 'star-pulse-dual'))
+          : '';
+
+        const size = isBoth ? 32 : 26;
+        const iconHtml = `
+          <div class="star-pin ${pulseClass}" style="
+            width: ${size}px;
+            height: ${size}px;
+            background: ${isVisited ? primaryColor : 'rgba(14, 21, 46, 0.9)'};
+            border: 2px solid ${primaryColor};
+            box-shadow: ${isVisited ? `0 0 15px ${primaryColor}` : '0 2px 8px rgba(0,0,0,0.8)'};
+          ">
+            <span style="
+              font-size: 9px;
+              font-weight: 800;
+              color: ${isVisited ? '#050814' : primaryColor};
+              letter-spacing: -0.3px;
+            ">${star.code.split(' ')[0]}</span>
+          </div>
+        `;
+
+        const customIcon = L.divIcon({
+          className: 'custom-star-marker',
+          html: iconHtml,
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2]
+        });
+
+        if (starMarkers[star.id]) {
+          starMarkers[star.id].setIcon(customIcon);
+        } else {
+          const marker = L.marker([star.lat, star.lng], { icon: customIcon }).addTo(map);
+          marker.on('click', () => {
+            openStarPopup(star.id);
+          });
+          starMarkers[star.id] = marker;
+        }
+      });
+
+      // 5. Update Mythology Overlay Visibility
+      updateMythologyOverlay();
+    }
+
+    function openStarPopup(starId) {
+      const star = getStarById(starId);
+      if (!star) return;
+
+      const marker = starMarkers[starId];
+      const visitedInfo = state.visited[starId];
+      const dist = (state.userLat !== null && state.userLng !== null)
+        ? calculateHaversineMeters(state.userLat, state.userLng, star.lat, star.lng)
+        : null;
+
+      const isWithinRadius = state.simulationMode || (dist !== null && dist <= CHECKIN_RADIUS_METERS);
+      const isVirgo = star.constellation === 'virgo';
+      const badgeBg = isVirgo ? 'bg-virgo/20 text-virgo' : (star.constellation === 'sagittarius' ? 'bg-sagi/20 text-sagi' : 'bg-purple-500/20 text-purple-300');
+
+      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${star.lat},${star.lng}`;
+
+      let statusHtml = '';
+      if (visitedInfo) {
+        statusHtml = `
+          <div class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 mb-3">
+            <div class="flex items-center justify-between text-[11px] font-bold text-emerald-400">
+              <span>✓ Bintang Sudah Menyala</span>
+              <span>${visitedInfo.visitor}</span>
+            </div>
+            <p class="text-[10px] text-slate-300 mt-0.5">${visitedInfo.dateStr}</p>
+            ${visitedInfo.note ? `<p class="text-[11px] italic text-white mt-1">"${visitedInfo.note}"</p>` : ''}
+          </div>
+        `;
+      } else {
+        const distLabel = state.simulationMode
+          ? '<span class="text-purple-300 font-bold">Mode Simulasi Aktif ✓</span>'
+          : (dist !== null
+              ? (isWithinRadius
+                  ? `<span class="text-emerald-400 font-bold">${dist}m (Siap Clock-In!)</span>`
+                  : `<span class="text-amber-300 font-semibold">${formatDistance(dist)} dari posisimu</span>`)
+              : `<span class="text-slate-400">GPS belum terkunci</span>`);
+
+        statusHtml = `
+          <div class="p-2 rounded-xl bg-cosmic-950/70 border border-white/5 mb-3 flex items-center justify-between text-[11px]">
+            <span class="text-slate-400">Status Jarak:</span>
+            ${distLabel}
+          </div>
+        `;
+      }
+
+      const popupContent = `
+        <div class="p-4">
+          <div class="flex items-center gap-1.5 mb-1.5 pr-4">
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${badgeBg}">${star.code}</span>
+            <span class="text-[10px] text-slate-400 truncate">${star.role}</span>
+          </div>
+          <h4 class="text-sm font-bold text-white leading-snug mb-1">${star.name}</h4>
+          <p class="text-[11px] text-slate-400 mb-3 leading-relaxed">${star.address}</p>
+          
+          ${statusHtml}
+
+          <div class="flex flex-col gap-2">
+            <button onclick="openCheckinModal('${star.id}')"
+              ${(!isWithinRadius && !visitedInfo) ? 'disabled' : ''}
+              class="w-full py-2.5 px-3 rounded-xl font-bold text-xs transition flex items-center justify-center gap-1.5 ${
+                visitedInfo
+                  ? 'bg-white/10 hover:bg-white/15 text-white border border-white/15'
+                  : (isWithinRadius
+                      ? 'bg-gradient-to-r from-virgo to-sagi text-cosmic-950 shadow-lg hover:brightness-110 cursor-pointer'
+                      : 'bg-slate-800 text-slate-500 border border-white/5 cursor-not-allowed')
+              }">
+              ${visitedInfo ? '✏️ Edit Kenangan Bintang' : (isWithinRadius ? '✨ Clock-In Bintang Ini' : '🔒 Mendekat ≤150m untuk Clock-In')}
+            </button>
+
+            <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
+              class="w-full py-2 px-3 rounded-xl bg-cosmic-950/90 hover:bg-cosmic-950 border border-white/10 text-slate-200 text-[11px] font-semibold text-center transition flex items-center justify-center gap-1.5">
+              <span>🧭 Buka Rute di Google Maps</span>
+            </a>
+          </div>
+        </div>
+      `;
+
+      marker.bindPopup(popupContent, { closeButton: true }).openPopup();
+    }
+
+    /**
+     * =========================================================================
+     * 6. CELESTIAL MYTHOLOGY SVG OVERLAY (VIRGO & SAGITTARIUS ART)
+     * =========================================================================
+     */
+    function updateMythologyOverlay() {
+      const virgoIds = STARS_DATA.filter(s => s.constellation === 'virgo' || s.constellation === 'both').map(s => s.id);
+      const sagiIds = STARS_DATA.filter(s => s.constellation === 'sagittarius' || s.constellation === 'both').map(s => s.id);
+
+      const virgoVisitedCount = virgoIds.filter(id => state.visited[id]).length;
+      const sagiVisitedCount = sagiIds.filter(id => state.visited[id]).length;
+
+      const isVirgoComplete = virgoVisitedCount === virgoIds.length;
+      const isSagiComplete = sagiVisitedCount === sagiIds.length;
+
+      // Update Top Badges
+      document.getElementById('virgoProgressBadge').textContent = `${virgoVisitedCount}/${virgoIds.length}`;
+      document.getElementById('sagiProgressBadge').textContent = `${sagiVisitedCount}/${sagiIds.length}`;
+      const totalVisited = Object.keys(state.visited).length;
+      document.getElementById('totalProgressText').textContent = `${totalVisited} / ${STARS_DATA.length} Titik`;
+
+      // Trigger Celebration once when reaching 100%
+      if (isVirgoComplete && !state.celebratedVirgo) {
+        state.celebratedVirgo = true;
+        triggerCelestialCelebration('♍ RASI VIRGO SEMPURNA! Cahaya Dewi Bintang Menyala di Langit Karawang ✨');
+      }
+      if (isSagiComplete && !state.celebratedSagi) {
+        state.celebratedSagi = true;
+        triggerCelestialCelebration('♐ RASI SAGITARIUS SEMPURNA! Panah Kosmik Telah Terbentuk di Karawang ✨');
+      }
+
+      const showVirgoArt = isVirgoComplete || state.mythPreviewManual;
+      const showSagiArt = isSagiComplete || state.mythPreviewManual;
+
+      const banner = document.getElementById('mythBannerBadge');
+      if (state.mythPreviewManual || isVirgoComplete || isSagiComplete) {
+        banner.classList.remove('hidden');
+        banner.classList.add('flex');
+      } else {
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+      }
+
+      // Remove old overlay
+      if (mythologyOverlayLayer) {
+        map.removeLayer(mythologyOverlayLayer);
+        mythologyOverlayLayer = null;
+      }
+
+      if (!showVirgoArt && !showSagiArt) return;
+
+      // Bounding box spanning Karawang constellation area:
+      // North-West: [-6.3000, 107.3050], South-East: [-6.4420, 107.3920]
+      const bounds = [[-6.3000, 107.3050], [-6.4420, 107.3920]];
+
+      const svgElement = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svgElement.setAttribute('viewBox', '0 0 870 1420');
+      svgElement.setAttribute('class', 'myth-overlay-svg');
+
+      let innerSvg = `
+        <defs>
+          <radialGradient id="virgoAura" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#00f2fe" stop-opacity="0.32"/>
+            <stop offset="100%" stop-color="#00f2fe" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="sagiAura" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.30"/>
+            <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+          </radialGradient>
+          <filter id="celestialGlow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="8" result="blur"/>
+            <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+          </filter>
+        </defs>
+      `;
+
+      // Artistic Celestial Silhouette for VIRGO (aligned around V1-V9 coordinates in viewBox)
+      // Coordinate mapping: lng 107.3050->0, 107.3920->870 (x = (lng - 107.3050)*10000)
+      // lat -6.3000->0, -6.4420->1420 (y = (-6.3000 - lat)*10000)
+      if (showVirgoArt) {
+        innerSvg += `
+          <g opacity="0.88" filter="url(#celestialGlow)">
+            <!-- Ethereal Halo & Aura around Spica (468, 324) -->
+            <circle cx="530" cy="300" r="220" fill="url(#virgoAura)"/>
+            <circle cx="530" cy="300" r="165" fill="none" stroke="#00f2fe" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.45"/>
+            
+            <!-- Maiden Silhouette flowing along V1(718,189) -> V3(535,228) -> V4(468,324) -> V7(521,396) -> V8/V9 -->
+            <path d="M 718 189 C 690 150, 630 145, 605 168 C 585 185, 575 215, 535 228 
+                     C 490 245, 455 285, 468 324 C 480 365, 505 385, 521 396 
+                     C 495 430, 485 450, 497 458 M 521 396 C 575 415, 610 425, 635 435"
+                  fill="none" stroke="#00f2fe" stroke-width="2.5" opacity="0.65"/>
+            
+            <!-- Flowing Celestial Robe & Wheat Stalk -->
+            <path d="M 605 168 Q 520 200 468 324 Q 445 405 497 458 Q 560 440 635 435 Q 580 340 535 228 Z"
+                  fill="#00f2fe" fill-opacity="0.09" stroke="#00f2fe" stroke-width="1.2" opacity="0.55"/>
+            
+            <!-- Wheat Branch held in left hand toward V6 (378, 358) -->
+            <path d="M 468 324 Q 420 345 360 365 M 415 344 L 405 330 M 395 352 L 385 338 M 378 358 L 368 345"
+                  fill="none" stroke="#00f2fe" stroke-width="2" opacity="0.75"/>
+
+            <!-- Celestial Title Watermark -->
+            <text x="645" y="145" fill="#00f2fe" font-family="Cinzel, serif" font-size="28" font-weight="700" letter-spacing="6" opacity="0.85">VIRGO</text>
+          </g>
+        `;
+      }
+
+      // Artistic Celestial Silhouette for SAGITTARIUS (aligned around S1-S12 coordinates in viewBox)
+      // S1(212,81), S2(145,302), S3(118,498), S4(290,385), S5(468,324), S6(365,165), S7(460,445), S8(600,390), S9(670,260), S10(665,495), S11(574,652), S12(771,1325)
+      if (showSagiArt) {
+        innerSvg += `
+          <g opacity="0.88" filter="url(#celestialGlow)">
+            <!-- Golden Centaur Aura -->
+            <circle cx="430" cy="430" r="290" fill="url(#sagiAura)"/>
+            
+            <!-- Great Archer's Bow Curve S1(212,81) -> S2(145,302) -> S3(118,498) -->
+            <path d="M 212 81 C 115 190, 95 360, 118 498" fill="none" stroke="#fbbf24" stroke-width="4" opacity="0.75"/>
+            <path d="M 212 81 L 290 385 L 118 498" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.5"/>
+            
+            <!-- Drawn Arrow pointing Northwest past Resinda Park Mall -->
+            <line x1="468" y1="324" x2="135" y2="195" stroke="#fbbf24" stroke-width="3" opacity="0.8"/>
+            <polygon points="135,195 162,192 153,213" fill="#fbbf24" opacity="0.85"/>
+
+            <!-- Centaur Torso, Flowing Cape & Equine Body down to Ciampel S12(771,1325) -->
+            <path d="M 365 165 C 420 155, 465 220, 468 324 C 535 320, 625 295, 670 260 
+                     C 645 335, 635 415, 665 495 C 635 565, 595 615, 574 652 
+                     C 625 850, 710 1100, 771 1325"
+                  fill="none" stroke="#fbbf24" stroke-width="2.5" opacity="0.65"/>
+
+            <!-- Centaur Silhouette Fill -->
+            <path d="M 365 165 L 468 324 L 670 260 L 600 390 L 665 495 L 574 652 L 771 1325 L 545 670 L 460 445 L 290 385 Z"
+                  fill="#fbbf24" fill-opacity="0.08" stroke="#fbbf24" stroke-width="1" opacity="0.45"/>
+
+            <!-- Celestial Title Watermark -->
+            <text x="155" y="565" fill="#fbbf24" font-family="Cinzel, serif" font-size="28" font-weight="700" letter-spacing="5" opacity="0.85">SAGITTARIUS</text>
+          </g>
+        `;
+      }
+
+      svgElement.innerHTML = innerSvg;
+      mythologyOverlayLayer = L.svgOverlay(svgElement, bounds, { interactive: false }).addTo(map);
+    }
+
+    function toggleMythologyPreview() {
+      state.mythPreviewManual = !state.mythPreviewManual;
+      const btn = document.getElementById('btnToggleMyth');
+      if (state.mythPreviewManual) {
+        btn.classList.add('bg-purple-500/30', 'border-purple-400', 'text-purple-200');
+        showToast('Preview Ilustrasi Mitologi Rasi Bintang diaktifkan ✨', 'info');
+      } else {
+        btn.classList.remove('bg-purple-500/30', 'border-purple-400', 'text-purple-200');
+        showToast('Preview Ilustrasi Mitologi dimatikan', 'info');
+      }
+      updateMythologyOverlay();
+    }
+
+    /**
+     * =========================================================================
+     * 7. CHECK-IN / CLOCK-IN WORKFLOW & SIMULATION
+     * =========================================================================
+     */
+    function toggleSimulationMode() {
+      state.simulationMode = !state.simulationMode;
+      const btn = document.getElementById('simToggleBtn');
+      const dot = document.getElementById('simDot');
+      const label = document.getElementById('simLabel');
+
+      if (state.simulationMode) {
+        btn.className = 'px-3 py-1.5 rounded-full text-[11px] font-bold backdrop-blur-md border transition flex items-center gap-1.5 bg-purple-950/90 border-purple-400/50 text-purple-200 shadow-lg';
+        dot.className = 'w-2 h-2 rounded-full bg-purple-400 animate-ping';
+        label.textContent = 'Mode Simulasi: ON';
+        showToast('Mode Simulasi Aktif! Kamu bisa test Clock-In titik mana saja dari rumah.', 'info');
+      } else {
+        btn.className = 'px-3 py-1.5 rounded-full text-[11px] font-semibold backdrop-blur-md border transition flex items-center gap-1.5 bg-cosmic-900/80 border-white/10 text-slate-300 hover:border-white/30 shadow-lg';
+        dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+        label.textContent = 'Mode Simulasi: OFF';
+        showToast('Mode Simulasi dimatikan. Validasi GPS radius 150m aktif.', 'info');
+      }
+      renderDestinationsList();
+    }
+
+    function openCheckinModal(starId) {
+      const star = getStarById(starId);
+      if (!star) return;
+
+      state.selectedStarForModal = starId;
+      const existing = state.visited[starId];
+
+      const isVirgo = star.constellation === 'virgo';
+      const tag = document.getElementById('modalConstellationTag');
+      tag.textContent = `${star.constellation === 'both' ? 'VIRGO & SAGITARIUS' : star.constellation.toUpperCase()} • ${star.code}`;
+      tag.className = `text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
+        isVirgo ? 'bg-virgo/20 text-virgo' : (star.constellation === 'sagittarius' ? 'bg-sagi/20 text-sagi' : 'bg-purple-500/20 text-purple-300')
+      }`;
+
+      document.getElementById('modalLocationName').textContent = star.name;
+      document.getElementById('modalLocationRole').textContent = star.role;
+
+      const dist = (state.userLat !== null && state.userLng !== null)
+        ? calculateHaversineMeters(state.userLat, state.userLng, star.lat, star.lng)
+        : null;
+
+      const distValEl = document.getElementById('modalDistanceValue');
+      if (state.simulationMode) {
+        distValEl.innerHTML = `<span class="text-purple-300">Simulasi Hadir di Lokasi ✓</span>`;
+      } else if (dist !== null) {
+        distValEl.innerHTML = `<span class="${dist <= CHECKIN_RADIUS_METERS ? 'text-emerald-400' : 'text-amber-300'}">${formatDistance(dist)}</span>`;
+      } else {
+        distValEl.innerHTML = `<span class="text-slate-400">GPS Tidak Terdeteksi</span>`;
+      }
+
+      // Pre-fill if editing
+      selectVisitor(existing ? existing.visitor : 'Berdua 💑');
+      document.getElementById('memoryNoteInput').value = existing ? (existing.note || '') : '';
+
+      openModal('checkinModal');
+    }
+
+    function selectVisitor(visitorLabel) {
+      state.selectedVisitor = visitorLabel;
+      document.querySelectorAll('.visitor-btn').forEach(btn => {
+        if (btn.dataset.visitor === visitorLabel) {
+          btn.className = 'visitor-btn active py-2.5 px-2 rounded-xl border border-virgo bg-virgo/20 text-white text-xs font-bold transition text-center';
+        } else {
+          btn.className = 'visitor-btn py-2.5 px-2 rounded-xl border border-white/10 bg-cosmic-900/60 text-slate-300 text-xs font-semibold transition text-center';
+        }
+      });
+    }
+
+    function confirmCheckin() {
+      const starId = state.selectedStarForModal;
+      const star = getStarById(starId);
+      if (!star) return;
+
+      const note = document.getElementById('memoryNoteInput').value.trim();
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('id-ID', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+
+      const isNewCheckin = !state.visited[starId];
+
+      state.visited[starId] = {
+        timestamp: now.getTime(),
+        dateStr,
+        visitor: state.selectedVisitor,
+        note
+      };
+
+      saveProgressToStorage();
+      closeModal('checkinModal');
+
+      // Re-render map & UI
+      renderConstellationMap();
+      renderDestinationsList();
+
+      // Re-open updated popup
+      openStarPopup(starId);
+
+      // Sound & Toast
+      playCosmicChime(false);
+      showToast(
+        isNewCheckin
+          ? `✨ ${star.code} (${star.name}) berhasil di-Clock-In!`
+          : `📝 Catatan kenangan di ${star.code} diperbarui!`,
+        'success'
+      );
+
+      // Optional Google Apps Script sync
+      syncToGoogleAppsScript(star, state.visited[starId]);
+    }
+
+    /**
+     * =========================================================================
+     * 8. DESTINATION LIST & FILTERING (BOTTOM DRAWER)
+     * =========================================================================
+     */
+    function toggleDrawer() {
+      state.drawerOpen = !state.drawerOpen;
+      const drawer = document.getElementById('bottomDrawer');
+      const chevron = document.getElementById('drawerChevron');
+      const text = document.getElementById('drawerToggleText');
+
+      if (state.drawerOpen) {
+        drawer.style.transform = 'translateY(0)';
+        chevron.style.transform = 'rotate(180deg)';
+        text.textContent = 'Tutup';
+      } else {
+        drawer.style.transform = 'translateY(calc(100% - 76px))';
+        chevron.style.transform = 'rotate(0deg)';
+        text.textContent = 'Buka Daftar';
+      }
+    }
+
+    function setFilter(filterKey) {
+      state.activeFilter = filterKey;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const key = btn.dataset.filter;
+        if (key === filterKey) {
+          btn.classList.add('ring-2', 'ring-white/60');
+        } else {
+          btn.classList.remove('ring-2', 'ring-white/60');
+        }
+      });
+      renderDestinationsList();
+    }
+
+    function focusConstellation(type) {
+      if (type === 'virgo') {
+        map.flyTo([-6.3315, 107.3585], 13.5, { duration: 1.2 });
+        setFilter('virgo');
+      } else {
+        map.flyTo([-6.3550, 107.3480], 12.2, { duration: 1.2 });
+        setFilter('sagittarius');
+      }
+    }
+
+    function focusStarOnMap(starId) {
+      const star = getStarById(starId);
+      if (!star) return;
+      if (state.drawerOpen) toggleDrawer();
+      map.flyTo([star.lat, star.lng], 15.5, { duration: 1.1 });
+      setTimeout(() => openStarPopup(starId), 400);
+    }
+
+    function renderDestinationsList() {
+      const container = document.getElementById('destinationsList');
+      if (!container) return;
+
+      const filtered = STARS_DATA.filter(star => {
+        const isVisited = Boolean(state.visited[star.id]);
+        if (state.activeFilter === 'virgo') return star.constellation === 'virgo' || star.constellation === 'both';
+        if (state.activeFilter === 'sagittarius') return star.constellation === 'sagittarius' || star.constellation === 'both';
+        if (state.activeFilter === 'unvisited') return !isVisited;
+        if (state.activeFilter === 'visited') return isVisited;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 text-slate-400 text-xs">
+            Tidak ada titik bintang pada filter ini.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(star => {
+        const visited = state.visited[star.id];
+        const dist = (state.userLat !== null && state.userLng !== null)
+          ? calculateHaversineMeters(state.userLat, state.userLng, star.lat, star.lng)
+          : null;
+        const canCheckin = state.simulationMode || (dist !== null && dist <= CHECKIN_RADIUS_METERS);
+
+        const isVirgo = star.constellation === 'virgo';
+        const isBoth = star.constellation === 'both';
+        const accentClass = isVirgo
+          ? 'text-virgo border-virgo/30 bg-virgo/10'
+          : (isBoth ? 'text-purple-300 border-purple-400/30 bg-purple-500/10' : 'text-sagi border-sagi/30 bg-sagi/10');
+
+        const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${star.lat},${star.lng}`;
+
+        return `
+          <div class="p-3.5 rounded-2xl bg-cosmic-800/85 border ${visited ? 'border-emerald-500/30' : 'border-white/10'} flex items-center justify-between gap-3 transition hover:border-white/25">
+            <div onclick="focusStarOnMap('${star.id}')" class="cursor-pointer flex-1 min-w-0">
+              <div class="flex items-center gap-1.5 mb-1">
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${accentClass}">${star.code}</span>
+                ${visited
+                  ? `<span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md">✓ ${visited.visitor}</span>`
+                  : (dist !== null ? `<span class="text-[10px] text-slate-400">📍 ${formatDistance(dist)}</span>` : '')
+                }
+              </div>
+              <h4 class="text-xs sm:text-sm font-bold text-white truncate">${star.name}</h4>
+              <p class="text-[11px] text-slate-400 truncate">${visited ? visited.dateStr + (visited.note ? ` • "${visited.note}"` : '') : star.role}</p>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-xl bg-cosmic-900 border border-white/10 text-slate-300 hover:text-white" title="Buka Google Maps">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              </a>
+
+              <button onclick="openCheckinModal('${star.id}')"
+                ${(!canCheckin && !visited) ? 'disabled' : ''}
+                class="px-3 py-2.5 rounded-xl text-[11px] font-bold transition ${
+                  visited
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                    : (canCheckin
+                        ? 'bg-gradient-to-r from-virgo to-sagi text-cosmic-950 shadow-md hover:brightness-110'
+                        : 'bg-cosmic-950 text-slate-500 border border-white/5 cursor-not-allowed')
+                }">
+                ${visited ? 'Detail' : (canCheckin ? 'Clock-In' : 'Jauh')}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /**
+     * =========================================================================
+     * 9. STORAGE, COUPLE SYNC & MEMORY CARD GENERATOR
+     * =========================================================================
+     */
+    function getGasUrl() {
+      const saved = localStorage.getItem(GAS_URL_KEY);
+      return (saved && saved.trim() !== '') ? saved.trim() : DEFAULT_GAS_URL;
+    }
+
+    function loadProgressFromStorage() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          state.visited = JSON.parse(saved) || {};
+        }
+        const activeUrl = getGasUrl();
+        if (activeUrl) {
+          document.getElementById('gasUrlInput').value = activeUrl;
+        }
+      } catch (e) {
+        state.visited = {};
+      }
+    }
+
+    async function fetchFromGoogleSheets(silent = false) {
+      const gasUrl = getGasUrl();
+      if (!gasUrl) return;
+
+      try {
+        if (!silent) showToast('☁️ Menyinkronkan data dari Google Sheets...', 'info');
+        const res = await fetch(gasUrl);
+        const json = await res.json();
+
+        if (json.status === 'ok' && json.visited) {
+          Object.keys(json.visited).forEach(starId => {
+            if (getStarById(starId)) {
+              const cloudItem = json.visited[starId];
+              const localItem = state.visited[starId];
+              if (!localItem || cloudItem.timestamp >= localItem.timestamp) {
+                state.visited[starId] = cloudItem;
+              }
+            }
+          });
+
+          saveProgressToStorage();
+          renderConstellationMap();
+          renderDestinationsList();
+          if (!silent) showToast('☁️ Progres rasi bintang tersinkronisasi!', 'success');
+        }
+      } catch (e) {
+        if (!silent) showToast('Mode offline: menampilkan data tersimpan di HP.', 'warning');
+      }
+    }
+
+    function saveProgressToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.visited));
+      } catch (e) {
+        showToast('Gagal menyimpan ke penyimpanan browser', 'warning');
+      }
+    }
+
+    function copyProgressCode() {
+      const code = JSON.stringify(state.visited);
+      const tempInput = document.createElement('textarea');
+      tempInput.value = code;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      showToast('📋 Kode progres berhasil disalin! Kirim ke pasanganmu.', 'success');
+    }
+
+    function mergePartnerProgress() {
+      const raw = document.getElementById('importCodeInput').value.trim();
+      if (!raw) {
+        showToast('Tempel kode JSON dari pasanganmu terlebih dahulu.', 'warning');
+        return;
+      }
+
+      try {
+        const partnerData = JSON.parse(raw);
+        if (typeof partnerData !== 'object' || partnerData === null) throw new Error('Invalid format');
+
+        let mergedCount = 0;
+        Object.keys(partnerData).forEach(starId => {
+          if (getStarById(starId) && partnerData[starId].timestamp) {
+            if (!state.visited[starId] || partnerData[starId].timestamp > state.visited[starId].timestamp) {
+              state.visited[starId] = partnerData[starId];
+              mergedCount++;
+            }
+          }
+        });
+
+        saveProgressToStorage();
+        renderConstellationMap();
+        renderDestinationsList();
+        document.getElementById('importCodeInput').value = '';
+        playCosmicChime(false);
+        showToast(`💑 Berhasil menggabungkan ${mergedCount} titik bintang dari pasangan!`, 'success');
+      } catch (e) {
+        showToast('Format kode tidak valid. Pastikan menyalin seluruh kode JSON.', 'warning');
+      }
+    }
+
+    async function resetAllProgress() {
+      state.visited = {};
+      state.celebratedVirgo = false;
+      state.celebratedSagi = false;
+      saveProgressToStorage();
+      renderConstellationMap();
+      renderDestinationsList();
+      showToast('Semua progres bintang telah di-reset.', 'info');
+
+      const gasUrl = getGasUrl();
+      if (gasUrl) {
+        try {
+          await fetch(gasUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'reset' })
+          });
+        } catch (e) {}
+      }
+    }
+
+    function saveGasUrl() {
+      const url = document.getElementById('gasUrlInput').value.trim();
+      if (url) {
+        localStorage.setItem(GAS_URL_KEY, url);
+      } else {
+        localStorage.removeItem(GAS_URL_KEY);
+        document.getElementById('gasUrlInput').value = DEFAULT_GAS_URL;
+      }
+      showToast('URL Google Apps Script diperbarui & menyinkronkan...', 'success');
+      fetchFromGoogleSheets();
+    }
+
+    async function syncToGoogleAppsScript(star, checkinData) {
+      const gasUrl = getGasUrl();
+      if (!gasUrl) return;
+      try {
+        const res = await fetch(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            starId: star.id,
+            code: star.code,
+            name: star.name,
+            constellation: star.constellation,
+            ...checkinData
+          })
+        });
+        const result = await res.json();
+        if (result.status === 'saved') {
+          showToast('☁️ Tersimpan permanen ke Google Sheets!', 'success');
+        }
+      } catch (e) {
+        showToast('Tersimpan di HP (akan sync saat sinyal stabil).', 'warning');
+      }
+    }
+
+    /**
+     * Generate High-Resolution Constellation Memory Card PNG
+     */
+    function generateMemoryCard() {
+      const canvas = document.getElementById('memoryCardCanvas');
+      const ctx = canvas.getContext('2d');
+      const W = 1080;
+      const H = 1350;
+      canvas.width = W;
+      canvas.height = H;
+
+      // 1. Deep Cosmic Night Background
+      const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+      bgGrad.addColorStop(0, '#050814');
+      bgGrad.addColorStop(0.5, '#0b122b');
+      bgGrad.addColorStop(1, '#070b19');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle background starfield
+      for (let i = 0; i < 160; i++) {
+        const sx = (Math.sin(i * 99.1) * 0.5 + 0.5) * W;
+        const sy = (Math.cos(i * 47.3) * 0.5 + 0.5) * H;
+        const sr = (i % 3 === 0) ? 1.8 : 0.9;
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.15 + (i % 5) * 0.12})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Decorative Border Frame
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(36, 36, W - 72, H - 72);
+
+      // Header Typography
+      ctx.fillStyle = '#00f2fe';
+      ctx.font = 'bold 22px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText('KARAWANG GPS ART CONSTELLATION', 80, 105);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 52px "Cinzel", Georgia, serif';
+      ctx.fillText('VIRGO & SAGITTARIUS', 80, 168);
+
+      const totalVisited = Object.keys(state.visited).length;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '24px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(`Jejak Perjalanan Santai Berdua • ${totalVisited} dari ${STARS_DATA.length} Bintang Menyala`, 80, 212);
+
+      // Map Drawing Area Box
+      const mapX = 80, mapY = 250, mapW = 920, mapH = 720;
+      ctx.fillStyle = 'rgba(5, 8, 20, 0.75)';
+      ctx.fillRect(mapX, mapY, mapW, mapH);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mapX, mapY, mapW, mapH);
+
+      // Coordinate projection helper for Karawang bounding box
+      const minLat = -6.4420, maxLat = -6.3000;
+      const minLng = 107.3080, maxLng = 107.3920;
+
+      function project(lat, lng) {
+        const px = mapX + 60 + ((lng - minLng) / (maxLng - minLng)) * (mapW - 120);
+        const py = mapY + 60 + ((maxLat - lat) / (maxLat - minLat)) * (mapH - 120);
+        return [px, py];
+      }
+
+      // Draw Edges on Card
+      function drawCardEdges(edges, color) {
+        edges.forEach(([idA, idB]) => {
+          const sA = getStarById(idA);
+          const sB = getStarById(idB);
+          const active = state.visited[idA] && state.visited[idB];
+          const [x1, y1] = project(sA.lat, sA.lng);
+          const [x2, y2] = project(sB.lat, sB.lng);
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          if (active) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 5;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 16;
+          } else {
+            ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+            ctx.setLineDash([6, 8]);
+            ctx.lineWidth = 2;
+          }
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      drawCardEdges(VIRGO_EDGES, '#00f2fe');
+      drawCardEdges(SAGITTARIUS_EDGES, '#fbbf24');
+
+      // Draw Stars on Card
+      STARS_DATA.forEach(star => {
+        const [px, py] = project(star.lat, star.lng);
+        const isVisited = Boolean(state.visited[star.id]);
+        const color = star.constellation === 'virgo' ? '#00f2fe' : (star.constellation === 'sagittarius' ? '#fbbf24' : '#ffffff');
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(px, py, isVisited ? 9 : 5, 0, Math.PI * 2);
+        if (isVisited) {
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 18;
+        } else {
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Legend inside Map Box
+      ctx.fillStyle = '#00f2fe';
+      ctx.font = 'bold 20px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText('♍ RASI VIRGO (9 Titik)', mapX + 30, mapY + mapH - 60);
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillText('♐ RASI SAGITARIUS (12 Titik)', mapX + 30, mapY + mapH - 28);
+
+      // Recent Memories List at Bottom
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 24px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText('Catatan Bintang Terakhir:', 80, 1025);
+
+      const visitedEntries = Object.entries(state.visited)
+        .sort((a, b) => b[1].timestamp - a[1].timestamp)
+        .slice(0, 4);
+
+      if (visitedEntries.length === 0) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '20px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText('Belum ada titik yang di-clock-in. Ayo mulai petualangan di Karawang!', 80, 1070);
+      } else {
+        visitedEntries.forEach(([starId, info], idx) => {
+          const star = getStarById(starId);
+          const rowY = 1070 + idx * 52;
+          ctx.fillStyle = star.constellation === 'virgo' ? '#00f2fe' : '#fbbf24';
+          ctx.font = 'bold 20px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText(`★ ${star.code} — ${star.name}`, 80, rowY);
+
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '18px "Plus Jakarta Sans", sans-serif';
+          const detail = `${info.dateStr} (${info.visitor})${info.note ? ` • "${info.note}"` : ''}`;
+          ctx.fillText(detail, 108, rowY + 24);
+        });
+      }
+
+      // Footer
+      ctx.fillStyle = '#475569';
+      ctx.font = '18px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText('Titik Pusat Spica: -6.332382, 107.351776 (Adiarsa Timur, Karawang)', 80, 1290);
+
+      // Reveal Preview & Download Button
+      const previewContainer = document.getElementById('memoryCardPreviewContainer');
+      const downloadLink = document.getElementById('downloadCardLink');
+      previewContainer.classList.remove('hidden');
+      downloadLink.href = canvas.toDataURL('image/png');
+      showToast('🖼️ Kartu Peta Kenangan siap diunduh!', 'success');
+    }
+
+    /**
+     * =========================================================================
+     * 10. UI HELPERS: MODALS, TOASTS & SHOOTING STAR CELEBRATION
+     * =========================================================================
+     */
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-400/50 text-emerald-100',
+        warning: 'bg-amber-950/95 border-amber-400/50 text-amber-100',
+        info: 'bg-cosmic-800/95 border-virgo/40 text-white'
+      };
+
+      toast.className = `px-4 py-3 rounded-2xl border backdrop-blur-xl shadow-2xl text-xs font-semibold text-center transition-all duration-300 transform translate-y-[-10px] opacity-0 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-[-10px]', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-[-10px]');
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    function triggerCelestialCelebration(bannerMsg) {
+      playCosmicChime(true);
+      showToast(bannerMsg, 'success');
+
+      const canvas = document.getElementById('celebrationCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const stars = Array.from({ length: 45 }, (_, i) => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height * 0.5,
+        vx: -4 - Math.random() * 6,
+        vy: 4 + Math.random() * 6,
+        len: 40 + Math.random() * 60,
+        color: i % 2 === 0 ? '#00f2fe' : '#fbbf24',
+        alpha: 1
+      }));
+
+      let frames = 0;
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        stars.forEach(s => {
+          ctx.save();
+          ctx.strokeStyle = s.color;
+          ctx.globalAlpha = Math.max(0, s.alpha);
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(s.x, s.y);
+          ctx.lineTo(s.x - s.vx * 3, s.y - s.vy * 3);
+          ctx.stroke();
+          ctx.restore();
+
+          s.x += s.vx;
+          s.y += s.vy;
+          s.alpha -= 0.012;
+        });
+
+        frames++;
+        if (frames < 110) {
+          requestAnimationFrame(animate);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      animate();
+    }
+
+    /**
+     * =========================================================================
+     * 11. INITIALIZATION ON WINDOW LOAD
+     * =========================================================================
+     */
+    window.onload = function () {
+      loadProgressFromStorage();
+      initMap();
+      renderDestinationsList();
+      initGeolocation();
+      fetchFromGoogleSheets();
+    };
+  </script>
+</body>
+</html>
