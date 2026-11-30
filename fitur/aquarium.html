@@ -32,6 +32,13 @@
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       overflow-x: hidden;
       min-height: 100vh;
+      opacity: 1;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    body.page-leaving {
+      opacity: 0;
+      transform: translateY(10px);
     }
 
     .app {
@@ -90,6 +97,32 @@
       align-items: center;
       gap: 6px;
       flex-wrap: wrap;
+    }
+
+    .back-index-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(30, 41, 75, 0.92);
+      color: var(--gold);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .back-index-link:hover {
+      background: rgba(251, 191, 36, 0.16);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .back-index-link:active {
+      transform: scale(0.96);
     }
 
     button {
@@ -484,6 +517,7 @@
   <div class="app">
     <header class="topbar">
       <div class="pet-title-group">
+        <a id="virsagiIndexLink" href="https://bbckarawang.github.io/virsagi/" target="_top" rel="noopener" class="back-index-link" onclick="goBackToIndex(event)">← Menu Utama</a>
         <span class="pet-name" id="petNameDisplay">Nova</span>
         <span class="badge" id="petTitleBadge">Penjelajah Kosmik</span>
         <span class="badge" id="phaseBadge">Fase 1: Baby Fry • Hari 1/30</span>
@@ -581,9 +615,11 @@
   </div>
 
   <script>
+    const VIRSAGI_INDEX_URL = "https://bbckarawang.github.io/virsagi/";
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw_jaTY7_ITivXfI5qxY8dv_okQCSji4Qol-HB3ooeF8KmiJM3rjEAejrmdznk9RqfM/exec";
     const LOCAL_KEY = "virsagi_aquarium_state_v7";
     const TEN_MINUTES_SEC = 600;
+    let isReturningToIndex = false;
 
     // Rate penurunan poin per detik (lebih santai sesuai ritme makan 3x sehari)
     const ACTIVE_DECAY_PER_SEC = {
@@ -835,6 +871,62 @@
     let lastCrystalMoodTime = Date.now();
     let onlineElapsedSec = 0;
     let tenMinMilestoneCount = 0;
+
+    function pushGuardState() {
+      try {
+        history.pushState({ virsagiPetGuard: true }, "", window.location.href);
+      } catch (e) {}
+    }
+
+    function notifyParentIndex() {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "VIRSAGI_BACK_TO_INDEX", targetUrl: VIRSAGI_INDEX_URL }, "*");
+        }
+      } catch (e) {}
+    }
+
+    function goBackToIndex(event) {
+      if (isReturningToIndex) return;
+      isReturningToIndex = true;
+      saveLocal();
+      document.body.classList.add("page-leaving");
+      notifyParentIndex();
+
+      if (!event) {
+        const link = document.getElementById("virsagiIndexLink");
+        if (link) {
+          try {
+            link.click();
+            return;
+          } catch (e) {}
+        }
+        try {
+          window.location.href = VIRSAGI_INDEX_URL;
+        } catch (e) {}
+      }
+    }
+
+    try {
+      history.replaceState({ virsagiPetRoot: true }, "", window.location.href);
+      pushGuardState();
+    } catch (e) {}
+
+    window.addEventListener("popstate", () => {
+      const renameModalEl = document.getElementById("renameModal");
+      const simonModalEl = document.getElementById("simonModal");
+      if (renameModalEl && renameModalEl.classList.contains("open")) {
+        renameModalEl.classList.remove("open");
+        pushGuardState();
+        return;
+      }
+      if (simonModalEl && simonModalEl.classList.contains("open")) {
+        simonModalEl.classList.remove("open");
+        pushGuardState();
+        return;
+      }
+      goBackToIndex();
+    });
 
     function seedBubbles() {
       bubbles.length = 0;
