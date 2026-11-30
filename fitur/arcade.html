@@ -36,6 +36,13 @@
         var(--bg-deep);
       color: var(--text-main);
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      opacity: 1;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    body.page-leaving {
+      opacity: 0;
+      transform: translateY(10px);
     }
 
     .app-shell {
@@ -56,6 +63,13 @@
       margin-bottom: 14px;
     }
 
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
     .brand-title {
       margin: 0;
       font-size: 1.15rem;
@@ -67,6 +81,32 @@
       margin: 2px 0 0;
       font-size: 0.78rem;
       color: var(--text-muted);
+    }
+
+    .back-index-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid var(--gold-border);
+      background: var(--bg-card);
+      color: var(--gold);
+      padding: 7px 11px;
+      border-radius: 11px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .back-index-link:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .back-index-link:active {
+      transform: scale(0.97);
     }
 
     .btn {
@@ -533,9 +573,12 @@
 <body>
   <div class="app-shell">
     <header class="top-brand">
-      <div>
-        <h1 class="brand-title">VIRSAGI ARCADE</h1>
-        <p class="brand-sub">10 Game Solo • Different Paths, Same Adventure</p>
+      <div class="brand-left">
+        <a id="virsagiIndexLink" href="https://bbckarawang.github.io/virsagi/" target="_top" rel="noopener" class="back-index-link" onclick="goBackToIndex(event)">← Menu Utama</a>
+        <div>
+          <h1 class="brand-title">VIRSAGI ARCADE</h1>
+          <p class="brand-sub">10 Game Solo • Different Paths, Same Adventure</p>
+        </div>
       </div>
       <button id="globalSoundBtn" class="btn" type="button">SFX: ON</button>
     </header>
@@ -568,6 +611,48 @@
   </div>
 
   <script>
+    const VIRSAGI_INDEX_URL = "https://bbckarawang.github.io/virsagi/";
+    let isReturningToIndex = false;
+
+    function pushGuardState() {
+      try {
+        history.pushState({ virsagiArcadeGuard: true }, "", window.location.href);
+      } catch (e) {}
+    }
+
+    function notifyParentIndex() {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "VIRSAGI_BACK_TO_INDEX", targetUrl: VIRSAGI_INDEX_URL }, "*");
+        }
+      } catch (e) {}
+    }
+
+    function goBackToIndex(event) {
+      if (isReturningToIndex) return;
+      isReturningToIndex = true;
+      document.body.classList.add("page-leaving");
+      notifyParentIndex();
+
+      if (!event) {
+        const link = document.getElementById("virsagiIndexLink");
+        if (link) {
+          try {
+            link.click();
+            return;
+          } catch (e) {}
+        }
+        try {
+          window.location.href = VIRSAGI_INDEX_URL;
+        } catch (e) {}
+      }
+    }
+
+    try {
+      history.replaceState({ virsagiArcadeRoot: true }, "", window.location.href);
+      pushGuardState();
+    } catch (e) {}
+
     /**
      * 1. SHARED CORE (Namespace Tunggal + Isolasi Storage + Web Audio SFX)
      */
@@ -693,6 +778,10 @@
         renderHub();
       }
 
+      function isGameOpen() {
+        return Boolean(activeGameId);
+      }
+
       function renderHub() {
         const order = [
           "sliding",
@@ -764,9 +853,20 @@
         playTone,
         readStorage,
         writeStorage,
-        updateBestIfHigher
+        updateBestIfHigher,
+        backToHub,
+        isGameOpen
       };
     })();
+
+    window.addEventListener("popstate", () => {
+      if (VirSagiArcade.isGameOpen()) {
+        VirSagiArcade.backToHub();
+        pushGuardState();
+        return;
+      }
+      goBackToIndex();
+    });
 
     /**
      * 2. MODUL 10 GAME SOLO
@@ -798,7 +898,6 @@
         return arr[total - 1] === 0;
       }
 
-      // Acak melalui langkah valid dari kondisi terpecahkan agar 100% solvable di semua ukuran
       function shuffleBoard() {
         const size = getSize();
         const total = size * size;
@@ -1188,7 +1287,7 @@
         { label: "Cepat", ms: 110 }
       ];
 
-      let speedIdx = 0; // Default Santai agar nyaman di HP
+      let speedIdx = 0;
       let canvas = null;
       let ctx = null;
       let snake = [];
@@ -1270,7 +1369,6 @@
         ctx.fillStyle = "#080d1a";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        // Bintang target bersinar
         ctx.fillStyle = "#f5b942";
         ctx.beginPath();
         ctx.arc(star.x * CELL + CELL / 2, star.y * CELL + CELL / 2, CELL * 0.4, 0, Math.PI * 2);
@@ -1483,7 +1581,6 @@
         const tilt = Math.max(-0.45, Math.min(0.65, velY / 420));
         ctx.rotate(tilt);
 
-        // Ekor
         ctx.fillStyle = "#ff5d8f";
         ctx.beginPath();
         ctx.moveTo(-11, 0);
@@ -1492,19 +1589,16 @@
         ctx.closePath();
         ctx.fill();
 
-        // Badan burung
         ctx.fillStyle = "#f5b942";
         ctx.beginPath();
         ctx.ellipse(0, 0, 14, 11, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Perut terang
         ctx.fillStyle = "#fde68a";
         ctx.beginPath();
         ctx.ellipse(2, 3, 9, 6, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Sayap mengepak
         const wingAngle = flapAnim > 0 ? -0.65 : 0.25;
         ctx.save();
         ctx.translate(-2, 0);
@@ -1515,7 +1609,6 @@
         ctx.fill();
         ctx.restore();
 
-        // Mata
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
         ctx.arc(6, -3, 3.6, 0, Math.PI * 2);
@@ -1525,7 +1618,6 @@
         ctx.arc(7, -3, 1.8, 0, Math.PI * 2);
         ctx.fill();
 
-        // Paruh
         ctx.fillStyle = "#fb7185";
         ctx.beginPath();
         ctx.moveTo(12, -1);
@@ -1542,7 +1634,6 @@
         ctx.fillStyle = "#091024";
         ctx.fillRect(0, 0, W, H);
 
-        // Bintang latar
         ctx.fillStyle = "rgba(255,255,255,0.45)";
         starsBg.forEach((s) => {
           ctx.beginPath();
@@ -1550,7 +1641,6 @@
           ctx.fill();
         });
 
-        // Pilar kosmik dengan topi bibir pipa
         pipes.forEach((p) => {
           ctx.fillStyle = "#1e3a5f";
           ctx.fillRect(p.x + 3, 0, 34, p.topH);
@@ -1561,7 +1651,6 @@
           ctx.fillRect(p.x, p.topH + p.gap, 40, 10);
         });
 
-        // Tanah bawah
         ctx.fillStyle = "#16213e";
         ctx.fillRect(0, H - 14, W, 14);
 
@@ -1885,7 +1974,6 @@
         const table = document.createElement("div");
         table.className = "sol-table";
 
-        // Baris atas: Stock, Waste, Spacer, 4 Foundation
         const topRow = document.createElement("div");
         topRow.className = "sol-top-row";
 
@@ -1911,7 +1999,6 @@
           const wCard = makeCardEl(wasteTop, isSel);
           wCard.addEventListener("click", () => {
             if (isSel) {
-              // Tap kedua kali pada kartu yang sama langsung kirim ke pondasi jika cocok
               if (!autoSendCardToFoundation({ source: "waste" })) {
                 selected = null;
                 render();
@@ -1951,7 +2038,6 @@
           }
         });
 
-        // 7 Kolom Tableau Tumpang-Tindih Vertikal Ala PC
         const tabGrid = document.createElement("div");
         tabGrid.className = "sol-tableau-grid";
 
@@ -2252,7 +2338,6 @@
       const W = 320;
       const H = 370;
 
-      // 7 keping tangram klasik dalam koordinat lokal terhadap titik pusatnya
       const BASE_PIECES = [
         { id: "big1", name: "Segitiga Besar 1", color: "#ff5d8f", pts: [[-48, -24], [48, -24], [0, 24]] },
         { id: "big2", name: "Segitiga Besar 2", color: "#4cc9f0", pts: [[-48, -24], [48, -24], [0, 24]] },
@@ -2263,7 +2348,6 @@
         { id: "para", name: "Jajar Genjang",    color: "#38bdf8", pts: [[-34, -12], [14, -12], [34, 12], [-14, 12]] }
       ];
 
-      // Siluet bentuk target (masing-masing slot adalah target penempatan 1 keping bangun datar)
       const PUZZLES = [
         {
           name: "Rumah Bintang",
@@ -2364,7 +2448,6 @@
       function checkSnap(piece) {
         const puzzle = PUZZLES[puzzleIdx];
         const matchingSlots = puzzle.slots.filter((s) => {
-          // Segitiga besar/kecil kembar boleh saling bertukar slot seukuran
           if (piece.id.startsWith("big")) return s.id.startsWith("big");
           if (piece.id.startsWith("sm")) return s.id.startsWith("sm");
           return s.id === piece.id;
@@ -2378,7 +2461,6 @@
 
           const dist = Math.hypot(piece.x - slot.x, piece.y - slot.y);
           const rotDiff = Math.abs(((piece.rot - slot.rot + 540) % 360) - 180);
-          // Persegi simetris tiap 90 derajat, segitiga sama kaki tiap 360 derajat
           const rotOk = piece.id === "sq" ? (piece.rot % 90 === slot.rot % 90) : rotDiff <= 15;
 
           if (dist < 24 && rotOk) {
@@ -2445,7 +2527,6 @@
         ctx.fillStyle = "#080d1a";
         ctx.fillRect(0, 0, W, H);
 
-        // Area bayangan siluet target di bagian atas
         const puzzle = PUZZLES[puzzleIdx];
         puzzle.slots.forEach((slot) => {
           const ref = BASE_PIECES.find((b) => b.id === slot.id);
@@ -2453,14 +2534,12 @@
           drawPoly(poly, "rgba(76, 201, 240, 0.14)", "rgba(76, 201, 240, 0.55)", 1.5, [4, 3]);
         });
 
-        // Garis pemisah area baki kepingan bawah
         ctx.strokeStyle = "rgba(255,255,255,0.1)";
         ctx.beginPath();
         ctx.moveTo(12, 236);
         ctx.lineTo(W - 12, 236);
         ctx.stroke();
 
-        // Gambar kepingan (yang terkunci di bawah, aktif di paling atas)
         const ordered = pieces
           .map((p, idx) => ({ p, idx }))
           .sort((a, b) => (a.idx === activeIdx ? 1 : b.idx === activeIdx ? -1 : 0));
@@ -2741,7 +2820,7 @@
       let isOver = false;
 
       function pickSpawnTier() {
-        return Math.floor(Math.random() * 4); // Drop awal tier 0..3
+        return Math.floor(Math.random() * 4);
       }
 
       function clampDropX(rawX) {
@@ -2794,7 +2873,6 @@
           }
         }
 
-        // Beberapa iterasi tumbukan + penggabungan tier identik
         for (let iter = 0; iter < 3; iter++) {
           let mergedThisPass = false;
           for (let i = 0; i < balls.length; i++) {
@@ -2807,7 +2885,6 @@
               const minDist = a.r + b.r;
 
               if (dist < minDist) {
-                // Gabung jika tier sama dan belum maksimum
                 if (a.tier === b.tier && a.tier < TIERS.length - 1) {
                   const newTier = a.tier + 1;
                   const meta = TIERS[newTier];
@@ -2832,7 +2909,6 @@
                   break;
                 }
 
-                // Dorong pisah elastis lembut
                 const nx = dist > 0.001 ? dx / dist : 0;
                 const ny = dist > 0.001 ? dy / dist : 1;
                 const overlap = (minDist - dist) * 0.52;
@@ -2857,7 +2933,6 @@
           }
         }
 
-        // Cek apakah ada bola yang menetap melewati garis batas atas
         const overLine = balls.some((b) => b.age > 1.2 && b.y - b.r < DANGER_Y);
         if (overLine) {
           dangerTimer += dt;
@@ -2883,12 +2958,10 @@
         ctx.fillStyle = "#080d1a";
         ctx.fillRect(0, 0, W, H);
 
-        // Dinding wadah kiri-kanan-bawah
         ctx.strokeStyle = "rgba(245, 185, 66, 0.35)";
         ctx.lineWidth = 3;
         ctx.strokeRect(4, 4, W - 8, H - 8);
 
-        // Garis batas atas wadah (berkedip merah bila hampir penuh)
         ctx.save();
         ctx.setLineDash([6, 5]);
         ctx.strokeStyle = dangerTimer > 0 ? "#ff5d8f" : "rgba(255, 93, 143, 0.45)";
@@ -2899,7 +2972,6 @@
         ctx.stroke();
         ctx.restore();
 
-        // Garis panduan jatuh & calon bola di atas
         if (!isOver && dropCooldown <= 0) {
           const cur = TIERS[currentTier];
           const px = clampDropX(dropX);
@@ -2920,7 +2992,6 @@
           ctx.fillText(cur.sym, px, 45);
         }
 
-        // Semua bola di dalam wadah
         balls.forEach((b) => {
           const meta = TIERS[b.tier];
           ctx.fillStyle = meta.color;
@@ -3035,7 +3106,7 @@
       const R = 15;
       const COLS = 9;
       const ROWS = 10;
-      const DANGER_ROW = 8; // Garis batas kalah terlihat jelas di atas shooter
+      const DANGER_ROW = 8;
       const COLORS = ["#ff5d8f", "#4cc9f0", "#f5b942", "#4ade80", "#c77dff"];
 
       let canvas = null;
@@ -3110,7 +3181,6 @@
         return found;
       }
 
-      // Rontokkan gelembung yang tidak lagi terhubung ke atap (baris 0)
       function dropFloatingBubbles() {
         const anchored = new Set();
         const stack = [];
@@ -3189,7 +3259,6 @@
           seedRows(4);
         }
 
-        // Cek apakah ada gelembung melewati garis merah batas bawah
         let crossedLimit = false;
         for (let r = DANGER_ROW; r < ROWS; r++) {
           if (board[r].some((v) => v !== 0)) {
@@ -3244,7 +3313,6 @@
         if (clamped < 0) aimAngle = clamped;
       }
 
-      // Gambar garis bidik lengkap dengan 1x pantulan dinding kiri/kanan
       function drawAimTrajectory() {
         let x = W / 2;
         let y = H - 36;
@@ -3281,7 +3349,6 @@
         ctx.arc(x, y, rad, 0, Math.PI * 2);
         ctx.fill();
 
-        // Kilau gelembung agar lebih hidup
         ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
         ctx.beginPath();
         ctx.arc(x - rad * 0.32, y - rad * 0.32, rad * 0.28, 0, Math.PI * 2);
@@ -3321,7 +3388,6 @@
         ctx.fillStyle = "#080d1a";
         ctx.fillRect(0, 0, W, H);
 
-        // Garis batas merah jelas di atas shooter
         const limitY = cellCenter(DANGER_ROW, 0).y - R * 0.4;
         const nearDanger = board[DANGER_ROW - 1].some((v) => v !== 0);
         ctx.save();
@@ -3334,7 +3400,6 @@
         ctx.stroke();
         ctx.restore();
 
-        // Gelembung di papan
         for (let r = 0; r < ROWS; r++) {
           for (let c = 0; c < COLS; c++) {
             const v = board[r][c];
@@ -3344,7 +3409,6 @@
           }
         }
 
-        // Efek pecah / jatuh
         for (let i = popEffects.length - 1; i >= 0; i--) {
           const ef = popEffects[i];
           ef.life -= 0.06;
@@ -3369,7 +3433,6 @@
           drawBubbleCircle(proj.x, proj.y, R - 1, COLORS[proj.color - 1]);
         }
 
-        // Bola utama di tengah & pratinjau bola berikutnya di kanan bawah
         drawBubbleCircle(W / 2, H - 36, R, COLORS[shooterColor - 1]);
         drawBubbleCircle(W / 2 + 46, H - 30, R * 0.72, COLORS[nextColor - 1]);
         ctx.fillStyle = "rgba(255,255,255,0.65)";
