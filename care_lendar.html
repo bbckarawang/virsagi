@@ -33,6 +33,12 @@
       padding-bottom: 92px;
       overflow-x: hidden;
       position: relative;
+      opacity: 1;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    body.page-leaving {
+      opacity: 0;
+      transform: translateY(10px);
     }
 
     .stars {
@@ -56,22 +62,33 @@
       background: linear-gradient(135deg, rgba(157, 123, 255, 0.22), rgba(255, 126, 179, 0.2));
       border: 1px solid var(--border); backdrop-filter: blur(12px);
       border-radius: 24px; padding: 14px 16px; margin-bottom: 14px;
-      display: flex; align-items: center; justify-content: space-between; box-shadow: var(--glow);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; box-shadow: var(--glow);
     }
-    .couple-avatars { display: flex; align-items: center; gap: 10px; }
-    .zodiac-orb {
-      width: 44px; height: 44px; border-radius: 50%;
+    .banner-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .back-index-btn {
+      width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+      background: rgba(11, 12, 30, 0.65); border: 1px solid rgba(255, 255, 255, 0.2);
+      color: var(--accent-gold); font-size: 0.95rem; font-weight: 800;
       display: flex; align-items: center; justify-content: center;
-      font-size: 1.15rem; font-weight: 800;
+      cursor: pointer; transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .back-index-btn:active { transform: scale(0.9); background: rgba(157, 123, 255, 0.3); }
+
+    .couple-avatars { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .zodiac-orb {
+      width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; font-weight: 800;
     }
     .orb-virgo { background: linear-gradient(135deg, #3b82f6, #8b5cf6); box-shadow: 0 0 15px rgba(139, 92, 246, 0.5); }
     .orb-sagi { background: linear-gradient(135deg, #ec4899, #f59e0b); box-shadow: 0 0 15px rgba(236, 72, 153, 0.5); margin-left: -12px; border: 2px solid #161836; }
-    .couple-text h1 { font-size: 1.05rem; font-weight: 800; }
-    .couple-text p { font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; }
+    .couple-text { min-width: 0; }
+    .couple-text h1 { font-size: 1.02rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .couple-text p { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .streak-badge {
       background: rgba(255, 209, 102, 0.16); color: var(--accent-gold);
       border: 1px solid rgba(255, 209, 102, 0.35);
-      font-weight: 800; font-size: 0.76rem; padding: 6px 11px; border-radius: 999px; white-space: nowrap;
+      font-weight: 800; font-size: 0.74rem; padding: 6px 10px; border-radius: 999px; white-space: nowrap;
     }
 
     /* Countdown */
@@ -254,7 +271,7 @@
       50% { transform: scale(1.18); opacity: 1; }
     }
 
-    /* Round Pill Speech Bubble (Posisi Samping Aman Tanpa Menutupi Tanaman) */
+    /* Round Pill Speech Bubble */
     .plant-bubble {
       position: absolute;
       background: linear-gradient(135deg, rgba(22, 24, 52, 0.94), rgba(42, 28, 72, 0.94));
@@ -604,12 +621,15 @@
   <div class="container">
     <!-- Cosmic Couple Header -->
     <div class="cosmic-banner">
-      <div class="couple-avatars">
-        <div class="zodiac-orb orb-virgo" title="Virgo Boy">♍</div>
-        <div class="zodiac-orb orb-sagi" title="Sagittarius Girl">♐</div>
-        <div class="couple-text">
-          <h1 id="greetingTitle">Care-lendar ✨</h1>
-          <p id="todayDateText">Virgo Boy & Sagittarius Girl</p>
+      <div class="banner-left">
+        <button type="button" class="back-index-btn" onclick="goBackToIndex()" title="Kembali ke Menu Utama">←</button>
+        <div class="couple-avatars">
+          <div class="zodiac-orb orb-virgo" title="Virgo Boy">♍</div>
+          <div class="zodiac-orb orb-sagi" title="Sagittarius Girl">♐</div>
+          <div class="couple-text">
+            <h1 id="greetingTitle">Care-lendar ✨</h1>
+            <p id="todayDateText">Virgo Boy & Sagittarius Girl</p>
+          </div>
         </div>
       </div>
       <div class="streak-badge">🔥 <span id="streakCount">0</span> Hari</div>
@@ -768,6 +788,8 @@
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbzoCtaFdkPY_X6DZHFEL38dD2bvTIfMf0hILEAnrXzQcqh8J-s2JrB1-2Dk42ypIivq/exec";
     const MINIGAME_URL = "https://bbckarawang.github.io/virsagi/minigame";
+    const VIRSAGI_INDEX_URL = "https://bbckarawang.github.io/virsagi/";
+    let isReturningToIndex = false;
     let appData = null;
     let isFetching = false;
     let isManualSkyOverride = false;
@@ -776,6 +798,63 @@
     let bubbleTimer = null;
     let currentPlayingBtn = null;
     const requestingTasks = new Set();
+
+    function goBackToIndex() {
+      if (isReturningToIndex) return;
+      isReturningToIndex = true;
+      closeModal();
+      document.body.classList.add("page-leaving");
+
+      setTimeout(() => {
+        let isInIframe = false;
+        try {
+          isInIframe = (window.self !== window.top);
+        } catch (e) {
+          isInIframe = true;
+        }
+
+        if (isInIframe) {
+          try {
+            window.parent.postMessage({ type: "VIRSAGI_BACK_TO_INDEX" }, "*");
+          } catch (e) {}
+
+          setTimeout(() => {
+            if (isReturningToIndex) {
+              try {
+                window.top.location.href = VIRSAGI_INDEX_URL;
+              } catch (e) {
+                window.location.href = VIRSAGI_INDEX_URL;
+              }
+            }
+          }, 180);
+        } else {
+          window.location.href = VIRSAGI_INDEX_URL;
+        }
+      }, 200);
+    }
+
+    window.addEventListener("message", (event) => {
+      if (event && event.data && event.data.type === "VIRSAGI_BACK_CONFIRMED") {
+        isReturningToIndex = false;
+        document.body.classList.remove("page-leaving");
+      }
+    });
+
+    try {
+      history.pushState({ virsagiCarelendarGuard: true }, "", window.location.href);
+    } catch (e) {}
+
+    window.addEventListener("popstate", () => {
+      const modal = document.getElementById("modalBackdrop");
+      if (modal && modal.classList.contains("open")) {
+        closeModal();
+        try {
+          history.pushState({ virsagiCarelendarGuard: true }, "", window.location.href);
+        } catch (e) {}
+        return;
+      }
+      goBackToIndex();
+    });
 
     function openMiniGameHub() {
       playCuteSound('jump');
@@ -897,14 +976,12 @@
       }
       fetchDashboard(true);
 
-      // Auto-polling setiap 8 detik saat ada tugas pending
       setInterval(() => {
         if (!document.hidden && appData && appData.jadwal && appData.jadwal.some(j => j.status === 'pending')) {
           fetchDashboard(true);
         }
       }, 8000);
 
-      // Auto-sync & kembalikan langit otomatis saat kembali membuka aplikasi
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) {
           isManualSkyOverride = false;
