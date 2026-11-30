@@ -200,9 +200,15 @@
     <header class="absolute top-3 left-3 right-3 z-[500] pointer-events-none flex flex-col gap-2">
       <div class="pointer-events-auto bg-cosmic-900/85 backdrop-blur-xl border border-white/10 rounded-2xl p-3 shadow-2xl flex flex-wrap items-center justify-between gap-2">
         
-        <!-- Brand & Title -->
+        <!-- Brand & Title + Back to Index -->
         <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-virgo/20 via-indigo-500/20 to-sagi/20 border border-white/15 flex items-center justify-center shadow-inner">
+          <a href="https://bbckarawang.github.io/virsagi/" title="Kembali ke Menu Index VirSagi"
+             class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 flex items-center justify-center text-slate-200 hover:text-virgo transition shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+            </svg>
+          </a>
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-virgo/20 via-indigo-500/20 to-sagi/20 border border-white/15 flex items-center justify-center shadow-inner shrink-0">
             <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none">
               <path d="M12 2L14.2 8.8L21 11L14.2 13.2L12 20L9.8 13.2L3 11L9.8 8.8L12 2Z" stroke="url(#gradLogo)" stroke-width="1.8" stroke-linejoin="round"/>
               <defs>
@@ -443,7 +449,7 @@
             🔄 Sync Sekarang
           </button>
         </div>
-        <p class="text-slate-400 mb-2">Check-in & perubahan koordinat (<code>lat</code>/<code>lng</code>) di tab <b>Stars</b> otomatis tersinkron ke peta.</p>
+        <p class="text-slate-400 mb-2">Setiap check-in otomatis tersimpan ke Spreadsheet bersama.</p>
         <details>
           <summary class="cursor-pointer text-[11px] text-slate-400 hover:text-slate-200">Ubah URL Web App (Opsional)</summary>
           <div class="flex gap-2 mt-2">
@@ -1557,7 +1563,6 @@
         const json = await res.json();
 
         if (json.status === 'ok') {
-          // 1. Sinkronkan koordinat terbaru dari tab 'Stars' di Google Sheets
           if (Array.isArray(json.stars) && json.stars.length > 0) {
             json.stars.forEach(sheetStar => {
               const localStar = getStarById(sheetStar.id);
@@ -1574,7 +1579,6 @@
             } catch (e) {}
           }
 
-          // 2. Sinkronkan riwayat check-in dari tab 'Checkins'
           if (json.visited) {
             Object.keys(json.visited).forEach(starId => {
               if (getStarById(starId)) {
@@ -1969,12 +1973,50 @@
      * 11. INITIALIZATION ON WINDOW LOAD
      * =========================================================================
      */
+    const VIRSAGI_INDEX_URL = 'https://bbckarawang.github.io/virsagi/';
+
+    function goToVirsagiIndex() {
+      window.location.href = VIRSAGI_INDEX_URL;
+    }
+
+    function initBackButtonHandler() {
+      try {
+        history.pushState({ virsagiMapGuard: true }, '', window.location.href);
+      } catch (e) {}
+
+      window.addEventListener('popstate', function () {
+        const checkinModal = document.getElementById('checkinModal');
+        const syncModal = document.getElementById('syncModal');
+
+        if (checkinModal && !checkinModal.classList.contains('hidden')) {
+          closeModal('checkinModal');
+          try { history.pushState({ virsagiMapGuard: true }, '', window.location.href); } catch (e) {}
+          return;
+        }
+
+        if (syncModal && !syncModal.classList.contains('hidden')) {
+          closeModal('syncModal');
+          try { history.pushState({ virsagiMapGuard: true }, '', window.location.href); } catch (e) {}
+          return;
+        }
+
+        if (state.drawerOpen) {
+          toggleDrawer();
+          try { history.pushState({ virsagiMapGuard: true }, '', window.location.href); } catch (e) {}
+          return;
+        }
+
+        goToVirsagiIndex();
+      });
+    }
+
     window.onload = function () {
       loadProgressFromStorage();
       initMap();
       renderDestinationsList();
       initGeolocation();
       fetchFromGoogleSheets();
+      initBackButtonHandler();
     };
   </script>
 </body>
