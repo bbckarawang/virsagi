@@ -65,6 +65,11 @@
       z-index: 1;
     }
 
+    /* Filter gelap kosmik untuk tile OpenStreetMap gratis (100% bebas API Key) */
+    .cosmic-osm-tiles {
+      filter: invert(92%) hue-rotate(190deg) brightness(90%) contrast(108%) saturate(85%);
+    }
+
     /* Custom Scrollbar */
     ::-webkit-scrollbar {
       width: 5px;
@@ -438,7 +443,7 @@
             🔄 Sync Sekarang
           </button>
         </div>
-        <p class="text-slate-400 mb-2">Setiap check-in otomatis tersimpan ke Spreadsheet bersama.</p>
+        <p class="text-slate-400 mb-2">Check-in & perubahan koordinat (<code>lat</code>/<code>lng</code>) di tab <b>Stars</b> otomatis tersinkron ke peta.</p>
         <details>
           <summary class="cursor-pointer text-[11px] text-slate-400 hover:text-slate-200">Ubah URL Web App (Opsional)</summary>
           <div class="flex gap-2 mt-2">
@@ -458,22 +463,32 @@
      * =========================================================================
      * 1. DATA KOORDINAT RASI BINTANG KARAWANG (VIRGO & SAGITTARIUS)
      * =========================================================================
+     * PANDUAN MENGUBAH TITIK KOORDINAT SECARA MANUAL:
+     * 1. Buka Google Maps -> klik kanan / tekan tahan pada lokasi yang diinginkan
+     *    -> salin angka koordinat, contoh: -6.318945, 107.376812
+     * 2. Cari nama lokasi pada daftar `STARS_DATA` di bawah ini.
+     * 3. Ubah nilai `lat` (angka pertama, contoh: -6.318945) dan
+     *    `lng` (angka kedua, contoh: 107.376812).
+     * 4. Jangan ubah nilai `id` (seperti 'V1', 'V4_S5', 'S1') karena dipakai untuk
+     *    menghubungkan garis rasi bintang (`VIRGO_EDGES` & `SAGITTARIUS_EDGES`).
+     * 5. Simpan file HTML ini lalu refresh browser.
+     * =========================================================================
      */
-    const KARAWANG_CENTER = [-6.332382, 107.351776];
-    const CHECKIN_RADIUS_METERS = 150; // Radius validasi GPS nyata (150m)
+    const KARAWANG_CENTER = [-6.332382, 107.351776]; // Titik tengah kamera awal peta [lat, lng]
+    const CHECKIN_RADIUS_METERS = 150; // Radius maksimal (meter) untuk tombol Clock-In GPS nyata
 
-    // Master list of unique nodes (20 physical points; Start Point Adiarsa Timur is shared by V4 & S5)
-    const STARS_DATA = [
+    // Daftar 20 titik bintang (Start Point Adiarsa Timur dipakai bersama oleh V4 & S5)
+    let STARS_DATA = [
       // VIRGO CONSTELLATION (9 Points: V1 - V9)
       {
-        id: 'V1',
+        id: 'V1', // Jangan diubah (ID penghubung garis rasi)
         code: 'V1',
         constellation: 'virgo',
         name: 'Summarecon Villaggio Outlets',
         role: 'Puncak Kepala Virgo',
         address: 'Jl. Bulevar Summarecon Emerald, Kondangjaya',
-        lat: -6.3189,
-        lng: 107.3768
+        lat: -6.3189,   // <-- Ubah Latitude di sini (angka pertama dari Google Maps)
+        lng: 107.3768   // <-- Ubah Longitude di sini (angka kedua dari Google Maps)
       },
       {
         id: 'V2',
@@ -705,6 +720,7 @@
      * =========================================================================
      */
     const STORAGE_KEY = 'virsagi_karawang_progress_v1';
+    const STARS_STORAGE_KEY = 'virsagi_karawang_stars_v1';
     const GAS_URL_KEY = 'virsagi_gas_webhook_v1';
     const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzdGssw_sxZ_Q-EF-MpuBQRLSaaz4D8DFXTtTLDupT9fuKe7hkAYgl2o66DG-G46hs/exec';
 
@@ -888,11 +904,11 @@
         attributionControl: true
       });
 
-      // CartoDB Dark Matter Tile Layer (Real Karawang Streets in Dark Cosmic Theme)
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        subdomains: 'abcd',
-        maxZoom: 19
+      // OpenStreetMap Tile Layer (100% Gratis tanpa API Key, dibuat tema gelap kosmik lewat filter CSS)
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19,
+        className: 'cosmic-osm-tiles'
       }).addTo(map);
 
       // Add subtle zoom control on bottom right above drawer
@@ -1002,6 +1018,7 @@
         });
 
         if (starMarkers[star.id]) {
+          starMarkers[star.id].setLatLng([star.lat, star.lng]);
           starMarkers[star.id].setIcon(customIcon);
         } else {
           const marker = L.marker([star.lat, star.lng], { icon: customIcon }).addTo(map);
@@ -1514,6 +1531,13 @@
         if (saved) {
           state.visited = JSON.parse(saved) || {};
         }
+        const savedStars = localStorage.getItem(STARS_STORAGE_KEY);
+        if (savedStars) {
+          const parsedStars = JSON.parse(savedStars);
+          if (Array.isArray(parsedStars) && parsedStars.length > 0) {
+            STARS_DATA = parsedStars;
+          }
+        }
         const activeUrl = getGasUrl();
         if (activeUrl) {
           document.getElementById('gasUrlInput').value = activeUrl;
@@ -1532,21 +1556,41 @@
         const res = await fetch(gasUrl);
         const json = await res.json();
 
-        if (json.status === 'ok' && json.visited) {
-          Object.keys(json.visited).forEach(starId => {
-            if (getStarById(starId)) {
-              const cloudItem = json.visited[starId];
-              const localItem = state.visited[starId];
-              if (!localItem || cloudItem.timestamp >= localItem.timestamp) {
-                state.visited[starId] = cloudItem;
+        if (json.status === 'ok') {
+          // 1. Sinkronkan koordinat terbaru dari tab 'Stars' di Google Sheets
+          if (Array.isArray(json.stars) && json.stars.length > 0) {
+            json.stars.forEach(sheetStar => {
+              const localStar = getStarById(sheetStar.id);
+              if (localStar) {
+                localStar.lat = Number(sheetStar.lat);
+                localStar.lng = Number(sheetStar.lng);
+                if (sheetStar.name) localStar.name = sheetStar.name;
+                if (sheetStar.role) localStar.role = sheetStar.role;
+                if (sheetStar.address) localStar.address = sheetStar.address;
               }
-            }
-          });
+            });
+            try {
+              localStorage.setItem(STARS_STORAGE_KEY, JSON.stringify(STARS_DATA));
+            } catch (e) {}
+          }
+
+          // 2. Sinkronkan riwayat check-in dari tab 'Checkins'
+          if (json.visited) {
+            Object.keys(json.visited).forEach(starId => {
+              if (getStarById(starId)) {
+                const cloudItem = json.visited[starId];
+                const localItem = state.visited[starId];
+                if (!localItem || cloudItem.timestamp >= localItem.timestamp) {
+                  state.visited[starId] = cloudItem;
+                }
+              }
+            });
+          }
 
           saveProgressToStorage();
           renderConstellationMap();
           renderDestinationsList();
-          if (!silent) showToast('☁️ Progres rasi bintang tersinkronisasi!', 'success');
+          if (!silent) showToast('☁️ Koordinat & progres tersinkronisasi dari Google Sheets!', 'success');
         }
       } catch (e) {
         if (!silent) showToast('Mode offline: menampilkan data tersimpan di HP.', 'warning');
