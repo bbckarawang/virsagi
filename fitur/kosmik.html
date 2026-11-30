@@ -22,8 +22,11 @@ h1 em{color:var(--mute)}
 .dot{width:6px;height:6px;border-radius:50%;background:var(--mute)}
 .dot.ok{background:var(--virgo);box-shadow:0 0 6px var(--virgo)}
 .dot.err{background:var(--sagi)}
-#hide{pointer-events:auto;padding:7px 13px;border-radius:999px;border:1px solid rgba(242,234,255,.22);background:rgba(45,21,88,.55);backdrop-filter:blur(10px);color:var(--dust);font:600 .7rem Figtree,sans-serif;cursor:pointer;white-space:nowrap;transition:all .2s}
-#hide:hover{background:rgba(45,21,88,.85)}
+.head-actions{pointer-events:auto;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.back-btn,#hide{padding:7px 12px;border-radius:999px;border:1px solid rgba(242,234,255,.22);background:rgba(45,21,88,.55);backdrop-filter:blur(10px);color:var(--dust);font:600 .7rem Figtree,sans-serif;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:4px;transition:all .2s}
+.back-btn{border-color:rgba(255,227,159,.35);color:var(--gold)}
+.back-btn:hover,#hide:hover{background:rgba(45,21,88,.85)}
+.back-btn:active,#hide:active{transform:scale(.97)}
 
 /* Wadah bawah yang terpisah & estetik */
 .dock{pointer-events:auto;width:min(440px,100%);display:flex;flex-direction:column;gap:8px}
@@ -109,7 +112,10 @@ input[type=range]{flex:1;accent-color:var(--dust);cursor:pointer}
         <span class="badge rare" id="rare-badge" hidden></span>
       </div>
     </div>
-    <button id="hide">Sembunyikan</button>
+    <div class="head-actions">
+      <a id="back-home" class="back-btn" href="https://bbckarawang.github.io/virsagi/" target="_top" rel="noopener">← Kembali</a>
+      <button id="hide">Sembunyikan</button>
+    </div>
   </header>
 
   <div class="dock" id="dock">
@@ -168,9 +174,42 @@ input[type=range]{flex:1;accent-color:var(--dust);cursor:pointer}
 
 <script>
 (function(){
+var HOME_URL = 'https://bbckarawang.github.io/virsagi/';
 var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby6MAeSHDuy36wYfqW7iC-_FE-cOh4xh_TmW74IC8l8fuHbwA6MhVltYgmg2e-4vvM/exec';
+var isNavigatingHome = false;
+
+function goHome(){
+  if(isNavigatingHome)return;
+  isNavigatingHome=true;
+  try{
+    if(window.parent && window.parent !== window){
+      window.parent.postMessage({type:'VIRSAGI_NAVIGATE',url:HOME_URL},'*');
+    }
+  }catch(e){}
+  try{
+    window.top.location.href=HOME_URL;
+  }catch(e){
+    window.location.href=HOME_URL;
+  }
+}
+
+try{
+  history.pushState({virsagiKosmikGuard:true},'',location.href);
+}catch(e){}
+
+window.addEventListener('popstate',function(){
+  goHome();
+});
 
 var $=function(i){return document.getElementById(i)};
+var backHomeEl=$('back-home');
+if(backHomeEl){
+  backHomeEl.addEventListener('click',function(e){
+    e.preventDefault();
+    goHome();
+  });
+}
+
 var cv=$('sky'),cx=cv.getContext('2d'),dock=$('dock'),head=document.querySelector('header');
 var W,H,dpr=Math.min(window.devicePixelRatio||1,2);
 var calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
