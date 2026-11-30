@@ -33,10 +33,15 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: 18px 16px 22px;
+      padding: 14px 16px 22px;
       overflow-x: hidden;
       position: relative;
-      transition: background 1.5s ease;
+      transition: background 1.5s ease, opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    body.page-leaving {
+      opacity: 0;
+      transform: translateY(8px);
     }
 
     body.mode-pisah {
@@ -50,6 +55,41 @@
       height: 100%;
       pointer-events: none;
       z-index: 0;
+    }
+
+    .top-nav {
+      width: 100%;
+      max-width: 430px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      z-index: 2;
+    }
+
+    .back-index-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #fde68a;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(251, 191, 36, 0.32);
+      padding: 6px 12px;
+      border-radius: 99px;
+      backdrop-filter: blur(8px);
+      transition: transform 0.14s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .back-index-link:hover {
+      border-color: rgba(251, 191, 36, 0.65);
+      background: rgba(30, 41, 59, 0.85);
+    }
+
+    .back-index-link:active {
+      transform: scale(0.96);
     }
 
     .header {
@@ -322,6 +362,11 @@
   <canvas id="cosmos-canvas"></canvas>
   <div id="toast" class="toast">Menyinkronkan kenangan...</div>
 
+  <div class="top-nav">
+    <a id="virsagiIndexLink" href="https://bbckarawang.github.io/virsagi/" target="_top" rel="noopener" class="back-index-link" onclick="goBackToIndex(event)">← Menu Utama</a>
+    <span style="font-size:0.74rem; color:#94a3b8;">VirSagi • Meet</span>
+  </div>
+
   <div class="header">
     <div class="zodiac-bar">
       <span class="tag-virgo">♍ Virgo</span>
@@ -369,16 +414,57 @@
   </div>
 
   <script>
+    const VIRSAGI_INDEX_URL = "https://bbckarawang.github.io/virsagi/";
     const GAS_URL = "https://script.google.com/macros/s/AKfycbyhtM35HtjDwUgg3X8OtmDFT_Q9Rdsw_4Dtx8EgctGy2PdzcJTE0ioNz4ShmFF07alG/exec";
     const MAX_WARMTH_LEVEL = 10;
 
-    let appState = {
-      status: 'TERPISAH',
+    let isReturningToIndex = false;
+
+    function goBackToIndex(event) {
+      if (isReturningToIndex) return;
+      isReturningToIndex = true;
+      document.body.classList.add("page-leaving");
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "VIRSAGI_BACK_TO_INDEX", targetUrl: VIRSAGI_INDEX_URL }, "*");
+        }
+      } catch (e) {}
+
+      if (!event) {
+        try {
+          window.top.location.href = VIRSAGI_INDEX_URL;
+        } catch (e) {
+          window.location.href = VIRSAGI_INDEX_URL;
+        }
+      }
+    }
+
+    function normalizeState(raw) {
+      const base = raw && typeof raw === "object" ? raw : {};
+      const status = base.status === "BERTEMU" ? "BERTEMU" : "TERPISAH";
+      const parsedDate = base.timestamp ? new Date(base.timestamp) : new Date();
+      const timestamp = isNaN(parsedDate.getTime()) ? new Date().toISOString() : parsedDate.toISOString();
+      const skorErat = Math.min(MAX_WARMTH_LEVEL, Math.max(1, Number(base.skorErat) || 1));
+      const totalPertemuan = Math.max(0, Number(base.totalPertemuan) || 0);
+      const riwayat = Array.isArray(base.riwayat) ? base.riwayat : [];
+      return { status, timestamp, skorErat, totalPertemuan, riwayat };
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    let appState = normalizeState({
+      status: "TERPISAH",
       timestamp: new Date().toISOString(),
       skorErat: 1,
       totalPertemuan: 0,
       riwayat: []
-    };
+    });
 
     let isSyncing = false;
     let lastRemoteSignature = "";
@@ -406,15 +492,16 @@
 
     function toggleHistoryExpand() {
       isHistoryExpanded = !isHistoryExpanded;
-      const list = document.getElementById('history-list');
-      const btn = document.getElementById('btn-toggle-history');
-      list.classList.toggle('expanded', isHistoryExpanded);
+      const list = document.getElementById("history-list");
+      const btn = document.getElementById("btn-toggle-history");
+      list.classList.toggle("expanded", isHistoryExpanded);
       btn.textContent = isHistoryExpanded ? "Ringkas" : "Perluas";
     }
 
     function setButtonsLocked(locked) {
-      ['btn-tighten', 'btn-part', 'btn-reunite'].forEach(id => {
-        document.getElementById(id).disabled = locked;
+      ["btn-tighten", "btn-part", "btn-reunite"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = locked;
       });
     }
 
@@ -423,28 +510,27 @@
     }
 
     function initCosmosAndScene() {
-      const bgCanvas = document.getElementById('cosmos-canvas');
-      const bgCtx = bgCanvas.getContext('2d');
-      const fgCanvas = document.getElementById('scene-canvas');
-      const fgCtx = fgCanvas.getContext('2d');
+      const bgCanvas = document.getElementById("cosmos-canvas");
+      const bgCtx = bgCanvas.getContext("2d");
+      const fgCanvas = document.getElementById("scene-canvas");
+      const fgCtx = fgCanvas.getContext("2d");
 
       let stars = [];
-      let dust = Array.from({ length: 48 }, () => ({
+      const dust = Array.from({ length: 48 }, () => ({
         angle: Math.random() * Math.PI * 2,
         radius: 16 + Math.random() * 84,
         speed: (Math.random() - 0.5) * 0.018,
         size: Math.random() * 2.1 + 0.8,
-        hue: Math.random() > 0.5 ? '110, 231, 183' : '251, 191, 36'
+        hue: Math.random() > 0.5 ? "110, 231, 183" : "251, 191, 36"
       }));
 
-      let streamPackets = Array.from({ length: 16 }, (_, idx) => ({
+      const streamPackets = Array.from({ length: 16 }, (_, idx) => ({
         phase: idx / 16,
         speed: 0.25 + (idx % 3) * 0.07,
         dir: idx % 2 === 0 ? 1 : -1,
-        hue: idx % 2 === 0 ? '110, 231, 183' : '251, 191, 36'
+        hue: idx % 2 === 0 ? "110, 231, 183" : "251, 191, 36"
       }));
 
-      // Rasi Virgo (kiri)
       const virgoStars = [
         { x: -0.78, y: -0.82, mag: 1.0 },
         { x: -0.45, y: -0.72, mag: 1.1 },
@@ -462,7 +548,6 @@
         [3, 6], [6, 7], [6, 8]
       ];
 
-      // Rasi Sagittarius (kanan)
       const sagiStars = [
         { x: -0.84, y: -0.20, mag: 1.3 },
         { x: -0.54, y: -0.34, mag: 1.0 },
@@ -493,19 +578,17 @@
         [0, 15], [15, 16], [16, 17], [16, 18]
       ];
 
-      // Titik-titik "Gugus Cinta" (bentuk hati konstelasi di pusat pertemuan)
-      // Di level rendah posisinya masih tersebar dekat rasi asal; makin tinggi level makin menyatu jadi gugus hati!
       const heartClusterNodes = [
-        { hx:  0.00, hy: -0.28, sx: -0.22, sy: -0.45, mag: 1.25 }, // 0: Lekukan atas hati
-        { hx: -0.26, hy: -0.50, sx: -0.58, sy: -0.52, mag: 1.2 },  // 1: Puncak cuping kiri
-        { hx: -0.50, hy: -0.36, sx: -0.72, sy: -0.15, mag: 1.15 }, // 2: Bahu kiri hati
-        { hx: -0.46, hy: -0.04, sx: -0.55, sy:  0.25, mag: 1.2 },  // 3: Sisi kiri hati
-        { hx: -0.22, hy:  0.24, sx: -0.32, sy:  0.55, mag: 1.15 }, // 4: Bawah kiri hati
-        { hx:  0.00, hy:  0.48, sx:  0.00, sy:  0.72, mag: 1.55 }, // 5: Ujung lancip bawah hati (inti cinta)
-        { hx:  0.22, hy:  0.24, sx:  0.32, sy:  0.55, mag: 1.15 }, // 6: Bawah kanan hati
-        { hx:  0.46, hy: -0.04, sx:  0.55, sy:  0.25, mag: 1.2 },  // 7: Sisi kanan hati
-        { hx:  0.50, hy: -0.36, sx:  0.72, sy: -0.15, mag: 1.15 }, // 8: Bahu kanan hati
-        { hx:  0.26, hy: -0.50, sx:  0.58, sy: -0.52, mag: 1.2 }   // 9: Puncak cuping kanan
+        { hx:  0.00, hy: -0.28, sx: -0.22, sy: -0.45, mag: 1.25 },
+        { hx: -0.26, hy: -0.50, sx: -0.58, sy: -0.52, mag: 1.2 },
+        { hx: -0.50, hy: -0.36, sx: -0.72, sy: -0.15, mag: 1.15 },
+        { hx: -0.46, hy: -0.04, sx: -0.55, sy:  0.25, mag: 1.2 },
+        { hx: -0.22, hy:  0.24, sx: -0.32, sy:  0.55, mag: 1.15 },
+        { hx:  0.00, hy:  0.48, sx:  0.00, sy:  0.72, mag: 1.55 },
+        { hx:  0.22, hy:  0.24, sx:  0.32, sy:  0.55, mag: 1.15 },
+        { hx:  0.46, hy: -0.04, sx:  0.55, sy:  0.25, mag: 1.2 },
+        { hx:  0.50, hy: -0.36, sx:  0.72, sy: -0.15, mag: 1.15 },
+        { hx:  0.26, hy: -0.50, sx:  0.58, sy: -0.52, mag: 1.2 }
       ];
       const heartClusterEdges = [
         [0, 1], [1, 2], [2, 3], [3, 4], [4, 5],
@@ -529,12 +612,12 @@
           r: Math.random() * 1.5 + 0.3,
           alpha: Math.random(),
           speed: Math.random() * 0.015 + 0.005,
-          color: Math.random() > 0.5 ? '167, 243, 208' : '253, 230, 138'
+          color: Math.random() > 0.5 ? "167, 243, 208" : "253, 230, 138"
         }));
       }
 
       function computePoints(anchorX, anchorY, scale, starsList) {
-        return starsList.map(st => ({
+        return starsList.map((st) => ({
           x: anchorX + st.x * scale,
           y: anchorY + st.y * scale,
           mag: st.mag
@@ -545,8 +628,8 @@
         fgCtx.save();
         fgCtx.strokeStyle = `rgba(${rgbLine}, ${0.28 + alphaBoost * 0.45})`;
         fgCtx.lineWidth = 1.35;
-        fgCtx.lineCap = 'round';
-        fgCtx.lineJoin = 'round';
+        fgCtx.lineCap = "round";
+        fgCtx.lineJoin = "round";
         for (const [a, b] of edges) {
           fgCtx.beginPath();
           fgCtx.moveTo(pts[a].x, pts[a].y);
@@ -559,7 +642,7 @@
           const glow = fgCtx.createRadialGradient(pt.x, pt.y, 0.5, pt.x, pt.y, r * 3.1 * pulse);
           glow.addColorStop(0, `rgba(${rgbStar}, ${0.75 + alphaBoost * 0.25})`);
           glow.addColorStop(0.5, `rgba(${rgbLine}, ${0.22 + alphaBoost * 0.2})`);
-          glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          glow.addColorStop(1, "rgba(0, 0, 0, 0)");
           fgCtx.fillStyle = glow;
           fgCtx.beginPath();
           fgCtx.arc(pt.x, pt.y, r * 3.1 * pulse, 0, Math.PI * 2);
@@ -567,28 +650,25 @@
 
           fgCtx.beginPath();
           fgCtx.arc(pt.x, pt.y, r * 0.72, 0, Math.PI * 2);
-          fgCtx.fillStyle = '#ffffff';
+          fgCtx.fillStyle = "#ffffff";
           fgCtx.fill();
         }
         fgCtx.restore();
       }
 
       function drawLoveCluster(meetX, meetY, scale, level, isTogether, pulse, t) {
-        // Progresi 0.0 (Lv.1) sampai 1.0 (Lv.10)
         const progress = Math.max(0, Math.min(1, (level - 1) / (MAX_WARMTH_LEVEL - 1)));
-        // Saat terpisah, gugus hati meredup dan menyebar halus
         const clusterVisibility = isTogether
           ? Math.max(0.18, progress * 1.05)
           : progress * 0.22;
 
         if (clusterVisibility <= 0.03) return;
 
-        // Seberapa menyatu titik-titik hati (dari menyebar sx/sy -> presisi hx/hy)
         const converge = isTogether ? Math.min(1, progress * 1.25) : 0.25;
         const heartScale = scale * (0.48 + progress * 0.24);
         const centerY = meetY - 4 * progress;
 
-        const pts = heartClusterNodes.map(node => {
+        const pts = heartClusterNodes.map((node) => {
           const nx = node.sx + (node.hx - node.sx) * converge;
           const ny = node.sy + (node.hy - node.sy) * converge;
           return {
@@ -600,7 +680,6 @@
 
         fgCtx.save();
 
-        // Cahaya inti hati saat level >= 5
         if (isTogether && level >= 5) {
           const heartGlowR = (34 + progress * 44) * pulse;
           const hGrad = fgCtx.createRadialGradient(meetX, centerY, 2, meetX, centerY, heartGlowR);
@@ -608,14 +687,13 @@
           hGrad.addColorStop(0, `rgba(255, 241, 242, ${0.35 * progress})`);
           hGrad.addColorStop(0.5, `rgba(251, 113, 133, ${warmRoseAlpha})`);
           hGrad.addColorStop(0.85, `rgba(251, 191, 36, ${0.18 * progress})`);
-          hGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          hGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
           fgCtx.fillStyle = hGrad;
           fgCtx.beginPath();
           fgCtx.arc(meetX, centerY, heartGlowR, 0, Math.PI * 2);
           fgCtx.fill();
         }
 
-        // Garis gugus hati muncul bertahap mulai Lv.3 dan semakin lengkap hingga Lv.10
         const visibleEdgesCount = level < 3
           ? 0
           : Math.min(heartClusterEdges.length, Math.ceil(((level - 2) / (MAX_WARMTH_LEVEL - 2)) * heartClusterEdges.length));
@@ -638,14 +716,13 @@
           fgCtx.setLineDash([]);
         }
 
-        // Bintang-bintang pembentuk gugus hati
         const activeStarCount = Math.max(2, Math.round(2 + progress * (pts.length - 2)));
         for (let i = 0; i < activeStarCount; i++) {
           const pt = pts[i];
           const r = 1.9 * pt.mag;
           fgCtx.beginPath();
           fgCtx.arc(pt.x, pt.y, r * 0.78, 0, Math.PI * 2);
-          fgCtx.fillStyle = level >= 10 ? '#fff1f2' : '#fef9c3';
+          fgCtx.fillStyle = level >= 10 ? "#fff1f2" : "#fef9c3";
           fgCtx.globalAlpha = Math.min(1, clusterVisibility + 0.2);
           fgCtx.fill();
         }
@@ -660,7 +737,6 @@
         const cx = w / 2;
         const cy = h / 2;
 
-        // 1. Background starfield
         bgCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
         for (const s of stars) {
           s.alpha += s.speed;
@@ -671,9 +747,8 @@
           bgCtx.fill();
         }
 
-        const isTogether = appState.status === 'BERTEMU';
+        const isTogether = appState.status === "BERTEMU";
 
-        // 2. Interpolasi jarak pertemuan vs perpisahan
         const targetSep = isTogether
           ? 0
           : Math.min(1, 0.42 + getHoursElapsed(appState.timestamp) * 0.03);
@@ -690,7 +765,6 @@
         const scale = Math.min(w * 0.21, h * 0.36);
         const pulse = 1 + Math.sin(t * (isTogether ? 3.2 : 1.5)) * 0.05 + squeezeBoost * 0.16;
 
-        // Tiap level makin mendekat & merapat ke pusat pertemuan
         const claspTightness = ((appState.skorErat - 1) / (MAX_WARMTH_LEVEL - 1)) * 16;
         const virgoTogetherX = cx - scale * 0.62 + claspTightness;
         const sagiTogetherX = cx + scale * 0.88 - claspTightness;
@@ -709,7 +783,6 @@
         const meetX = (pLeft.x + pRight.x) / 2;
         const meetY = (pLeft.y + pRight.y) / 2;
 
-        // 3. Cincin denyut (ripple rings) — makin banyak & besar seiring naik level
         const ringCount = isTogether ? (appState.skorErat >= 8 ? 4 : 3) : 2;
         for (let rIdx = 0; rIdx < ringCount; rIdx++) {
           const cycle = ((t * (isTogether ? 0.45 + appState.skorErat * 0.03 : 0.22)) + rIdx / ringCount) % 1;
@@ -724,23 +797,20 @@
           fgCtx.stroke();
         }
 
-        // 4. Cahaya hangat di titik tautan
         const glowRadius = (72 + appState.skorErat * 7.5) * pulse;
         const centerGrad = fgCtx.createRadialGradient(meetX, meetY, 3, meetX, meetY, glowRadius);
         centerGrad.addColorStop(0, `rgba(255, 250, 224, ${0.46 * currentWarmthGlow + squeezeBoost * 0.3})`);
         centerGrad.addColorStop(0.45, `rgba(251, 191, 36, ${0.26 * currentWarmthGlow})`);
         centerGrad.addColorStop(0.75, `rgba(110, 231, 183, ${0.14 * currentWarmthGlow})`);
-        centerGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        centerGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
         fgCtx.fillStyle = centerGrad;
         fgCtx.beginPath();
         fgCtx.arc(meetX, meetY, glowRadius, 0, Math.PI * 2);
         fgCtx.fill();
 
-        // 5. Gambar Rasi Virgo (kiri) & Sagittarius (kanan)
-        drawConstellation(virgoPts, virgoEdges, '110, 231, 183', '167, 243, 208', currentWarmthGlow, pulse);
-        drawConstellation(sagiPts, sagiEdges, '251, 191, 36', '254, 240, 138', currentWarmthGlow, pulse);
+        drawConstellation(virgoPts, virgoEdges, "110, 231, 183", "167, 243, 208", currentWarmthGlow, pulse);
+        drawConstellation(sagiPts, sagiEdges, "251, 191, 36", "254, 240, 138", currentWarmthGlow, pulse);
 
-        // 6. Jembatan Konstelasi utama
         const ctrlX = meetX;
         const ctrlY = meetY - currentSeparation * 16;
 
@@ -750,7 +820,7 @@
         fgCtx.quadraticCurveTo(ctrlX, ctrlY, pRight.x, pRight.y);
         fgCtx.strokeStyle = isTogether
           ? `rgba(254, 243, 199, ${0.65 + currentWarmthGlow * 0.35})`
-          : 'rgba(148, 163, 184, 0.38)';
+          : "rgba(148, 163, 184, 0.38)";
         fgCtx.lineWidth = isTogether ? 1.8 + appState.skorErat * 0.14 : 1.25;
         if (!isTogether) {
           fgCtx.setLineDash([4, 5]);
@@ -758,7 +828,6 @@
         fgCtx.stroke();
         fgCtx.restore();
 
-        // Garis harmoni kedua mulai Lv.3
         if (isTogether && appState.skorErat >= 3) {
           const harmonyAlpha = Math.min(0.45, (appState.skorErat - 2) * 0.055);
           fgCtx.save();
@@ -772,10 +841,8 @@
           fgCtx.restore();
         }
 
-        // 7. Gugus Cinta progresif per level (Lv.1 -> Lv.10)
         drawLoveCluster(meetX, meetY, scale, appState.skorErat, isTogether, pulse, t);
 
-        // 8. Partikel cahaya mengalir di jembatan penghubung
         const activePackets = isTogether
           ? Math.min(streamPackets.length, 5 + appState.skorErat)
           : 4;
@@ -795,7 +862,6 @@
           fgCtx.fill();
         }
 
-        // 9. Partikel debu bintang lembut di sekitar titik tautan
         for (const p of dust) {
           p.angle += p.speed * (isTogether ? 1.55 : 0.65);
           const dynamicR = p.radius * (isTogether ? 0.45 + (appState.skorErat / MAX_WARMTH_LEVEL) * 0.45 : 0.95);
@@ -810,27 +876,27 @@
         requestAnimationFrame(drawScene);
       }
 
-      window.addEventListener('resize', resize);
+      window.addEventListener("resize", resize);
       resize();
       requestAnimationFrame(drawScene);
     }
 
     function showToast(msg) {
-      const t = document.getElementById('toast');
+      const t = document.getElementById("toast");
       t.textContent = msg;
-      t.classList.add('show');
-      setTimeout(() => t.classList.remove('show'), 2800);
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2800);
     }
 
     function spawnParticles(count = 7) {
-      const stage = document.getElementById('stage');
-      const symbols = ['✨', '🤍', '♍', '♐', '💫', '🌸', '🔥'];
+      const stage = document.getElementById("stage");
+      const symbols = ["✨", "🤍", "♍", "♐", "💫", "🌸", "🔥"];
       for (let i = 0; i < count; i++) {
-        const el = document.createElement('div');
-        el.className = 'particle';
+        const el = document.createElement("div");
+        el.className = "particle";
         el.textContent = symbols[Math.floor(Math.random() * symbols.length)];
-        el.style.left = (36 + Math.random() * 28) + '%';
-        el.style.top = (42 + Math.random() * 18) + '%';
+        el.style.left = (36 + Math.random() * 28) + "%";
+        el.style.top = (42 + Math.random() * 18) + "%";
         stage.appendChild(el);
         setTimeout(() => el.remove(), 1500);
       }
@@ -838,8 +904,8 @@
 
     function getHoursElapsed(isoString) {
       const past = new Date(isoString).getTime();
-      const now = Date.now();
-      return Math.max(0, (now - past) / (1000 * 60 * 60));
+      if (isNaN(past)) return 0;
+      return Math.max(0, (Date.now() - past) / (1000 * 60 * 60));
     }
 
     function formatDuration(hours) {
@@ -855,47 +921,48 @@
 
     function formatDateTimeID(isoString) {
       const d = new Date(isoString);
-      if (isNaN(d.getTime())) return isoString;
-      const tgl = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-      const jam = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      if (isNaN(d.getTime())) return String(isoString || "");
+      const tgl = d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+      const jam = d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
       return `${tgl} • ${jam} WIB`;
     }
 
     function renderVisuals() {
-      const btnTighten = document.getElementById('btn-tighten');
-      const btnPart = document.getElementById('btn-part');
-      const btnReunite = document.getElementById('btn-reunite');
-      const title = document.getElementById('status-title');
-      const subtitle = document.getElementById('status-subtitle');
-      const counter = document.getElementById('meeting-counter');
+      const btnTighten = document.getElementById("btn-tighten");
+      const btnPart = document.getElementById("btn-part");
+      const btnReunite = document.getElementById("btn-reunite");
+      const title = document.getElementById("status-title");
+      const subtitle = document.getElementById("status-subtitle");
+      const counter = document.getElementById("meeting-counter");
 
       const clampedLevel = Math.min(MAX_WARMTH_LEVEL, Math.max(1, Number(appState.skorErat) || 1));
       appState.skorErat = clampedLevel;
 
       counter.textContent = `Pertemuan Ke-${appState.totalPertemuan}`;
 
-      if (appState.status === 'BERTEMU') {
-        document.body.classList.remove('mode-pisah');
-        btnTighten.classList.remove('hidden');
-        btnPart.classList.remove('hidden');
-        btnReunite.classList.add('hidden');
+      if (appState.status === "BERTEMU") {
+        document.body.classList.remove("mode-pisah");
+        btnTighten.classList.remove("hidden");
+        btnPart.classList.remove("hidden");
+        btnReunite.classList.add("hidden");
 
         if (clampedLevel >= MAX_WARMTH_LEVEL) {
           btnTighten.textContent = `💖 Gugus Cinta MAX (Lv.${MAX_WARMTH_LEVEL}/${MAX_WARMTH_LEVEL})`;
           btnTighten.disabled = true;
         } else {
           btnTighten.textContent = `🫂 Eratkan Pegangan (Lv.${clampedLevel}/${MAX_WARMTH_LEVEL})`;
-          btnTighten.disabled = false || isSyncing;
+          btnTighten.disabled = isSyncing;
         }
 
         const togetherDuration = formatDuration(getHoursElapsed(appState.timestamp));
         title.textContent = clampedLevel >= MAX_WARMTH_LEVEL ? "Gugus Cinta Utuh ✨" : "Sedang Bersama 🤍";
         subtitle.textContent = `${togetherDuration} • ${getWarmthLabel(clampedLevel)} — ${getTeaserHint(clampedLevel)}`;
       } else {
-        document.body.classList.add('mode-pisah');
-        btnTighten.classList.add('hidden');
-        btnPart.classList.add('hidden');
-        btnReunite.classList.remove('hidden');
+        document.body.classList.add("mode-pisah");
+        btnTighten.classList.add("hidden");
+        btnPart.classList.add("hidden");
+        btnReunite.classList.remove("hidden");
+        btnReunite.disabled = isSyncing;
 
         const hoursApart = getHoursElapsed(appState.timestamp);
         title.textContent = "Sedang Berjauhan";
@@ -906,33 +973,37 @@
     }
 
     function renderHistory() {
-      const list = document.getElementById('history-list');
-      if (!appState.riwayat || appState.riwayat.length === 0) return;
+      const list = document.getElementById("history-list");
+      if (!appState.riwayat || appState.riwayat.length === 0) {
+        list.innerHTML = `<div class="history-item"><span>Belum ada catatan pertemuan...</span></div>`;
+        return;
+      }
 
-      list.innerHTML = appState.riwayat.map(item => {
-        const waktuStr = formatDateTimeID(item.tanggal);
-        const noteText = item.catatan ? `"${item.catatan}"` : "Pertemuan tercatat";
+      list.innerHTML = appState.riwayat.map((item) => {
+        const waktuStr = escapeHtml(formatDateTimeID(item.tanggal));
+        const noteText = item.catatan ? `"${escapeHtml(item.catatan)}"` : "Pertemuan tercatat";
+        const lv = Math.min(MAX_WARMTH_LEVEL, Math.max(1, Number(item.skorErat) || 1));
         return `
           <div class="history-item">
             <div class="history-meta">
               <span class="history-time">✨ ${waktuStr}</span>
               <span class="history-note">${noteText}</span>
             </div>
-            <span style="color:#fbbf24; font-weight:600; flex-shrink:0;">Lv.${item.skorErat}</span>
+            <span style="color:#fbbf24; font-weight:600; flex-shrink:0;">Lv.${lv}</span>
           </div>
         `;
-      }).join('');
+      }).join("");
     }
 
     async function reuniteHands() {
-      if (isSyncing || appState.status === 'BERTEMU') return;
+      if (isSyncing || appState.status === "BERTEMU") return;
       isSyncing = true;
       setButtonsLocked(true);
 
       const hoursApart = Math.round(getHoursElapsed(appState.timestamp) * 10) / 10;
-      const note = document.getElementById('note-input').value.trim();
+      const note = document.getElementById("note-input").value.trim();
 
-      appState.status = 'BERTEMU';
+      appState.status = "BERTEMU";
       appState.timestamp = new Date().toISOString();
       appState.skorErat = 1;
       appState.totalPertemuan += 1;
@@ -942,7 +1013,7 @@
         catatan: note
       });
 
-      document.getElementById('note-input').value = '';
+      document.getElementById("note-input").value = "";
       renderVisuals();
       triggerSqueezeAnimation();
       spawnParticles(12);
@@ -950,7 +1021,7 @@
       showToast("Ketemu lagi! Mulai dari Lv.1 menuju Gugus Cinta MAX ✨");
 
       await syncToSheet({
-        status: 'BERTEMU',
+        status: "BERTEMU",
         skorErat: 1,
         durasiRinduJam: hoursApart,
         catatan: note
@@ -964,11 +1035,11 @@
     }
 
     async function tightenGrip() {
-      if (isSyncing || appState.status !== 'BERTEMU' || appState.skorErat >= MAX_WARMTH_LEVEL) return;
+      if (isSyncing || appState.status !== "BERTEMU" || appState.skorErat >= MAX_WARMTH_LEVEL) return;
       isSyncing = true;
       setButtonsLocked(true);
 
-      const note = document.getElementById('note-input').value.trim();
+      const note = document.getElementById("note-input").value.trim();
       appState.skorErat = Math.min(MAX_WARMTH_LEVEL, appState.skorErat + 1);
 
       if (appState.riwayat.length > 0) {
@@ -976,7 +1047,7 @@
         if (note) appState.riwayat[0].catatan = note;
       }
 
-      document.getElementById('note-input').value = '';
+      document.getElementById("note-input").value = "";
       renderVisuals();
       triggerSqueezeAnimation();
       spawnParticles(appState.skorErat >= MAX_WARMTH_LEVEL ? 16 : 8);
@@ -989,7 +1060,7 @@
       );
 
       await syncToSheet({
-        status: 'ERATKAN',
+        status: "ERATKAN",
         skorErat: appState.skorErat,
         catatan: note
       });
@@ -1002,19 +1073,19 @@
     }
 
     async function partWays() {
-      if (isSyncing || appState.status === 'TERPISAH') return;
+      if (isSyncing || appState.status === "TERPISAH") return;
       isSyncing = true;
       setButtonsLocked(true);
 
-      appState.status = 'TERPISAH';
+      appState.status = "TERPISAH";
       appState.timestamp = new Date().toISOString();
       renderVisuals();
       showToast("Hati-hati di jalan... Bintang kita tetap terhubung 🌙");
 
       await syncToSheet({
-        status: 'TERPISAH',
+        status: "TERPISAH",
         skorErat: appState.skorErat,
-        catatan: 'Pulang / Berpisah'
+        catatan: "Pulang / Berpisah"
       });
 
       setTimeout(() => {
@@ -1025,15 +1096,15 @@
     }
 
     async function syncToSheet(payload) {
-      const syncLabel = document.getElementById('sync-status');
-      localStorage.setItem('genggaman_cache', JSON.stringify(appState));
+      const syncLabel = document.getElementById("sync-status");
+      localStorage.setItem("genggaman_cache", JSON.stringify(appState));
 
       syncLabel.textContent = "↻ Menyimpan...";
       try {
         await fetch(GAS_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'application/json' },
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
         syncLabel.textContent = "● Tersimpan";
@@ -1049,18 +1120,19 @@
         const data = await res.json();
         if (!data || !data.status) return;
 
-        const sig = `${data.status}|${data.timestamp}|${data.skorErat}|${data.totalPertemuan}`;
+        const normalized = normalizeState(data);
+        const sig = `${normalized.status}|${normalized.timestamp}|${normalized.skorErat}|${normalized.totalPertemuan}`;
         const changed = lastRemoteSignature && sig !== lastRemoteSignature;
         lastRemoteSignature = sig;
 
-        appState = data;
-        localStorage.setItem('genggaman_cache', JSON.stringify(appState));
+        appState = normalized;
+        localStorage.setItem("genggaman_cache", JSON.stringify(appState));
         renderVisuals();
 
         if (changed && notifyOnChange) {
           showToast(
-            data.status === 'BERTEMU'
-              ? `Status diperbarui: Sedang bersama (Lv.${data.skorErat}) ✨`
+            normalized.status === "BERTEMU"
+              ? `Status diperbarui: Sedang bersama (Lv.${normalized.skorErat}) ✨`
               : "Status diperbarui: Sedang berjauhan 🌙"
           );
         }
@@ -1069,12 +1141,22 @@
       }
     }
 
-    const cached = localStorage.getItem('genggaman_cache');
-    if (cached) {
-      appState = JSON.parse(cached);
-      renderVisuals();
-    }
+    document.getElementById("note-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (appState.status === "BERTEMU") tightenGrip();
+        else reuniteHands();
+      }
+    });
 
+    try {
+      const cached = localStorage.getItem("genggaman_cache");
+      if (cached) {
+        appState = normalizeState(JSON.parse(cached));
+      }
+    } catch (e) {}
+
+    renderVisuals();
     initCosmosAndScene();
     pullLatestState(false);
 
