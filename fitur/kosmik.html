@@ -174,8 +174,8 @@ var $=function(i){return document.getElementById(i)};
 var cv=$('sky'),cx=cv.getContext('2d'),dock=$('dock'),head=document.querySelector('header');
 var W,H,dpr=Math.min(window.devicePixelRatio||1,2);
 var calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-var stars=[],meteors=[],particles=[],shockwaves=[],morningMotes=[];
-var auroraTimer=0;
+var stars=[],meteors=[],particles=[],shockwaves=[],cosmicRays=[],morningMotes=[];
+var auroraTimer=0,bigBangFlash=0;
 
 function size(){
   W=innerWidth;H=innerHeight;
@@ -187,15 +187,15 @@ function size(){
     stars.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.4+.3,p:Math.random()*6.28,s:Math.random()*1.5+.5});
   }
   morningMotes=[];
-  for(var j=0;j<28;j++){
-    morningMotes.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2,sp:.25+Math.random()*.45,p:Math.random()*6.28});
+  for(var j=0;j<32;j++){
+    morningMotes.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.2,sp:.28+Math.random()*.45,p:Math.random()*6.28});
   }
 }
 size();
 addEventListener('resize',size);
 
 var ripples=[];
-var c={x:W/2,y:H*.36},target={x:W/2,y:H*.36},moved=false;
+var c={x:W/2,y:H*.42},target={x:W/2,y:H*.42},moved=false;
 var ang=0,dir=1,gap=110,gapNow=110,sky={top:0,h:H};
 var wishes=[],wishScreenPos=[],selectedWish=null;
 
@@ -242,38 +242,57 @@ function spawnMeteor(count){
   }
 }
 
+// Supernova: ledakan bintang terarah di sekitar titik bintang/sentuh dengan cincin panas & serpihan keluar
 function triggerSupernova(x,y){
   var sx=x||c.x,sy=y||c.y;
-  shockwaves.push({x:sx,y:sy,r:4,maxR:Math.max(W,H)*.65,col:'255,227,159',a:1});
-  shockwaves.push({x:sx,y:sy,r:2,maxR:Math.max(W,H)*.45,col:'255,162,79',a:.9});
-  for(var i=0;i<90;i++){
-    var a=Math.random()*6.283,sp=1.5+Math.random()*6.5;
-    var cols=['#9fd9b6','#ffa24f','#ffe39f','#ffffff','#d6b8ff'];
+  shockwaves.push({x:sx,y:sy,r:5,maxR:Math.min(W,H)*.55,col:'255,162,79',a:.95,lw:3});
+  shockwaves.push({x:sx,y:sy,r:2,maxR:Math.min(W,H)*.34,col:'255,227,159',a:.85,lw:2});
+  for(var i=0;i<75;i++){
+    var a=Math.random()*6.283,sp=1.8+Math.random()*5.2;
+    var cols=['#ffa24f','#ffe39f','#ff7b54','#fff3c4'];
     particles.push({
       x:sx,y:sy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
-      r:1.2+Math.random()*2.4,l:1,decay:.008+Math.random()*.008,
-      col:cols[i%cols.length]
+      r:1.4+Math.random()*2.2,l:1,decay:.012+Math.random()*.009,
+      col:cols[i%cols.length],drag:.978
     });
   }
-  if(soundOn){note(261.63,.12,2.5);note(523.25,.08,2.2);note(783.99,.06,1.8);}
+  if(soundOn){note(293.66,.1,2.1);note(587.33,.07,1.8);}
 }
 
+// Big Bang: ledakan asal semesta dari tengah layar dengan sinar radial kosmik, kilatan inti & gelombang luas
 function triggerBigBang(){
-  var bx=W/2,by=sky.top+sky.h/2;
+  var bx=W/2,by=H/2;
   target.x=bx;target.y=by;moved=true;
-  shockwaves.push({x:bx,y:by,r:1,maxR:Math.max(W,H)*.9,col:'242,234,255',a:1});
-  shockwaves.push({x:bx,y:by,r:1,maxR:Math.max(W,H)*.6,col:'159,217,182',a:.85});
-  for(var i=0;i<150;i++){
-    var a=Math.random()*6.283,sp=.8+Math.random()*8.5;
-    var cols=['#9fd9b6','#ffa24f','#f2eaff','#ffe39f','#9b7ede'];
-    particles.push({
-      x:bx,y:by,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
-      r:1+Math.random()*2.8,l:1.2,decay:.006+Math.random()*.006,
-      col:cols[i%cols.length]
+  bigBangFlash=.75;
+
+  shockwaves.push({x:bx,y:by,r:4,maxR:Math.max(W,H)*1.05,col:'242,234,255',a:1,lw:3.2});
+  shockwaves.push({x:bx,y:by,r:2,maxR:Math.max(W,H)*.78,col:'159,217,182',a:.9,lw:2.2});
+  shockwaves.push({x:bx,y:by,r:1,maxR:Math.max(W,H)*.52,col:'196,156,255',a:.85,lw:1.8});
+
+  cosmicRays=[];
+  for(var r=0;r<24;r++){
+    var angRay=(r/24)*6.283+(Math.random()-.5)*.08;
+    cosmicRays.push({
+      x:bx,y:by,ang:angRay,
+      len:40+Math.random()*120,
+      maxLen:Math.max(W,H)*.85,
+      sp:9+Math.random()*7,
+      l:1,
+      col:r%3===0?'159,217,182':(r%3===1?'255,162,79':'242,234,255')
     });
   }
-  spawnMeteor(6);
-  if(soundOn){note(130.81,.14,3);note(196,.1,2.8);note(329.63,.08,2.5);note(659.25,.06,2.2);}
+
+  for(var i=0;i<160;i++){
+    var a=Math.random()*6.283,sp=1.2+Math.random()*9.5;
+    var cols=['#9fd9b6','#ffa24f','#f2eaff','#ffe39f','#c49cff'];
+    particles.push({
+      x:bx,y:by,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+      r:1+Math.random()*2.8,l:1.25,decay:.0055+Math.random()*.005,
+      col:cols[i%cols.length],drag:.988
+    });
+  }
+  spawnMeteor(7);
+  if(soundOn){note(130.81,.14,3.2);note(196,.1,2.8);note(329.63,.08,2.5);note(659.25,.06,2.2);}
 }
 
 function triggerAurora(){
@@ -569,16 +588,79 @@ function frame(t){
   gapNow+=(gap-gapNow)*.06*dt;
   ang+=dir*.012*k*dt;
 
-  // Latar kosmik (menyesuaikan nuansa Fajar / Senja Pulang)
+  // 1. Latar kosmik penuh satu layar (0 -> H)
   var bg=cx.createRadialGradient(c.x,c.y,0,c.x,c.y,Math.max(W,H));
   if(rareMode==='dawn_wake'){
-    bg.addColorStop(0,'#283b5c');bg.addColorStop(.5,'#191845');bg.addColorStop(1,'#0e0929');
+    bg.addColorStop(0,'#2c4368');bg.addColorStop(.5,'#1b1949');bg.addColorStop(1,'#0d0826');
+  }else if(rareMode==='noon_halo'){
+    bg.addColorStop(0,'#3b2569');bg.addColorStop(.55,'#1d0e42');bg.addColorStop(1,'#0e0624');
   }else if(rareMode==='commute_dusk'){
-    bg.addColorStop(0,'#4a1d5e');bg.addColorStop(.5,'#2a1042');bg.addColorStop(1,'#140826');
+    bg.addColorStop(0,'#561f66');bg.addColorStop(.55,'#2b0f42');bg.addColorStop(1,'#120722');
+  }else if(rareMode==='evening_web'){
+    bg.addColorStop(0,'#291659');bg.addColorStop(.55,'#150b36');bg.addColorStop(1,'#0b051e');
   }else{
     bg.addColorStop(0,'#2d1558');bg.addColorStop(.5,'#1a0b3d');bg.addColorStop(1,'#10072a');
   }
   cx.fillStyle=bg;cx.fillRect(0,0,W,H);
+
+  // Fenomena Otomatis 1: Fajar Bintang (05:00 - 06:59) — 1 layar penuh dari atas ke bawah
+  if(rareMode==='dawn_wake'){
+    var dg=cx.createLinearGradient(0,0,0,H);
+    dg.addColorStop(0,'rgba(255,214,153,.18)');
+    dg.addColorStop(.5,'rgba(159,217,182,.09)');
+    dg.addColorStop(1,'rgba(255,162,79,.06)');
+    cx.fillStyle=dg;cx.fillRect(0,0,W,H);
+
+    for(var mIdx=0;mIdx<morningMotes.length;mIdx++){
+      var mo=morningMotes[mIdx];
+      mo.y-=mo.sp*dt;
+      if(mo.y<0){mo.y=H;mo.x=Math.random()*W;}
+      var ma=.35+.35*Math.sin(t/700+mo.p);
+      cx.fillStyle='rgba(255,232,185,'+ma.toFixed(2)+')';
+      cx.beginPath();cx.arc(mo.x,mo.y,mo.r,0,6.28);cx.fill();
+    }
+  }
+
+  // Fenomena Otomatis 2: Cincin Siang (12:00 - 13:59) — cincin penuh melintasi seluruh tinggi layar
+  if(rareMode==='noon_halo'){
+    var fullR=Math.min(W,H)*.42+Math.sin(t/800)*8;
+    var hg=cx.createRadialGradient(W/2,H/2,fullR*.35,W/2,H/2,fullR*1.15);
+    hg.addColorStop(0,'rgba(255,227,159,.05)');
+    hg.addColorStop(.65,'rgba(255,227,159,.14)');
+    hg.addColorStop(1,'rgba(0,0,0,0)');
+    cx.fillStyle=hg;cx.fillRect(0,0,W,H);
+
+    cx.strokeStyle='rgba(255,227,159,.28)';cx.lineWidth=1.5;
+    cx.beginPath();cx.arc(W/2,H/2,fullR,0,6.28);cx.stroke();
+  }
+
+  // Fenomena Otomatis 3: Senja Pulang (16:00 - 18:29) — gradasi senja penuh seluruh layar
+  if(rareMode==='commute_dusk'){
+    var sg=cx.createLinearGradient(0,0,W,H);
+    sg.addColorStop(0,'rgba(255,162,79,.16)');
+    sg.addColorStop(.5,'rgba(195,88,155,.11)');
+    sg.addColorStop(1,'rgba(255,162,79,.15)');
+    cx.fillStyle=sg;cx.fillRect(0,0,W,H);
+  }
+
+  // Fenomena Otomatis 4: Rasi Malam Tenang (20:00 - 22:29) — aura malam penuh layar
+  if(rareMode==='evening_web'){
+    var eg=cx.createRadialGradient(W/2,H*.45,20,W/2,H*.45,Math.max(W,H)*.75);
+    eg.addColorStop(0,'rgba(159,217,182,.08)');
+    eg.addColorStop(.5,'rgba(180,140,255,.07)');
+    eg.addColorStop(1,'rgba(10,5,30,.28)');
+    cx.fillStyle=eg;cx.fillRect(0,0,W,H);
+  }
+
+  // Kilatan awal Big Bang penuh layar
+  if(bigBangFlash>0){
+    bigBangFlash=Math.max(0,bigBangFlash-.022*dt);
+    var fg=cx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.75);
+    fg.addColorStop(0,'rgba(255,252,240,'+(bigBangFlash*.65).toFixed(2)+')');
+    fg.addColorStop(.4,'rgba(196,156,255,'+(bigBangFlash*.28).toFixed(2)+')');
+    fg.addColorStop(1,'rgba(0,0,0,0)');
+    cx.fillStyle=fg;cx.fillRect(0,0,W,H);
+  }
 
   // Nebula halus Virgo & Sagittarius
   var nb1=cx.createRadialGradient(c.x-90,c.y-40,10,c.x-90,c.y-40,220);
@@ -589,23 +671,23 @@ function frame(t){
   nb2.addColorStop(0,'rgba(255,162,79,.07)');nb2.addColorStop(1,'rgba(0,0,0,0)');
   cx.fillStyle=nb2;cx.fillRect(0,0,W,H);
 
-  // Aurora Kosmik (tombol manual)
+  // Aurora Kosmik penuh bentang layar (tombol manual)
   if(auroraTimer>0){
     auroraTimer-=dt;
-    var aa=Math.min(1,auroraTimer/60)*.26;
-    var ag=cx.createLinearGradient(0,top,W,top+sky.h*.7);
+    var aa=Math.min(1,auroraTimer/60)*.28;
+    var ag=cx.createLinearGradient(0,0,W,H);
     ag.addColorStop(0,'rgba(159,217,182,0)');
-    ag.addColorStop(.35,'rgba(159,217,182,'+aa.toFixed(2)+')');
-    ag.addColorStop(.65,'rgba(255,162,79,'+(aa*.8).toFixed(2)+')');
+    ag.addColorStop(.3,'rgba(159,217,182,'+aa.toFixed(2)+')');
+    ag.addColorStop(.65,'rgba(255,162,79,'+(aa*.85).toFixed(2)+')');
     ag.addColorStop(1,'rgba(159,217,182,0)');
     cx.fillStyle=ag;
     cx.beginPath();
-    cx.moveTo(0,top+sky.h*.25);
-    for(var ax=0;ax<=W;ax+=40){
-      cx.lineTo(ax,top+sky.h*.28+Math.sin(ax*.01+t*.002)*28);
+    cx.moveTo(0,H*.12);
+    for(var ax=0;ax<=W;ax+=36){
+      cx.lineTo(ax,H*.22+Math.sin(ax*.01+t*.002)*36);
     }
-    cx.lineTo(W,top+sky.h*.75);
-    cx.lineTo(0,top+sky.h*.75);
+    cx.lineTo(W,H*.82);
+    cx.lineTo(0,H*.82);
     cx.closePath();
     cx.fill();
   }
@@ -615,44 +697,6 @@ function frame(t){
     var s=stars[i],a=.4+.45*Math.sin(s.p+t/1000*s.s*k);
     cx.fillStyle='rgba(242,234,255,'+a.toFixed(2)+')';
     cx.fillRect(s.x,s.y,s.r,s.r);
-  }
-
-  // Fenomena Otomatis 1: Fajar Bintang (05:00 - 06:59)
-  if(rareMode==='dawn_wake'){
-    var dg=cx.createLinearGradient(0,top,0,top+sky.h);
-    dg.addColorStop(0,'rgba(255,214,153,.14)');
-    dg.addColorStop(.55,'rgba(159,217,182,.08)');
-    dg.addColorStop(1,'rgba(0,0,0,0)');
-    cx.fillStyle=dg;cx.fillRect(0,top,W,sky.h);
-
-    for(var mIdx=0;mIdx<morningMotes.length;mIdx++){
-      var mo=morningMotes[mIdx];
-      mo.y-=mo.sp*dt;
-      if(mo.y<top){mo.y=top+sky.h;mo.x=Math.random()*W;}
-      var ma=.35+.35*Math.sin(t/700+mo.p);
-      cx.fillStyle='rgba(255,232,185,'+ma.toFixed(2)+')';
-      cx.beginPath();cx.arc(mo.x,mo.y,mo.r,0,6.28);cx.fill();
-    }
-  }
-
-  // Fenomena Otomatis 2: Cincin Siang (12:00 - 13:59)
-  if(rareMode==='noon_halo'){
-    var hr=34+Math.sin(t/700)*4;
-    var hg=cx.createRadialGradient(c.x,c.y,hr*.5,c.x,c.y,hr*2.4);
-    hg.addColorStop(0,'rgba(255,227,159,.26)');
-    hg.addColorStop(1,'rgba(0,0,0,0)');
-    cx.fillStyle=hg;cx.beginPath();cx.arc(c.x,c.y,hr*2.4,0,6.28);cx.fill();
-    cx.strokeStyle='rgba(255,227,159,.45)';cx.lineWidth=1.5;
-    cx.beginPath();cx.arc(c.x,c.y,hr,0,6.28);cx.stroke();
-  }
-
-  // Fenomena Otomatis 3: Senja Pulang (16:00 - 18:29)
-  if(rareMode==='commute_dusk'){
-    var sg=cx.createLinearGradient(0,top,W,top+sky.h);
-    sg.addColorStop(0,'rgba(255,162,79,.12)');
-    sg.addColorStop(.5,'rgba(180,90,150,.08)');
-    sg.addColorStop(1,'rgba(255,162,79,.12)');
-    cx.fillStyle=sg;cx.fillRect(0,top,W,sky.h);
   }
 
   // Rasi harapan
@@ -711,14 +755,27 @@ function frame(t){
   cx.fillStyle='#9fd9b6';cx.fillText('♍',vx,vy-24);
   cx.fillStyle='#ffa24f';cx.fillText('♐',sx,sy-24);
 
+  // Sinar radial Big Bang
+  for(var cr=cosmicRays.length-1;cr>=0;cr--){
+    var ray=cosmicRays[cr];
+    ray.len=Math.min(ray.maxLen,ray.len+ray.sp*dt);
+    ray.l-=.014*dt;
+    if(ray.l<=0){cosmicRays.splice(cr,1);continue;}
+    var ex=ray.x+Math.cos(ray.ang)*ray.len;
+    var ey=ray.y+Math.sin(ray.ang)*ray.len;
+    cx.strokeStyle='rgba('+ray.col+','+(ray.l*.42).toFixed(2)+')';
+    cx.lineWidth=1.2;
+    cx.beginPath();cx.moveTo(ray.x,ray.y);cx.lineTo(ex,ey);cx.stroke();
+  }
+
   // Gelombang kejut Supernova / Big Bang
   for(var sw=shockwaves.length-1;sw>=0;sw--){
     var sObj=shockwaves[sw];
-    sObj.r+=5.5*dt;
+    sObj.r+=6*dt;
     var sa=(1-sObj.r/sObj.maxR)*sObj.a;
     if(sa<=0){shockwaves.splice(sw,1);continue;}
     cx.strokeStyle='rgba('+sObj.col+','+sa.toFixed(2)+')';
-    cx.lineWidth=2.5;
+    cx.lineWidth=sObj.lw||2.4;
     cx.beginPath();cx.arc(sObj.x,sObj.y,sObj.r,0,6.28);cx.stroke();
   }
 
@@ -726,7 +783,8 @@ function frame(t){
   for(var pt=particles.length-1;pt>=0;pt--){
     var pObj=particles[pt];
     pObj.x+=pObj.vx*dt;pObj.y+=pObj.vy*dt;
-    pObj.vx*=.985;pObj.vy*=.985;
+    var drg=pObj.drag||.985;
+    pObj.vx*=drg;pObj.vy*=drg;
     pObj.l-=pObj.decay*dt;
     if(pObj.l<=0){particles.splice(pt,1);continue;}
     cx.globalAlpha=Math.max(0,pObj.l);
