@@ -1,0 +1,1972 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Jukebox Kisah Kita — Card 05</title>
+  <style>
+    :root {
+      --bg-primary: #090b16;
+      --bg-secondary: #12172b;
+      --accent: #f6c453;
+      --accent-soft: rgba(246, 196, 83, 0.22);
+      --text-main: #f7f8fc;
+      --text-muted: rgba(247, 248, 252, 0.72);
+      --glass: rgba(16, 20, 38, 0.62);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --lyric-active: #ffffff;
+      --lyric-dim: rgba(247, 248, 252, 0.36);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    #atmosphere-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 18%, var(--accent-soft), transparent 60%),
+                  linear-gradient(180deg, rgba(5, 7, 15, 0.35) 0%, rgba(5, 7, 15, 0.82) 100%);
+      transition: background 1.2s ease;
+    }
+
+    #wand-intro {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      text-align: center;
+      background: radial-gradient(circle at center, #181c3a 0%, #060711 100%);
+      transition: opacity 0.9s ease, transform 0.9s ease;
+    }
+
+    #wand-intro.hidden {
+      opacity: 0;
+      transform: scale(1.06);
+      pointer-events: none;
+    }
+
+    .wand-stage {
+      position: relative;
+      width: 240px;
+      height: 170px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+      cursor: pointer;
+    }
+
+    .wand-svg {
+      width: 210px;
+      height: 130px;
+      overflow: visible;
+      filter: drop-shadow(0 0 14px rgba(246, 196, 83, 0.35));
+      animation: wandFloat 3.4s ease-in-out infinite;
+    }
+
+    .wand-tip-glow {
+      animation: tipPulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes wandFloat {
+      0%, 100% { transform: translateY(0px) rotate(-8deg); }
+      50% { transform: translateY(-9px) rotate(-2deg); }
+    }
+
+    @keyframes tipPulse {
+      0%, 100% { opacity: 0.65; r: 6; }
+      50% { opacity: 1; r: 12; }
+    }
+
+    .intro-title {
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      margin-bottom: 10px;
+      color: #fff;
+    }
+
+    .intro-sub {
+      font-size: 0.95rem;
+      line-height: 1.55;
+      color: var(--text-muted);
+      max-width: 340px;
+      margin-bottom: 24px;
+    }
+
+    .lumos-btn {
+      background: linear-gradient(135deg, #f6c453, #e39b38);
+      color: #141109;
+      border: none;
+      border-radius: 999px;
+      padding: 13px 26px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      box-shadow: 0 8px 28px rgba(246, 196, 83, 0.35);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .lumos-btn:active {
+      transform: scale(0.96);
+    }
+
+    #app {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      max-width: 540px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px 10px;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--text-main);
+      padding: 9px 13px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.25s ease, transform 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .chapter-badge {
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    .stage {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scrollbar-width: none;
+    }
+
+    .stage::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chapter-card {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 22px;
+      padding: 18px;
+      transition: border-color 0.6s ease, box-shadow 0.6s ease;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+
+    .chapter-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .song-title {
+      font-size: 1.12rem;
+      font-weight: 700;
+      line-height: 1.3;
+      color: #fff;
+    }
+
+    .song-artist {
+      font-size: 0.84rem;
+      color: var(--accent);
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .visual-pill {
+      font-size: 0.72rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .narration-box {
+      font-size: 0.94rem;
+      line-height: 1.65;
+      color: rgba(255, 255, 255, 0.92);
+      white-space: pre-line;
+    }
+
+    .running-cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      background: var(--accent);
+      margin-left: 3px;
+      vertical-align: middle;
+      animation: blinkCursor 0.9s infinite;
+    }
+
+    @keyframes blinkCursor {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    .action-btn {
+      background: var(--accent);
+      color: #121216;
+      border: none;
+      border-radius: 14px;
+      padding: 10px 16px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.15s ease, opacity 0.2s ease;
+    }
+
+    .action-btn:active {
+      transform: scale(0.96);
+    }
+
+    .after-box {
+      display: none;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.04));
+      border: 1px solid var(--accent-soft);
+      border-radius: 20px;
+      padding: 16px 18px;
+      animation: fadeSlideUp 0.55s ease;
+    }
+
+    .after-box.visible {
+      display: block;
+    }
+
+    .after-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .after-text {
+      font-size: 0.93rem;
+      line-height: 1.62;
+      color: #fff;
+      white-space: pre-line;
+      margin-bottom: 12px;
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .lyrics-panel {
+      flex: 1;
+      min-height: 225px;
+      max-height: 335px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 22px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .lyrics-panel-title {
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .toggle-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toggle-group.hidden {
+      display: none;
+    }
+
+    .pill-switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .pill-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .pill-slider {
+      position: absolute;
+      inset: 0;
+      background-color: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .pill-slider::before {
+      content: "";
+      position: absolute;
+      height: 16px;
+      width: 16px;
+      left: 2px;
+      top: 50%;
+      transform: translateY(-50%);
+      background-color: #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .pill-switch input:checked + .pill-slider {
+      background-color: #38a100;
+      border-color: #46c400;
+    }
+
+    .pill-switch input:checked + .pill-slider::before {
+      transform: translate(18px, -50%);
+    }
+
+    .viz-fallback-box {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(5, 8, 20, 0.65);
+      min-height: 150px;
+    }
+
+    .viz-fallback-box.visible {
+      display: flex;
+    }
+
+    .viz-fallback-tag {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      z-index: 2;
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(4, 7, 18, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--accent);
+      pointer-events: none;
+    }
+
+    #vizCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .lyrics-scroll {
+      flex: 1;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+      padding: 24px 4px;
+      scrollbar-width: none;
+    }
+
+    .lyrics-scroll.hidden {
+      display: none;
+    }
+
+    .lyrics-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .lyric-line {
+      text-align: center;
+      font-size: 0.96rem;
+      line-height: 1.5;
+      padding: 7px 10px;
+      color: var(--lyric-dim);
+      transition: all 0.32s ease;
+      border-radius: 12px;
+    }
+
+    .lyric-translation {
+      display: block;
+      margin-top: 3px;
+      font-size: 0.83rem;
+      font-weight: 500;
+      color: rgba(247, 248, 252, 0.58);
+      font-style: italic;
+    }
+
+    .lyric-line.meaning-focus {
+      font-size: 0.98rem;
+      line-height: 1.58;
+      font-style: normal;
+      color: rgba(247, 248, 252, 0.45);
+    }
+
+    .lyric-line.active {
+      color: var(--lyric-active);
+      font-size: 1.08rem;
+      font-weight: 700;
+      text-shadow: 0 0 18px var(--accent-soft);
+      transform: scale(1.02);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .lyric-line.active .lyric-translation {
+      color: var(--accent);
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .lyric-line.meaning-focus.active {
+      color: var(--accent);
+      font-size: 1.12rem;
+      font-weight: 700;
+    }
+
+    .instrumental-note {
+      text-align: center;
+      color: var(--text-muted);
+      font-style: italic;
+      padding: 36px 12px;
+      font-size: 0.92rem;
+      line-height: 1.6;
+    }
+
+    .player-dock {
+      flex-shrink: 0;
+      background: rgba(10, 13, 25, 0.85);
+      border-top: 1px solid var(--glass-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      padding: 12px 16px 18px;
+    }
+
+    .progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .time-txt {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      min-width: 36px;
+    }
+
+    .time-txt.right {
+      text-align: right;
+    }
+
+    input[type="range"]#seek-bar {
+      flex: 1;
+      accent-color: var(--accent);
+      height: 4px;
+      cursor: pointer;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .ctrl-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.95);
+    }
+
+    .play-main-btn {
+      flex: 1;
+      max-width: 190px;
+      background: var(--accent);
+      color: #131217;
+      border: none;
+      border-radius: 16px;
+      padding: 11px 18px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 6px 22px var(--accent-soft);
+      transition: transform 0.15s ease;
+    }
+
+    .play-main-btn:active {
+      transform: scale(0.97);
+    }
+
+    #drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    #drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #playlist-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(86vw, 350px);
+      z-index: 40;
+      background: #0d1122;
+      border-left: 1px solid var(--glass-border);
+      transform: translateX(100%);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    #playlist-drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      padding: 18px 16px 14px;
+      border-bottom: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .drawer-title {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .drawer-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .track-item {
+      width: 100%;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 11px 13px;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .track-item.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .track-num {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 24px;
+    }
+
+    .track-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .track-name {
+      font-size: 0.88rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .track-sub {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #toast {
+      position: fixed;
+      bottom: 92px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      z-index: 60;
+      background: rgba(22, 27, 48, 0.94);
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas"></canvas>
+  <div id="atmosphere-overlay"></div>
+
+  <section id="wand-intro" aria-label="Pembuka Tongkat Sihir">
+    <div class="wand-stage" id="wand-trigger" role="button" tabindex="0" aria-label="Ketuk tongkat sihir">
+      <svg class="wand-svg" viewBox="0 0 220 140">
+        <defs>
+          <linearGradient id="wandWood" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#4a2c18" />
+            <stop offset="55%" stop-color="#85532d" />
+            <stop offset="100%" stop-color="#c9935b" />
+          </linearGradient>
+        </defs>
+        <line x1="28" y1="112" x2="184" y2="28" stroke="url(#wandWood)" stroke-width="7" stroke-linecap="round" />
+        <circle cx="188" cy="26" r="16" fill="rgba(246, 196, 83, 0.22)" />
+        <circle class="wand-tip-glow" cx="188" cy="26" r="7" fill="#ffe48f" />
+      </svg>
+    </div>
+    <h1 class="intro-title">Lumos — Kisah Kita</h1>
+    <p class="intro-sub">Ketuk tongkat sihir di atas untuk menyalakan cahaya dan memulai 10 babak kisah kita.</p>
+    <button class="lumos-btn" id="lumos-start-btn" type="button">✦ Nyalakan Tongkat Sihir</button>
+  </section>
+
+  <div id="app">
+    <header class="topbar">
+      <button class="icon-btn" id="back-btn" type="button" aria-label="Kembali">
+        <span>← Kembali</span>
+      </button>
+      <div class="chapter-badge" id="chapter-badge">Babak 1 / 10</div>
+      <button class="icon-btn" id="toggle-drawer-btn" type="button" aria-label="Daftar Lagu">
+        <span>☰ Lagu</span>
+      </button>
+    </header>
+
+    <main class="stage" id="stage">
+      <article class="chapter-card">
+        <div class="chapter-header">
+          <div>
+            <div class="song-title" id="song-title">Hedwig’s Theme</div>
+            <div class="song-artist" id="song-artist">Instrumental</div>
+          </div>
+          <span class="visual-pill" id="visual-pill">Hogwarts Gold</span>
+        </div>
+
+        <div class="narration-box" id="narration-box"></div>
+      </article>
+
+      <section class="after-box" id="after-box" aria-live="polite">
+        <div class="after-label">Catatan Babak</div>
+        <div class="after-text" id="after-text"></div>
+        <button class="action-btn" id="after-next-btn" type="button">Lanjut ke Babak Berikutnya →</button>
+      </section>
+
+      <section class="lyrics-panel" aria-label="Lirik Tersinkronisasi">
+        <div class="lyrics-panel-title">
+          <div class="toggle-group" id="lyric-toggle-group">
+            <span>LIRIK</span>
+            <label class="pill-switch" aria-label="Tampilkan Lirik">
+              <input type="checkbox" id="toggle-lyric" checked />
+              <span class="pill-slider"></span>
+            </label>
+          </div>
+          <div class="toggle-group" id="meaning-toggle-group">
+            <span id="lyric-status">MAKNA</span>
+            <label class="pill-switch" aria-label="Tampilkan Makna">
+              <input type="checkbox" id="toggle-meaning" checked />
+              <span class="pill-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="viz-fallback-box" id="viz-fallback-box">
+          <span class="viz-fallback-tag" id="viz-fallback-tag">ARCANE WAVE • 01</span>
+          <canvas id="vizCanvas" width="480" height="170"></canvas>
+        </div>
+
+        <div class="lyrics-scroll" id="lyrics-scroll"></div>
+      </section>
+    </main>
+
+    <footer class="player-dock">
+      <div class="progress-wrap">
+        <span class="time-txt" id="current-time">00:00</span>
+        <input type="range" id="seek-bar" min="0" max="100" value="0" step="0.1" aria-label="Posisi lagu" />
+        <span class="time-txt right" id="duration-time">00:00</span>
+      </div>
+      <div class="controls-row">
+        <button class="ctrl-btn" id="prev-btn" type="button" aria-label="Babak Sebelumnya">⏮ Prev</button>
+        <button class="play-main-btn" id="main-play-btn" type="button">▶ Putar</button>
+        <button class="ctrl-btn" id="next-btn" type="button" aria-label="Skip atau Babak Berikutnya">Skip ⏭</button>
+      </div>
+    </footer>
+  </div>
+
+  <div id="drawer-backdrop"></div>
+  <aside id="playlist-drawer" aria-label="Daftar 10 Babak Lagu">
+    <div class="drawer-header">
+      <div class="drawer-title">Daftar Lagu (10 Babak)</div>
+      <button class="icon-btn" id="close-drawer-btn" type="button">✕ Tutup</button>
+    </div>
+    <div class="drawer-list" id="drawer-list"></div>
+  </aside>
+
+  <div id="toast"></div>
+
+  <audio id="audio-player" preload="metadata" playsinline></audio>
+
+  <script>
+    const INDEX_URL = "https://bbckarawang.github.io/virsagi/tanjoubi/index.html";
+
+    // Data lirik lengkap + terjemahan puitis bahasa Jawa (05 Cundamani & 06 Sinarengan)
+    const LYRICS_DATA = {
+      hedwig: [],
+
+      thatWoman: [
+        { "id": 1796172587518, "time": 13.75, "orig": "Han yeojaga geudaereul saranghamnida", "trans": "Ada seorang wanita yang mencintaimu" },
+        { "id": 1796172587519, "time": 20.65, "orig": "Geu yeojaneun yeolshimhi saranghamnida", "trans": "Wanita itu mencintaimu dengan sepenuh hati" },
+        { "id": 1796172587520, "time": 27.17, "orig": "Maeil geurimjacheoreom geudaereul ttaradanimyeo", "trans": "Setiap hari seperti bayangan, dia selalu mengikutimu" },
+        { "id": 1796172587521, "time": 34.38, "orig": "Geu yeojaneun useumyeo ulgoisseoyo", "trans": "Wanita itu tersenyum sambil menangis" },
+        { "id": 1796172587523, "time": 43.08, "orig": "Eolmana eolmana deo neoreul", "trans": "Berapa lama lagi, sampai kapan lagi..." },
+        { "id": 1796172587524, "time": 49.29, "orig": "Ireohke baraman bomyeo honja", "trans": "...aku harus memandangmu dari kejauhan seperti ini?" },
+        { "id": 1796172587525, "time": 56.36, "orig": "I baramgateun sarang i geojigateun sarang", "trans": "Cinta yang semu bagai angin lalu" },
+        { "id": 1796172587526, "time": 63.5, "orig": "Gyesokhaeya niga nareul sarang hagenni OH", "trans": "Haruskah terus kujalani luka ini, oh" },
+        { "id": 1796172587527, "time": 70.15, "orig": "Jogeumman gakkai wa jogeumman", "trans": "Kemarilah, mendekatlah sedikit saja kepadaku" },
+        { "id": 1796172587528, "time": 76.8, "orig": "Hanbal dagagamyeon du bal domangganeun", "trans": "Meski kau terus menghindar, aku tetap mencintaimu" },
+        { "id": 1796172587529, "time": 83.57, "orig": "Neol saranghaneun nal jigeumdo yeope isseo", "trans": "Hingga detik ini pun masih setia di sampingmu" },
+        { "id": 1796172587530, "time": 90.7, "orig": "Geu yeojan umnida", "trans": "Wanita itu ada di sini" },
+        { "id": 1796172587531, "time": 97.48, "orig": "Geu yeojaneun seonggyeogi soshimhamnida", "trans": "Sesungguhnya wanita itu sangat berharga" },
+        { "id": 1796172587532, "time": 105.93, "orig": "Geuraeseo unneun beobeul baeweotdamnida", "trans": "Dan dia mengajarkan cara mencintai" },
+        { "id": 1796172587533, "time": 112.26, "orig": "Chinhan chinguegedo mothaneun yaegiga manheun", "trans": "Cerita yang tak bisa diceritakan kepada siapapun" },
+        { "id": 1796172587534, "time": 119.53, "orig": "Geu yeojaeui maeumeun nunmultuseongi", "trans": "Hati wanita itu penuh dengan air mata" },
+        { "id": 1796172587535, "time": 128.16, "orig": "Geuraeseo geu yeojaneun geudael", "trans": "Dialah wanita yang mencintaimu" },
+        { "id": 1796172587536, "time": 134.86, "orig": "Neol sarang haetdeyo ttokgataseo", "trans": "Dia mencintaimu dengan cara yang sama" },
+        { "id": 1796172587537, "time": 141.76, "orig": "Tto hanagateun babo tto hanagateun babo", "trans": "Lagi-lagi kita hanyalah dua orang bodoh yang sama" },
+        { "id": 1796172587538, "time": 148.41, "orig": "Hanbeon nareul anajugo gamyeon andweyo OH", "trans": "Jika dia memelukku sekali saja, itu sudah cukup, oh" },
+        { "id": 1796172587539, "time": 155.63, "orig": "Nan sarangbadgo shipeo geudaeyeo", "trans": "Aku pun ingin dicintai olehmu" },
+        { "id": 1796172587540, "time": 162.08, "orig": "Maeil sogeuroman gaseum sogeuroman", "trans": "Setiap hari, hatiku hanya untukmu" },
+        { "id": 1796172587541, "time": 168.84, "orig": "Sorireul jireumyeo geu yeojaneun oneuldo", "trans": "Sambil berteriak, wanita itu ada di sini hari ini" },
+        { "id": 1796172587542, "time": 175.81, "orig": "Geu yeope itdeyo OH", "trans": "Ia masih tetap setia di sisimu, oh" },
+        { "id": 1796172587543, "time": 184.94, "orig": "Geu yeojaga naraneun geol anayo", "trans": "Wanita yang mencintaimu dalam diam itu adalah aku" },
+        { "id": 1796172587544, "time": 188.1, "orig": "Almyeonseodo ireoneun geon anijyo", "trans": "Padahal kau sudah tahu isi hatinya" },
+        { "id": 1796172587545, "time": 191.33, "orig": "Moreulkkeoya geudaen babonikka~", "trans": "Kau pasti takkan menyadarinya" },
+        { "id": 1796173945566, "time": 204.23, "orig": "Eolmana eolmana deo neoreul", "trans": "Berapa lama lagi, sampai kapan lagi..." },
+        { "id": 1796173979144, "time": 210.75, "orig": "Ireohke baraman bomyeo honja", "trans": "...aku harus memandangmu dari kejauhan seperti ini?" },
+        { "id": 1796172587546, "time": 216.42, "orig": "I babogateun sarang i geojigateun sarang", "trans": "Cinta yang seperti orang bodoh ini" },
+        { "id": 1796174007105, "time": 224.47, "orig": "Gyesokhaeya niga nareul sarang hagenni, OH", "trans": "Haruskah aku terus melanjutkannya, oh" },
+        { "id": 1796174035140, "time": 231.24, "orig": "Jogeumman gakkai wa jogeumman", "trans": "Sedikit saja mendekat" },
+        { "id": 1796174060077, "time": 238.08, "orig": "Hanbal dagagamyeon du bal domangganeun", "trans": "Meski kau terus menghindar, aku tetap mencintaimu" },
+        { "id": 1796174090519, "time": 245.1, "orig": "Neol saranghaneun nal jigeumdo yeope isseo", "trans": "Hingga detik ini pun masih setia di sampingmu" },
+        { "id": 1796174117594, "time": 252.1, "orig": "Geu yeojan umnida", "trans": "Wanita itu ada di sini" }
+      ],
+
+      shapeOfMyHeart: [
+        { "id": 1796161876181, "time": 7, "orig": "Yeah, yeah", "trans": "Yeah, yeah" },
+        { "id": 1796161876183, "time": 10.08, "orig": "Baby, please try to forgive me", "trans": "Sayang, tolong maafkan aku" },
+        { "id": 1796161876184, "time": 19.87, "orig": "Stay here, don't put out the glow", "trans": "Tetap disini, jangan padamkan cahayanya" },
+        { "id": 1796161876185, "time": 30.08, "orig": "Hold me now, don't bother", "trans": "Peluk aku sekarang, jangan ragu" },
+        { "id": 1796161876186, "time": 34.19, "orig": "If every minute it makes me weaker", "trans": "Tak apa jika setiap detiknya membuatku lemah" },
+        { "id": 1796161876187, "time": 38.52, "orig": "You can save me from the man that I've become, oh, yeah", "trans": "Kaulah yang mampu membebaskanku dari sosok asing yang telah merasuki diriku, oh, yeah" },
+        { "id": 1796161876189, "time": 48.8, "orig": "Looking back on the things I've done", "trans": "Melihat kembali hal-hal yang telah aku lakukan" },
+        { "id": 1796161876190, "time": 53.85, "orig": "I was trying to be someone", "trans": "Dulu aku seperti menjadi orang lain" },
+        { "id": 1796161876191, "time": 58.18, "orig": "I played my part, kept you in the dark", "trans": "Aku memainkan peranku, membiarkanmu dalam ketidaktahuan" },
+        { "id": 1796161876192, "time": 64.06, "orig": "Now let me show you the shape of my heart", "trans": "Sekarang biarkan aku menunjukkan kepadamu wujud hatiku" },
+        { "id": 1796161876194, "time": 72.4, "orig": "Sadness is beautiful, loneliness that's tragical", "trans": "Kesedihan itu indah, kesendirian itu tragis" },
+        { "id": 1796161876195, "time": 81.79, "orig": "So help me, I can't win this war, oh, no", "trans": "Jadi, tolonglah aku, aku tak bisa memenangkan perang ini, oh, tidak" },
+        { "id": 1796161876196, "time": 92.45, "orig": "Touch me now, don't bother", "trans": "Peluk aku sekarang, jangan ragu" },
+        { "id": 1796161876197, "time": 96.6, "orig": "If every second it makes me weaker", "trans": "Tak apa jika setiap detiknya membuatku lemah" },
+        { "id": 1796161876198, "time": 100.94, "orig": "You can save me from the man I've become", "trans": "Kaulah yang mampu membebaskanku dari sosok asing yang telah merasuki diriku, oh, yeah" },
+        { "id": 1796161876200, "time": 111.27, "orig": "Looking back on the things I've done", "trans": "Melihat kembali hal-hal yang telah aku lakukan" },
+        { "id": 1796161876201, "time": 116.25, "orig": "I was trying to be someone", "trans": "Dulu aku seperti menjadi orang lain" },
+        { "id": 1796161876202, "time": 120.62, "orig": "I played my part, kept you in the dark", "trans": "Aku memainkan peranku, membiarkanmu dalam ketidaktahuan" },
+        { "id": 1796161876203, "time": 126.49, "orig": "Now let me show you the shape of my heart", "trans": "Sekarang biarkan aku menunjukkan kepadamu wujud hatiku" },
+        { "id": 1796161876205, "time": 133.1, "orig": "I'm here with my confession", "trans": "Aku di sini dengan pengakuanku" },
+        { "id": 1796161876206, "time": 138.09, "orig": "Got nothing to hide no more", "trans": "Tak ada lagi yang aku sembunyikan" },
+        { "id": 1796161876207, "time": 141.84, "orig": "I don't know where to start", "trans": "Aku tak tahu harus memulai dari mana" },
+        { "id": 1796161876208, "time": 146.8, "orig": "But to show you the shape of my heart", "trans": "Selain menunjukkan kepadamu wujud hatiku" },
+        { "id": 1796161876210, "time": 157.78, "orig": "I'm looking back on things I've done", "trans": "Aku melihat kembali hal-hal yang telah aku lakukan" },
+        { "id": 1796161876211, "time": 163.05, "orig": "I never wanna play the same old part", "trans": "Aku tidak ingin lagi memainkan peran lama yang sama" },
+        { "id": 1796161876212, "time": 168.34, "orig": "I'll keep you in the dark", "trans": "Atau membuatmu tetap dalam ketidaktahuan" },
+        { "id": 1796161876213, "time": 172.63, "orig": "Now let me show you the shape of my heart", "trans": "Sekarang biarkan aku menunjukkan kepadamu wujud hatiku" },
+        { "id": 1796161876215, "time": 176.14, "orig": "Looking back on the things I've done", "trans": "Melihat kembali hal-hal yang telah aku lakukan" },
+        { "id": 1796161876216, "time": 181.14, "orig": "I was trying to be someone", "trans": "Dulu aku seperti menjadi orang lain" },
+        { "id": 1796161876217, "time": 185.52, "orig": "I played my part, kept you in the dark", "trans": "Aku memainkan peranku, membiarkanmu dalam ketidaktahuan" },
+        { "id": 1796161876218, "time": 191.41, "orig": "Now let me show you the shape of my heart", "trans": "Sekarang izinkan aku menunjukkan kepadamu bentuk sebenarnya dari hatiku" },
+        { "id": 1796161876220, "time": 196.18, "orig": "Looking back on the things I've done", "trans": "Melihat kembali hal-hal yang telah aku lakukan" },
+        { "id": 1796161876221, "time": 201.12, "orig": "I was trying to be someone", "trans": "Dulu aku seperti menjadi orang lain" },
+        { "id": 1796161876222, "time": 205.48, "orig": "I played my part, kept you in the dark", "trans": "Aku memainkan peranku, membiarkanmu dalam ketidaktahuan" },
+        { "id": 1796161876223, "time": 211.36, "orig": "Now let me show you the shape of", "trans": "Sekarang biarkan aku menunjukkan kepadamu wujud" },
+        { "id": 1796161876224, "time": 217.14, "orig": "Show you the shape of my heart", "trans": "Menunjukkan kepadamu wujud hatiku" }
+      ],
+
+      cantTakeMyEyes: [
+        { "id": 1796163730807, "time": 2.48, "orig": "You're just too good to be true", "trans": "Kau terlalu indah tuk jadi kenyataan" },
+        { "id": 1796163730808, "time": 5.12, "orig": "Can't take my eyes off of you", "trans": "Tak bisa berhenti ku melihatmu" },
+        { "id": 1796163730809, "time": 7.63, "orig": "You'd be like Heaven to touch", "trans": "Kau seperti surga tuk disentuh" },
+        { "id": 1796163730810, "time": 10.39, "orig": "I wanna hold you so much", "trans": "Aku sangat ingin mendekapmu" },
+        { "id": 1796163730811, "time": 13.25, "orig": "At long last, love has arrived", "trans": "Akhirnya cinta telah datang" },
+        { "id": 1796163730812, "time": 15.66, "orig": "And I thank God I'm alive", "trans": "Terima kasihku pada Tuhan, aku kembali hidup" },
+        { "id": 1796163730813, "time": 18.51, "orig": "You're just too good to be true", "trans": "Kau terlalu indah tuk jadi kenyataan" },
+        { "id": 1796163730814, "time": 20.82, "orig": "Can't take my eyes off you", "trans": "Tak bisa berhenti ku melihatmu" },
+        { "id": 1796163730816, "time": 24.18, "orig": "Pardon the way that I stare", "trans": "Maaf karena terus menatapmu" },
+        { "id": 1796163730817, "time": 26.62, "orig": "There's nothing else to compare", "trans": "Tiada lagi yang menandingi pesonamu" },
+        { "id": 1796163730818, "time": 29.44, "orig": "The sight of you leaves me weak", "trans": "Pandanganmu membuatku lemah" },
+        { "id": 1796163730819, "time": 31.89, "orig": "There are no words left to speak", "trans": "Tak ada lagi kata tuk diucapkan" },
+        { "id": 1796163730820, "time": 34.93, "orig": "But if you feel like I feel", "trans": "Namun jika kamu merasakan yang aku rasakan" },
+        { "id": 1796163730821, "time": 37.52, "orig": "Please let me know that it's real", "trans": "Beritahu aku bahwa ini nyata" },
+        { "id": 1796163730822, "time": 40.38, "orig": "You're just too good to be true", "trans": "Kau terlalu indah tuk jadi kenyataan" },
+        { "id": 1796163730823, "time": 42.7, "orig": "Can't take my eyes off you", "trans": "Tak bisa berhenti ku melihatmu" },
+        { "id": 1796163730825, "time": 47.01, "orig": "I need you, baby", "trans": "Aku membutuhkanmu, sayang" },
+        { "id": 1796163730826, "time": 50.69, "orig": "And if it's quite alright", "trans": "Dan jika kau tak keberatan" },
+        { "id": 1796163730827, "time": 53.63, "orig": "I need you, baby", "trans": "Aku membutuhkanmu, sayang" },
+        { "id": 1796163730828, "time": 56.21, "orig": "To warm the lonely night", "trans": "Tuk hangatkan malam yang sepi" },
+        { "id": 1796163730829, "time": 59.14, "orig": "I love you, baby", "trans": "Aku mencintaimu, sayang" },
+        { "id": 1796163730830, "time": 62.51, "orig": "Trust in me when I say", "trans": "Yakinlah pada ketulusan ucapanku" },
+        { "id": 1796163730832, "time": 68.69, "orig": "Oh, pretty baby", "trans": "Oh, cantik" },
+        { "id": 1796163730833, "time": 72.29, "orig": "Don't bring me down I pray", "trans": "Jangan kecewakan aku, pintaku" },
+        { "id": 1796163730834, "time": 75.28, "orig": "Oh, pretty baby", "trans": "Oh, cantik" },
+        { "id": 1796163730835, "time": 77.95, "orig": "Now that I've found you, stay", "trans": "Setelah kutemukan dirimu, tinggallah" },
+        { "id": 1796163730836, "time": 80.73, "orig": "And let me love you, baby", "trans": "Dan biarkan aku mencintaimu, sayang" },
+        { "id": 1796163730837, "time": 85.5, "orig": "Let me love you", "trans": "Biarkan aku mencintaimu" },
+        { "id": 1796163730839, "time": 91.72, "orig": "You're just too good to be true", "trans": "Kau terlalu indah tuk jadi kenyataan" },
+        { "id": 1796163730840, "time": 94.3, "orig": "Can't take my eyes off of you", "trans": "Tak bisa berhenti ku melihatmu" },
+        { "id": 1796163730841, "time": 97.21, "orig": "You'd be like Heaven to touch", "trans": "Kau seperti surga tuk disentuh" },
+        { "id": 1796163730842, "time": 99.84, "orig": "I wanna hold you so much", "trans": "Aku sangat ingin mendekapmu" },
+        { "id": 1796163730843, "time": 102.59, "orig": "At long last, love has arrived", "trans": "Akhirnya cinta telah datang" },
+        { "id": 1796163730844, "time": 105.2, "orig": "And I thank God I'm alive", "trans": "Terima kasihku pada Tuhan, aku hidup kembali" },
+        { "id": 1796163730845, "time": 108.11, "orig": "You're just too good to be true", "trans": "Kau terlalu indah tuk jadi kenyataan" },
+        { "id": 1796163730846, "time": 110.59, "orig": "Can't take my eyes off you", "trans": "Tak bisa berhenti ku melihatmu" },
+        { "id": 1796163730848, "time": 114.79, "orig": "I need you, baby", "trans": "Aku membutuhkanmu, sayang" },
+        { "id": 1796163730849, "time": 118.85, "orig": "And if it's quite alright", "trans": "Dan jika kau tak keberatan" },
+        { "id": 1796163730850, "time": 121.37, "orig": "I need you, baby", "trans": "Aku membutuhkanmu, sayang" },
+        { "id": 1796163730851, "time": 124.07, "orig": "To warm the lonely night", "trans": "Tuk hangatkan malam yang sepi" },
+        { "id": 1796163730852, "time": 126.94, "orig": "I love you, baby", "trans": "Aku mencintaimu, sayang" },
+        { "id": 1796163730853, "time": 130.34, "orig": "Trust in me when I say", "trans": "Yakinlah pada ketulusan ucapanku" },
+        { "id": 1796163730855, "time": 136.57, "orig": "Oh, pretty baby", "trans": "Oh, cantik" },
+        { "id": 1796163730856, "time": 140.63, "orig": "Don't bring me down I pray", "trans": "Jangan kecewakan aku, pintaku" },
+        { "id": 1796163730857, "time": 143.28, "orig": "Oh, pretty baby", "trans": "Oh, cantik" },
+        { "id": 1796163730858, "time": 145.97, "orig": "Now that I've found you, stay", "trans": "Setelah kutemukan dirimu, tinggallah" },
+        { "id": 1796163730859, "time": 148.52, "orig": "And let me love you, baby", "trans": "Dan biarkan aku mencintaimu, sayang" },
+        { "id": 1796163730860, "time": 153.44, "orig": "Let me love you", "trans": "Biarkan aku mencintaimu" }
+      ],
+
+      suddenShower: [
+        { "id": 1796169034497, "time": 15.9, "orig": "Geuchiji ankireul baraetjyo", "trans": "Kuharap hujan itu tak pernah reda" },
+        { "id": 1796169034498, "time": 21.97, "orig": "Cheoeum geudae naegero odeon geunare", "trans": "Sejak hari pertama kau hadir dalam hidupku" },
+        { "id": 1796169034499, "time": 29.08, "orig": "Jamsi dongan jeoksineun", "trans": "Aku sungguh berharap" },
+        { "id": 1796169034500, "time": 32.54, "orig": "Geureon biga anigil", "trans": "Kau bukanlah hujan..." },
+        { "id": 1796169034501, "time": 36.37, "orig": "Ganjeolhi nan baraewasseotjyo", "trans": "...yang hanya sesaat membasahi" },
+        { "id": 1796169034502, "time": 42.54, "orig": "Geudaedo nae mam anayo", "trans": "Apa kau tahu isi hatiku..." },
+        { "id": 1796169034503, "time": 45.11, "orig": "Maeil geudaeman geuryeowatdeon nareul", "trans": "...yang selalu mendambakan dirimu" },
+        { "id": 1796169034504, "time": 50.5, "orig": "Oneuldo nae mame seumyeodeuljyo", "trans": "Hari ini pun kau tetap di hatiku" },
+        { "id": 1796169034505, "time": 56.88, "orig": "Geudaeneun seonmurimnida", "trans": "Kaulah anugerah..." },
+        { "id": 1796169034506, "time": 60.39, "orig": "Haneuri naeryeojun", "trans": "...yang dikirim semesta" },
+        { "id": 1796169034507, "time": 63.91, "orig": "Hollo seon sesang soge", "trans": "Aku akan melindungimu..." },
+        { "id": 1796169034508, "time": 66.67, "orig": "Geudael jikyeojulgeyo", "trans": "...saat kau sendiri" },
+        { "id": 1796169034509, "time": 71.78, "orig": "Eoneu nal mundeuk", "trans": "Meski kau tiba-tiba..." },
+        { "id": 1796169034510, "time": 73.49, "orig": "Sonagicheoreom", "trans": "...datang padaku..." },
+        { "id": 1796169034511, "time": 76.25, "orig": "Naerin geudaejiman", "trans": "...bagai hujan deras" },
+        { "id": 1796169034512, "time": 79.39, "orig": "Oneuldo bulleo bomnida", "trans": "Hari ini pun kubisikkan lagi namamu" },
+        { "id": 1796169034513, "time": 83, "orig": "Naegen sojunghan saram", "trans": "Sosok yang paling berharga di hidupku" },
+        { "id": 1796169034514, "time": 89.7, "orig": "Oh", "trans": "Oh" },
+        { "id": 1796169034515, "time": 93.6, "orig": "Tteoreojineun binmuri", "trans": "Suara rintik hujan..." },
+        { "id": 1796169034516, "time": 97.11, "orig": "Eoneusae nal kkaeugo", "trans": "...menyadarkanku" },
+        { "id": 1796169034517, "time": 101.34, "orig": "Geudae saenggage jamgyeoyo", "trans": "Aku terhanyut memikirkanmu" },
+        { "id": 1796169034518, "time": 107.04, "orig": "Ijeneun naegero wayo", "trans": "Kini kau datang padaku" },
+        { "id": 1796169034519, "time": 109.48, "orig": "Eonjenacheoreom gidarigo itjyo", "trans": "Aku menunggumu seperti biasa" },
+        { "id": 1796169034520, "time": 114.98, "orig": "Geudae soneul kkok jabajulgeyo", "trans": "Kan kupastikan menggenggam erat tanganmu" },
+        { "id": 1796169034521, "time": 121.34, "orig": "Geudaeneun seonmurimnida", "trans": "Kaulah anugerah..." },
+        { "id": 1796169034522, "time": 124.86, "orig": "Haneuri naeryeojun", "trans": "...yang dikirim semesta" },
+        { "id": 1796169034523, "time": 128.38, "orig": "Hollo seon sesang soge", "trans": "Aku akan melindungimu..." },
+        { "id": 1796169034524, "time": 131.16, "orig": "Geudael jikyeojulgeyo", "trans": "...saat kau sendiri" },
+        { "id": 1796169034525, "time": 136.39, "orig": "Eoneu nal mundeuk", "trans": "Meski kau tiba-tiba..." },
+        { "id": 1796169034526, "time": 138.01, "orig": "Sonagicheoreom", "trans": "...datang padaku..." },
+        { "id": 1796169034527, "time": 140.66, "orig": "Naerin geudaejiman", "trans": "...layaknya hujan deras" },
+        { "id": 1796169034528, "time": 143.98, "orig": "Oneuldo bulleo bomnida", "trans": "Hari ini pun kubisikkan lagi namamu" },
+        { "id": 1796169034529, "time": 147.46, "orig": "Naegen sojunghan saram", "trans": "Sosok yang paling berharga di hidupku" },
+        { "id": 1796169034530, "time": 152.69, "orig": "Itgo sipdeon apeun gieokdeuldo", "trans": "Kenangan pahit yang berlalu" },
+        { "id": 1796169034531, "time": 157.94, "orig": "Bitbangulgwa hamkke heullyeobonaemyeon dwaeyo", "trans": "Biarlah ia hilang bersama derasnya hujan" },
+        { "id": 1796169034532, "time": 164.83, "orig": "Ttaeroneun jichyeodo", "trans": "Meski terkadang raga terasa lelah" },
+        { "id": 1796169034533, "time": 168.33, "orig": "Haneuri heuryeodo", "trans": "Meski langit sedang mendung kelabu" },
+        { "id": 1796169034534, "time": 172.09, "orig": "Naega itdaneun geol itji marayo", "trans": "Ingatlah bahwa masih ada aku" },
+        { "id": 1796169034535, "time": 178.73, "orig": "Geudaeneun sarangimnida", "trans": "Kau lah satu-satunya cinta..." },
+        { "id": 1796169034536, "time": 182.24, "orig": "Hanappunin sarang", "trans": "...yang kuinginkan" },
+        { "id": 1796169034537, "time": 185.75, "orig": "Dasineun geudaewa gateun", "trans": "Takkan ada lagi cinta..." },
+        { "id": 1796169034538, "time": 189.03, "orig": "Sarang eopseul teni", "trans": "...yang sama sepertimu" },
+        { "id": 1796169034539, "time": 193.61, "orig": "Itji anayo", "trans": "Aku takkan..." },
+        { "id": 1796169034540, "time": 195.45, "orig": "Naege jueotdeon", "trans": "...lupa sedikitpun..." },
+        { "id": 1796169034541, "time": 197.96, "orig": "Jageun gieok hanado", "trans": "...kenangan baru yang kau beri" },
+        { "id": 1796169034542, "time": 201.2, "orig": "Oneuldo saegyeobomnida", "trans": "Hingga kini aku mengukirnya" },
+        { "id": 1796169034543, "time": 204.77, "orig": "Naegen seonmurin geudael", "trans": "Kaulah anugerah untukku" }
+      ],
+
+      himawari: [
+        { time: 17.03, orig: "Doushite kimi ga naku no mada boku mo naite inai noni", trans: "Mengapa kau menangis padahal aku masih belum menangis" },
+        { time: 29.29, orig: "Jibun yori kanashi mukara tsurai no ga dotchi ka wakaranaku naru yo", trans: "Seolah rasa sedihmu melebihiku, aku tak tahu siapa yang paling merasa sedih" },
+        { time: 42.95, orig: "Garakuta datta hazu no kyou ga futari nara takara mono ni naru", trans: "Hari ini yang seharusnya biasa saja, menjadi bernilai ketika kita berdua" },
+        { time: 58.09, orig: "Soba ni itai yo kimi no tameni dekiru koto ga boku ni aru kana", trans: "Ku ingin berada di sisimu, dan melakukan apapun yang ku mampu untukmu" },
+        { time: 70.40, orig: "Itsumo kimi ni zutto kimi ni waratte ite hoshikute", trans: "Selalu dan selamanya ku ingin kau tetap tersenyum" },
+        { time: 81.98, orig: "Himawari no youna massuguna sono yasashisa wo nukumori wo zenbu", trans: "Layaknya bunga matahari, dengan segala kelembutan dan kehangatannya yang tulus" },
+        { time: 94.43, orig: "Kore kara wa boku mo todokete yukitai koko ni aru shiawase ni kidzuita kara", trans: "Dan sekarang ku juga ingin kau tahu bahwa aku telah menyadari kebahagiaan yang ada di sini" },
+        { time: 118.84, orig: "Touku de tomoru mirai moshi mo bokura ga hanarete mo", trans: "Menatap masa depan yang menyala di ujung sana, meski suatu hari nanti dunia memisahkan kita" },
+        { time: 130.87, orig: "Sore zore aruite yuku sono saki de mata deaeru to shinjite", trans: "Sambil terus berjalan, langkah kita akan kembali bersua di ujung sana" },
+        { time: 144.63, orig: "Chiguhagu datta hazu no hohaba hitotsu no youni ima kasanaru", trans: "Langkah kaki kita yang dulunya tak pernah seirama, kini berpadu selaras" },
+        { time: 160.00, orig: "Soba ni iru koto nanigenai kono shunkan mo wasure wa shinai yo", trans: "Setiap detik kebersamaan yang sederhana ini, tak akan pernah kulupakan selamanya" },
+        { time: 171.94, orig: "Tabidachi no hi te wo furutoki egao de irareru youni", trans: "Ketika tiba dunia yang memisahkan, kita pasti tersenyum tegar" },
+	{ time: 183.69, orig: "Himawari no youna massuguna sono yasashisa wo nukumori wo zenbu", trans: "Layaknya bunga matahari, dengan segala kelembutan dan kehangatannya yang tulus" },
+        { time: 196.27, orig: "Kaeshitai keredo kimi no koto dakara mou juubun da yo tte kitto yuu kana", trans: "Meski ku ingin mengulangnya tapi kalau kamu mungkin akan bilang 'sudah cukup'" },
+	{ time: 236.13, orig: "Soba ni itai yo kimi no tameni dekiru koto ga boku ni aru kana", trans: "Ku ingin berada di sisimu, dan melakukan apapun yang ku mampu untukmu" },
+        { time: 248.00, orig: "Itsumo kimi ni zutto kimi ni waratte ite hoshikute", trans: "Teruslah tersenyum bahagia selamanya" },
+	{ time: 259.52, orig: "Himawari no youna massuguna sono yasashisa wo nukumori wo zenbu", trans: "Layaknya bunga matahari, dengan segala kelembutan dan kehangatannya yang tulus" },
+        { time: 272.22, orig: "Kore kara wa boku mo todokete yukitai hontou no shiawase no imi wo mitsuke takara", trans: "Dan sekarang ku juga ingin kau tahu bahwa aku telah menemukan arti kebahagiaan yang sesungguhnya" }
+      ],
+
+      // Terjemahan puitis khusus Lagu 05 (Cundamani)
+      cundamani: [
+        { "id": 1796167564119, "time": 16.37, "orig": "Saben wayah wengi", "trans": "Di setiap sunyi larut malam" },
+        { "id": 1796167564120, "time": 20.21, "orig": "Mikirno isi ati", "trans": "Kurenungkan bisikan terdalam di hati" },
+        { "id": 1796167564121, "time": 22.69, "orig": "Opo tenano tresno iki", "trans": "Akankah cinta yang suci ini..." },
+        { "id": 1796167564122, "time": 27.23, "orig": "Dadi siji", "trans": "...menyatukan dua jiwa menjadi satu?" },
+        { "id": 1796167564124, "time": 31.98, "orig": "Mantep panggonku mikir", "trans": "Kini hatiku telah teguh tanpa ragu" },
+        { "id": 1796167564125, "time": 35.94, "orig": "Ra ono sitik kuatir", "trans": "Tiada sedikit pun gentar maupun khawatir" },
+        { "id": 1796167564126, "time": 38.69, "orig": "Cerito iki", "trans": "Bahwa kisah cinta kita berdua..." },
+        { "id": 1796167564127, "time": 40.86, "orig": "Bakal apik ke ukir", "trans": "...kan terukir indah dalam takdir" },
+        { "id": 1796167564128, "time": 44.83, "orig": "Yakin-yakin no", "trans": "Yakinlah seutuhnya padaku..." },
+        { "id": 1796167564129, "time": 46.99, "orig": "Yakin aku tenanan", "trans": "...sungguh aku mencintaimu dengan sepenuh jiwa" },
+        { "id": 1796167564130, "time": 52.72, "orig": "Sumpah ing janji", "trans": "Kubersumpah setia dalam janji" },
+        { "id": 1796167564131, "time": 54.82, "orig": "Iluhku netes tenan", "trans": "Hingga air mataku menetes tulus sebagai saksi" },
+        { "id": 1796167564132, "time": 60.47, "orig": "Kurang-kurange", "trans": "Atas segala kurangku..." },
+        { "id": 1796167564133, "time": 62.6, "orig": "Kurangku sepurane", "trans": "...maafkanlah keterbatasan diriku ini" },
+        { "id": 1796167564134, "time": 68.3, "orig": "Cen anane ngene", "trans": "Inilah diriku apa adanya untukmu" },
+        { "id": 1796167564136, "time": 77.23, "orig": "Sayang...", "trans": "Sayang..." },
+        { "id": 1796167564137, "time": 82.17, "orig": "Titip rogoku", "trans": "Kutitipkan seluruh raga ini padamu" },
+        { "id": 1796167564138, "time": 84.28, "orig": "Titip roso tresnoku", "trans": "Kutitipkan segenap rasa cintaku" },
+        { "id": 1796167564139, "time": 90, "orig": "Seneng iki mung kowe sing ngerti", "trans": "Bahagia ini hanya kaulah yang paling mengerti" },
+        { "id": 1796167564140, "time": 97.11, "orig": "Dadio konco ceritoku", "trans": "Jadilah teman berbagi kisahku..." },
+        { "id": 1796167564141, "time": 100.96, "orig": "Sepanjang uripku", "trans": "...di sepanjang sisa umurku" },
+        { "id": 1796167564143, "time": 108.88, "orig": "Lintang...", "trans": "Wahai bintang di langit..." },
+        { "id": 1796167564144, "time": 113.71, "orig": "Suwon ngancani", "trans": "Terima kasih telah setia menemani" },
+        { "id": 1796167564145, "time": 115.76, "orig": "Suwon sampun nyekseni", "trans": "Terima kasih telah menjadi saksi" },
+        { "id": 1796167564146, "time": 121.49, "orig": "Padangi dalan sing tak liwati", "trans": "Menerangi setiap jalan gelap yang kulalui" },
+        { "id": 1796167564147, "time": 128.54, "orig": "Cidro ne ati", "trans": "Segala luka dan perih di hati..." },
+        { "id": 1796167564148, "time": 131.34, "orig": "Gusti pun ngrampungi", "trans": "...kini telah Tuhan sembuhkan" },
+        { "id": 1796167564151, "time": 170.57, "orig": "Yakin-yakin no", "trans": "Yakinlah seutuhnya padaku..." },
+        { "id": 1796167564152, "time": 172.87, "orig": "Yakin aku tenanan", "trans": "...sungguh aku mencintaimu dengan sepenuh jiwa" },
+        { "id": 1796167564153, "time": 178.47, "orig": "Sumpah ing janji", "trans": "Kubersumpah setia dalam janji" },
+        { "id": 1796167564154, "time": 180.79, "orig": "Iluhku netes tenan", "trans": "Hingga air mataku menetes tulus sebagai saksi" },
+        { "id": 1796167564155, "time": 186.48, "orig": "Kurang-kurange", "trans": "Atas segala kurangku..." },
+        { "id": 1796167564156, "time": 188.62, "orig": "Kurangku sepurane", "trans": "...maafkanlah keterbatasan diriku ini" },
+        { "id": 1796167564157, "time": 194.24, "orig": "Cen anane ngene", "trans": "Inilah diriku apa adanya untukmu" },
+        { "id": 1796167564159, "time": 203.29, "orig": "Sayang...", "trans": "Sayang..." },
+        { "id": 1796167564160, "time": 208.05, "orig": "Titip rogoku", "trans": "Kutitipkan seluruh raga ini padamu" },
+        { "id": 1796167564161, "time": 210.16, "orig": "Titip roso tresnoku", "trans": "Kutitipkan segenap rasa cintaku" },
+        { "id": 1796167564162, "time": 215.87, "orig": "Seneng iki mung kowe sing ngerti", "trans": "Bahagia ini hanya kaulah yang paling mengerti" },
+        { "id": 1796167564163, "time": 222.97, "orig": "Dadio konco ceritoku", "trans": "Jadilah teman berbagi kisahku..." },
+        { "id": 1796167564164, "time": 226.76, "orig": "Sepanjang uripku", "trans": "...di sepanjang sisa umurku" },
+        { "id": 1796167564166, "time": 232.87, "orig": "Haaa... Lintang...", "trans": "Haaa... Wahai bintang..." },
+        { "id": 1796167564167, "time": 239.54, "orig": "Suwon ngancani", "trans": "Terima kasih telah setia menemani" },
+        { "id": 1796167564168, "time": 241.73, "orig": "Suwon sampun nyekseni", "trans": "Terima kasih telah menjadi saksi" },
+        { "id": 1796167564169, "time": 247.51, "orig": "Padangi dalan sing tak liwati", "trans": "Menerangi setiap jalan gelap yang kulalui" },
+        { "id": 1796167564170, "time": 254.47, "orig": "Cidro ne ati", "trans": "Segala luka dan perih di hati..." },
+        { "id": 1796167564171, "time": 257.26, "orig": "Gusti pun ngrampungi", "trans": "...kini telah Tuhan sembuhkan" },
+        { "id": 1796167564173, "time": 265.31, "orig": "Kurang-kurange", "trans": "Atas segala kurangku..." },
+        { "id": 1796167564174, "time": 267.43, "orig": "Kurangku sepurane", "trans": "...maafkanlah keterbatasan diriku ini" },
+        { "id": 1796167564175, "time": 272.96, "orig": "Cen anane ngene", "trans": "Inilah diriku apa adanya untukmu" }
+      ],
+
+      // Terjemahan puitis khusus Lagu 06 (Sinarengan)
+      sinarengan: [
+        { "id": 1796216389557, "time": 22.12, "orig": "Kedaden tenan", "trans": "Akhirnya terwujud nyata..." },
+        { "id": 1796216389558, "time": 25.54, "orig": "Nduwe omah sing ra berisik", "trans": "...memiliki rumah pulang yang teduh tanpa riuh" },
+        { "id": 1796216389559, "time": 29.86, "orig": "Kebak katresnan", "trans": "Penuh limpahan cinta yang tulus" },
+        { "id": 1796216389560, "time": 33.07, "orig": "Kebak kasih lan sayang", "trans": "Dipenuhi hangatnya kasih dan sayang" },
+        { "id": 1796216389562, "time": 57.89, "orig": "Ngobrol ra ana enteke ning tengah wengi", "trans": "Berbincang tiada habisnya di keheningan tengah malam" },
+        { "id": 1796216389563, "time": 64.78, "orig": "Tetes embun sing ngancani", "trans": "Ditemani dingin tetes embun yang jatuh perlahan" },
+        { "id": 1796216389564, "time": 72.32, "orig": "Aku sampeyan kaya lagi kasmaran", "trans": "Aku dan kamu seolah baru saja jatuh cinta" },
+        { "id": 1796216389566, "time": 79.43, "orig": "Tenan, mlaku teka tuwa bebarengan", "trans": "Sungguh, melangkah hingga menua bersama" },
+        { "id": 1796216389567, "time": 89.98, "orig": "Matur suwun", "trans": "Terima kasih yang terdalam..." },
+        { "id": 1796216389568, "time": 95.08, "orig": "Wis ngancani aku selama iki", "trans": "...telah setia menemaniku selama ini" },
+        { "id": 1796216389569, "time": 102.4, "orig": "Wis isa saling nguwat-nguwatke", "trans": "Telah mampu saling menguatkan di saat rapuh" },
+        { "id": 1796216389570, "time": 109, "orig": "Godha wong liya sing ra seneng", "trans": "Dari godaan orang lain yang tak suka melihat kita" },
+        { "id": 1796216389571, "time": 113.66, "orig": "Hubungan iki berlanjut", "trans": "Namun ikatan ini tetap bertahan dan melaju" },
+        { "id": 1796216389572, "time": 119.73, "orig": "Tatag mlakune", "trans": "Teguh dan mantap langkah kakinya" },
+        { "id": 1796216389573, "time": 125.06, "orig": "Ning jaba banter tenan angine", "trans": "Meski di luar sana angin bertiup begitu kencang" },
+        { "id": 1796216389574, "time": 132.42, "orig": "Saya dewasa ra ngenteni badai terang", "trans": "Kian dewasa kita tak lagi menunggu badai reda..." },
+        { "id": 1796216389575, "time": 139.35, "orig": "Nanging, sinau nari ning tengah udan", "trans": "...melainkan belajar menari bersama di tengah derasnya hujan" },
+        { "id": 1796216389577, "time": 162.66, "orig": "Hanggegem asta", "trans": "Saling menggenggam jemari tangan" },
+        { "id": 1796216389578, "time": 165.98, "orig": "Supayane bakoh bebrayan", "trans": "Agar kokoh mengarungi bahtera kehidupan" },
+        { "id": 1796216389579, "time": 169.97, "orig": "Manekung salira", "trans": "Menyatukan jiwa dalam doa dan ketulusan" },
+        { "id": 1796216389580, "time": 173.56, "orig": "Yen rubeda angadhang", "trans": "Kala cobaan dan rintangan datang menghadang" },
+        { "id": 1796216389581, "time": 181.07, "orig": "Mugi selawase ngancani (selawase ngancani)", "trans": "Semoga selamanya engkau menemani (selamanya menemani)" },
+        { "id": 1796216389582, "time": 187.16, "orig": "Setya tulusku anggon dampingimu", "trans": "Kesetiaan tulasku akan selalu mendampingimu" },
+        { "id": 1796216389583, "time": 195.62, "orig": "Beda raga, gandheng tresna", "trans": "Dua raga yang berbeda, namun bertaut dalam satu cinta" },
+        { "id": 1796216389585, "time": 220.91, "orig": "Ngobrol ra ana enteke ning tengah wengi", "trans": "Berbincang tiada habisnya di keheningan tengah malam" },
+        { "id": 1796216389586, "time": 228.05, "orig": "Tetes embun sing ngancani", "trans": "Ditemani dingin tetes embun yang jatuh perlahan" },
+        { "id": 1796216389587, "time": 235.64, "orig": "Aku sampeyan kaya lagi kasmaran", "trans": "Aku dan kamu seolah baru saja jatuh cinta" },
+        { "id": 1796216389588, "time": 242.68, "orig": "Tenan, mlaku teka tuwa bebarengan", "trans": "Sungguh, melangkah hingga menua bersama" },
+        { "id": 1796216389589, "time": 253.35, "orig": "Matur suwun", "trans": "Terima kasih yang terdalam..." },
+        { "id": 1796216389590, "time": 258.19, "orig": "Wis ngancani aku selama iki", "trans": "...telah setia menemaniku selama ini" },
+        { "id": 1796216389591, "time": 265.52, "orig": "Wis isa saling nguwat-nguwatke", "trans": "Telah mampu saling menguatkan di saat rapuh" },
+        { "id": 1796216389592, "time": 272.18, "orig": "Godha wong liya sing ra seneng", "trans": "Dari godaan orang lain yang tak suka melihat kita" },
+        { "id": 1796216389593, "time": 276.73, "orig": "Hubungan iki berlanjut", "trans": "Namun ikatan ini tetap bertahan dan melaju" },
+        { "id": 1796216389594, "time": 282.78, "orig": "Tatag mlakune", "trans": "Teguh dan mantap langkah kakinya" },
+        { "id": 1796216389595, "time": 288.15, "orig": "Ning jaba banter tenan angine", "trans": "Meski di luar sana angin bertiup begitu kencang" },
+        { "id": 1796216389596, "time": 295.53, "orig": "Saya dewasa ra ngenteni badai terang", "trans": "Kian dewasa kita tak lagi menunggu badai reda..." },
+        { "id": 1796216389597, "time": 302.67, "orig": "Nanging, sinau nari ning tengah udan", "trans": "...melainkan belajar menari bersama di tengah derasnya hujan" },
+        { "id": 1796216389598, "time": 315.57, "orig": "Beda raga, gandheng tresna", "trans": "Dua raga yang berbeda, namun bertaut dalam satu cinta" }
+      ],
+
+      akad: [
+        { "id": 1796166707026, "time": 11.73, "orig": "𝐵𝑒𝑡𝑎𝑝𝑎 𝑏𝑎ℎ𝑎𝑔𝑖𝑎𝑛𝑦𝑎 ℎ𝑎𝑡𝑖𝑘𝑢 𝑠𝑎𝑎𝑡", "trans": "" },
+        { "id": 1796166707027, "time": 16.24, "orig": "𝐾𝑢 𝑑𝑢𝑑𝑢𝑘 𝑏𝑒𝑟𝑑𝑢𝑎 𝑑𝑒𝑛𝑔𝑎𝑛𝑚𝑢", "trans": "" },
+        { "id": 1796166707029, "time": 22.03, "orig": "𝐵𝑒𝑟𝑗𝑎𝑙𝑎𝑛 𝑏𝑒𝑟𝑠𝑎𝑚𝑎𝑚𝑢", "trans": "" },
+        { "id": 1796166707030, "time": 26.57, "orig": "𝑀𝑒𝑛𝑎𝑟𝑖𝑙𝑎ℎ 𝑑𝑒𝑛𝑔𝑎𝑛𝑘𝑢", "trans": "" },
+        { "id": 1796166707032, "time": 32.54, "orig": "𝑁𝑎𝑚𝑢𝑛 𝑏𝑖𝑙𝑎 ℎ𝑎𝑟𝑖 𝑖𝑛𝑖", "trans": "" },
+        { "id": 1796166707033, "time": 35.18, "orig": "𝐴𝑑𝑎𝑙𝑎ℎ 𝑦𝑎𝑛𝑔 𝑡𝑒𝑟𝑎𝑘ℎ𝑖𝑟", "trans": "" },
+        { "id": 1796166707034, "time": 37.2, "orig": "𝑁𝑎𝑚𝑢𝑛 𝑘𝑢 𝑡𝑒𝑡𝑎𝑝 𝑏𝑎ℎ𝑎𝑔𝑖𝑎", "trans": "" },
+        { "id": 1796166707036, "time": 42.98, "orig": "𝑆𝑒𝑙𝑎𝑙𝑢 𝑘𝑢 𝑠𝑦𝑢𝑘𝑢𝑟𝑖", "trans": "" },
+        { "id": 1796166707037, "time": 47.49, "orig": "𝐵𝑒𝑔𝑖𝑡𝑢𝑙𝑎ℎ 𝑎𝑑𝑎𝑛𝑦𝑎", "trans": "" },
+        { "id": 1796166707039, "time": 53.36, "orig": "𝑁𝑎𝑚𝑢𝑛 𝑏𝑖𝑙𝑎 𝑘𝑎𝑢 𝑖𝑛𝑔𝑖𝑛 𝑠𝑒𝑛𝑑𝑖𝑟𝑖", "trans": "" },
+        { "id": 1796166707040, "time": 58.6, "orig": "𝐶𝑒𝑝𝑎𝑡 𝑐𝑒𝑝𝑎𝑡𝑙𝑎ℎ 𝑠𝑎𝑚𝑝𝑎𝑖𝑘𝑎𝑛 𝑘𝑒𝑝𝑎𝑑𝑎𝑘𝑢", "trans": "" },
+        { "id": 1796166707042, "time": 62.68, "orig": "𝐴𝑔𝑎𝑟 𝑘𝑢 𝑡𝑎𝑘 𝑏𝑒𝑟ℎ𝑎𝑟𝑎𝑝", "trans": "" },
+        { "id": 1796166707043, "time": 67.92, "orig": "𝐷𝑎𝑛 𝑏𝑢𝑎𝑡 𝑘𝑎𝑢 𝑏𝑒𝑟𝑠𝑒𝑑𝑖ℎ", "trans": "" },
+        { "id": 1796166707045, "time": 74.05, "orig": "𝐵𝑖𝑙𝑎 𝑛𝑎𝑛𝑡𝑖 𝑠𝑎𝑎𝑡𝑛𝑦𝑎 𝑡'𝑙𝑎ℎ 𝑡𝑖𝑏𝑎", "trans": "" },
+        { "id": 1796166707046, "time": 79.59, "orig": "𝐾𝑢 𝑖𝑛𝑔𝑖𝑛 𝑘𝑎𝑢 𝑚𝑒𝑛𝑗𝑎𝑑𝑖 𝑖𝑠𝑡𝑟𝑖𝑘𝑢", "trans": "" },
+        { "id": 1796166707048, "time": 84.99, "orig": "𝐵𝑒𝑟𝑗𝑎𝑙𝑎𝑛 𝑏𝑒𝑟𝑠𝑎𝑚𝑎𝑚𝑢", "trans": "" },
+        { "id": 1796166707049, "time": 87.07, "orig": "𝐷𝑎𝑙𝑎𝑚 𝑡𝑒𝑟𝑖𝑘 𝑑𝑎𝑛 ℎ𝑢𝑗𝑎𝑛", "trans": "" },
+        { "id": 1796166707050, "time": 90.17, "orig": "𝐵𝑒𝑟𝑙𝑎𝑟𝑖𝑎𝑛 𝑘𝑒𝑠𝑎𝑛𝑎", "trans": "" },
+        { "id": 1796166707051, "time": 92.46, "orig": "𝐾𝑒𝑚𝑎𝑟𝑖 𝑑𝑎𝑛 𝑡𝑒𝑟𝑡𝑎𝑤𝑎", "trans": "" },
+        { "id": 1796166707052, "time": 95.33, "orig": "𝑁𝑎𝑚𝑢𝑛 𝑏𝑖𝑙𝑎 𝑠𝑎𝑎𝑡 𝑏𝑒𝑟𝑝𝑖𝑠𝑎ℎ 𝑡'𝑙𝑎ℎ 𝑡𝑖𝑏𝑎", "trans": "" },
+        { "id": 1796166707053, "time": 100.52, "orig": "𝐼𝑧𝑖𝑛𝑘𝑎𝑛 𝑘𝑢 𝑚𝑒𝑛𝑗𝑎𝑔𝑎 𝑑𝑖𝑟𝑖𝑚𝑢", "trans": "" },
+        { "id": 1796166707054, "time": 105.86, "orig": "𝐵𝑒𝑟𝑑𝑢𝑎 𝑚𝑒𝑛𝑖𝑘𝑚𝑎𝑡𝑖", "trans": "" },
+        { "id": 1796166707055, "time": 108.12, "orig": "𝑃𝑒𝑙𝑢𝑘𝑎𝑛 𝑑𝑖𝑢𝑗𝑢𝑛𝑔 𝑤𝑎𝑘𝑡𝑢", "trans": "" },
+        { "id": 1796166707056, "time": 111.03, "orig": "𝑆𝑢𝑑𝑖𝑙𝑎ℎ 𝑘𝑎𝑢 𝑡𝑒𝑚𝑎𝑛𝑖 𝑑𝑖𝑟𝑖𝑘𝑢", "trans": "" },
+        { "id": 1796166707058, "time": 165.91, "orig": "𝑁𝑎𝑚𝑢𝑛 𝑏𝑖𝑙𝑎 𝑘𝑎𝑢 𝑖𝑛𝑔𝑖𝑛 𝑠𝑒𝑛𝑑𝑖𝑟𝑖", "trans": "" },
+        { "id": 1796166707059, "time": 171.19, "orig": "𝐶𝑒𝑝𝑎𝑡 𝑐𝑒𝑝𝑎𝑡𝑙𝑎ℎ 𝑠𝑎𝑚𝑝𝑎𝑖𝑘𝑎𝑛 𝑘𝑒𝑝𝑎𝑑𝑎𝑘𝑢", "trans": "" },
+        { "id": 1796166707060, "time": 175.42, "orig": "𝐴𝑔𝑎𝑟 𝑘𝑢 𝑡𝑎𝑘 𝑏𝑒𝑟ℎ𝑎𝑟𝑎𝑝", "trans": "" },
+        { "id": 1796166707062, "time": 180.66, "orig": "𝐷𝑎𝑛 𝑏𝑢𝑎𝑡 𝑘𝑎𝑢 𝑏𝑒𝑟𝑠𝑒𝑑𝑖ℎ", "trans": "" },
+        { "id": 1796166707064, "time": 187.23, "orig": "𝐵𝑖𝑙𝑎 𝑛𝑎𝑛𝑡𝑖 𝑠𝑎𝑎𝑡𝑛𝑦𝑎 𝑡'𝑙𝑎ℎ 𝑡𝑖𝑏𝑎", "trans": "" },
+        { "id": 1796166707065, "time": 192.3, "orig": "𝐾𝑢 𝑖𝑛𝑔𝑖𝑛 𝑘𝑎𝑢 𝑚𝑒𝑛𝑗𝑎𝑑𝑖 𝑖𝑠𝑡𝑟𝑖𝑘𝑢", "trans": "" },
+        { "id": 1796166707067, "time": 197.73, "orig": "𝐵𝑒𝑟𝑗𝑎𝑙𝑎𝑛 𝑏𝑒𝑟𝑠𝑎𝑚𝑎𝑚𝑢", "trans": "" },
+        { "id": 1796166707068, "time": 200.19, "orig": "𝐷𝑎𝑙𝑎𝑚 𝑡𝑒𝑟𝑖𝑘 𝑑𝑎𝑛 ℎ𝑢𝑗𝑎𝑛", "trans": "" },
+        { "id": 1796166707069, "time": 203, "orig": "𝐵𝑒𝑟𝑙𝑎𝑟𝑖𝑎𝑛 𝑘𝑒𝑠𝑎𝑛𝑎", "trans": "" },
+        { "id": 1796166707070, "time": 205.24, "orig": "𝐾𝑒𝑚𝑎𝑟𝑖 𝑑𝑎𝑛 𝑡𝑒𝑟𝑡𝑎𝑤𝑎", "trans": "" },
+        { "id": 1796166707071, "time": 208.04, "orig": "𝑁𝑎𝑚𝑢𝑛 𝑏𝑖𝑙𝑎 𝑠𝑎𝑎𝑡 𝑏𝑒𝑟𝑝𝑖𝑠𝑎ℎ 𝑡'𝑙𝑎ℎ 𝑡𝑖𝑏𝑎", "trans": "" },
+        { "id": 1796166707072, "time": 213.35, "orig": "𝐼𝑧𝑖𝑛𝑘𝑎𝑛 𝑘𝑢 𝑚𝑒𝑛𝑗𝑎𝑔𝑎 𝑑𝑖𝑟𝑖𝑚𝑢", "trans": "" },
+        { "id": 1796166707073, "time": 218.81, "orig": "𝐵𝑒𝑟𝑑𝑢𝑎 𝑚𝑒𝑛𝑖𝑘𝑚𝑎𝑡𝑖", "trans": "" },
+        { "id": 1796166707074, "time": 221.02, "orig": "𝑃𝑒𝑙𝑢𝑘𝑎𝑛 𝑑𝑖𝑢𝑗𝑢𝑛𝑔 𝑤𝑎𝑘𝑡𝑢", "trans": "" },
+        { "id": 1796166707075, "time": 223.8, "orig": "𝑆𝑢𝑑𝑖𝑙𝑎ℎ 𝑘𝑎𝑢 𝑡𝑒𝑚𝑎𝑛𝑖 𝑑𝑖𝑟𝑖𝑘𝑢", "trans": "" },
+        { "id": 1796166707076, "time": 229.08, "orig": "𝑆𝑢𝑑𝑖𝑙𝑎ℎ 𝑘𝑎𝑢 𝑚𝑒𝑛𝑗𝑎𝑑𝑖 𝑡𝑒𝑚𝑎𝑛𝑘𝑢", "trans": "" },
+        { "id": 1796166707077, "time": 234.4, "orig": "𝑆𝑢𝑑𝑖𝑙𝑎ℎ 𝑘𝑎𝑢 𝑚𝑒𝑛𝑗𝑎𝑑𝑖", "trans": "" },
+        { "id": 1796166707079, "time": 241.86, "orig": "𝐼𝑠𝑡𝑟𝑖𝑘𝑢", "trans": "" }
+      ],
+
+      melamarmu: [
+        { "id": 1796165636106, "time": 7.33, "orig": "Di ujung cerita ini", "trans": "" },
+        { "id": 1796165636107, "time": 13.08, "orig": "Di ujung kegelisahanmu", "trans": "" },
+        { "id": 1796165636108, "time": 19.58, "orig": "Kupandang tajam bola matamu", "trans": "" },
+        { "id": 1796165636109, "time": 25.89, "orig": "Cantik, dengarkanlah aku", "trans": "" },
+        { "id": 1796165636111, "time": 32.31, "orig": "Aku tak setampan Don Juan", "trans": "" },
+        { "id": 1796165636112, "time": 38.97, "orig": "Tak ada yang lebih dari cintaku", "trans": "" },
+        { "id": 1796165636113, "time": 45.98, "orig": "Tapi saat ini 'ku tak ragu", "trans": "" },
+        { "id": 1796165636114, "time": 51.33, "orig": "'Ku sungguh memintamu", "trans": "" },
+        { "id": 1796165636116, "time": 59.85, "orig": "Jadilah pasangan hidupku", "trans": "" },
+        { "id": 1796165636117, "time": 67.25, "orig": "Jadilah ibu dari anak-anakku", "trans": "" },
+        { "id": 1796165636118, "time": 73.29, "orig": "Membuka mata", "trans": "" },
+        { "id": 1796165636119, "time": 77.38, "orig": "Dan tertidur di sampingku", "trans": "" },
+        { "id": 1796165636121, "time": 85.54, "orig": "Aku tak main, main", "trans": "" },
+        { "id": 1796165636122, "time": 92.26, "orig": "Seperti lelaki yang lain", "trans": "" },
+        { "id": 1796165636123, "time": 97.13, "orig": "Satu yang kutahu", "trans": "" },
+        { "id": 1796165636124, "time": 102.41, "orig": "Kuingin melamarmu", "trans": "" },
+        { "id": 1796165636126, "time": 110.61, "orig": "Aku tak setampan Don Juan", "trans": "" },
+        { "id": 1796165636127, "time": 117.17, "orig": "Tak ada yang lebih dari cintaku", "trans": "" },
+        { "id": 1796165636128, "time": 123.68, "orig": "Tapi saat ini 'ku tak ragu", "trans": "" },
+        { "id": 1796165636129, "time": 128.76, "orig": "'Ku sungguh memintamu", "trans": "" },
+        { "id": 1796165636131, "time": 134.84, "orig": "Jadilah pasangan hidupku", "trans": "" },
+        { "id": 1796165636132, "time": 141.8, "orig": "Jadilah ibu dari anak-anakku", "trans": "" },
+        { "id": 1796165636133, "time": 148.11, "orig": "Membuka mata", "trans": "" },
+        { "id": 1796165636134, "time": 151.35, "orig": "Dan tertidur di sampingku", "trans": "" },
+        { "id": 1796165636136, "time": 159.31, "orig": "Aku tak main, main", "trans": "" },
+        { "id": 1796165636137, "time": 166.57, "orig": "Seperti lelaki yang lain", "trans": "" },
+        { "id": 1796165636138, "time": 171.13, "orig": "Satu yang kutahu", "trans": "" },
+        { "id": 1796165636139, "time": 175.91, "orig": "Kuingin melamarmu", "trans": "" },
+        { "id": 1796165636141, "time": 195.04, "orig": "Jadilah pasangan hidupku", "trans": "" },
+        { "id": 1796165636142, "time": 201.86, "orig": "Jadilah ibu dari anak-anakku", "trans": "" },
+        { "id": 1796165636143, "time": 207.86, "orig": "Membuka mata", "trans": "" },
+        { "id": 1796165636144, "time": 211.07, "orig": "Dan tertidur di sampingku", "trans": "" },
+        { "id": 1796165636146, "time": 219.04, "orig": "Aku tak main, main", "trans": "" },
+        { "id": 1796165636147, "time": 227.22, "orig": "Seperti lelaki yang lain", "trans": "" },
+        { "id": 1796165636148, "time": 231.35, "orig": "Satu yang kutahu", "trans": "" },
+        { "id": 1796165636149, "time": 237.22, "orig": "Oh, satu yang kumau", "trans": "" },
+        { "id": 1796165636150, "time": 242.3, "orig": "Kuingin melamarmu", "trans": "" }
+      ]
+    };
+
+    const VISUAL_THEMES = [
+      { label: "ARCANE WAVE • 01", bg: ["#081229", "#161038"], c1: "#5ce1e6", c2: "#ffe8b5", c3: "#a78bfa", mode: "bars" },
+      { label: "MOONLIGHT PILLS • 02", bg: ["#14091d", "#261032"], c1: "#ff7aa2", c2: "#e2b8ff", c3: "#818cf8", mode: "pulse" },
+      { label: "CARD & HEART • 03", bg: ["#091324", "#18223d"], c1: "#f6c45c", c2: "#5ce1e6", c3: "#94a3b8", mode: "sym" },
+      { label: "SUNSET SPECTRUM • 04", bg: ["#1d1118", "#2b1922"], c1: "#5ce1e6", c2: "#f6c45c", c3: "#ff7aa2", mode: "bars" },
+      { label: "RAIN RIPPLES • 05", bg: ["#061624", "#0e293d"], c1: "#7dd3fc", c2: "#5ce1e6", c3: "#c084fc", mode: "ripple" },
+      { label: "HIMAWARI RAYS • 06", bg: ["#1c1507", "#2e1e0a"], c1: "#fde047", c2: "#fb923c", c3: "#f43f5e", mode: "arch" },
+      { label: "CUNDAMANI TONE • 07", bg: ["#08191e", "#17142b"], c1: "#34d399", c2: "#f6c45c", c3: "#fb7185", mode: "bars" },
+      { label: "SINARENGAN BRIDGE • 08", bg: ["#091529", "#1b1436"], c1: "#5ce1e6", c2: "#f9a8d4", c3: "#f6c45c", mode: "wave" },
+      { label: "AKAD HARMONY • 09", bg: ["#190e1c", "#291628"], c1: "#ffe8b5", c2: "#fda4af", c3: "#c4b5fd", mode: "sym" },
+      { label: "FINALE NOVA • 10", bg: ["#1a1019", "#2c1722"], c1: "#ffe8b5", c2: "#ff7aa2", c3: "#5ce1e6", mode: "pulse" }
+    ];
+
+    const CHAPTERS = [
+      {
+        num: 1,
+        title: "Hedwig’s Theme",
+        artist: "Instrumental",
+        visualName: "Hogwarts Gold",
+        theme: { bg1: "#090c1c", bg2: "#161b36", accent: "#f6c453", soft: "rgba(246, 196, 83, 0.24)", mode: "fireflies" },
+        url: "https://bbckarawang.github.io/virsagi/tanjoubi/jukebox/10_hedwigs_theme.mp3",
+        runningText: true,
+        narration: `“Untukmu, wanita paling hebat yang pernah hadir dalam hidupku,”\n\nJika kisah kita adalah sebuah buku, mungkin awalnya terasa seperti melodi misterius dari Hedwig’s Theme—penuh teka-teki, terasa mustahil, namun menyimpan keajaiban yang tak pernah kubayangkan sebelumnya. Di dunia sihir favoritmu itu, mantra terkuat bukanlah yang keluar dari ujung tongkat, melainkan ketulusan hati yang mampu menyelamatkan nyawa seseorang. Dan kamulah keajaiban nyata dalam hidupku.`,
+        afterText: null,
+        lyrics: LYRICS_DATA.hedwig
+      },
+      {
+        num: 2,
+        title: "That Woman",
+        artist: "Baek Ji-young",
+        visualName: "Rain & Indigo",
+        theme: { bg1: "#070d1a", bg2: "#13223d", accent: "#7fb3ff", soft: "rgba(127, 179, 255, 0.22)", mode: "rain" },
+        url: "https://bbckarawang.github.io/virsagi/tanjoubi/jukebox/08_that_woman.mp3",
+        runningText: false,
+        narration: `Aku tahu, di awal cerita kita, aku bukanlah pria yang baik. Saat itu mungkin aku tidak pernah serius padamu, dan aku sering kali mengabaikan kehadiranmu. Persis seperti penggalan lagu berikut:`,
+        afterText: `Geuraeseo geu yeojaneun geudael (Wanita itu hanya mencintaimu, meski tak pernah sedikit pun kau menoleh padanya). Kamu bertahan dalam diam, menyayangiku tanpa menuntut balasan, bahkan di saat aku berada di titik terendahku—terbaring lemah berjuang antara hidup dan mati.`,
+        lyrics: LYRICS_DATA.thatWoman
+      },
+      {
+        num: 3,
+        title: "Shape of My Heart",
+        artist: "Backstreet Boys",
+        visualName: "Crimson Ember",
+        theme: { bg1: "#14070b", bg2: "#2b0f18", accent: "#ff6b7a", soft: "rgba(255, 107, 122, 0.22)", mode: "ember" },
+        url: "https://bbckarawang.github.io/virsagi/tanjoubi/jukebox/01_shape_of_my_heart.mp3",
+        runningText: false,
+        narration: `Ketika aku menoleh ke belakang, rasanya seperti mendengar penyesalan dalam lagu ini:`,
+        afterText: `Looking back on the things I've done, I was trying to be someone... I played my part, kept you in the dark. Aku menyesal pernah menyia-nyiakan ketulusanmu sebelum musibah itu merenggut ingatanku tentangmu.`,
+        lyrics: LYRICS_DATA.shapeOfMyHeart
+      },
+      {
+        num: 4,
+        title: "Can't Help Falling in Love",
+        artist: "Elvis Presley",
+        visualName: "Dawn Amber",
+        theme: { bg1: "#171008", bg2: "#332210", accent: "#ffbe6b", soft: "rgba(255, 190, 107, 0.24)", mode: "bokeh" },
+        url: "https://bbckarawang.github.io/virsagi/tanjoubi/jukebox/02_cant_take_my_eyes_off_you.mp3",
+        runningText: false,
+        narration: `Namun, Tuhan memberiku kesempatan kedua untuk hidup, dan aku sadar kesempatan itu diberikan agar aku bisa mencintaimu dengan cara yang benar. Kamu tahu aku kehilangan ingatan tentang bagaimana kita bermula, dan aku tahu terkadang bayang-bayang masa lalu membuatmu ragu. Hari ini aku ingin menegaskan padamu: sudah, jangan pernah lagi bersaing dengan masa lalu. Masa lalu itu sudah mati bersama sakitku, dan satu-satunya masa depan yang kulihat saat membuka mata adalah dirimu.\nSetelah aku sembuh, hatiku memilihmu kembali secara alami, tanpa paksaan, persis seperti lirik Can't Help Falling in Love dari Elvis Presley, "I need you, baby. To warm the lonely night"`,
+        afterText: null,
+        lyrics: LYRICS_DATA.cantTakeMyEyes
+      },
+      {
+        num: 5,
+        title: "Sudden Shower",
+        artist: "ECLIPSE",
+        visualName: "Spring Drizzle",
+        theme: { bg1: "#071418", bg2: "#102c36", accent: "#7de2d1", soft: "rgba(125, 226, 209, 0.22)", mode: "rain" },
+        url: "https://bbckarawang.github.io/virsagi/tanjoubi/jukebox/07_sudden_shower.mp3",
+        runningText: false,
+        narration: `Bagiku, kehadiranmu setelah aku pulih terasa seperti Sudden Shower dari ECLIPSE, "Geudaeneun sonagi Naerin geudaejiman (Kau hadir bagai hujan tiba-tiba yang turun membasahi dan menghidupkan kembali jiwaku yang kering)."`,
+        afterText: null,
+        lyrics: LYRICS_DATA.suddenShower
+      },
+      {
+        num: 6,
+        title: "Himawari No Yakusoku",
+        artist: "Motohiro Hata",
+        visualName: "Sunflower Glow",
+        theme: { bg1: "#181305", bg2: "#33280a", accent: "#ffd43b", soft: "rgba(255, 212, 59, 0.24)", mode: "bokeh" },
+        url: "https://bbckarawang.github.io/virsagi/tanjoubi/jukebox/09_himawari_no_yakusoku.mp3",
+        runningText: false,
+        narration: `Kini, giliranku yang menjagamu. Seperti janji dalam lagu Himawari No Yakusoku karya Motohiro Hata, "Soba ni itai yo kimi no tameni dekiru koto ga boku ni aru kana (Aku ingin selalu berada di sisimu, melakukan segala hal yang kubisa untuk membuatmu tersenyum)."`,
+        afterText: null,
+        lyrics: LYRICS_DATA.himawari
+      },
+      {
+        num: 7,
+        title: "Cundamani",
+        artist: "Denny Caknan",
+        visualName: "Javanese Gold & Jade",
+        theme: { bg1: "#081410", bg2: "#122b22", accent: "#6ee7b7", soft: "rgba(110, 231, 183, 0.22)", mode: "fireflies" },
+        url: "https://bbckarawang.github.io/virsagi/tanjoubi/jukebox/05_cundamani.mp3",
+        runningText: false,
+        narration: `Aku bersyukur tiada henti telah dipertemukan kembali denganmu. sebagaimana rasa syukur dalam lagu Cundamani dari Denny Caknan, "Suwon ngancani, Suwon sampun nyekseni (Terima kasih telah setia menemani diri ini)."`,
+        afterText: null,
+        lyrics: LYRICS_DATA.cundamani
+      },
+      {
+        num: 8,
+        title: "Sinarengan",
+        artist: "Denny Caknan",
+        visualName: "Twilight Starlight",
+        theme: { bg1: "#100b1d", bg2: "#23163d", accent: "#c4b5fd", soft: "rgba(196, 181, 253, 0.24)", mode: "stars" },
+        url: "https://bbckarawang.github.io/virsagi/tanjoubi/jukebox/06_sinarengan.mp3",
+        runningText: false,
+        narration: `Aku tidak ingin lagi berjalan sendirian. Aku ingin kita terus melangkah Sinarengan, beriringan melewati setiap fase kehidupan, "Yen rubeda angadhang, Mugi selawase ngancani (Meskipun cobaan dan rintangan datang silih berganti, semoga selamanya kita saling menemani)."`,
+        afterText: null,
+        lyrics: LYRICS_DATA.sinarengan
+      },
+      {
+        num: 9,
+        title: "Akad",
+        artist: "Payung Teduh",
+        visualName: "Ivory & Rose Petal",
+        theme: { bg1: "#180d14", bg2: "#331b2a", accent: "#fbcfe8", soft: "rgba(251, 207, 232, 0.24)", mode: "petals" },
+        url: "https://bbckarawang.github.io/virsagi/tanjoubi/jukebox/04_akad.mp3",
+        runningText: false,
+        narration: `Waktu telah membuktikan bahwa kamulah rumah tempatku pulang. Seperti harapan manis dalam lagu Akad milik Tulus, "Bila nanti saatnya t'lah tiba, kuingin kau menjadi istriku, berjalan bersamamu dalam terik dan hujan."`,
+        afterText: null,
+        lyrics: LYRICS_DATA.akad
+      },
+      {
+        num: 10,
+        title: "Melamarmu",
+        artist: "Badai Romantic Project",
+        visualName: "Celestial Aurora",
+        theme: { bg1: "#090c1c", bg2: "#1d1638", accent: "#fde68a", soft: "rgba(253, 230, 138, 0.28)", mode: "aurora" },
+        url: "https://bbckarawang.github.io/virsagi/tanjoubi/jukebox/03_melamarmu.mp3",
+        runningText: false,
+        narration: `Hari ini, dengan seluruh sisa hidup dan kesadaranku yang paling utuh, aku berdiri di hadapanmu membawa melodi terakhir dari Melamarmu milik Badai Romantic Project:\n"Jadilah pasangan hidupku, Jadilah ibu dari anak-anakku"`,
+        afterText: null,
+        lyrics: LYRICS_DATA.melamarmu
+      }
+    ];
+
+    let currentIndex = 0;
+    let isUnlocked = false;
+    let afterShownForCurrent = false;
+    let runningTimer = null;
+    let audioCtx = null;
+    let showLyricText = true;
+    let showMeaningText = true;
+
+    const audio = document.getElementById("audio-player");
+    const wandIntro = document.getElementById("wand-intro");
+    const wandTrigger = document.getElementById("wand-trigger");
+    const lumosStartBtn = document.getElementById("lumos-start-btn");
+    const backBtn = document.getElementById("back-btn");
+    const toggleDrawerBtn = document.getElementById("toggle-drawer-btn");
+    const closeDrawerBtn = document.getElementById("close-drawer-btn");
+    const drawerBackdrop = document.getElementById("drawer-backdrop");
+    const playlistDrawer = document.getElementById("playlist-drawer");
+    const drawerList = document.getElementById("drawer-list");
+
+    const chapterBadge = document.getElementById("chapter-badge");
+    const songTitleEl = document.getElementById("song-title");
+    const songArtistEl = document.getElementById("song-artist");
+    const visualPillEl = document.getElementById("visual-pill");
+    const narrationBox = document.getElementById("narration-box");
+    const afterBox = document.getElementById("after-box");
+    const afterTextEl = document.getElementById("after-text");
+    const afterNextBtn = document.getElementById("after-next-btn");
+
+    const lyricToggleGroup = document.getElementById("lyric-toggle-group");
+    const meaningToggleGroup = document.getElementById("meaning-toggle-group");
+    const toggleLyricInput = document.getElementById("toggle-lyric");
+    const toggleMeaningInput = document.getElementById("toggle-meaning");
+    const vizFallbackBox = document.getElementById("viz-fallback-box");
+    const vizFallbackTag = document.getElementById("viz-fallback-tag");
+    const lyricsScroll = document.getElementById("lyrics-scroll");
+    const lyricStatusEl = document.getElementById("lyric-status");
+    const currentTimeEl = document.getElementById("current-time");
+    const durationTimeEl = document.getElementById("duration-time");
+    const seekBar = document.getElementById("seek-bar");
+    const prevBtn = document.getElementById("prev-btn");
+    const mainPlayBtn = document.getElementById("main-play-btn");
+    const nextBtn = document.getElementById("next-btn");
+    const toastEl = document.getElementById("toast");
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
+    }
+
+    function playChime(freq = 660, duration = 0.28) {
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.35, audioCtx.currentTime + duration);
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    function goToIndex() {
+      audio.pause();
+      window.location.href = INDEX_URL;
+    }
+
+    backBtn.addEventListener("click", goToIndex);
+
+    history.pushState({ jukebox: true }, "", window.location.href);
+    window.addEventListener("popstate", () => {
+      goToIndex();
+    });
+
+    function setDrawerOpen(open) {
+      playlistDrawer.classList.toggle("open", open);
+      drawerBackdrop.classList.toggle("open", open);
+    }
+
+    toggleDrawerBtn.addEventListener("click", () => setDrawerOpen(true));
+    closeDrawerBtn.addEventListener("click", () => setDrawerOpen(false));
+    drawerBackdrop.addEventListener("click", () => setDrawerOpen(false));
+
+    function renderDrawer() {
+      drawerList.innerHTML = "";
+      CHAPTERS.forEach((ch, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "track-item" + (idx === currentIndex ? " active" : "");
+        btn.innerHTML = `
+          <span class="track-num">${String(ch.num).padStart(2, "0")}</span>
+          <div class="track-info">
+            <div class="track-name">${ch.title}</div>
+            <div class="track-sub">${ch.artist} • ${ch.visualName}</div>
+          </div>
+          <span>${idx === currentIndex ? "♪" : "›"}</span>
+        `;
+        btn.addEventListener("click", () => {
+          setDrawerOpen(false);
+          loadChapter(idx, true);
+        });
+        drawerList.appendChild(btn);
+      });
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.style.setProperty("--bg-primary", theme.bg1);
+      document.documentElement.style.setProperty("--bg-secondary", theme.bg2);
+      document.documentElement.style.setProperty("--accent", theme.accent);
+      document.documentElement.style.setProperty("--accent-soft", theme.soft);
+      initParticles(theme.mode, theme.accent);
+    }
+
+    function startRunningText(fullText) {
+      clearInterval(runningTimer);
+      narrationBox.innerHTML = `<span id="typed-content"></span><span class="running-cursor"></span>`;
+      const typedEl = document.getElementById("typed-content");
+      let i = 0;
+      runningTimer = setInterval(() => {
+        i += 1;
+        typedEl.textContent = fullText.slice(0, i);
+        if (i >= fullText.length) {
+          clearInterval(runningTimer);
+          const cursor = narrationBox.querySelector(".running-cursor");
+          if (cursor) cursor.remove();
+        }
+      }, 28);
+    }
+
+    function renderLyrics(lyrics) {
+      lyricsScroll.innerHTML = "";
+      const vt = VISUAL_THEMES[currentIndex];
+      vizFallbackTag.textContent = vt.label;
+
+      if (!lyrics || lyrics.length === 0) {
+        lyricToggleGroup.classList.add("hidden");
+        meaningToggleGroup.classList.add("hidden");
+        vizFallbackBox.classList.add("visible");
+        lyricsScroll.classList.add("hidden");
+        return;
+      }
+
+      const hasTrans = lyrics.some(item => item.trans && item.trans.trim());
+      lyricToggleGroup.classList.remove("hidden");
+      if (hasTrans) {
+        meaningToggleGroup.classList.remove("hidden");
+        lyricStatusEl.textContent = "MAKNA";
+      } else {
+        meaningToggleGroup.classList.add("hidden");
+      }
+
+      const effectiveMeaning = hasTrans && showMeaningText;
+
+      if (!showLyricText && !effectiveMeaning) {
+        lyricsScroll.classList.add("hidden");
+        vizFallbackBox.classList.add("visible");
+        return;
+      }
+
+      vizFallbackBox.classList.remove("visible");
+      lyricsScroll.classList.remove("hidden");
+
+      lyrics.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "lyric-line";
+        div.dataset.idx = idx;
+        if (idx === lastActiveLyric) div.classList.add("active");
+
+        const origText = item.orig || "♪";
+        const transText = (item.trans && item.trans.trim()) ? item.trans.trim() : "";
+
+        if (showLyricText && !effectiveMeaning) {
+          div.textContent = origText;
+        } else if (!showLyricText && effectiveMeaning) {
+          div.classList.add("meaning-focus");
+          div.textContent = transText || origText;
+        } else {
+          if (transText) {
+            div.innerHTML = `${origText}<span class="lyric-translation">${transText}</span>`;
+          } else {
+            div.textContent = origText;
+          }
+        }
+        lyricsScroll.appendChild(div);
+      });
+
+      if (lastActiveLyric >= 0) {
+        const els = lyricsScroll.querySelectorAll(".lyric-line");
+        if (els[lastActiveLyric]) {
+          const offset = els[lastActiveLyric].offsetTop - lyricsScroll.clientHeight * 0.42;
+          lyricsScroll.scrollTo({ top: Math.max(0, offset), behavior: "auto" });
+        }
+      }
+    }
+
+    toggleLyricInput.addEventListener("change", () => {
+      showLyricText = toggleLyricInput.checked;
+      renderLyrics(CHAPTERS[currentIndex].lyrics);
+    });
+
+    toggleMeaningInput.addEventListener("change", () => {
+      showMeaningText = toggleMeaningInput.checked;
+      renderLyrics(CHAPTERS[currentIndex].lyrics);
+    });
+
+    function revealAfterText(ch) {
+      if (!ch.afterText || afterShownForCurrent) return;
+      afterShownForCurrent = true;
+      afterTextEl.textContent = ch.afterText;
+      afterBox.classList.add("visible");
+    }
+
+    let lastActiveLyric = -1;
+
+    function loadChapter(index, autoPlay = false) {
+      currentIndex = (index + CHAPTERS.length) % CHAPTERS.length;
+      const ch = CHAPTERS[currentIndex];
+      afterShownForCurrent = false;
+      lastActiveLyric = -1;
+      afterBox.classList.remove("visible");
+      clearInterval(runningTimer);
+
+      applyTheme(ch.theme);
+      renderDrawer();
+
+      chapterBadge.textContent = `Babak ${ch.num} / ${CHAPTERS.length}`;
+      songTitleEl.textContent = ch.title;
+      songArtistEl.textContent = ch.artist;
+      visualPillEl.textContent = ch.visualName;
+
+      if (ch.runningText) {
+        startRunningText(ch.narration);
+      } else {
+        narrationBox.textContent = ch.narration;
+      }
+
+      renderLyrics(ch.lyrics);
+
+      seekBar.value = 0;
+      currentTimeEl.textContent = "00:00";
+      durationTimeEl.textContent = "00:00";
+
+      audio.src = ch.url;
+      audio.load();
+
+      if (autoPlay && isUnlocked) {
+        audio.play().catch(() => {});
+      }
+    }
+
+    function unlockExperience() {
+      if (isUnlocked) return;
+      isUnlocked = true;
+      playChime(523.25, 0.45);
+      spawnBurst(window.innerWidth * 0.5, window.innerHeight * 0.35);
+      wandIntro.classList.add("hidden");
+      setTimeout(() => {
+        loadChapter(0, true);
+      }, 280);
+    }
+
+    wandTrigger.addEventListener("click", unlockExperience);
+    lumosStartBtn.addEventListener("click", unlockExperience);
+
+    mainPlayBtn.addEventListener("click", () => {
+      if (!audio.src) loadChapter(currentIndex, false);
+      if (audio.paused) {
+        audio.play().catch(() => showToast("Ketuk lagi untuk memutar lagu"));
+      } else {
+        audio.pause();
+      }
+    });
+
+    prevBtn.addEventListener("click", () => {
+      playChime(440, 0.18);
+      loadChapter(currentIndex - 1, true);
+    });
+
+    nextBtn.addEventListener("click", () => {
+      const ch = CHAPTERS[currentIndex];
+      if (ch.afterText && !afterShownForCurrent) {
+        audio.pause();
+        revealAfterText(ch);
+        showToast("Catatan lanjutan muncul");
+        return;
+      }
+      playChime(587.33, 0.18);
+      loadChapter(currentIndex + 1, true);
+    });
+
+    afterNextBtn.addEventListener("click", () => {
+      playChime(659.25, 0.22);
+      loadChapter(currentIndex + 1, true);
+    });
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return "00:00";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    audio.addEventListener("loadedmetadata", () => {
+      seekBar.max = audio.duration || 100;
+      durationTimeEl.textContent = formatTime(audio.duration);
+    });
+
+    audio.addEventListener("play", () => {
+      mainPlayBtn.innerHTML = "⏸ Jeda";
+    });
+
+    audio.addEventListener("pause", () => {
+      mainPlayBtn.innerHTML = "▶ Putar";
+    });
+
+    audio.addEventListener("ended", () => {
+      mainPlayBtn.innerHTML = "▶ Putar";
+      const ch = CHAPTERS[currentIndex];
+      if (ch.afterText) {
+        revealAfterText(ch);
+      } else if (currentIndex < CHAPTERS.length - 1) {
+        loadChapter(currentIndex + 1, true);
+      }
+    });
+
+    seekBar.addEventListener("input", () => {
+      audio.currentTime = parseFloat(seekBar.value);
+    });
+
+    audio.addEventListener("timeupdate", () => {
+      const t = audio.currentTime;
+      currentTimeEl.textContent = formatTime(t);
+      if (audio.duration) {
+        seekBar.value = t;
+      }
+
+      const lyrics = CHAPTERS[currentIndex].lyrics;
+      if (!lyrics || lyrics.length === 0) return;
+
+      let activeIdx = -1;
+      for (let i = 0; i < lyrics.length; i++) {
+        if (t >= lyrics[i].time) {
+          activeIdx = i;
+        } else {
+          break;
+        }
+      }
+
+      if (activeIdx !== lastActiveLyric) {
+        lastActiveLyric = activeIdx;
+        const els = lyricsScroll.querySelectorAll(".lyric-line");
+        els.forEach((el, idx) => {
+          el.classList.toggle("active", idx === activeIdx);
+        });
+        if (activeIdx >= 0 && els[activeIdx]) {
+          const targetEl = els[activeIdx];
+          const offset = targetEl.offsetTop - lyricsScroll.clientHeight * 0.42;
+          lyricsScroll.scrollTo({ top: Math.max(0, offset), behavior: "smooth" });
+        }
+      }
+    });
+
+    const vizCanvas = document.getElementById("vizCanvas");
+    const vCtx = vizCanvas.getContext("2d");
+
+    function fillRoundedRect(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w * 0.5, h * 0.5);
+      ctx.beginPath();
+      if (typeof ctx.roundRect === "function") {
+        ctx.roundRect(x, y, w, h, radius);
+      } else {
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+      ctx.fill();
+    }
+
+    function drawTrackVisualizer(now) {
+      if (!vizFallbackBox.classList.contains("visible")) return;
+      const vt = VISUAL_THEMES[currentIndex];
+      const w = vizCanvas.width;
+      const h = vizCanvas.height;
+      vCtx.clearRect(0, 0, w, h);
+
+      const bgGrad = vCtx.createLinearGradient(0, 0, w, h);
+      bgGrad.addColorStop(0, vt.bg[0]);
+      bgGrad.addColorStop(1, vt.bg[1]);
+      vCtx.fillStyle = bgGrad;
+      vCtx.fillRect(0, 0, w, h);
+
+      const count = 42;
+      const padX = 16;
+      const usableW = w - padX * 2;
+      const step = usableW / count;
+      const playing = !audio.paused && !audio.ended;
+
+      for (let i = 0; i < count; i++) {
+        let energy = 0.09;
+        if (playing) {
+          const phaseOffset = currentIndex * 0.75;
+          const w1 = Math.abs(Math.sin(now * (0.0042 + currentIndex * 0.0003) + i * 0.28 + phaseOffset));
+          const w2 = Math.abs(Math.cos(now * 0.0029 - i * 0.19 - phaseOffset));
+          energy = Math.min(1, w1 * 0.65 + w2 * 0.35);
+        }
+
+        const x = padX + i * step + step * 0.22;
+        const barW = Math.max(4, step * 0.56);
+        const barGrad = vCtx.createLinearGradient(0, 14, 0, h - 14);
+        barGrad.addColorStop(0, vt.c1);
+        barGrad.addColorStop(0.55, vt.c2);
+        barGrad.addColorStop(1, vt.c3);
+        vCtx.fillStyle = barGrad;
+
+        if (vt.mode === "sym") {
+          const halfH = 10 + energy * (h * 0.36);
+          const midY = h * 0.54;
+          fillRoundedRect(vCtx, x, midY - halfH, barW, halfH * 2, barW * 0.5);
+        } else if (vt.mode === "ripple") {
+          const waveY = h * 0.56 + Math.sin(now * 0.004 + i * 0.25) * (10 + energy * 24);
+          const dotR = 3 + energy * 6.5;
+          vCtx.beginPath();
+          vCtx.arc(x + barW * 0.5, waveY, dotR, 0, Math.PI * 2);
+          vCtx.fill();
+          const stemH = 8 + energy * 32;
+          fillRoundedRect(vCtx, x, h - stemH - 12, barW, stemH, barW * 0.5);
+        } else if (vt.mode === "arch") {
+          const norm = (i / (count - 1)) * 2 - 1;
+          const archFactor = Math.max(0.25, 1 - norm * norm * 0.65);
+          const barH = 12 + energy * (h * 0.66) * archFactor;
+          const y = h - barH - 14;
+          fillRoundedRect(vCtx, x, y, barW, barH, barW * 0.5);
+        } else {
+          const barH = 12 + energy * (h * 0.68);
+          const y = h - barH - 14;
+          fillRoundedRect(vCtx, x, y, barW, barH, barW * 0.5);
+        }
+      }
+
+      if (vt.mode === "wave" || vt.mode === "ripple") {
+        vCtx.save();
+        vCtx.strokeStyle = vt.c1;
+        vCtx.lineWidth = 2;
+        vCtx.beginPath();
+        for (let x = padX; x <= w - padX; x += 8) {
+          const amp = playing ? 12 + Math.sin(now * 0.004 + x * 0.02) * 8 : 3;
+          const y = h * 0.42 + Math.sin(x * 0.028 + now * 0.0045 + currentIndex) * amp;
+          if (x === padX) vCtx.moveTo(x, y);
+          else vCtx.lineTo(x, y);
+        }
+        vCtx.stroke();
+        vCtx.restore();
+      }
+    }
+
+    const canvas = document.getElementById("bg-canvas");
+    const ctx = canvas.getContext("2d");
+    let particles = [];
+    let bursts = [];
+    let currentMode = "fireflies";
+    let currentAccent = "#f6c453";
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth * window.devicePixelRatio;
+      canvas.height = window.innerHeight * window.devicePixelRatio;
+      ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function spawnBurst(x, y) {
+      for (let i = 0; i < 36; i++) {
+        const angle = (Math.PI * 2 * i) / 36;
+        const speed = 1.5 + Math.random() * 4.5;
+        bursts.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 1,
+          size: 2 + Math.random() * 3
+        });
+      }
+    }
+
+    function initParticles(mode, accent) {
+      currentMode = mode;
+      currentAccent = accent;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const count = mode === "rain" ? 55 : mode === "bokeh" ? 18 : 34;
+      particles = Array.from({ length: count }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: mode === "bokeh" ? 14 + Math.random() * 28 : 1.6 + Math.random() * 3.4,
+        vx: (Math.random() - 0.5) * (mode === "rain" ? 0.6 : 0.7),
+        vy: mode === "rain" ? 5 + Math.random() * 5 :
+            mode === "ember" ? -(0.6 + Math.random() * 1.4) :
+            mode === "petals" ? 0.7 + Math.random() * 1.2 :
+            (Math.random() - 0.5) * 0.6,
+        alpha: 0.25 + Math.random() * 0.65,
+        phase: Math.random() * Math.PI * 2
+      }));
+    }
+
+    function drawFrame(now) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      if (currentMode === "aurora") {
+        const grad = ctx.createLinearGradient(0, h * 0.1, w, h * 0.65);
+        grad.addColorStop(0, "rgba(125, 211, 252, 0.12)");
+        grad.addColorStop(0.5, "rgba(253, 230, 138, 0.15)");
+        grad.addColorStop(1, "rgba(196, 181, 253, 0.12)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.35);
+        for (let x = 0; x <= w; x += 24) {
+          const y = h * 0.28 + Math.sin(x * 0.01 + now * 0.0012) * 36;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w, h * 0.65);
+        ctx.lineTo(0, h * 0.65);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      for (const p of particles) {
+        p.x += p.vx + (currentMode === "petals" ? Math.sin(now * 0.0015 + p.phase) * 0.5 : 0);
+        p.y += p.vy;
+        p.phase += 0.03;
+
+        if (p.y > h + 30) { p.y = -20; p.x = Math.random() * w; }
+        if (p.y < -30) { p.y = h + 20; p.x = Math.random() * w; }
+        if (p.x > w + 30) p.x = -20;
+        if (p.x < -30) p.x = w + 20;
+
+        ctx.save();
+        if (currentMode === "rain") {
+          ctx.strokeStyle = currentAccent;
+          ctx.globalAlpha = p.alpha * 0.55;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x + p.vx * 1.5, p.y + 13);
+          ctx.stroke();
+        } else if (currentMode === "bokeh") {
+          ctx.fillStyle = currentAccent;
+          ctx.globalAlpha = p.alpha * 0.18;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const pulse = 0.6 + 0.4 * Math.sin(p.phase);
+          ctx.fillStyle = currentAccent;
+          ctx.globalAlpha = p.alpha * pulse;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const b = bursts[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        b.life -= 0.025;
+        if (b.life <= 0) {
+          bursts.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.fillStyle = "#ffe48f";
+        ctx.globalAlpha = b.life;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      drawTrackVisualizer(now);
+      requestAnimationFrame(drawFrame);
+    }
+
+    loadChapter(0, false);
+    requestAnimationFrame(drawFrame);
+  </script>
+</body>
+</html>
