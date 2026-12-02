@@ -1,0 +1,2271 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cosmic Logic — VirSagi Unlimited Puzzles</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            cosmic: {
+              950: '#090A10',
+              900: '#101320',
+              850: '#161A2B',
+              800: '#1E243B',
+              700: '#2B3352',
+            },
+            virgo: {
+              light: '#6EE7B7',
+              DEFAULT: '#10B981',
+              deep: '#059669',
+              gold: '#FBBF24'
+            },
+            sagi: {
+              light: '#A5B4FC',
+              DEFAULT: '#6366F1',
+              violet: '#8B5CF6',
+              coral: '#FB7185'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #090A10;
+      color: #F8FAFC;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      min-height: 100dvh;
+    }
+    /* Cosmic ambient background mesh */
+    .cosmic-bg {
+      background:
+        radial-gradient(circle at 12% 14%, rgba(16, 185, 129, 0.11) 0%, transparent 40%),
+        radial-gradient(circle at 88% 18%, rgba(139, 92, 246, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 50% 92%, rgba(251, 113, 133, 0.08) 0%, transparent 48%),
+        #090A10;
+    }
+    .glass-panel {
+      background: rgba(22, 26, 43, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .glass-card {
+      background: linear-gradient(145deg, rgba(28, 33, 54, 0.88), rgba(18, 22, 36, 0.94));
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .glass-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(165, 180, 252, 0.32);
+      box-shadow: 0 12px 30px -10px rgba(99, 102, 241, 0.24);
+    }
+    .glass-card:active {
+      transform: scale(0.985);
+    }
+    /* Prevent scroll while interacting with puzzle boards */
+    .board-touch-lock {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0; }
+      70% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes shakeSoft {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+    .animate-shake {
+      animation: shakeSoft 0.24s ease-in-out;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
+      50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+    }
+    .pulse-ring {
+      animation: pulseGlow 2.2s infinite;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.22); border-radius: 9999px; }
+  </style>
+</head>
+<body class="cosmic-bg text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Confetti Canvas Overlay -->
+  <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-sm px-4"></div>
+
+  <!-- Main App Wrapper -->
+  <div class="max-w-xl mx-auto min-h-dvh flex flex-col px-4 py-4 sm:py-6">
+
+    <!-- Top Navigation Bar -->
+    <header class="flex items-center justify-between gap-2 mb-5">
+      <a href="https://bbckarawang.github.io/virsagi/"
+         class="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl glass-panel text-xs sm:text-sm font-medium text-slate-200 hover:text-white hover:border-emerald-400/40 transition active:scale-95">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+        <span>VirSagi</span>
+      </a>
+
+      <!-- Center Title Badge -->
+      <div class="text-center flex-1 min-w-0">
+        <div class="inline-flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+          <h1 class="font-display font-extrabold text-base sm:text-lg tracking-tight bg-gradient-to-r from-emerald-300 via-indigo-200 to-rose-300 bg-clip-text text-transparent truncate">
+            Cosmic Logic
+          </h1>
+          <span class="w-2 h-2 rounded-full bg-indigo-400 shadow-[0_0_8px_#818cf8]"></span>
+        </div>
+        <p class="text-[11px] text-slate-400 tracking-wide truncate">VirSagi Unlimited Puzzles</p>
+      </div>
+
+      <!-- Audio Controls (BGM & SFX) -->
+      <div class="flex items-center gap-1.5">
+        <button id="btnToggleBgm" onclick="AudioEngine.toggleBgm()" title="Musik Latar Ambient"
+          class="p-2.5 rounded-2xl glass-panel text-slate-300 hover:text-emerald-300 transition active:scale-95 relative" aria-label="Toggle BGM">
+          <svg id="iconBgmOn" class="w-4 h-4 hidden text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+          </svg>
+          <svg id="iconBgmOff" class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM3 3l18 18" />
+          </svg>
+        </button>
+
+        <button id="btnToggleSfx" onclick="AudioEngine.toggleSfx()" title="Efek Suara"
+          class="p-2.5 rounded-2xl glass-panel text-indigo-300 hover:text-indigo-200 transition active:scale-95" aria-label="Toggle SFX">
+          <svg id="iconSfxOn" class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          </svg>
+          <svg id="iconSfxOff" class="w-4 h-4 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: HUB SELECTION SCREEN -->
+    <main id="hubView" class="flex-1 flex flex-col justify-between gap-5">
+      <div>
+        <!-- Welcome Banner -->
+        <div class="glass-panel rounded-3xl p-4 sm:p-5 mb-5 relative overflow-hidden">
+          <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-gradient-to-br from-emerald-500/20 to-indigo-500/20 blur-2xl pointer-events-none"></div>
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 mb-2">
+                ✦ Unlimited Daily Mode
+              </span>
+              <h2 class="font-display font-bold text-lg sm:text-xl text-white leading-snug">
+                Pilih Puzzle Favoritmu
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-300/90 mt-1 leading-relaxed">
+                Main sepuasnya tanpa nunggu reset harian. Setiap papan dibuat otomatis &amp; 100% bisa diselesaikan.
+              </p>
+            </div>
+            <button onclick="AudioEngine.toggleBgm()" id="hubBgmPill"
+              class="shrink-0 px-3 py-2 rounded-2xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/25 text-indigo-200 text-xs font-medium flex items-center gap-1.5 transition">
+              <span>🎵</span>
+              <span id="hubBgmText">Play BGM</span>
+            </button>
+          </div>
+
+          <!-- Global Summary Stats -->
+          <div class="grid grid-cols-3 gap-2.5 mt-4 pt-3.5 border-t border-white/10 text-center">
+            <div class="rounded-2xl bg-white/[0.03] py-2 px-2">
+              <div id="statTotalSolved" class="font-display font-bold text-base sm:text-lg text-emerald-300">0</div>
+              <div class="text-[11px] text-slate-400">Total Selesai</div>
+            </div>
+            <div class="rounded-2xl bg-white/[0.03] py-2 px-2">
+              <div id="statBestStreak" class="font-display font-bold text-base sm:text-lg text-amber-300">0 🔥</div>
+              <div class="text-[11px] text-slate-400">Best Streak</div>
+            </div>
+            <div class="rounded-2xl bg-white/[0.03] py-2 px-2">
+              <div id="statFastestAny" class="font-display font-bold text-base sm:text-lg text-indigo-300">--:--</div>
+              <div class="text-[11px] text-slate-400">Rekor Tercepat</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Game Cards Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <!-- Card 1: Sumbreak -->
+          <button onclick="App.openGame('sumbreak')" class="glass-card rounded-3xl p-4 text-left flex flex-col justify-between group">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="text-[11px] font-medium text-emerald-300/90 uppercase tracking-wider">Merge Numbers</span>
+                <h3 class="font-display font-bold text-lg text-white mt-0.5 group-hover:text-emerald-300 transition">Sumbreak</h3>
+              </div>
+              <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500/25 to-teal-500/15 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                <div class="grid grid-cols-2 gap-0.5 w-7 h-7 text-[9px] font-bold">
+                  <span class="rounded bg-emerald-400/30 text-emerald-200 flex items-center justify-center">4</span>
+                  <span class="rounded bg-emerald-400/30 text-emerald-200 flex items-center justify-center">4</span>
+                  <span class="rounded bg-amber-400/30 text-amber-200 flex items-center justify-center">×2</span>
+                  <span class="rounded bg-indigo-400/30 text-indigo-200 flex items-center justify-center">8</span>
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-slate-400 mt-2.5 leading-relaxed">
+              Gabungkan angka identik &amp; wildcard hingga menyisakan 1 angka terakhir.
+            </p>
+            <div class="flex items-center justify-between mt-3.5 pt-2.5 border-t border-white/5 text-[11px] text-slate-300">
+              <span id="badge-sumbreak">Best: --:--</span>
+              <span class="text-emerald-300 font-semibold group-hover:translate-x-0.5 transition">Main →</span>
+            </div>
+          </button>
+
+          <!-- Card 2: Patches -->
+          <button onclick="App.openGame('patches')" class="glass-card rounded-3xl p-4 text-left flex flex-col justify-between group">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="text-[11px] font-medium text-rose-300/90 uppercase tracking-wider">Piece It Together</span>
+                <h3 class="font-display font-bold text-lg text-white mt-0.5 group-hover:text-rose-300 transition">Patches</h3>
+              </div>
+              <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500/25 to-amber-500/15 border border-rose-400/30 flex items-center justify-center shrink-0">
+                <svg class="w-7 h-7" viewBox="0 0 28 28" fill="none">
+                  <rect x="3" y="3" width="9" height="22" rx="2.5" fill="#6366F1" fill-opacity="0.45" stroke="#A5B4FC" stroke-width="1.5"/>
+                  <rect x="14" y="3" width="11" height="11" rx="2.5" fill="#FB7185" fill-opacity="0.45" stroke="#FDA4AF" stroke-width="1.5"/>
+                  <rect x="14" y="16" width="11" height="9" rx="2.5" fill="#FBBF24" fill-opacity="0.4" stroke="#FDE68A" stroke-width="1.5"/>
+                </svg>
+              </div>
+            </div>
+            <p class="text-xs text-slate-400 mt-2.5 leading-relaxed">
+              Tutup seluruh grid dengan blok persegi panjang sesuai ukuran &amp; bentuk clue.
+            </p>
+            <div class="flex items-center justify-between mt-3.5 pt-2.5 border-t border-white/5 text-[11px] text-slate-300">
+              <span id="badge-patches">Best: --:--</span>
+              <span class="text-rose-300 font-semibold group-hover:translate-x-0.5 transition">Main →</span>
+            </div>
+          </button>
+
+          <!-- Card 3: Zip -->
+          <button onclick="App.openGame('zip')" class="glass-card rounded-3xl p-4 text-left flex flex-col justify-between group">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="text-[11px] font-medium text-amber-300/90 uppercase tracking-wider">Complete The Path</span>
+                <h3 class="font-display font-bold text-lg text-white mt-0.5 group-hover:text-amber-300 transition">Zip</h3>
+              </div>
+              <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500/25 to-orange-500/15 border border-amber-400/30 flex items-center justify-center shrink-0">
+                <svg class="w-7 h-7" viewBox="0 0 28 28" fill="none">
+                  <path d="M6 7H21C22.1 7 23 7.9 23 9V13C23 14.1 22.1 15 21 15H7C5.9 15 5 15.9 5 17V20C5 21.1 5.9 22 7 22H22" stroke="#FBBF24" stroke-width="3.2" stroke-linecap="round"/>
+                  <circle cx="6" cy="7" r="2.5" fill="#FFFFFF"/>
+                  <circle cx="22" cy="22" r="2.5" fill="#10B981"/>
+                </svg>
+              </div>
+            </div>
+            <p class="text-xs text-slate-400 mt-2.5 leading-relaxed">
+              Tarik satu jalur penuh melewati semua petak &amp; angka secara berurutan.
+            </p>
+            <div class="flex items-center justify-between mt-3.5 pt-2.5 border-t border-white/5 text-[11px] text-slate-300">
+              <span id="badge-zip">Best: --:--</span>
+              <span class="text-amber-300 font-semibold group-hover:translate-x-0.5 transition">Main →</span>
+            </div>
+          </button>
+
+          <!-- Card 4: Tango -->
+          <button onclick="App.openGame('tango')" class="glass-card rounded-3xl p-4 text-left flex flex-col justify-between group">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="text-[11px] font-medium text-indigo-300/90 uppercase tracking-wider">Harmonize The Grid</span>
+                <h3 class="font-display font-bold text-lg text-white mt-0.5 group-hover:text-indigo-300 transition">Tango</h3>
+              </div>
+              <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500/25 to-violet-500/15 border border-indigo-400/30 flex items-center justify-center shrink-0">
+                <div class="grid grid-cols-2 gap-1 w-7 h-7">
+                  <span class="rounded-md bg-emerald-400/30 text-emerald-300 flex items-center justify-center text-xs">✦</span>
+                  <span class="rounded-md bg-white/10 text-slate-300 flex items-center justify-center text-[10px]">=</span>
+                  <span class="rounded-md bg-white/10 text-slate-300 flex items-center justify-center text-[10px]">×</span>
+                  <span class="rounded-md bg-amber-400/30 text-amber-300 flex items-center justify-center text-xs">☀</span>
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-slate-400 mt-2.5 leading-relaxed">
+              Seimbangkan simbol Virgo &amp; Sagittarius tanpa 3 berderet, patuhi tanda = &amp; ×.
+            </p>
+            <div class="flex items-center justify-between mt-3.5 pt-2.5 border-t border-white/5 text-[11px] text-slate-300">
+              <span id="badge-tango">Best: --:--</span>
+              <span class="text-indigo-300 font-semibold group-hover:translate-x-0.5 transition">Main →</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <footer class="text-center text-[11px] text-slate-500 pt-3 pb-1">
+        Crafted with ✦ VirSagi Theme • Solo Endless Logic Edition
+      </footer>
+    </main>
+
+    <!-- VIEW 2: ACTIVE GAMEPLAY SCREEN -->
+    <section id="gameView" class="hidden flex-1 flex flex-col justify-between gap-3">
+
+      <!-- Game Sub-Header & Difficulty Selector -->
+      <div class="glass-panel rounded-3xl p-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <button onclick="App.backToHub()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-200 transition active:scale-95">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+            <span>Menu</span>
+          </button>
+
+          <div class="text-center">
+            <h2 id="activeGameTitle" class="font-display font-bold text-base sm:text-lg text-white leading-none">Sumbreak</h2>
+            <p id="activeGameRuleShort" class="text-[11px] text-slate-400 mt-1">Gabungkan angka sama hingga tersisa 1</p>
+          </div>
+
+          <!-- Live Timer & Best -->
+          <div class="text-right">
+            <div id="gameTimer" class="font-mono font-bold text-sm sm:text-base text-emerald-300">00:00</div>
+            <div id="gameBestLabel" class="text-[10px] text-slate-400">Best: --:--</div>
+          </div>
+        </div>
+
+        <!-- Size / Difficulty Pills -->
+        <div class="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-white/10">
+          <div id="difficultyTabs" class="grid grid-cols-3 gap-1.5 flex-1 bg-cosmic-950/70 p-1 rounded-2xl border border-white/5">
+            <button data-diff="santai" onclick="App.setDifficulty('santai')"
+              class="diff-btn py-1.5 px-2 rounded-xl text-xs font-semibold transition">Santai</button>
+            <button data-diff="standard" onclick="App.setDifficulty('standard')"
+              class="diff-btn py-1.5 px-2 rounded-xl text-xs font-semibold transition">Standard</button>
+            <button data-diff="tantangan" onclick="App.setDifficulty('tantangan')"
+              class="diff-btn py-1.5 px-2 rounded-xl text-xs font-semibold transition">Tantangan</button>
+          </div>
+
+          <button onclick="App.toggleHowTo()" title="Cara Main"
+            class="w-9 h-9 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 flex items-center justify-center text-xs font-bold shrink-0">
+            ?
+          </button>
+        </div>
+
+        <!-- Collapsible Rule Helper -->
+        <div id="howToBox" class="hidden mt-2.5 p-3 rounded-2xl bg-indigo-500/10 border border-indigo-400/20 text-xs text-slate-200 leading-relaxed"></div>
+      </div>
+
+      <!-- Interactive Game Board Container -->
+      <div class="flex-1 flex flex-col items-center justify-center my-1">
+        <div id="boardContainer" class="w-full max-w-[420px] aspect-square glass-panel rounded-3xl p-3 sm:p-4 flex items-center justify-center relative shadow-2xl">
+          <!-- Dynamic Board Rendered Here -->
+        </div>
+        <p id="boardStatusHint" class="text-xs text-slate-400 mt-2.5 text-center min-h-[18px]"></p>
+      </div>
+
+      <!-- Bottom Action Controls (Undo, Reset, New Pattern - NO HINT) -->
+      <div class="glass-panel rounded-3xl p-3 grid grid-cols-3 gap-2.5">
+        <button id="btnUndo" onclick="App.undoMove()"
+          class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] disabled:opacity-35 disabled:pointer-events-none text-xs sm:text-sm font-semibold text-slate-100 transition active:scale-95">
+          <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+          </svg>
+          <span>Undo</span>
+        </button>
+
+        <button onclick="App.resetBoard()"
+          class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] text-xs sm:text-sm font-semibold text-slate-100 transition active:scale-95">
+          <svg class="w-4 h-4 text-rose-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Reset</span>
+        </button>
+
+        <button onclick="App.newPattern()"
+          class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-2xl bg-gradient-to-r from-emerald-500/80 to-indigo-500/80 hover:from-emerald-500 hover:to-indigo-500 text-xs sm:text-sm font-bold text-white shadow-lg shadow-indigo-500/20 transition active:scale-95">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span>Pola Baru</span>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- VICTORY & SHAREABLE RESULT MODAL ("AJANG PAMER") -->
+  <div id="victoryModal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+    <div class="glass-panel rounded-3xl max-w-sm w-full p-5 border border-emerald-400/30 shadow-2xl animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+          ✦ Puzzle Solved!
+        </span>
+        <button onclick="App.closeVictoryModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Rendered PNG Share Card Preview -->
+      <div class="rounded-2xl overflow-hidden border border-white/15 shadow-xl bg-cosmic-950 mb-4">
+        <canvas id="shareCardCanvas" width="720" height="460" class="w-full h-auto block"></canvas>
+      </div>
+
+      <!-- Share & Next Actions -->
+      <div class="grid grid-cols-2 gap-2.5 mb-2.5">
+        <button onclick="App.shareOrDownloadCard()"
+          class="col-span-2 py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-display font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition active:scale-95">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span>Simpan / Share Kartu Pamer</span>
+        </button>
+
+        <button onclick="App.copyResultText()"
+          class="py-2.5 px-3 rounded-2xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-100 flex items-center justify-center gap-1.5 transition active:scale-95">
+          <span>📋</span>
+          <span>Salin Teks</span>
+        </button>
+
+        <button onclick="App.nextFromVictory()"
+          class="py-2.5 px-3 rounded-2xl bg-indigo-500/80 hover:bg-indigo-500 text-xs font-bold text-white flex items-center justify-center gap-1.5 transition active:scale-95">
+          <span>Main Lagi</span>
+          <span>→</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================================
+       1. PROCEDURAL WEB AUDIO ENGINE (Ambient Cosmic Music Box + Tactile SFX)
+       ============================================================================ */
+    const AudioEngine = (() => {
+      let ctx = null;
+      let bgmEnabled = false;
+      let sfxEnabled = true;
+      let bgmTimer = null;
+      let stepIndex = 0;
+
+      // Cosmic Lydian / Pentatonic progression (Fmaj7#11 -> G6 -> Em7 -> Am9)
+      const CHORDS = [
+        [174.61, 220.00, 261.63, 329.63, 392.00], // Fmaj9
+        [196.00, 246.94, 293.66, 329.63, 440.00], // G6/9
+        [164.81, 196.00, 246.94, 293.66, 392.00], // Em7
+        [220.00, 261.63, 329.63, 392.00, 493.88], // Am9
+      ];
+      const MELODY_SCALE = [523.25, 587.33, 659.25, 739.99, 783.99, 880.00, 987.77]; // C Lydian
+
+      function ensureContext() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          ctx = new AudioCtx();
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume();
+        }
+      }
+
+      function playPadChord(freqs) {
+        if (!ctx || !bgmEnabled) return;
+        const now = ctx.currentTime;
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const filter = ctx.createBiquadFilter();
+
+          osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(f * 0.5, now);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(680, now);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.016, now + 0.9);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.8);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + 3.9);
+        });
+      }
+
+      function playMusicBoxPluck(freq) {
+        if (!ctx || !bgmEnabled) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const overtone = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+
+        overtone.type = 'sine';
+        overtone.frequency.setValueAtTime(freq * 2, now);
+
+        const overGain = ctx.createGain();
+        overGain.gain.setValueAtTime(0.004, now);
+        overGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.024, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+
+        osc.connect(gain);
+        overtone.connect(overGain);
+        overGain.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(now);
+        overtone.start(now);
+        osc.stop(now + 1.4);
+        overtone.stop(now + 1.4);
+      }
+
+      function startBgmLoop() {
+        stopBgmLoop();
+        stepIndex = 0;
+        const tick = () => {
+          if (!bgmEnabled) return;
+          if (stepIndex % 8 === 0) {
+            const chord = CHORDS[(stepIndex / 8) % CHORDS.length];
+            playPadChord(chord);
+          }
+          // Gentle generative cosmic bell pattern
+          if (Math.random() < 0.72) {
+            const note = MELODY_SCALE[Math.floor(Math.random() * MELODY_SCALE.length)];
+            playMusicBoxPluck(note);
+          }
+          stepIndex++;
+          bgmTimer = setTimeout(tick, 480);
+        };
+        tick();
+      }
+
+      function stopBgmLoop() {
+        if (bgmTimer) {
+          clearTimeout(bgmTimer);
+          bgmTimer = null;
+        }
+      }
+
+      function updateIcons() {
+        document.getElementById('iconBgmOn').classList.toggle('hidden', !bgmEnabled);
+        document.getElementById('iconBgmOff').classList.toggle('hidden', bgmEnabled);
+        document.getElementById('iconSfxOn').classList.toggle('hidden', !sfxEnabled);
+        document.getElementById('iconSfxOff').classList.toggle('hidden', sfxEnabled);
+        const hubBgmText = document.getElementById('hubBgmText');
+        if (hubBgmText) hubBgmText.textContent = bgmEnabled ? 'BGM On' : 'Play BGM';
+      }
+
+      function toggleBgm() {
+        ensureContext();
+        bgmEnabled = !bgmEnabled;
+        if (bgmEnabled) {
+          startBgmLoop();
+          UI.toast('🎵 Musik ambient VirSagi aktif');
+        } else {
+          stopBgmLoop();
+          UI.toast('🔇 Musik ambient dimatikan');
+        }
+        updateIcons();
+      }
+
+      function toggleSfx() {
+        ensureContext();
+        sfxEnabled = !sfxEnabled;
+        if (sfxEnabled) sfx('tap');
+        updateIcons();
+        UI.toast(sfxEnabled ? '🔊 Efek suara aktif' : '🔈 Efek suara dimatikan');
+      }
+
+      function sfx(type) {
+        if (!sfxEnabled) return;
+        ensureContext();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'tap') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(680, now + 0.06);
+          gain.gain.setValueAtTime(0.04, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+          osc.start(now);
+          osc.stop(now + 0.075);
+        } else if (type === 'merge') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(360, now);
+          osc.frequency.exponentialRampToValueAtTime(720, now + 0.14);
+          gain.gain.setValueAtTime(0.065, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+          osc.start(now);
+          osc.stop(now + 0.17);
+        } else if (type === 'error') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(175, now);
+          osc.frequency.linearRampToValueAtTime(135, now + 0.14);
+          gain.gain.setValueAtTime(0.035, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        } else if (type === 'undo') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(480, now);
+          osc.frequency.exponentialRampToValueAtTime(310, now + 0.09);
+          gain.gain.setValueAtTime(0.04, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+          osc.start(now);
+          osc.stop(now + 0.11);
+        } else if (type === 'win') {
+          const notes = [523.25, 659.25, 783.99, 1046.50];
+          notes.forEach((n, i) => {
+            const o = ctx.createOscillator();
+            const g = ctx.createGain();
+            o.type = 'triangle';
+            o.frequency.setValueAtTime(n, now + i * 0.09);
+            g.gain.setValueAtTime(0.0001, now + i * 0.09);
+            g.gain.linearRampToValueAtTime(0.07, now + i * 0.09 + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.45);
+            o.connect(g);
+            g.connect(ctx.destination);
+            o.start(now + i * 0.09);
+            o.stop(now + i * 0.09 + 0.48);
+          });
+        }
+      }
+
+      return { toggleBgm, toggleSfx, sfx, updateIcons };
+    })();
+
+    /* ============================================================================
+       2. UI UTILITIES (Toast Notifications, Confetti, Timer Formatting)
+       ============================================================================ */
+    const UI = (() => {
+      function toast(message) {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = 'glass-panel px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-medium text-slate-100 shadow-xl border border-white/15 animate-pop text-center';
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(6px)';
+          el.style.transition = 'all 0.25s ease';
+          setTimeout(() => el.remove(), 260);
+        }, 2300);
+      }
+
+      function formatTime(sec) {
+        if (sec == null || isNaN(sec)) return '--:--';
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function launchConfetti() {
+        const canvas = document.getElementById('confettiCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const colors = ['#34D399', '#818CF8', '#FBBF24', '#FB7185', '#A78BFA'];
+        const particles = Array.from({ length: 85 }, () => ({
+          x: canvas.width * (0.2 + Math.random() * 0.6),
+          y: canvas.height * 0.38,
+          vx: (Math.random() - 0.5) * 11,
+          vy: -Math.random() * 11 - 3,
+          size: Math.random() * 7 + 4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.25,
+          life: 1
+        }));
+
+        function frame() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          let alive = false;
+          for (const p of particles) {
+            if (p.life <= 0) continue;
+            alive = true;
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.34;
+            p.vx *= 0.985;
+            p.rot += p.vrot;
+            p.life -= 0.015;
+
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+            ctx.restore();
+          }
+          if (alive) requestAnimationFrame(frame);
+          else ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+        requestAnimationFrame(frame);
+      }
+
+      return { toast, formatTime, launchConfetti };
+    })();
+
+    /* ============================================================================
+       3. STORAGE & STATS MANAGER
+       ============================================================================ */
+    const StatsStore = (() => {
+      const KEY = 'virsagi_cosmic_logic_v1';
+      let data = {
+        totalSolved: 0,
+        currentStreak: 0,
+        bestStreak: 0,
+        records: {} // e.g., "sumbreak_standard": { bestTime: 42, solved: 3 }
+      };
+
+      function load() {
+        try {
+          const raw = localStorage.getItem(KEY);
+          if (raw) data = { ...data, ...JSON.parse(raw) };
+        } catch (e) {}
+      }
+
+      function save() {
+        try {
+          localStorage.setItem(KEY, JSON.stringify(data));
+        } catch (e) {}
+      }
+
+      function recordWin(gameId, diff, seconds) {
+        load();
+        const k = `${gameId}_${diff}`;
+        const prev = data.records[k] || { bestTime: null, solved: 0 };
+        const isNewBest = prev.bestTime === null || seconds < prev.bestTime;
+
+        data.records[k] = {
+          bestTime: isNewBest ? seconds : prev.bestTime,
+          solved: prev.solved + 1
+        };
+        data.totalSolved += 1;
+        data.currentStreak += 1;
+        if (data.currentStreak > data.bestStreak) {
+          data.bestStreak = data.currentStreak;
+        }
+        save();
+        return {
+          isNewBest,
+          bestTime: data.records[k].bestTime,
+          streak: data.currentStreak,
+          totalSolved: data.totalSolved
+        };
+      }
+
+      function getBest(gameId, diff) {
+        load();
+        const rec = data.records[`${gameId}_${diff}`];
+        return rec ? rec.bestTime : null;
+      }
+
+      function getSummary() {
+        load();
+        let fastest = null;
+        Object.values(data.records).forEach(r => {
+          if (r.bestTime !== null && (fastest === null || r.bestTime < fastest)) {
+            fastest = r.bestTime;
+          }
+        });
+        return {
+          totalSolved: data.totalSolved,
+          bestStreak: data.bestStreak,
+          currentStreak: data.currentStreak,
+          fastest
+        };
+      }
+
+      load();
+      return { recordWin, getBest, getSummary };
+    })();
+
+    /* ============================================================================
+       4. PROCEDURAL UNLIMITED PUZZLE GENERATORS & CONTROLLERS
+       ============================================================================ */
+
+    // Helper: orthogonal neighbors
+    function getNeighbors(r, c, rows, cols) {
+      const res = [];
+      if (r > 0) res.push([r - 1, c]);
+      if (r < rows - 1) res.push([r + 1, c]);
+      if (c > 0) res.push([r, c - 1]);
+      if (c < cols - 1) res.push([r, c + 1]);
+      return res;
+    }
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    /* ----------------------------------------------------------------------------
+       GAME 1: SUMBREAK (Merge identical numbers & wildcards down to 1 tile)
+       ---------------------------------------------------------------------------- */
+    const SumbreakGame = (() => {
+      const SIZES = { santai: 3, standard: 4, tantangan: 5 };
+      let size = 4;
+      let initialBoard = [];
+      let board = [];
+      let history = [];
+      let selected = null;
+      let dragStart = null;
+
+      function generate(diff) {
+        size = SIZES[diff] || 4;
+        const steps = diff === 'santai' ? 5 : diff === 'standard' ? 9 : 14;
+        const allowWildcard = diff !== 'santai';
+
+        // Reverse-generation from a final single target number so 100% solvable
+        let grid = Array.from({ length: size }, () => Array(size).fill(null));
+        const startR = Math.floor(Math.random() * size);
+        const startC = Math.floor(Math.random() * size);
+        const targetPool = diff === 'santai' ? [8, 12, 16, 20] : diff === 'standard' ? [24, 32, 40, 48, 64] : [64, 96, 128, 160];
+        grid[startR][startC] = { type: 'num', val: targetPool[Math.floor(Math.random() * targetPool.length)] };
+
+        for (let s = 0; s < steps; s++) {
+          // Find all numeric cells that have at least one empty orthogonal neighbor
+          const candidates = [];
+          for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+              const cell = grid[r][c];
+              if (cell && cell.type === 'num' && cell.val >= 2) {
+                const empties = getNeighbors(r, c, size, size).filter(([nr, nc]) => grid[nr][nc] === null);
+                if (empties.length > 0) candidates.push({ r, c, cell, empties });
+              }
+            }
+          }
+          if (candidates.length === 0) break;
+
+          const pick = candidates[Math.floor(Math.random() * candidates.length)];
+          const [er, ec] = pick.empties[Math.floor(Math.random() * pick.empties.length)];
+          const v = pick.cell.val;
+
+          // Decide split mode: equal split (v = a + a) or wildcard split
+          if (allowWildcard && Math.random() < 0.28 && v >= 4) {
+            if (v % 2 === 0 && Math.random() < 0.5) {
+              // Reverse of 'x2' wildcard: cell becomes v/2, empty becomes 'x2'
+              grid[pick.r][pick.c] = { type: 'num', val: v / 2 };
+              grid[er][ec] = { type: 'wild', op: '×', val: 2 };
+            } else {
+              const add = Math.random() < 0.5 ? 2 : 3;
+              if (v > add) {
+                grid[pick.r][pick.c] = { type: 'num', val: v - add };
+                grid[er][ec] = { type: 'wild', op: '+', val: add };
+              }
+            }
+          } else if (v % 2 === 0) {
+            // Standard equal split: v -> v/2 and v/2
+            grid[pick.r][pick.c] = { type: 'num', val: v / 2 };
+            grid[er][ec] = { type: 'num', val: v / 2 };
+          } else {
+            // If odd, split using +1 wildcard
+            grid[pick.r][pick.c] = { type: 'num', val: v - 1 };
+            grid[er][ec] = { type: 'wild', op: '+', val: 1 };
+          }
+        }
+
+        initialBoard = cloneGrid(grid);
+        reset();
+      }
+
+      function cloneGrid(g) {
+        return g.map(row => row.map(cell => (cell ? { ...cell } : null)));
+      }
+
+      function reset() {
+        board = cloneGrid(initialBoard);
+        history = [];
+        selected = null;
+        render();
+      }
+
+      function undo() {
+        if (history.length === 0) return false;
+        board = history.pop();
+        selected = null;
+        render();
+        return true;
+      }
+
+      function canUndo() {
+        return history.length > 0;
+      }
+
+      function tryMerge(r1, c1, r2, c2) {
+        if (r1 === r2 && c1 === c2) {
+          selected = null;
+          render();
+          return;
+        }
+        // Must be orthogonally adjacent
+        if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) {
+          selected = { r: r2, c: c2 };
+          AudioEngine.sfx('tap');
+          render();
+          return;
+        }
+        const src = board[r1][c1];
+        const dst = board[r2][c2];
+        if (!src || !dst) return;
+
+        let resultCell = null;
+        // Case 1: Two identical numbers
+        if (src.type === 'num' && dst.type === 'num' && src.val === dst.val) {
+          resultCell = { type: 'num', val: src.val + dst.val };
+        }
+        // Case 2: Source is wildcard onto number, OR number onto wildcard
+        else if (src.type === 'wild' && dst.type === 'num') {
+          const newVal = src.op === '+' ? dst.val + src.val : dst.val * src.val;
+          resultCell = { type: 'num', val: newVal };
+        } else if (src.type === 'num' && dst.type === 'wild') {
+          const newVal = dst.op === '+' ? src.val + dst.val : src.val * dst.val;
+          resultCell = { type: 'num', val: newVal };
+        }
+
+        if (!resultCell) {
+          AudioEngine.sfx('error');
+          selected = null;
+          render();
+          const el = document.querySelector(`[data-sb="${r2}-${c2}"]`);
+          if (el) el.classList.add('animate-shake');
+          return;
+        }
+
+        history.push(cloneGrid(board));
+        board[r1][c1] = null;
+        board[r2][c2] = resultCell;
+        selected = null;
+        AudioEngine.sfx('merge');
+        render();
+        checkWin();
+      }
+
+      function checkWin() {
+        let count = 0;
+        let lastCell = null;
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (board[r][c] !== null) {
+              count++;
+              lastCell = board[r][c];
+            }
+          }
+        }
+        if (count === 1 && lastCell && lastCell.type === 'num') {
+          App.handleWin();
+          return;
+        }
+        // Check if stuck (no valid merges remaining)
+        let hasValidMove = false;
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const cur = board[r][c];
+            if (!cur) continue;
+            for (const [nr, nc] of getNeighbors(r, c, size, size)) {
+              const nb = board[nr][nc];
+              if (!nb) continue;
+              if ((cur.type === 'num' && nb.type === 'num' && cur.val === nb.val) ||
+                  (cur.type === 'wild' && nb.type === 'num') ||
+                  (cur.type === 'num' && nb.type === 'wild')) {
+                hasValidMove = true;
+              }
+            }
+          }
+        }
+        if (!hasValidMove && count > 1) {
+          document.getElementById('boardStatusHint').textContent = 'Mentok! Gunakan Undo atau Reset untuk coba jalur lain.';
+        } else {
+          document.getElementById('boardStatusHint').textContent = `Sisa ${count} ubin — gabungkan hingga tersisa 1.`;
+        }
+      }
+
+      function render() {
+        const container = document.getElementById('boardContainer');
+        container.innerHTML = '';
+        const gridEl = document.createElement('div');
+        gridEl.className = 'grid gap-2 sm:gap-2.5 w-full h-full board-touch-lock';
+        gridEl.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
+        gridEl.style.gridTemplateRows = `repeat(${size}, minmax(0, 1fr))`;
+
+        let count = 0;
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const cell = board[r][c];
+            if (cell) count++;
+            const tile = document.createElement('div');
+            tile.dataset.sb = `${r}-${c}`;
+            tile.dataset.r = r;
+            tile.dataset.c = c;
+
+            if (!cell) {
+              tile.className = 'rounded-2xl bg-white/[0.025] border border-white/[0.04]';
+            } else {
+              const isSel = selected && selected.r === r && selected.c === c;
+              const isWild = cell.type === 'wild';
+              tile.className = `rounded-2xl flex items-center justify-center font-display font-extrabold cursor-pointer transition-all duration-150 select-none ${
+                isWild
+                  ? 'bg-gradient-to-br from-amber-400/25 to-rose-500/25 border-2 border-amber-400/50 text-amber-200 shadow-lg shadow-amber-500/10'
+                  : 'bg-gradient-to-br from-emerald-500/25 to-indigo-500/25 border-2 border-emerald-400/35 text-white shadow-lg shadow-emerald-500/10'
+              } ${isSel ? 'ring-4 ring-emerald-400/60 scale-105 z-10' : 'hover:scale-[1.02]'}`;
+              tile.style.fontSize = size === 3 ? '1.65rem' : size === 4 ? '1.35rem' : '1.1rem';
+              tile.textContent = isWild ? `${cell.op}${cell.val}` : cell.val;
+
+              // Tap & Drag support
+              tile.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                dragStart = { r, c };
+                if (selected) {
+                  tryMerge(selected.r, selected.c, r, c);
+                } else {
+                  selected = { r, c };
+                  AudioEngine.sfx('tap');
+                  render();
+                }
+              });
+
+              tile.addEventListener('pointerenter', (e) => {
+                if (e.buttons === 1 && dragStart && (dragStart.r !== r || dragStart.c !== c)) {
+                  tryMerge(dragStart.r, dragStart.c, r, c);
+                  dragStart = null;
+                }
+              });
+            }
+            gridEl.appendChild(tile);
+          }
+        }
+        window.addEventListener('pointerup', () => { dragStart = null; }, { once: true });
+        container.appendChild(gridEl);
+        document.getElementById('boardStatusHint').textContent = `Sisa ${count} ubin — drag atau tap berurutan untuk merge.`;
+        App.updateUndoBtn();
+      }
+
+      return { generate, reset, undo, canUndo, render };
+    })();
+
+    /* ----------------------------------------------------------------------------
+       GAME 2: PATCHES (Cover entire grid with valid rectangles matching clues)
+       ---------------------------------------------------------------------------- */
+    const PatchesGame = (() => {
+      const SIZES = { santai: 4, standard: 6, tantangan: 7 };
+      const PALETTE = [
+        { bg: 'rgba(16, 185, 129, 0.32)', border: '#34D399' },
+        { bg: 'rgba(99, 102, 241, 0.34)', border: '#818CF8' },
+        { bg: 'rgba(251, 113, 133, 0.32)', border: '#FB7185' },
+        { bg: 'rgba(251, 191, 36, 0.30)', border: '#FBBF24' },
+        { bg: 'rgba(168, 85, 247, 0.32)', border: '#C084FC' },
+        { bg: 'rgba(45, 212, 191, 0.32)', border: '#2DD4BF' },
+      ];
+      let size = 6;
+      let clues = []; // { r, c, area, shape: 'square'|'wide'|'tall'|'free' }
+      let patches = []; // { id, r1, c1, r2, c2, colorIdx, valid }
+      let history = [];
+      let dragAnchor = null;
+      let dragCurrent = null;
+
+      function generate(diff) {
+        size = SIZES[diff] || 6;
+        // Partition grid into disjoint rectangles covering 100% of cells
+        const used = Array.from({ length: size }, () => Array(size).fill(false));
+        const rects = [];
+
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (used[r][c]) continue;
+            // Find max available width from (r, c)
+            let maxW = 0;
+            while (c + maxW < size && !used[r][c + maxW] && maxW < 4) maxW++;
+            const w = Math.max(1, Math.floor(Math.random() * maxW) + 1);
+
+            let maxH = 0;
+            while (r + maxH < size && maxH < 4) {
+              let rowOk = true;
+              for (let k = 0; k < w; k++) {
+                if (used[r + maxH][c + k]) rowOk = false;
+              }
+              if (!rowOk) break;
+              maxH++;
+            }
+            const h = Math.max(1, Math.floor(Math.random() * maxH) + 1);
+
+            for (let dr = 0; dr < h; dr++) {
+              for (let dc = 0; dc < w; dc++) {
+                used[r + dr][c + dc] = true;
+              }
+            }
+            rects.push({ r1: r, c1: c, r2: r + h - 1, c2: c + w - 1, w, h });
+          }
+        }
+
+        // Convert each rectangle into a clue cell
+        clues = rects.map(rect => {
+          const cr = rect.r1 + Math.floor(Math.random() * rect.h);
+          const cc = rect.c1 + Math.floor(Math.random() * rect.w);
+          const area = rect.w * rect.h;
+          let shape = 'free';
+          if (area > 1 && Math.random() < 0.72) {
+            if (rect.w === rect.h) shape = 'square';
+            else if (rect.w > rect.h) shape = 'wide';
+            else shape = 'tall';
+          }
+          return { r: cr, c: cc, area, shape };
+        });
+
+        reset();
+      }
+
+      function reset() {
+        patches = [];
+        history = [];
+        dragAnchor = null;
+        dragCurrent = null;
+        render();
+      }
+
+      function undo() {
+        if (history.length === 0) return false;
+        patches = history.pop();
+        render();
+        return true;
+      }
+
+      function canUndo() {
+        return history.length > 0;
+      }
+
+      function validatePatch(r1, c1, r2, c2) {
+        const minR = Math.min(r1, r2), maxR = Math.max(r1, r2);
+        const minC = Math.min(c1, c2), maxC = Math.max(c1, c2);
+        const w = maxC - minC + 1;
+        const h = maxR - minR + 1;
+        const area = w * h;
+
+        const insideClues = clues.filter(cl => cl.r >= minR && cl.r <= maxR && cl.c >= minC && cl.c <= maxC);
+        if (insideClues.length !== 1) return false;
+        const cl = insideClues[0];
+        if (cl.area !== area) return false;
+        if (cl.shape === 'square' && w !== h) return false;
+        if (cl.shape === 'wide' && !(w > h)) return false;
+        if (cl.shape === 'tall' && !(h > w)) return false;
+        return true;
+      }
+
+      function commitSelection() {
+        if (!dragAnchor || !dragCurrent) return;
+        const minR = Math.min(dragAnchor.r, dragCurrent.r);
+        const maxR = Math.max(dragAnchor.r, dragCurrent.r);
+        const minC = Math.min(dragAnchor.c, dragCurrent.c);
+        const maxC = Math.max(dragAnchor.c, dragCurrent.c);
+
+        // If single tap on an existing patch, remove that patch
+        if (minR === maxR && minC === maxC) {
+          const hitIdx = patches.findIndex(p => minR >= p.r1 && minR <= p.r2 && minC >= p.c1 && minC <= p.c2);
+          if (hitIdx !== -1) {
+            history.push(patches.map(p => ({ ...p })));
+            patches.splice(hitIdx, 1);
+            AudioEngine.sfx('undo');
+            dragAnchor = null;
+            dragCurrent = null;
+            render();
+            return;
+          }
+        }
+
+        // Remove any overlapping existing patches cleanly
+        history.push(patches.map(p => ({ ...p })));
+        const nonOverlapping = patches.filter(p =>
+          p.r2 < minR || p.r1 > maxR || p.c2 < minC || p.c1 > maxC
+        );
+
+        const valid = validatePatch(minR, minC, maxR, maxC);
+        const usedColors = new Set(nonOverlapping.map(p => p.colorIdx));
+        let colorIdx = 0;
+        while (usedColors.has(colorIdx)) colorIdx++;
+        colorIdx = colorIdx % PALETTE.length;
+
+        nonOverlapping.push({
+          id: Date.now() + Math.random(),
+          r1: minR, c1: minC, r2: maxR, c2: maxC,
+          colorIdx,
+          valid
+        });
+        patches = nonOverlapping;
+        AudioEngine.sfx(valid ? 'merge' : 'tap');
+
+        dragAnchor = null;
+        dragCurrent = null;
+        render();
+        checkWin();
+      }
+
+      function checkWin() {
+        if (patches.some(p => !p.valid)) return;
+        let covered = 0;
+        patches.forEach(p => {
+          covered += (p.r2 - p.r1 + 1) * (p.c2 - p.c1 + 1);
+        });
+        if (covered === size * size) {
+          App.handleWin();
+        }
+      }
+
+      function shapeBadge(shape) {
+        if (shape === 'square') return '□';
+        if (shape === 'wide') return '▭';
+        if (shape === 'tall') return '▯';
+        return '✦';
+      }
+
+      function render() {
+        const container = document.getElementById('boardContainer');
+        container.innerHTML = '';
+
+        const gridEl = document.createElement('div');
+        gridEl.className = 'grid gap-1.5 w-full h-full board-touch-lock relative';
+        gridEl.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
+        gridEl.style.gridTemplateRows = `repeat(${size}, minmax(0, 1fr))`;
+
+        const selMinR = dragAnchor && dragCurrent ? Math.min(dragAnchor.r, dragCurrent.r) : -1;
+        const selMaxR = dragAnchor && dragCurrent ? Math.max(dragAnchor.r, dragCurrent.r) : -1;
+        const selMinC = dragAnchor && dragCurrent ? Math.min(dragAnchor.c, dragCurrent.c) : -1;
+        const selMaxC = dragAnchor && dragCurrent ? Math.max(dragAnchor.c, dragCurrent.c) : -1;
+
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const cell = document.createElement('div');
+            cell.dataset.r = r;
+            cell.dataset.c = c;
+            cell.className = 'rounded-xl bg-white/[0.04] border border-white/10 flex flex-col items-center justify-center relative transition-colors duration-100';
+
+            const patch = patches.find(p => r >= p.r1 && r <= p.r2 && c >= p.c1 && c <= p.c2);
+            if (patch) {
+              const col = PALETTE[patch.colorIdx];
+              cell.style.backgroundColor = patch.valid ? col.bg : 'rgba(244, 63, 94, 0.25)';
+              cell.style.borderColor = patch.valid ? col.border : '#F43F5E';
+              cell.style.borderWidth = '2px';
+            }
+
+            if (r >= selMinR && r <= selMaxR && c >= selMinC && c <= selMaxC) {
+              cell.style.backgroundColor = 'rgba(165, 180, 252, 0.32)';
+              cell.style.borderColor = '#A5B4FC';
+              cell.style.borderWidth = '2px';
+            }
+
+            const clue = clues.find(cl => cl.r === r && cl.c === c);
+            if (clue) {
+              cell.innerHTML = `
+                <span class="font-display font-extrabold text-sm sm:text-base text-white leading-none">${clue.area}</span>
+                <span class="text-[10px] text-slate-200/80 leading-none mt-0.5">${shapeBadge(clue.shape)}</span>
+              `;
+            }
+            gridEl.appendChild(cell);
+          }
+        }
+
+        // Pointer drag handling across entire grid
+        gridEl.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-r]');
+          if (!target) return;
+          dragAnchor = { r: +target.dataset.r, c: +target.dataset.c };
+          dragCurrent = { ...dragAnchor };
+          render();
+        });
+
+        gridEl.addEventListener('pointermove', (e) => {
+          if (!dragAnchor) return;
+          const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-r]');
+          if (!target) return;
+          const nr = +target.dataset.r;
+          const nc = +target.dataset.c;
+          if (!dragCurrent || dragCurrent.r !== nr || dragCurrent.c !== nc) {
+            dragCurrent = { r: nr, c: nc };
+            render();
+          }
+        });
+
+        const endDrag = () => {
+          if (dragAnchor) commitSelection();
+        };
+        gridEl.addEventListener('pointerup', endDrag);
+        gridEl.addEventListener('pointercancel', endDrag);
+
+        container.appendChild(gridEl);
+        document.getElementById('boardStatusHint').textContent = 'Drag area persegi panjang • Tap patch untuk menghapus • □ Persegi, ▭ Lebar, ▯ Tinggi.';
+        App.updateUndoBtn();
+      }
+
+      return { generate, reset, undo, canUndo, render };
+    })();
+
+    /* ----------------------------------------------------------------------------
+       GAME 3: ZIP (Complete single Hamiltonian path 1 -> 2 -> ... -> N with walls)
+       ---------------------------------------------------------------------------- */
+    const ZipGame = (() => {
+      const SIZES = { santai: 4, standard: 6, tantangan: 7 };
+      let size = 6;
+      let checkpoints = new Map(); // "r,c" -> number (1..K)
+      let totalCheckpoints = 0;
+      let walls = new Set(); // "r1,c1|r2,c2" sorted
+      let userPath = []; // [{r, c}, ...]
+      let history = [];
+      let isDrawing = false;
+
+      function edgeKey(r1, c1, r2, c2) {
+        const a = `${r1},${c1}`;
+        const b = `${r2},${c2}`;
+        return a < b ? `${a}|${b}` : `${b}|${a}`;
+      }
+
+      // Generate a Hamiltonian path using randomized Warnsdorff heuristic
+      function buildHamiltonianPath(n) {
+        const total = n * n;
+        for (let attempt = 0; attempt < 80; attempt++) {
+          const visited = Array.from({ length: n }, () => Array(n).fill(false));
+          const path = [];
+          let r = Math.floor(Math.random() * n);
+          let c = Math.floor(Math.random() * n);
+
+          function dfs(cr, cc) {
+            visited[cr][cc] = true;
+            path.push({ r: cr, c: cc });
+            if (path.length === total) return true;
+
+            const nbs = getNeighbors(cr, cc, n, n).filter(([nr, nc]) => !visited[nr][nc]);
+            // Sort by Warnsdorff degree + slight randomness
+            nbs.sort((a, b) => {
+              const degA = getNeighbors(a[0], a[1], n, n).filter(([x, y]) => !visited[x][y]).length;
+              const degB = getNeighbors(b[0], b[1], n, n).filter(([x, y]) => !visited[x][y]).length;
+              return (degA - degB) + (Math.random() - 0.5) * 0.8;
+            });
+
+            for (const [nr, nc] of nbs) {
+              if (dfs(nr, nc)) return true;
+            }
+            visited[cr][cc] = false;
+            path.pop();
+            return false;
+          }
+
+          if (dfs(r, c)) return path;
+        }
+        // Fallback serpentine path (always valid)
+        const fallback = [];
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            fallback.push({ r, c: r % 2 === 0 ? c : n - 1 - c });
+          }
+        }
+        return fallback;
+      }
+
+      function generate(diff) {
+        size = SIZES[diff] || 6;
+        const fullPath = buildHamiltonianPath(size);
+        const total = fullPath.length;
+
+        // Place checkpoints along the path
+        checkpoints = new Map();
+        const numCp = diff === 'santai' ? 5 : diff === 'standard' ? 8 : 11;
+        const indices = new Set([0, total - 1]);
+        while (indices.size < Math.min(numCp, total)) {
+          indices.add(Math.floor(Math.random() * total));
+        }
+        const sortedIdx = Array.from(indices).sort((a, b) => a - b);
+        sortedIdx.forEach((pathIdx, i) => {
+          const pt = fullPath[pathIdx];
+          checkpoints.set(`${pt.r},${pt.c}`, i + 1);
+        });
+        totalCheckpoints = sortedIdx.length;
+
+        // Build set of edges used by the solution path
+        const pathEdges = new Set();
+        for (let i = 0; i < total - 1; i++) {
+          pathEdges.add(edgeKey(fullPath[i].r, fullPath[i].c, fullPath[i + 1].r, fullPath[i + 1].c));
+        }
+
+        // Add walls on select edges NOT traversed by the solution path
+        walls = new Set();
+        const wallProb = diff === 'santai' ? 0.14 : diff === 'standard' ? 0.24 : 0.32;
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (r + 1 < size) {
+              const ek = edgeKey(r, c, r + 1, c);
+              if (!pathEdges.has(ek) && Math.random() < wallProb) walls.add(ek);
+            }
+            if (c + 1 < size) {
+              const ek = edgeKey(r, c, r, c + 1);
+              if (!pathEdges.has(ek) && Math.random() < wallProb) walls.add(ek);
+            }
+          }
+        }
+
+        reset();
+      }
+
+      function reset() {
+        // Start automatically on checkpoint 1
+        userPath = [];
+        for (const [key, val] of checkpoints.entries()) {
+          if (val === 1) {
+            const [r, c] = key.split(',').map(Number);
+            userPath.push({ r, c });
+            break;
+          }
+        }
+        history = [];
+        isDrawing = false;
+        render();
+      }
+
+      function undo() {
+        if (history.length === 0) return false;
+        userPath = history.pop();
+        render();
+        return true;
+      }
+
+      function canUndo() {
+        return history.length > 0;
+      }
+
+      function getNextExpectedCheckpoint() {
+        let highest = 1;
+        for (const pt of userPath) {
+          const cp = checkpoints.get(`${pt.r},${pt.c}`);
+          if (cp && cp > highest) highest = cp;
+        }
+        return highest + 1;
+      }
+
+      function stepToCell(r, c) {
+        if (userPath.length === 0) return;
+        const head = userPath[userPath.length - 1];
+        if (head.r === r && head.c === c) return;
+
+        // Check if stepping back onto an already visited cell in userPath (retract smoothly)
+        const existingIdx = userPath.findIndex(p => p.r === r && p.c === c);
+        if (existingIdx !== -1) {
+          // Only retract if adjacent to head or dragging backward along path
+          if (existingIdx === userPath.length - 2) {
+            history.push(userPath.map(p => ({ ...p })));
+            userPath.pop();
+            AudioEngine.sfx('tap');
+            render();
+          }
+          return;
+        }
+
+        // Must be orthogonal neighbor of head and not blocked by wall
+        if (Math.abs(head.r - r) + Math.abs(head.c - c) !== 1) return;
+        if (walls.has(edgeKey(head.r, head.c, r, c))) {
+          AudioEngine.sfx('error');
+          return;
+        }
+
+        // Check checkpoint order constraint
+        const cp = checkpoints.get(`${r},${c}`);
+        const expected = getNextExpectedCheckpoint();
+        if (cp !== undefined && cp !== expected) {
+          AudioEngine.sfx('error');
+          return;
+        }
+        // Final checkpoint can only be entered when all other cells are visited
+        if (cp === totalCheckpoints && userPath.length !== size * size - 1) {
+          AudioEngine.sfx('error');
+          document.getElementById('boardStatusHint').textContent = `Kunjungi semua petak dulu sebelum masuk angka ${totalCheckpoints}!`;
+          return;
+        }
+
+        history.push(userPath.map(p => ({ ...p })));
+        userPath.push({ r, c });
+        AudioEngine.sfx('tap');
+        render();
+
+        if (userPath.length === size * size && cp === totalCheckpoints) {
+          App.handleWin();
+        }
+      }
+
+      function render() {
+        const container = document.getElementById('boardContainer');
+        container.innerHTML = '';
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'w-full h-full relative board-touch-lock';
+
+        const gridEl = document.createElement('div');
+        gridEl.className = 'grid w-full h-full rounded-2xl overflow-hidden border-2 border-white/15 bg-cosmic-950/60';
+        gridEl.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
+        gridEl.style.gridTemplateRows = `repeat(${size}, minmax(0, 1fr))`;
+
+        const visitedSet = new Set(userPath.map(p => `${p.r},${p.c}`));
+        const head = userPath[userPath.length - 1];
+
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const cell = document.createElement('div');
+            cell.dataset.r = r;
+            cell.dataset.c = c;
+            const key = `${r},${c}`;
+            const isVisited = visitedSet.has(key);
+            const isHead = head && head.r === r && head.c === c;
+            const cp = checkpoints.get(key);
+
+            let borderClasses = 'border border-white/[0.06] ';
+            if (r > 0 && walls.has(edgeKey(r, c, r - 1, c))) borderClasses += 'border-t-[4px] border-t-rose-400 ';
+            if (r < size - 1 && walls.has(edgeKey(r, c, r + 1, c))) borderClasses += 'border-b-[4px] border-b-rose-400 ';
+            if (c > 0 && walls.has(edgeKey(r, c, r, c - 1))) borderClasses += 'border-l-[4px] border-l-rose-400 ';
+            if (c < size - 1 && walls.has(edgeKey(r, c, r, c + 1))) borderClasses += 'border-r-[4px] border-r-rose-400 ';
+
+            cell.className = `${borderClasses} flex items-center justify-center relative transition-colors duration-100 ${
+              isVisited ? 'bg-amber-400/15' : 'bg-transparent'
+            }`;
+
+            if (cp !== undefined) {
+              const badge = document.createElement('div');
+              badge.className = `w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-display font-extrabold text-xs sm:text-sm z-10 shadow-md transition-transform ${
+                isHead
+                  ? 'bg-emerald-400 text-slate-950 scale-110 ring-4 ring-emerald-400/40'
+                  : isVisited
+                  ? 'bg-amber-400 text-slate-950'
+                  : 'bg-cosmic-800 text-white border-2 border-amber-300/70'
+              }`;
+              badge.textContent = cp;
+              cell.appendChild(badge);
+            } else if (isHead) {
+              const dot = document.createElement('div');
+              dot.className = 'w-4 h-4 rounded-full bg-emerald-400 ring-4 ring-emerald-400/35 z-10';
+              cell.appendChild(dot);
+            }
+            gridEl.appendChild(cell);
+          }
+        }
+
+        // SVG Path Overlay connecting centers of userPath
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', `0 0 ${size * 100} ${size * 100}`);
+        svg.setAttribute('class', 'absolute inset-0 w-full h-full pointer-events-none');
+        if (userPath.length > 1) {
+          const pts = userPath.map(p => `${p.c * 100 + 50},${p.r * 100 + 50}`).join(' ');
+          const polyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+          polyline.setAttribute('points', pts);
+          polyline.setAttribute('fill', 'none');
+          polyline.setAttribute('stroke', '#FBBF24');
+          polyline.setAttribute('stroke-width', '22');
+          polyline.setAttribute('stroke-linecap', 'round');
+          polyline.setAttribute('stroke-linejoin', 'round');
+          polyline.setAttribute('opacity', '0.78');
+          svg.appendChild(polyline);
+        }
+
+        wrapper.appendChild(gridEl);
+        wrapper.appendChild(svg);
+
+        // Touch & Mouse continuous drawing
+        wrapper.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          isDrawing = true;
+          const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-r]');
+          if (target) stepToCell(+target.dataset.r, +target.dataset.c);
+        });
+
+        wrapper.addEventListener('pointermove', (e) => {
+          if (!isDrawing) return;
+          const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-r]');
+          if (target) stepToCell(+target.dataset.r, +target.dataset.c);
+        });
+
+        window.addEventListener('pointerup', () => { isDrawing = false; });
+
+        container.appendChild(wrapper);
+        document.getElementById('boardStatusHint').textContent = `Terisi ${userPath.length}/${size * size} petak • Target berikutnya: angka ${Math.min(getNextExpectedCheckpoint(), totalCheckpoints)}.`;
+        App.updateUndoBtn();
+      }
+
+      return { generate, reset, undo, canUndo, render };
+    })();
+
+    /* ----------------------------------------------------------------------------
+       GAME 4: TANGO (Harmonize VirSagi Symbols: Equal per row/col, no 3-in-a-row, = & ×)
+       ---------------------------------------------------------------------------- */
+    const TangoGame = (() => {
+      const SIZES = { santai: 4, standard: 6, tantangan: 8 };
+      let size = 6;
+      let solution = []; // 1 = Virgo Leaf/Crystal, 2 = Sagittarius Star/Sun
+      let locked = []; // boolean[][]
+      let board = []; // 0 = empty, 1 = Virgo, 2 = Sagi
+      let hSigns = []; // '=' | '×' | null between (r,c) and (r,c+1)
+      let vSigns = []; // '=' | '×' | null between (r,c) and (r+1,c)
+      let history = [];
+
+      // Backtracking valid Tango binary grid generator
+      function buildValidTangoGrid(n) {
+        const half = n / 2;
+        const grid = Array.from({ length: n }, () => Array(n).fill(0));
+
+        function isValidPlacement(r, c, val) {
+          // Check horizontal 3-in-a-row
+          if (c >= 2 && grid[r][c - 1] === val && grid[r][c - 2] === val) return false;
+          // Check vertical 3-in-a-row
+          if (r >= 2 && grid[r - 1][c] === val && grid[r - 2][c] === val) return false;
+
+          // Check row count
+          let rCount = 1;
+          for (let j = 0; j < c; j++) if (grid[r][j] === val) rCount++;
+          if (rCount > half) return false;
+
+          // Check col count
+          let cCount = 1;
+          for (let i = 0; i < r; i++) if (grid[i][c] === val) cCount++;
+          if (cCount > half) return false;
+
+          return true;
+        }
+
+        function solve(idx) {
+          if (idx === n * n) return true;
+          const r = Math.floor(idx / n);
+          const c = idx % n;
+          const vals = Math.random() < 0.5 ? [1, 2] : [2, 1];
+          for (const v of vals) {
+            if (isValidPlacement(r, c, v)) {
+              grid[r][c] = v;
+              if (solve(idx + 1)) return true;
+              grid[r][c] = 0;
+            }
+          }
+          return false;
+        }
+
+        solve(0);
+        return grid;
+      }
+
+      function generate(diff) {
+        size = SIZES[diff] || 6;
+        solution = buildValidTangoGrid(size);
+
+        // Lock ~32% of cells as starting clues
+        const lockProb = diff === 'santai' ? 0.38 : diff === 'standard' ? 0.30 : 0.26;
+        locked = Array.from({ length: size }, (_, r) =>
+          Array.from({ length: size }, (_, c) => Math.random() < lockProb)
+        );
+
+        // Add '=' and '×' signs on select adjacent edges where at least one cell is unlocked
+        const signProb = diff === 'santai' ? 0.28 : 0.24;
+        hSigns = Array.from({ length: size }, (_, r) =>
+          Array.from({ length: size - 1 }, (_, c) => {
+            if (locked[r][c] && locked[r][c + 1]) return null;
+            if (Math.random() > signProb) return null;
+            return solution[r][c] === solution[r][c + 1] ? '=' : '×';
+          })
+        );
+
+        vSigns = Array.from({ length: size - 1 }, (_, r) =>
+          Array.from({ length: size }, (_, c) => {
+            if (locked[r][c] && locked[r + 1][c]) return null;
+            if (Math.random() > signProb) return null;
+            return solution[r][c] === solution[r + 1][c] ? '=' : '×';
+          })
+        );
+
+        reset();
+      }
+
+      function reset() {
+        board = Array.from({ length: size }, (_, r) =>
+          Array.from({ length: size }, (_, c) => (locked[r][c] ? solution[r][c] : 0))
+        );
+        history = [];
+        render();
+      }
+
+      function undo() {
+        if (history.length === 0) return false;
+        board = history.pop();
+        render();
+        return true;
+      }
+
+      function canUndo() {
+        return history.length > 0;
+      }
+
+      function toggleCell(r, c) {
+        if (locked[r][c]) {
+          AudioEngine.sfx('error');
+          return;
+        }
+        history.push(board.map(row => [...row]));
+        board[r][c] = (board[r][c] + 1) % 3;
+        AudioEngine.sfx('tap');
+        render();
+        checkWin();
+      }
+
+      function getViolations() {
+        const badCells = new Set();
+        const half = size / 2;
+
+        // Check rows
+        for (let r = 0; r < size; r++) {
+          let c1 = 0, c2 = 0;
+          for (let c = 0; c < size; c++) {
+            if (board[r][c] === 1) c1++;
+            if (board[r][c] === 2) c2++;
+            if (c >= 2 && board[r][c] !== 0 && board[r][c] === board[r][c - 1] && board[r][c] === board[r][c - 2]) {
+              badCells.add(`${r},${c}`);
+              badCells.add(`${r},${c - 1}`);
+              badCells.add(`${r},${c - 2}`);
+            }
+          }
+          if (c1 > half || c2 > half) {
+            for (let c = 0; c < size; c++) if (board[r][c] !== 0) badCells.add(`${r},${c}`);
+          }
+        }
+
+        // Check cols
+        for (let c = 0; c < size; c++) {
+          let c1 = 0, c2 = 0;
+          for (let r = 0; r < size; r++) {
+            if (board[r][c] === 1) c1++;
+            if (board[r][c] === 2) c2++;
+            if (r >= 2 && board[r][c] !== 0 && board[r][c] === board[r - 1][c] && board[r][c] === board[r - 2][c]) {
+              badCells.add(`${r},${c}`);
+              badCells.add(`${r - 1},${c}`);
+              badCells.add(`${r - 2},${c}`);
+            }
+          }
+          if (c1 > half || c2 > half) {
+            for (let r = 0; r < size; r++) if (board[r][c] !== 0) badCells.add(`${r},${c}`);
+          }
+        }
+
+        // Check '=' and '×' constraints
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size - 1; c++) {
+            const s = hSigns[r][c];
+            const a = board[r][c], b = board[r][c + 1];
+            if (s && a !== 0 && b !== 0) {
+              if ((s === '=' && a !== b) || (s === '×' && a === b)) {
+                badCells.add(`${r},${c}`);
+                badCells.add(`${r},${c + 1}`);
+              }
+            }
+          }
+        }
+        for (let r = 0; r < size - 1; r++) {
+          for (let c = 0; c < size; c++) {
+            const s = vSigns[r][c];
+            const a = board[r][c], b = board[r + 1][c];
+            if (s && a !== 0 && b !== 0) {
+              if ((s === '=' && a !== b) || (s === '×' && a === b)) {
+                badCells.add(`${r},${c}`);
+                badCells.add(`${r + 1},${c}`);
+              }
+            }
+          }
+        }
+
+        return badCells;
+      }
+
+      function checkWin() {
+        const bad = getViolations();
+        if (bad.size > 0) return;
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (board[r][c] === 0) return;
+          }
+        }
+        App.handleWin();
+      }
+
+      function symbolSvg(val) {
+        if (val === 1) {
+          // Virgo Emerald Crystal / Leaf
+          return `<svg class="w-3/5 h-3/5 text-emerald-400 drop-shadow-[0_0_6px_rgba(52,211,153,0.45)]" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2L16.5 8.5L22 12L16.5 15.5L12 22L7.5 15.5L2 12L7.5 8.5L12 2Z"/>
+          </svg>`;
+        }
+        if (val === 2) {
+          // Sagittarius Golden Sun/Compass Star
+          return `<svg class="w-3/5 h-3/5 text-amber-300 drop-shadow-[0_0_6px_rgba(251,191,36,0.45)]" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="12" cy="12" r="6.5"/>
+            <path d="M12 1.5V4.5M12 19.5V22.5M1.5 12H4.5M19.5 12H22.5M4.6 4.6L6.7 6.7M17.3 17.3L19.4 19.4M19.4 4.6L17.3 6.7M6.7 17.3L4.6 19.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>`;
+        }
+        return '';
+      }
+
+      function render() {
+        const container = document.getElementById('boardContainer');
+        container.innerHTML = '';
+
+        const badCells = getViolations();
+        const gridEl = document.createElement('div');
+        gridEl.className = 'grid gap-1.5 w-full h-full board-touch-lock relative';
+        gridEl.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
+        gridEl.style.gridTemplateRows = `repeat(${size}, minmax(0, 1fr))`;
+
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const val = board[r][c];
+            const isLocked = locked[r][c];
+            const isBad = badCells.has(`${r},${c}`);
+
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            cell.className = `rounded-xl flex items-center justify-center relative transition-all duration-150 ${
+              isLocked
+                ? 'bg-white/[0.09] border border-white/20 cursor-default'
+                : 'bg-white/[0.035] hover:bg-white/[0.08] border border-white/10 active:scale-95 cursor-pointer'
+            } ${isBad ? 'ring-2 ring-rose-500 bg-rose-500/20' : ''}`;
+
+            cell.innerHTML = symbolSvg(val);
+
+            // Lock dot indicator
+            if (isLocked) {
+              const lockDot = document.createElement('span');
+              lockDot.className = 'absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-slate-400/60';
+              cell.appendChild(lockDot);
+            }
+
+            // Horizontal '=' or '×' badge on right edge
+            if (c < size - 1 && hSigns[r][c]) {
+              const badge = document.createElement('span');
+              badge.className = 'absolute -right-2.5 top-1/2 -translate-y-1/2 z-20 w-4 h-4 rounded-full bg-cosmic-900 border border-indigo-400/50 text-[10px] font-bold text-indigo-200 flex items-center justify-center pointer-events-none shadow';
+              badge.textContent = hSigns[r][c];
+              cell.appendChild(badge);
+            }
+
+            // Vertical '=' or '×' badge on bottom edge
+            if (r < size - 1 && vSigns[r][c]) {
+              const badge = document.createElement('span');
+              badge.className = 'absolute -bottom-2.5 left-1/2 -translate-x-1/2 z-20 w-4 h-4 rounded-full bg-cosmic-900 border border-indigo-400/50 text-[10px] font-bold text-indigo-200 flex items-center justify-center pointer-events-none shadow';
+              badge.textContent = vSigns[r][c];
+              cell.appendChild(badge);
+            }
+
+            cell.addEventListener('click', () => toggleCell(r, c));
+            gridEl.appendChild(cell);
+          }
+        }
+
+        container.appendChild(gridEl);
+        const half = size / 2;
+        document.getElementById('boardStatusHint').textContent = `Tiap baris & kolom butuh ${half} ✦ dan ${half} ☀ • Maksimal 2 berderet.`;
+        App.updateUndoBtn();
+      }
+
+      return { generate, reset, undo, canUndo, render };
+    })();
+
+    /* ============================================================================
+       5. MAIN APPLICATION CONTROLLER & VICTORY CARD GENERATOR
+       ============================================================================ */
+    const App = (() => {
+      const META = {
+        sumbreak: {
+          title: 'Sumbreak',
+          short: 'Merge angka identik hingga tersisa 1',
+          howto: 'Geser (drag) atau tap dua ubin bersebelahan (atas/bawah/kiri/kanan) yang bernilai sama untuk menjumlahkannya. Ubin +2, +3, atau ×2 adalah wildcard yang bisa digabung dengan angka di sebelahnya.',
+          sizes: { santai: '3×3', standard: '4×4', tantangan: '5×5' },
+          controller: SumbreakGame
+        },
+        patches: {
+          title: 'Patches',
+          short: 'Tutup grid dengan blok persegi panjang',
+          howto: 'Tarik (drag) area persegi panjang untuk menutup grid. Setiap blok harus memuat tepat 1 angka petunjuk sesuai luas area & bentuknya: □ Persegi, ▭ Lebar, ▯ Tinggi, atau ✦ Bebas. Tap blok untuk menghapus.',
+          sizes: { santai: '4×4', standard: '6×6', tantangan: '7×7' },
+          controller: PatchesGame
+        },
+        zip: {
+          title: 'Zip',
+          short: 'Tarik satu jalur penuh dari angka 1 sampai akhir',
+          howto: 'Mulai dari angka 1, tarik garis melewati seluruh petak papan tanpa terputus dan kunjungi angka berurutan (1 → 2 → 3...). Garis tidak bisa menembus dinding merah. Tarik mundur untuk memendekkan jalur.',
+          sizes: { santai: '4×4', standard: '6×6', tantangan: '7×7' },
+          controller: ZipGame
+        },
+        tango: {
+          title: 'Tango',
+          short: 'Seimbangkan kristal Virgo & matahari Sagittarius',
+          howto: 'Tap petak kosong untuk mengganti simbol. Setiap baris dan kolom harus memiliki jumlah simbol yang sama (seimbang), tidak boleh ada 3 simbol sama berderet, serta patuhi tanda = (sama) dan × (berbeda).',
+          sizes: { santai: '4×4', standard: '6×6', tantangan: '8×8' },
+          controller: TangoGame
+        }
+      };
+
+      let currentGame = null;
+      let currentDiff = 'standard'; // Default as requested
+      let elapsedSeconds = 0;
+      let timerInterval = null;
+      let isSolved = false;
+      let lastVictoryInfo = null;
+
+      function refreshHubStats() {
+        const sum = StatsStore.getSummary();
+        document.getElementById('statTotalSolved').textContent = sum.totalSolved;
+        document.getElementById('statBestStreak').textContent = `${sum.bestStreak} 🔥`;
+        document.getElementById('statFastestAny').textContent = UI.formatTime(sum.fastest);
+
+        ['sumbreak', 'patches', 'zip', 'tango'].forEach(gid => {
+          const b = StatsStore.getBest(gid, 'standard');
+          const el = document.getElementById(`badge-${gid}`);
+          if (el) el.textContent = `Best (Std): ${UI.formatTime(b)}`;
+        });
+      }
+
+      function startTimer() {
+        stopTimer();
+        elapsedSeconds = 0;
+        isSolved = false;
+        document.getElementById('gameTimer').textContent = '00:00';
+        timerInterval = setInterval(() => {
+          if (!isSolved) {
+            elapsedSeconds++;
+            document.getElementById('gameTimer').textContent = UI.formatTime(elapsedSeconds);
+          }
+        }, 1000);
+      }
+
+      function stopTimer() {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+      }
+
+      function openGame(gameId) {
+        currentGame = gameId;
+        currentDiff = 'standard'; // Always open on Standard default
+        AudioEngine.sfx('tap');
+
+        document.getElementById('hubView').classList.add('hidden');
+        document.getElementById('gameView').classList.remove('hidden');
+        document.getElementById('howToBox').classList.add('hidden');
+
+        const info = META[gameId];
+        document.getElementById('activeGameTitle').textContent = info.title;
+        document.getElementById('activeGameRuleShort').textContent = info.short;
+        document.getElementById('howToBox').textContent = info.howto;
+
+        updateDifficultyTabs();
+        newPattern(true);
+      }
+
+      function backToHub() {
+        stopTimer();
+        AudioEngine.sfx('tap');
+        document.getElementById('gameView').classList.add('hidden');
+        document.getElementById('hubView').classList.remove('hidden');
+        refreshHubStats();
+      }
+
+      function setDifficulty(diff) {
+        if (currentDiff === diff) return;
+        currentDiff = diff;
+        AudioEngine.sfx('tap');
+        updateDifficultyTabs();
+        newPattern(true);
+      }
+
+      function updateDifficultyTabs() {
+        const info = META[currentGame];
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+          const d = btn.dataset.diff;
+          const label = d === 'santai' ? 'Santai' : d === 'standard' ? 'Standard' : 'Tantangan';
+          btn.textContent = `${label} (${info.sizes[d]})`;
+          if (d === currentDiff) {
+            btn.className = 'diff-btn py-1.5 px-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500/80 to-indigo-500/80 text-white shadow transition';
+          } else {
+            btn.className = 'diff-btn py-1.5 px-2 rounded-xl text-xs font-medium text-slate-400 hover:text-slate-200 transition';
+          }
+        });
+        const best = StatsStore.getBest(currentGame, currentDiff);
+        document.getElementById('gameBestLabel').textContent = `Best: ${UI.formatTime(best)}`;
+      }
+
+      function toggleHowTo() {
+        AudioEngine.sfx('tap');
+        document.getElementById('howToBox').classList.toggle('hidden');
+      }
+
+      function newPattern(silent = false) {
+        if (!silent) AudioEngine.sfx('tap');
+        META[currentGame].controller.generate(currentDiff);
+        startTimer();
+        updateUndoBtn();
+      }
+
+      function resetBoard() {
+        AudioEngine.sfx('undo');
+        META[currentGame].controller.reset();
+        updateUndoBtn();
+      }
+
+      function undoMove() {
+        if (META[currentGame].controller.undo()) {
+          AudioEngine.sfx('undo');
+        }
+        updateUndoBtn();
+      }
+
+      function updateUndoBtn() {
+        const btn = document.getElementById('btnUndo');
+        if (btn && currentGame) {
+          btn.disabled = !META[currentGame].controller.canUndo();
+        }
+      }
+
+      function handleWin() {
+        if (isSolved) return;
+        isSolved = true;
+        stopTimer();
+        AudioEngine.sfx('win');
+        UI.launchConfetti();
+
+        const info = META[currentGame];
+        const res = StatsStore.recordWin(currentGame, currentDiff, elapsedSeconds);
+        document.getElementById('gameBestLabel').textContent = `Best: ${UI.formatTime(res.bestTime)}`;
+
+        lastVictoryInfo = {
+          gameTitle: info.title,
+          sizeLabel: `${currentDiff.toUpperCase()} (${info.sizes[currentDiff]})`,
+          timeStr: UI.formatTime(elapsedSeconds),
+          bestStr: UI.formatTime(res.bestTime),
+          isNewBest: res.isNewBest,
+          streak: res.streak,
+          totalSolved: res.totalSolved
+        };
+
+        renderShareCard(lastVictoryInfo);
+        const modal = document.getElementById('victoryModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeVictoryModal() {
+        const modal = document.getElementById('victoryModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function nextFromVictory() {
+        closeVictoryModal();
+        newPattern();
+      }
+
+      /* Render High-DPI Shareable Victory Card on Canvas ("Ajang Pamer") */
+      function renderShareCard(v) {
+        const canvas = document.getElementById('shareCardCanvas');
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width;
+        const H = canvas.height;
+
+        // Background cosmic gradient
+        const grad = ctx.createLinearGradient(0, 0, W, H);
+        grad.addColorStop(0, '#0D111E');
+        grad.addColorStop(0.5, '#171C33');
+        grad.addColorStop(1, '#121526');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Decorative glowing orbs (Virgo Emerald + Sagittarius Violet/Coral)
+        const orb1 = ctx.createRadialGradient(110, 90, 10, 110, 90, 220);
+        orb1.addColorStop(0, 'rgba(16, 185, 129, 0.28)');
+        orb1.addColorStop(1, 'rgba(16, 185, 129, 0)');
+        ctx.fillStyle = orb1;
+        ctx.fillRect(0, 0, W, H);
+
+        const orb2 = ctx.createRadialGradient(610, 360, 10, 610, 360, 240);
+        orb2.addColorStop(0, 'rgba(139, 92, 246, 0.30)');
+        orb2.addColorStop(1, 'rgba(139, 92, 246, 0)');
+        ctx.fillStyle = orb2;
+        ctx.fillRect(0, 0, W, H);
+
+        // Inner card border
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(24, 24, W - 48, H - 48, 28);
+        ctx.stroke();
+
+        // Top VirSagi Header
+        ctx.fillStyle = '#6EE7B7';
+        ctx.font = '700 20px Inter, sans-serif';
+        ctx.fillText('✦ VIRSAGI COSMIC LOGIC', 56, 76);
+
+        // Date stamp
+        const today = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        ctx.fillStyle = '#94A3B8';
+        ctx.font = '500 18px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(today, W - 56, 76);
+        ctx.textAlign = 'left';
+
+        // Game Name
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 54px "Plus Jakarta Sans", Inter, sans-serif';
+        ctx.fillText(v.gameTitle, 56, 152);
+
+        // Difficulty / Grid Badge
+        ctx.fillStyle = 'rgba(99, 102, 241, 0.28)';
+        ctx.beginPath();
+        ctx.roundRect(56, 174, 240, 38, 12);
+        ctx.fill();
+        ctx.fillStyle = '#C7D2FE';
+        ctx.font = '700 17px Inter, sans-serif';
+        ctx.fillText(v.sizeLabel, 74, 199);
+
+        if (v.isNewBest) {
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+          ctx.beginPath();
+          ctx.roundRect(310, 174, 175, 38, 12);
+          ctx.fill();
+          ctx.fillStyle = '#FDE68A';
+          ctx.fillText('🏆 NEW RECORD!', 326, 199);
+        }
+
+        // Stats Boxes Row
+        const boxes = [
+          { label: 'CLEAR TIME', val: v.timeStr, color: '#34D399' },
+          { label: 'BEST TIME', val: v.bestStr, color: '#A5B4FC' },
+          { label: 'STREAK', val: `${v.streak} 🔥`, color: '#FBBF24' }
+        ];
+        boxes.forEach((b, i) => {
+          const bx = 56 + i * 208;
+          const by = 248;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+          ctx.beginPath();
+          ctx.roundRect(bx, by, 192, 122, 20);
+          ctx.fill();
+
+          ctx.fillStyle = '#94A3B8';
+          ctx.font = '600 15px Inter, sans-serif';
+          ctx.fillText(b.label, bx + 20, by + 36);
+
+          ctx.fillStyle = b.color;
+          ctx.font = '800 36px "Plus Jakarta Sans", Inter, sans-serif';
+          ctx.fillText(b.val, bx + 20, by + 88);
+        });
+
+        // Footer caption
+        ctx.fillStyle = '#64748B';
+        ctx.font = '500 16px Inter, sans-serif';
+        ctx.fillText('bbckarawang.github.io/virsagi • Unlimited Solo Puzzle', 56, H - 46);
+      }
+
+      function shareOrDownloadCard() {
+        const canvas = document.getElementById('shareCardCanvas');
+        canvas.toBlob(async (blob) => {
+          if (!blob) return;
+          const fileName = `VirSagi-${lastVictoryInfo.gameTitle}-${Date.now()}.png`;
+          const file = new File([blob], fileName, { type: 'image/png' });
+
+          // Use native Web Share API on mobile if supported
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({
+                title: `Cosmic Logic — ${lastVictoryInfo.gameTitle}`,
+                text: `Selesai main ${lastVictoryInfo.gameTitle} (${lastVictoryInfo.sizeLabel}) dalam ${lastVictoryInfo.timeStr}! ✦`,
+                files: [file]
+              });
+              return;
+            } catch (err) {
+              // Fallback to direct download if cancelled or unsupported
+            }
+          }
+
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          UI.toast('📸 Kartu hasil tersimpan! Siap dikirim buat pamer');
+        }, 'image/png');
+      }
+
+      function copyResultText() {
+        if (!lastVictoryInfo) return;
+        const v = lastVictoryInfo;
+        const text = `✦ VirSagi Cosmic Logic ✦\nGame: ${v.gameTitle} (${v.sizeLabel})\nWaktu: ${v.timeStr} ${v.isNewBest ? '🏆 NEW BEST!' : ''}\nStreak: ${v.streak} 🔥\nMain juga di: https://bbckarawang.github.io/virsagi/`;
+
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          UI.toast('📋 Teks rekor berhasil disalin!');
+        } catch (e) {
+          UI.toast('Gagal menyalin teks');
+        }
+        ta.remove();
+      }
+
+      function init() {
+        AudioEngine.updateIcons();
+        refreshHubStats();
+      }
+
+      return {
+        init,
+        openGame,
+        backToHub,
+        setDifficulty,
+        toggleHowTo,
+        newPattern,
+        resetBoard,
+        undoMove,
+        updateUndoBtn,
+        handleWin,
+        closeVictoryModal,
+        nextFromVictory,
+        shareOrDownloadCard,
+        copyResultText
+      };
+    })();
+
+    window.addEventListener('DOMContentLoaded', App.init);
+  </script>
+</body>
+</html>
