@@ -514,6 +514,34 @@
       position: absolute;
       left: 0;
       right: 0;
+      transition: top 0.2s ease, transform 0.2s ease;
+    }
+
+    .sol-card-face.hint-glow {
+      outline: 3px solid #4ade80;
+      box-shadow: 0 0 14px rgba(74, 222, 128, 0.85);
+      animation: solPulseHint 0.85s ease-in-out infinite alternate;
+      z-index: 25 !important;
+    }
+
+    .sol-slot.hint-glow {
+      outline: 3px solid #4ade80;
+      box-shadow: 0 0 14px rgba(74, 222, 128, 0.75);
+      background: rgba(74, 222, 128, 0.18);
+    }
+
+    @keyframes solPulseHint {
+      from { transform: translateY(0) scale(1); }
+      to { transform: translateY(-3px) scale(1.03); }
+    }
+
+    .sol-flying-card {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      margin: 0;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.34s ease;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
     }
 
     /* Minesweeper */
@@ -702,25 +730,163 @@
         } catch (_) {}
       }
 
+      let bgmEnabled = true;
+      let bgmTimer = null;
+      let bgmStep = 0;
+      const BGM_CHORDS = [
+        [261.63, 329.63, 392.00, 493.88, 587.33],
+        [220.00, 261.63, 329.63, 392.00, 493.88],
+        [174.61, 220.00, 261.63, 329.63, 392.00],
+        [196.00, 246.94, 293.66, 329.63, 440.00]
+      ];
+      const BGM_MELODY = [
+        659.25, 587.33, 523.25, 493.88,
+        523.25, 659.25, 783.99, 659.25,
+        587.33, 523.25, 440.00, 523.25,
+        493.88, 587.33, 659.25, 523.25
+      ];
+
+      function ensureAudioCtx() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      }
+
+      function playSoftMusicNote(freq, dur = 1.4, vol = 0.022) {
+        if (!soundEnabled || !bgmEnabled) return;
+        try {
+          const ctx = ensureAudioCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.05);
+        } catch (_) {}
+      }
+
+      function startBgm() {
+        if (bgmTimer || !bgmEnabled || !soundEnabled) return;
+        const tickBgm = () => {
+          if (!bgmEnabled || !soundEnabled) return;
+          const chordIdx = Math.floor(bgmStep / 4) % BGM_CHORDS.length;
+          const chord = BGM_CHORDS[chordIdx];
+          if (bgmStep % 4 === 0) {
+            chord.slice(0, 3).forEach((f, idx) => {
+              setTimeout(() => playSoftMusicNote(f, 2.2, 0.014), idx * 90);
+            });
+          }
+          const melFreq = BGM_MELODY[bgmStep % BGM_MELODY.length];
+          playSoftMusicNote(melFreq, 1.15, 0.024);
+          bgmStep++;
+        };
+        tickBgm();
+        bgmTimer = setInterval(tickBgm, 720);
+      }
+
+      function stopBgm() {
+        if (bgmTimer) {
+          clearInterval(bgmTimer);
+          bgmTimer = null;
+        }
+      }
+
+      function setBgmEnabled(val) {
+        bgmEnabled = Boolean(val);
+        if (bgmEnabled && soundEnabled && activeGameId === "solitaire") {
+          startBgm();
+        } else {
+          stopBgm();
+        }
+        return bgmEnabled;
+      }
+
+      function isBgmEnabled() {
+        return bgmEnabled;
+      }
+
+      function playApplause() {
+        if (!soundEnabled) return;
+        try {
+          const ctx = ensureAudioCtx();
+          if (!ctx) return;
+          const fanfare = [523.25, 659.25, 783.99, 1046.5];
+          fanfare.forEach((f, i) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.value = f;
+            const t0 = ctx.currentTime + i * 0.09;
+            g.gain.setValueAtTime(0.001, t0);
+            g.gain.linearRampToValueAtTime(0.08, t0 + 0.03);
+            g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.55);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.6);
+          });
+
+          const duration = 2.4;
+          const bufferSize = Math.floor(ctx.sampleRate * duration);
+          const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            const t = i / ctx.sampleRate;
+            const clapEnv =
+              0.55 +
+              0.45 * Math.sin(t * 26) * Math.cos(t * 17) +
+              0.25 * Math.sin(t * 41);
+            const fade = Math.sin(Math.min(1, t / 0.25) * (Math.PI / 2)) *
+              Math.max(0, 1 - Math.max(0, t - 1.5) / 0.9);
+            data[i] = (Math.random() * 2 - 1) * Math.max(0, clapEnv) * fade;
+          }
+
+          const noise = ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.value = 1150;
+          filter.Q.value = 0.85;
+
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.24, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.005, ctx.currentTime + duration);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          noise.start();
+        } catch (_) {}
+      }
+
       function playTone(freq = 520, duration = 0.08, type = "sine") {
         if (!soundEnabled) return;
         try {
-          if (!audioCtx) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (Ctx) audioCtx = new Ctx();
-          }
-          if (!audioCtx) return;
-          if (audioCtx.state === "suspended") audioCtx.resume();
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
+          const ctx = ensureAudioCtx();
+          if (!ctx) return;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
           osc.type = type;
           osc.frequency.value = freq;
-          gain.gain.setValueAtTime(0.075, audioCtx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          gain.gain.setValueAtTime(0.075, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
           osc.connect(gain);
-          gain.connect(audioCtx.destination);
+          gain.connect(ctx.destination);
           osc.start();
-          osc.stop(audioCtx.currentTime + duration);
+          osc.stop(ctx.currentTime + duration);
         } catch (_) {}
       }
 
@@ -842,7 +1008,12 @@
       dom.soundBtn.addEventListener("click", () => {
         soundEnabled = !soundEnabled;
         dom.soundBtn.textContent = soundEnabled ? "SFX: ON" : "SFX: OFF";
-        if (soundEnabled) playTone(680, 0.08, "sine");
+        if (soundEnabled) {
+          playTone(680, 0.08, "sine");
+          if (bgmEnabled && activeGameId === "solitaire") startBgm();
+        } else {
+          stopBgm();
+        }
       });
 
       function init() {
@@ -856,6 +1027,11 @@
         showBanner,
         hideBanner,
         playTone,
+        playApplause,
+        startBgm,
+        stopBgm,
+        setBgmEnabled,
+        isBgmEnabled,
         readStorage,
         writeStorage,
         updateBestIfHigher,
@@ -1723,19 +1899,21 @@
       };
     })();
 
-    // #05 SOLITAIRE (Urutan Turun Bebas Warna + Tap 2x ke Pondasi + Auto-Complete ke Pondasi)
+    // #05 SOLITAIRE (Urutan K->A, Podium Bebas Lambang 13 Kartu Sekaligus, Animasi Pindah, 3x Saran & Musik)
     VirSagiArcade.Games.solitaire = (() => {
       const ID = "solitaire";
       const SUITS = ["♠", "♥", "♦", "♣"];
       let stock = [];
       let waste = [];
-      let foundations = [[], [], [], []];
+      let foundations = [[], [], [], []]; // 4 podium (tiap podium menampung 1 rangkaian penuh K -> A)
       let tableau = [];
       let selected = null;
       let score = 0;
       let history = [];
+      let hintsLeft = 3;
+      let activeHint = null;
       let autoTimer = null;
-      let isAutoFinishing = false;
+      let isAnimating = false;
       let isWon = false;
       let rootEl = null;
 
@@ -1760,7 +1938,7 @@
       }
 
       function undoMove() {
-        if (isAutoFinishing || history.length === 0) return;
+        if (isAnimating || history.length === 0) return;
         const prev = JSON.parse(history.pop());
         stock = prev.stock;
         waste = prev.waste;
@@ -1768,6 +1946,7 @@
         tableau = prev.tableau;
         score = prev.score;
         selected = null;
+        activeHint = null;
         isWon = false;
         VirSagiArcade.hideBanner();
         VirSagiArcade.playTone(430, 0.05, "sine");
@@ -1796,16 +1975,30 @@
         return String(r);
       }
 
-      // Tidak wajib selang-seling warna, yang penting urutannya tepat menurun 1 tingkat
+      // Aturan 1: Urutan menurun dari K (13) hingga A (1), bebas lambang/warna yang penting berurutan 1 tingkat
       function canStackTableau(card, targetTop) {
         if (!targetTop) return true;
         return card.rank === targetTop.rank - 1;
       }
 
-      function canStackFoundation(card, pile) {
-        if (pile.length === 0) return card.rank === 1;
-        const top = pile[pile.length - 1];
-        return top.suit === card.suit && card.rank === top.rank + 1;
+      // Cek apakah suatu tumpukan kartu membentuk urutan lengkap K (13) turun berurutan sampai A (1)
+      function isCompleteKtoASequence(cards) {
+        if (!cards || cards.length !== 13) return false;
+        for (let i = 0; i < 13; i++) {
+          if (!cards[i].faceUp) return false;
+          if (cards[i].rank !== 13 - i) return false;
+        }
+        return true;
+      }
+
+      // Cek apakah kumpulan kartu yang diangkat di tableau terurut menurun rapi
+      function isValidMovingRun(cards) {
+        if (!cards || cards.length === 0) return false;
+        for (let i = 0; i < cards.length; i++) {
+          if (!cards[i].faceUp) return false;
+          if (i > 0 && cards[i].rank !== cards[i - 1].rank - 1) return false;
+        }
+        return true;
       }
 
       function revealTops() {
@@ -1817,171 +2010,108 @@
         });
       }
 
-      function totalFoundationCards() {
-        return foundations.reduce((acc, p) => acc + p.length, 0);
+      function completedPodiumCount() {
+        return foundations.filter((p) => p.length === 13).length;
       }
 
       function checkWin() {
-        if (totalFoundationCards() === 52 && !isWon) {
+        if (completedPodiumCount() === 4 && !isWon) {
           isWon = true;
-          isAutoFinishing = false;
           clearAutoTimer();
-          const finalScore = score + 250;
+          const finalScore = score + 300;
           const best = VirSagiArcade.updateBestIfHigher(ID, finalScore);
-          VirSagiArcade.playTone(880, 0.22, "triangle");
-          VirSagiArcade.showBanner(`Menang Solitaire! Skor: ${finalScore} • Rekor: ${best}`);
+          VirSagiArcade.playApplause();
+          VirSagiArcade.showBanner(`🎉 Selamat! 4 Podium Lengkap! Skor: ${finalScore} • Rekor: ${best}`);
           return true;
         }
         return false;
       }
 
-      // Siap auto-finish begitu seluruh kartu di papan (tableau) terbuka dan masih ada kartu tersisa
-      function isReadyForAutoFinish() {
-        if (isWon) return false;
-        const allTableauFaceUp = tableau.every((col) => col.every((c) => c.faceUp));
-        if (!allTableauFaceUp) return false;
-        const remainingCards =
-          stock.length +
-          waste.length +
-          tableau.reduce((acc, col) => acc + col.length, 0);
-        return remainingCards > 0;
+      // Animasi kartu berpindah dari elemen asal ke elemen tujuan
+      function animateCardFly(fromEl, toEl, cardsData, onDone) {
+        if (!fromEl || !toEl) {
+          onDone();
+          return;
+        }
+        const fromRect = fromEl.getBoundingClientRect();
+        const toRect = toEl.getBoundingClientRect();
+        if (!fromRect.width || !toRect.width) {
+          onDone();
+          return;
+        }
+
+        isAnimating = true;
+        const flyers = [];
+        const sampleCards = cardsData.slice(0, 4);
+
+        sampleCards.forEach((c, idx) => {
+          const fly = makeCardEl(c, false);
+          fly.classList.add("sol-flying-card");
+          fly.style.left = `${fromRect.left}px`;
+          fly.style.top = `${fromRect.top + idx * 14}px`;
+          fly.style.width = `${fromRect.width}px`;
+          fly.style.height = `${fromRect.height}px`;
+          document.body.appendChild(fly);
+          flyers.push(fly);
+        });
+
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            const dx = toRect.left - fromRect.left;
+            const dy = toRect.top - fromRect.top;
+            flyers.forEach((fly, idx) => {
+              fly.style.transform = `translate(${dx}px, ${dy - idx * 10}px) scale(0.96)`;
+            });
+          });
+        });
+
+        setTimeout(() => {
+          flyers.forEach((f) => f.remove());
+          isAnimating = false;
+          onDone();
+        }, 350);
       }
 
-      function takeNextMatchingCardForFoundation() {
-        for (let r = 1; r <= 13; r++) {
-          // 1. Cek kartu teratas masing-masing kolom tableau
-          for (let c = 0; c < 7; c++) {
-            const col = tableau[c];
-            if (col.length === 0) continue;
-            const top = col[col.length - 1];
-            if (top.rank === r) {
-              const suitIdx = SUITS.indexOf(top.suit);
-              if (suitIdx >= 0 && canStackFoundation(top, foundations[suitIdx])) {
-                col.pop();
-                foundations[suitIdx].push(top);
-                return true;
-              }
-            }
-          }
+      // Aturan 2 & Podium: Jika urutan K->A sudah selesai di kolom tableau, otomatis naik ke podium kosong (bebas lambang)
+      function checkAndAutoPromoteCompletedSequence() {
+        if (isWon || isAnimating) return false;
+        const emptyPodiumIdx = foundations.findIndex((p) => p.length === 0);
+        if (emptyPodiumIdx === -1) return false;
 
-          // 2. Cek kartu teratas waste
-          if (waste.length > 0) {
-            const wTop = waste[waste.length - 1];
-            if (wTop.rank === r) {
-              const suitIdx = SUITS.indexOf(wTop.suit);
-              if (suitIdx >= 0 && canStackFoundation(wTop, foundations[suitIdx])) {
-                waste.pop();
-                foundations[suitIdx].push(wTop);
-                return true;
-              }
-            }
-          }
+        for (let c = 0; c < 7; c++) {
+          const col = tableau[c];
+          if (col.length >= 13) {
+            const startIdx = col.length - 13;
+            const candidate = col.slice(startIdx);
+            if (isCompleteKtoASequence(candidate)) {
+              const fromEl = rootEl ? rootEl.querySelector(`[data-tab-card="${c}-${startIdx}"]`) : null;
+              const toEl = rootEl ? rootEl.querySelector(`[data-podium="${emptyPodiumIdx}"]`) : null;
 
-          // 3. Kumpulkan dari dalam kolom tableau, waste, atau stock secara berurutan (A -> K)
-          for (let c = 0; c < 7; c++) {
-            const col = tableau[c];
-            const idx = col.findIndex((card) => card.rank === r);
-            if (idx !== -1) {
-              const card = col[idx];
-              const suitIdx = SUITS.indexOf(card.suit);
-              if (suitIdx >= 0 && canStackFoundation(card, foundations[suitIdx])) {
-                col.splice(idx, 1);
-                foundations[suitIdx].push(card);
-                return true;
-              }
-            }
-          }
-
-          const wIdx = waste.findIndex((card) => card.rank === r);
-          if (wIdx !== -1) {
-            const card = waste[wIdx];
-            const suitIdx = SUITS.indexOf(card.suit);
-            if (suitIdx >= 0 && canStackFoundation(card, foundations[suitIdx])) {
-              waste.splice(wIdx, 1);
-              foundations[suitIdx].push(card);
+              VirSagiArcade.playTone(780, 0.14, "triangle");
+              animateCardFly(fromEl, toEl, candidate, () => {
+                const movedSeq = col.splice(startIdx, 13);
+                foundations[emptyPodiumIdx] = movedSeq;
+                score += 120;
+                selected = null;
+                activeHint = null;
+                revealTops();
+                render();
+                if (!checkWin()) {
+                  autoTimer = setTimeout(checkAndAutoPromoteCompletedSequence, 180);
+                }
+              });
               return true;
             }
           }
-
-          const sIdx = stock.findIndex((card) => card.rank === r);
-          if (sIdx !== -1) {
-            const card = stock[sIdx];
-            card.faceUp = true;
-            const suitIdx = SUITS.indexOf(card.suit);
-            if (suitIdx >= 0 && canStackFoundation(card, foundations[suitIdx])) {
-              stock.splice(sIdx, 1);
-              foundations[suitIdx].push(card);
-              return true;
-            }
-          }
-        }
-        return false;
-      }
-
-      function stepAutoFinishToFoundation() {
-        if (checkWin()) return;
-
-        const movedOne = takeNextMatchingCardForFoundation();
-        if (movedOne) {
-          score += 15;
-          VirSagiArcade.playTone(620 + totalFoundationCards() * 6, 0.045, "triangle");
-        }
-
-        render();
-        if (checkWin()) return;
-
-        if (movedOne) {
-          autoTimer = setTimeout(stepAutoFinishToFoundation, 75);
-        } else {
-          isAutoFinishing = false;
-          render();
-        }
-      }
-
-      function triggerAutoFinishIfReady() {
-        if (isAutoFinishing || !isReadyForAutoFinish()) return;
-        isAutoFinishing = true;
-        selected = null;
-        render();
-        autoTimer = setTimeout(stepAutoFinishToFoundation, 160);
-      }
-
-      function autoSendCardToFoundation(sourceInfo) {
-        if (isAutoFinishing || isWon) return false;
-
-        let card = null;
-        if (sourceInfo.source === "waste" && waste.length > 0) {
-          card = waste[waste.length - 1];
-        } else if (sourceInfo.source === "tab") {
-          const col = tableau[sourceInfo.col];
-          if (col && col.length > 0 && sourceInfo.cardIdx === col.length - 1) {
-            card = col[col.length - 1];
-          }
-        }
-        if (!card || !card.faceUp) return false;
-
-        const suitIdx = SUITS.indexOf(card.suit);
-        if (suitIdx >= 0 && canStackFoundation(card, foundations[suitIdx])) {
-          pushHistory();
-          if (sourceInfo.source === "waste") {
-            foundations[suitIdx].push(waste.pop());
-          } else {
-            foundations[suitIdx].push(tableau[sourceInfo.col].pop());
-            revealTops();
-          }
-          score += 15;
-          selected = null;
-          VirSagiArcade.playTone(780, 0.07, "triangle");
-          render();
-          if (!checkWin()) triggerAutoFinishIfReady();
-          return true;
         }
         return false;
       }
 
       function drawStock() {
-        if (isAutoFinishing || isWon) return;
+        if (isAnimating || isWon) return;
+        VirSagiArcade.startBgm();
         selected = null;
+        activeHint = null;
         if (stock.length === 0 && waste.length === 0) return;
         pushHistory();
         if (stock.length > 0) {
@@ -1995,69 +2125,36 @@
           VirSagiArcade.playTone(440, 0.04, "sine");
         }
         render();
-        triggerAutoFinishIfReady();
       }
 
-      function tryMoveToFoundation(fIdx) {
-        if (isAutoFinishing || isWon || !selected) return;
-        const pile = foundations[fIdx];
-        if (selected.source === "waste" && waste.length > 0) {
-          const card = waste[waste.length - 1];
-          if (canStackFoundation(card, pile)) {
-            pushHistory();
-            pile.push(waste.pop());
-            score += 15;
-            selected = null;
-            VirSagiArcade.playTone(780, 0.07, "triangle");
-            render();
-            if (!checkWin()) triggerAutoFinishIfReady();
-          }
-        } else if (selected.source === "tab") {
-          const col = tableau[selected.col];
-          if (col.length > 0 && selected.cardIdx === col.length - 1) {
-            const card = col[col.length - 1];
-            if (canStackFoundation(card, pile)) {
-              pushHistory();
-              pile.push(col.pop());
-              score += 15;
-              selected = null;
-              revealTops();
-              VirSagiArcade.playTone(780, 0.07, "triangle");
-              render();
-              if (!checkWin()) triggerAutoFinishIfReady();
-            }
-          }
-        }
-      }
-
+      // Aturan 4: Kartu dari waste bisa dipakai ke kolom tableau mana saja (atau kolom kosong)
       function tryMoveToTableau(targetColIdx) {
-        if (isAutoFinishing || isWon || !selected) return;
+        if (isAnimating || isWon || !selected) return;
         const destCol = tableau[targetColIdx];
         const destTop = destCol.length > 0 ? destCol[destCol.length - 1] : null;
+        const toEl = rootEl
+          ? destCol.length > 0
+            ? rootEl.querySelector(`[data-tab-card="${targetColIdx}-${destCol.length - 1}"]`)
+            : rootEl.querySelector(`[data-tab-empty="${targetColIdx}"]`)
+          : null;
 
         if (selected.source === "waste" && waste.length > 0) {
           const card = waste[waste.length - 1];
           if (canStackTableau(card, destTop)) {
-            pushHistory();
-            destCol.push(waste.pop());
-            score += 5;
-            selected = null;
-            VirSagiArcade.playTone(620, 0.05, "sine");
-            render();
-            triggerAutoFinishIfReady();
-          }
-        } else if (selected.source === "foundation") {
-          const pile = foundations[selected.fIdx];
-          if (pile && pile.length > 0) {
-            const card = pile[pile.length - 1];
-            if (canStackTableau(card, destTop)) {
+            const fromEl = rootEl ? rootEl.querySelector('[data-waste-card="true"]') : null;
+            VirSagiArcade.playTone(620, 0.06, "sine");
+            animateCardFly(fromEl, toEl, [card], () => {
               pushHistory();
-              destCol.push(pile.pop());
-              score = Math.max(0, score - 15);
+              destCol.push(waste.pop());
+              score += 10;
               selected = null;
-              VirSagiArcade.playTone(540, 0.05, "sine");
+              activeHint = null;
               render();
-            }
+              checkAndAutoPromoteCompletedSequence();
+            });
+          } else {
+            selected = null;
+            render();
           }
         } else if (selected.source === "tab") {
           if (selected.col === targetColIdx) {
@@ -2067,21 +2164,101 @@
           }
           const srcCol = tableau[selected.col];
           const movingStack = srcCol.slice(selected.cardIdx);
-          if (movingStack.length > 0 && canStackTableau(movingStack[0], destTop)) {
-            pushHistory();
-            srcCol.splice(selected.cardIdx);
-            destCol.push(...movingStack);
-            score += 5;
+          if (movingStack.length > 0 && isValidMovingRun(movingStack) && canStackTableau(movingStack[0], destTop)) {
+            const fromEl = rootEl ? rootEl.querySelector(`[data-tab-card="${selected.col}-${selected.cardIdx}"]`) : null;
+            VirSagiArcade.playTone(620, 0.06, "sine");
+            animateCardFly(fromEl, toEl, movingStack, () => {
+              pushHistory();
+              srcCol.splice(selected.cardIdx);
+              destCol.push(...movingStack);
+              score += 5;
+              selected = null;
+              activeHint = null;
+              revealTops();
+              render();
+              checkAndAutoPromoteCompletedSequence();
+            });
+          } else {
             selected = null;
-            revealTops();
-            VirSagiArcade.playTone(620, 0.05, "sine");
             render();
-            triggerAutoFinishIfReady();
           }
         }
       }
 
-      function makeCardEl(card, isSel = false) {
+      // Aturan 5: 3x Saran langkah terbaik
+      function findBestHint() {
+        for (let srcIdx = 0; srcIdx < 7; srcIdx++) {
+          const srcCol = tableau[srcIdx];
+          for (let cIdx = 0; cIdx < srcCol.length; cIdx++) {
+            if (!srcCol[cIdx].faceUp) continue;
+            const run = srcCol.slice(cIdx);
+            if (!isValidMovingRun(run)) continue;
+            const leavesHiddenCard = cIdx > 0 && !srcCol[cIdx - 1].faceUp;
+            const leavesEmptyCol = cIdx === 0;
+
+            for (let dstIdx = 0; dstIdx < 7; dstIdx++) {
+              if (srcIdx === dstIdx) continue;
+              const dstCol = tableau[dstIdx];
+              const dstTop = dstCol.length > 0 ? dstCol[dstCol.length - 1] : null;
+              if (!canStackTableau(run[0], dstTop)) continue;
+              if (!dstTop && leavesEmptyCol) continue;
+              if (dstTop || leavesHiddenCard) {
+                return {
+                  from: { source: "tab", col: srcIdx, cardIdx: cIdx },
+                  toCol: dstIdx,
+                  desc: `Pindahkan ${rankLabel(run[0].rank)}${run[0].suit} dari kolom ${srcIdx + 1} ke kolom ${dstIdx + 1}`
+                };
+              }
+            }
+          }
+        }
+
+        if (waste.length > 0) {
+          const wCard = waste[waste.length - 1];
+          for (let dstIdx = 0; dstIdx < 7; dstIdx++) {
+            const dstCol = tableau[dstIdx];
+            const dstTop = dstCol.length > 0 ? dstCol[dstCol.length - 1] : null;
+            if (canStackTableau(wCard, dstTop)) {
+              return {
+                from: { source: "waste" },
+                toCol: dstIdx,
+                desc: `Turunkan ${rankLabel(wCard.rank)}${wCard.suit} dari tumpukan buka ke kolom ${dstIdx + 1}`
+              };
+            }
+          }
+        }
+
+        if (stock.length > 0 || waste.length > 0) {
+          return {
+            from: { source: "stock" },
+            toCol: null,
+            desc: "Buka kartu baru dari tumpukan stok di kiri atas"
+          };
+        }
+
+        return null;
+      }
+
+      function useHint() {
+        if (isAnimating || isWon || hintsLeft <= 0) return;
+        VirSagiArcade.startBgm();
+        const hintMove = findBestHint();
+        if (!hintMove) {
+          VirSagiArcade.playTone(300, 0.1, "sine");
+          return;
+        }
+        hintsLeft--;
+        activeHint = hintMove;
+        if (hintMove.from.source === "tab" || hintMove.from.source === "waste") {
+          selected = { ...hintMove.from };
+        } else {
+          selected = null;
+        }
+        VirSagiArcade.playTone(740, 0.09, "triangle");
+        render();
+      }
+
+      function makeCardEl(card, isSel = false, isHint = false) {
         const el = document.createElement("button");
         el.type = "button";
         if (!card.faceUp) {
@@ -2089,7 +2266,11 @@
           el.textContent = "✦";
           return el;
         }
-        el.className = "sol-card-face" + (isRed(card.suit) ? " red" : "") + (isSel ? " selected" : "");
+        el.className =
+          "sol-card-face" +
+          (isRed(card.suit) ? " red" : "") +
+          (isSel ? " selected" : "") +
+          (isHint ? " hint-glow" : "");
         const lbl = `${rankLabel(card.rank)}${card.suit}`;
         el.innerHTML = `<span class="sol-corner">${lbl}</span><span class="sol-center-suit">${card.suit}</span>`;
         return el;
@@ -2097,8 +2278,8 @@
 
       function render() {
         const best = VirSagiArcade.readStorage(ID, "best", 0);
-        const statusSuffix = isAutoFinishing ? " • Naik Otomatis..." : "";
-        VirSagiArcade.setStats(`Skor: ${score}${statusSuffix} • Rekor: ${best}`);
+        const donePodiums = completedPodiumCount();
+        VirSagiArcade.setStats(`Podium: ${donePodiums}/4 • Skor: ${score} • Rekor: ${best}`);
         rootEl.innerHTML = "";
 
         const actionBar = document.createElement("div");
@@ -2108,31 +2289,30 @@
         undoBtn.type = "button";
         undoBtn.className = "btn";
         undoBtn.textContent = `↩ Undo (${history.length})`;
-        undoBtn.disabled = history.length === 0 || isAutoFinishing || isWon;
+        undoBtn.disabled = history.length === 0 || isAnimating || isWon;
         undoBtn.addEventListener("click", undoMove);
 
-        const autoBtn = document.createElement("button");
-        autoBtn.type = "button";
-        autoBtn.className = "btn";
-        autoBtn.textContent = "⚡ Naikkan Kartu Otomatis";
-        autoBtn.disabled = isAutoFinishing || isWon;
-        autoBtn.addEventListener("click", () => {
-          if (isReadyForAutoFinish()) {
-            triggerAutoFinishIfReady();
-            return;
-          }
-          let moved = false;
-          if (autoSendCardToFoundation({ source: "waste" })) moved = true;
-          for (let c = 0; c < 7 && !moved; c++) {
-            if (tableau[c].length > 0) {
-              moved = autoSendCardToFoundation({ source: "tab", col: c, cardIdx: tableau[c].length - 1 });
-            }
-          }
-          if (!moved) triggerAutoFinishIfReady();
+        const hintBtn = document.createElement("button");
+        hintBtn.type = "button";
+        hintBtn.className = "btn btn-gold";
+        hintBtn.textContent = `💡 Saran (${hintsLeft}×)`;
+        hintBtn.disabled = hintsLeft <= 0 || isAnimating || isWon;
+        hintBtn.addEventListener("click", useHint);
+
+        const musicBtn = document.createElement("button");
+        musicBtn.type = "button";
+        musicBtn.className = "btn";
+        musicBtn.textContent = VirSagiArcade.isBgmEnabled() ? "🎵 Musik: ON" : "🎵 Musik: OFF";
+        musicBtn.addEventListener("click", () => {
+          const nextState = !VirSagiArcade.isBgmEnabled();
+          VirSagiArcade.setBgmEnabled(nextState);
+          if (nextState) VirSagiArcade.playTone(660, 0.06, "sine");
+          render();
         });
 
         actionBar.appendChild(undoBtn);
-        actionBar.appendChild(autoBtn);
+        actionBar.appendChild(hintBtn);
+        actionBar.appendChild(musicBtn);
 
         const table = document.createElement("div");
         table.className = "sol-table";
@@ -2140,37 +2320,41 @@
         const topRow = document.createElement("div");
         topRow.className = "sol-top-row";
 
+        const isStockHint = activeHint && activeHint.from.source === "stock";
         if (stock.length > 0) {
           const stBtn = document.createElement("button");
           stBtn.type = "button";
-          stBtn.className = "sol-card-face back";
+          stBtn.className = "sol-card-face back" + (isStockHint ? " hint-glow" : "");
           stBtn.textContent = String(stock.length);
           stBtn.addEventListener("click", drawStock);
           topRow.appendChild(stBtn);
         } else {
           const emptySt = document.createElement("button");
           emptySt.type = "button";
-          emptySt.className = "sol-slot";
+          emptySt.className = "sol-slot" + (isStockHint ? " hint-glow" : "");
           emptySt.textContent = "↻";
           emptySt.addEventListener("click", drawStock);
           topRow.appendChild(emptySt);
         }
 
+        // Waste pile (kartu terbuka dari stok - bisa dipakai!)
         const wasteTop = waste.length > 0 ? waste[waste.length - 1] : null;
         if (wasteTop) {
           const isSel = selected && selected.source === "waste";
-          const wCard = makeCardEl(wasteTop, isSel);
+          const isWasteHint = activeHint && activeHint.from.source === "waste";
+          const wCard = makeCardEl(wasteTop, isSel, isWasteHint);
+          wCard.dataset.wasteCard = "true";
           wCard.addEventListener("click", () => {
-            if (isAutoFinishing || isWon) return;
+            if (isAnimating || isWon) return;
+            VirSagiArcade.startBgm();
+            // Aturan 3: Kartu yang diklik 2x tidak terjadi apa-apa (hanya batal pilih / diam)
             if (isSel) {
-              if (!autoSendCardToFoundation({ source: "waste" })) {
-                selected = null;
-                render();
-              }
-            } else {
-              selected = { source: "waste" };
+              selected = null;
               render();
+              return;
             }
+            selected = { source: "waste" };
+            render();
           });
           topRow.appendChild(wCard);
         } else {
@@ -2182,32 +2366,21 @@
         const spacer = document.createElement("div");
         topRow.appendChild(spacer);
 
+        // 4 Podium (bebas lambang apapun, menerima rangkaian K -> A yang sudah selesai)
         foundations.forEach((pile, idx) => {
-          const top = pile.length > 0 ? pile[pile.length - 1] : null;
-          if (top) {
-            const isSel = selected && selected.source === "foundation" && selected.fIdx === idx;
-            const fCard = makeCardEl(top, isSel);
-            fCard.addEventListener("click", () => {
-              if (isAutoFinishing || isWon) return;
-              if (isSel) {
-                selected = null;
-                render();
-              } else if (selected && selected.source !== "foundation") {
-                tryMoveToFoundation(idx);
-              } else {
-                selected = { source: "foundation", fIdx: idx };
-                render();
-              }
-            });
-            topRow.appendChild(fCard);
+          if (pile.length === 13) {
+            const pCard = makeCardEl(pile[0], false, false);
+            pCard.dataset.podium = String(idx);
+            pCard.title = "Podium Lengkap (K → A)";
+            pCard.style.cursor = "default";
+            pCard.innerHTML = `<span class="sol-corner">K→A</span><span class="sol-center-suit">🏆</span>`;
+            topRow.appendChild(pCard);
           } else {
-            const fSlot = document.createElement("button");
-            fSlot.type = "button";
+            const fSlot = document.createElement("div");
             fSlot.className = "sol-slot";
-            fSlot.textContent = SUITS[idx];
-            fSlot.addEventListener("click", () => {
-              if (selected) tryMoveToFoundation(idx);
-            });
+            fSlot.dataset.podium = String(idx);
+            fSlot.textContent = `P${idx + 1}`;
+            fSlot.style.cursor = "default";
             topRow.appendChild(fSlot);
           }
         });
@@ -2218,17 +2391,19 @@
         tableau.forEach((col, colIdx) => {
           const colWrap = document.createElement("div");
           colWrap.className = "sol-stack-col";
+          const isTargetColHint = activeHint && activeHint.toCol === colIdx;
 
           if (col.length === 0) {
-            const kSlot = document.createElement("button");
-            kSlot.type = "button";
-            kSlot.className = "sol-slot";
-            kSlot.style.width = "100%";
-            kSlot.textContent = "✦";
-            kSlot.addEventListener("click", () => {
+            const emptySlot = document.createElement("button");
+            emptySlot.type = "button";
+            emptySlot.className = "sol-slot" + (isTargetColHint ? " hint-glow" : "");
+            emptySlot.dataset.tabEmpty = String(colIdx);
+            emptySlot.style.width = "100%";
+            emptySlot.textContent = "✦";
+            emptySlot.addEventListener("click", () => {
               if (selected) tryMoveToTableau(colIdx);
             });
-            colWrap.appendChild(kSlot);
+            colWrap.appendChild(emptySlot);
           } else {
             let offsetY = 0;
             col.forEach((card, cIdx) => {
@@ -2237,25 +2412,41 @@
                 selected.source === "tab" &&
                 selected.col === colIdx &&
                 cIdx >= selected.cardIdx;
-              const cEl = makeCardEl(card, isSel);
+
+              const isSourceHint =
+                activeHint &&
+                activeHint.from.source === "tab" &&
+                activeHint.from.col === colIdx &&
+                cIdx >= activeHint.from.cardIdx;
+
+              const isDestTopHint =
+                isTargetColHint && cIdx === col.length - 1;
+
+              const cEl = makeCardEl(card, isSel, isSourceHint || isDestTopHint);
               cEl.classList.add("sol-stack-item");
+              cEl.dataset.tabCard = `${colIdx}-${cIdx}`;
               cEl.style.top = `${offsetY}px`;
               cEl.style.zIndex = String(cIdx + 1);
 
               cEl.addEventListener("click", (ev) => {
                 ev.stopPropagation();
-                if (!card.faceUp || isAutoFinishing || isWon) return;
+                if (!card.faceUp || isAnimating || isWon) return;
+                VirSagiArcade.startBgm();
+
                 if (selected) {
+                  // Aturan 3: Klik 2x pada kartu yang sama tidak terjadi apa-apa (tidak naik ke podium)
                   if (selected.source === "tab" && selected.col === colIdx && selected.cardIdx === cIdx) {
-                    if (cIdx === col.length - 1 && autoSendCardToFoundation({ source: "tab", col: colIdx, cardIdx: cIdx })) {
-                      return;
-                    }
                     selected = null;
                     render();
-                  } else {
-                    tryMoveToTableau(colIdx);
+                    return;
                   }
+                  tryMoveToTableau(colIdx);
                 } else {
+                  const subStack = col.slice(cIdx);
+                  if (!isValidMovingRun(subStack)) {
+                    VirSagiArcade.playTone(280, 0.05, "sine");
+                    return;
+                  }
                   selected = { source: "tab", col: colIdx, cardIdx: cIdx };
                   render();
                 }
@@ -2275,7 +2466,9 @@
 
         const hint = document.createElement("p");
         hint.className = "hint-text";
-        hint.textContent = "Susun menurun bebas warna (mis. 8 di atas 9). Tap 2× kartu teratas untuk naik ke pondasi (♠♥♦♣), dan kartu akan otomatis naik saat semua kartu papan terbuka!";
+        hint.textContent = activeHint
+          ? `💡 Saran: ${activeHint.desc}`
+          : "Susun urut dari K hingga A bebas warna/lambang. Jika urutan K→A lengkap, otomatis naik ke podium (4 podium = menang!).";
 
         rootEl.appendChild(actionBar);
         rootEl.appendChild(table);
@@ -2284,8 +2477,10 @@
 
       function restart() {
         clearAutoTimer();
-        isAutoFinishing = false;
+        isAnimating = false;
         isWon = false;
+        hintsLeft = 3;
+        activeHint = null;
         const deck = buildDeck();
         foundations = [[], [], [], []];
         tableau = Array.from({ length: 7 }, () => []);
@@ -2302,6 +2497,7 @@
           }
         }
         stock = deck;
+        VirSagiArcade.startBgm();
         render();
       }
 
@@ -2317,14 +2513,15 @@
 
       function unmount() {
         clearAutoTimer();
-        isAutoFinishing = false;
+        VirSagiArcade.stopBgm();
+        isAnimating = false;
         rootEl = null;
       }
 
       return {
         icon: "🃏",
         title: "Solitaire",
-        desc: "Urutan menurun bebas warna, tap 2× ke pondasi & auto-selesai.",
+        desc: "Susun urut K→A bebas lambang, otomatis naik podium & musik santai.",
         mount,
         unmount,
         restart
