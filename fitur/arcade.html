@@ -1796,7 +1796,7 @@
         return String(r);
       }
 
-      // Request: tidak wajib selang-seling warna, yang penting urutannya tepat menurun 1 tingkat
+      // Tidak wajib selang-seling warna, yang penting urutannya tepat menurun 1 tingkat
       function canStackTableau(card, targetTop) {
         if (!targetTop) return true;
         return card.rank === targetTop.rank - 1;
@@ -1835,74 +1835,115 @@
         return false;
       }
 
+      // Siap auto-finish begitu seluruh kartu di papan (tableau) terbuka dan masih ada kartu tersisa
       function isReadyForAutoFinish() {
-        if (isWon || isAutoFinishing) return false;
-        if (stock.length > 0 || waste.length > 0) return false;
+        if (isWon) return false;
         const allTableauFaceUp = tableau.every((col) => col.every((c) => c.faceUp));
         if (!allTableauFaceUp) return false;
-        const remainingInTableau = tableau.reduce((acc, col) => acc + col.length, 0);
-        return remainingInTableau > 0;
+        const remainingCards =
+          stock.length +
+          waste.length +
+          tableau.reduce((acc, col) => acc + col.length, 0);
+        return remainingCards > 0;
       }
 
-      function stepAutoFinishToFoundation() {
-        if (checkWin()) return;
-
-        let movedOne = false;
-        for (let r = 1; r <= 13 && !movedOne; r++) {
-          for (let c = 0; c < 7 && !movedOne; c++) {
+      function takeNextMatchingCardForFoundation() {
+        for (let r = 1; r <= 13; r++) {
+          // 1. Cek kartu teratas masing-masing kolom tableau
+          for (let c = 0; c < 7; c++) {
             const col = tableau[c];
             if (col.length === 0) continue;
             const top = col[col.length - 1];
             if (top.rank === r) {
               const suitIdx = SUITS.indexOf(top.suit);
               if (suitIdx >= 0 && canStackFoundation(top, foundations[suitIdx])) {
-                foundations[suitIdx].push(col.pop());
-                score += 15;
-                movedOne = true;
-                VirSagiArcade.playTone(620 + totalFoundationCards() * 6, 0.05, "triangle");
+                col.pop();
+                foundations[suitIdx].push(top);
+                return true;
               }
+            }
+          }
+
+          // 2. Cek kartu teratas waste
+          if (waste.length > 0) {
+            const wTop = waste[waste.length - 1];
+            if (wTop.rank === r) {
+              const suitIdx = SUITS.indexOf(wTop.suit);
+              if (suitIdx >= 0 && canStackFoundation(wTop, foundations[suitIdx])) {
+                waste.pop();
+                foundations[suitIdx].push(wTop);
+                return true;
+              }
+            }
+          }
+
+          // 3. Kumpulkan dari dalam kolom tableau, waste, atau stock secara berurutan (A -> K)
+          for (let c = 0; c < 7; c++) {
+            const col = tableau[c];
+            const idx = col.findIndex((card) => card.rank === r);
+            if (idx !== -1) {
+              const card = col[idx];
+              const suitIdx = SUITS.indexOf(card.suit);
+              if (suitIdx >= 0 && canStackFoundation(card, foundations[suitIdx])) {
+                col.splice(idx, 1);
+                foundations[suitIdx].push(card);
+                return true;
+              }
+            }
+          }
+
+          const wIdx = waste.findIndex((card) => card.rank === r);
+          if (wIdx !== -1) {
+            const card = waste[wIdx];
+            const suitIdx = SUITS.indexOf(card.suit);
+            if (suitIdx >= 0 && canStackFoundation(card, foundations[suitIdx])) {
+              waste.splice(wIdx, 1);
+              foundations[suitIdx].push(card);
+              return true;
+            }
+          }
+
+          const sIdx = stock.findIndex((card) => card.rank === r);
+          if (sIdx !== -1) {
+            const card = stock[sIdx];
+            card.faceUp = true;
+            const suitIdx = SUITS.indexOf(card.suit);
+            if (suitIdx >= 0 && canStackFoundation(card, foundations[suitIdx])) {
+              stock.splice(sIdx, 1);
+              foundations[suitIdx].push(card);
+              return true;
             }
           }
         }
+        return false;
+      }
 
-        // Jika urutan papan belum murni per-jenis (suit) sehingga kartu atas sempat terblokir sementara,
-        // langsung kumpulkan sisa kartu berurutan dari tiap kolom ke pondasi masing-masing
-        if (!movedOne && isReadyForAutoFinish()) {
-          for (let r = 1; r <= 13 && !movedOne; r++) {
-            for (let c = 0; c < 7 && !movedOne; c++) {
-              const col = tableau[c];
-              const idx = col.findIndex((card) => card.rank === r);
-              if (idx !== -1) {
-                const card = col[idx];
-                const suitIdx = SUITS.indexOf(card.suit);
-                if (suitIdx >= 0 && canStackFoundation(card, foundations[suitIdx])) {
-                  col.splice(idx, 1);
-                  foundations[suitIdx].push(card);
-                  score += 15;
-                  movedOne = true;
-                  VirSagiArcade.playTone(620 + totalFoundationCards() * 6, 0.05, "triangle");
-                }
-              }
-            }
-          }
+      function stepAutoFinishToFoundation() {
+        if (checkWin()) return;
+
+        const movedOne = takeNextMatchingCardForFoundation();
+        if (movedOne) {
+          score += 15;
+          VirSagiArcade.playTone(620 + totalFoundationCards() * 6, 0.045, "triangle");
         }
 
         render();
         if (checkWin()) return;
 
         if (movedOne) {
-          autoTimer = setTimeout(stepAutoFinishToFoundation, 95);
+          autoTimer = setTimeout(stepAutoFinishToFoundation, 75);
         } else {
           isAutoFinishing = false;
+          render();
         }
       }
 
       function triggerAutoFinishIfReady() {
-        if (!isReadyForAutoFinish()) return;
+        if (isAutoFinishing || !isReadyForAutoFinish()) return;
         isAutoFinishing = true;
         selected = null;
         render();
-        autoTimer = setTimeout(stepAutoFinishToFoundation, 240);
+        autoTimer = setTimeout(stepAutoFinishToFoundation, 160);
       }
 
       function autoSendCardToFoundation(sourceInfo) {
@@ -1954,6 +1995,7 @@
           VirSagiArcade.playTone(440, 0.04, "sine");
         }
         render();
+        triggerAutoFinishIfReady();
       }
 
       function tryMoveToFoundation(fIdx) {
@@ -2075,6 +2117,10 @@
         autoBtn.textContent = "⚡ Naikkan Kartu Otomatis";
         autoBtn.disabled = isAutoFinishing || isWon;
         autoBtn.addEventListener("click", () => {
+          if (isReadyForAutoFinish()) {
+            triggerAutoFinishIfReady();
+            return;
+          }
           let moved = false;
           if (autoSendCardToFoundation({ source: "waste" })) moved = true;
           for (let c = 0; c < 7 && !moved; c++) {
@@ -2114,10 +2160,6 @@
         if (wasteTop) {
           const isSel = selected && selected.source === "waste";
           const wCard = makeCardEl(wasteTop, isSel);
-          wCard.addEventListener("dblclick", (ev) => {
-            ev.stopPropagation();
-            autoSendCardToFoundation({ source: "waste" });
-          });
           wCard.addEventListener("click", () => {
             if (isAutoFinishing || isWon) return;
             if (isSel) {
@@ -2200,14 +2242,6 @@
               cEl.style.top = `${offsetY}px`;
               cEl.style.zIndex = String(cIdx + 1);
 
-              cEl.addEventListener("dblclick", (ev) => {
-                ev.stopPropagation();
-                if (!card.faceUp || isAutoFinishing || isWon) return;
-                if (cIdx === col.length - 1) {
-                  autoSendCardToFoundation({ source: "tab", col: colIdx, cardIdx: cIdx });
-                }
-              });
-
               cEl.addEventListener("click", (ev) => {
                 ev.stopPropagation();
                 if (!card.faceUp || isAutoFinishing || isWon) return;
@@ -2241,7 +2275,7 @@
 
         const hint = document.createElement("p");
         hint.className = "hint-text";
-        hint.textContent = "Susun menurun bebas warna (mis. 8 di atas 9). Tap 2× kartu teratas untuk naik ke pondasi (♠♥♦♣), dan kartu akan otomatis naik saat papan selesai terbuka!";
+        hint.textContent = "Susun menurun bebas warna (mis. 8 di atas 9). Tap 2× kartu teratas untuk naik ke pondasi (♠♥♦♣), dan kartu akan otomatis naik saat semua kartu papan terbuka!";
 
         rootEl.appendChild(actionBar);
         rootEl.appendChild(table);
