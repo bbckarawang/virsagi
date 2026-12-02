@@ -2004,6 +2004,19 @@
             render();
             triggerAutoFinishIfReady();
           }
+        } else if (selected.source === "foundation") {
+          const pile = foundations[selected.fIdx];
+          if (pile && pile.length > 0) {
+            const card = pile[pile.length - 1];
+            if (canStackTableau(card, destTop)) {
+              pushHistory();
+              destCol.push(pile.pop());
+              score = Math.max(0, score - 15);
+              selected = null;
+              VirSagiArcade.playTone(540, 0.05, "sine");
+              render();
+            }
+          }
         } else if (selected.source === "tab") {
           if (selected.col === targetColIdx) {
             selected = null;
@@ -2130,9 +2143,19 @@
         foundations.forEach((pile, idx) => {
           const top = pile.length > 0 ? pile[pile.length - 1] : null;
           if (top) {
-            const fCard = makeCardEl(top, false);
+            const isSel = selected && selected.source === "foundation" && selected.fIdx === idx;
+            const fCard = makeCardEl(top, isSel);
             fCard.addEventListener("click", () => {
-              if (selected) tryMoveToFoundation(idx);
+              if (isAutoFinishing || isWon) return;
+              if (isSel) {
+                selected = null;
+                render();
+              } else if (selected && selected.source !== "foundation") {
+                tryMoveToFoundation(idx);
+              } else {
+                selected = { source: "foundation", fIdx: idx };
+                render();
+              }
             });
             topRow.appendChild(fCard);
           } else {
