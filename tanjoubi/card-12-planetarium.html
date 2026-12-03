@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Card 12 — Planetarium Pribadi Sagittarius | VirSagi</title>
+  <style>
+    :root {
+      --bg-night: #04060d;
+      --surface: rgba(13, 19, 36, 0.78);
+      --surface-border: rgba(255, 255, 255, 0.14);
+      --text-main: #f8fafc;
+      --text-dim: #94a3b8;
+      --gold: #fde047;
+      --rose: #fb7185;
+      --cyan: #38bdf8;
+      --violet: #a78bfa;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 38%, #101936 0%, #060914 64%, var(--bg-night) 100%);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    canvas#skyCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+      cursor: grab;
+    }
+
+    canvas#skyCanvas:active {
+      cursor: grabbing;
+    }
+
+    .hud-layer {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 14px 18px;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .btn-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      color: var(--text-main);
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      backdrop-filter: blur(12px);
+      transition: transform 0.15s ease;
+    }
+
+    .btn-back:active { transform: scale(0.96); }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill-chip {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 0.72rem;
+      color: #e2e8f0;
+      cursor: pointer;
+      font-weight: 700;
+      backdrop-filter: blur(10px);
+    }
+
+    .pill-chip.active {
+      border-color: rgba(253, 224, 71, 0.65);
+      color: var(--gold);
+      background: rgba(253, 224, 71, 0.14);
+    }
+
+    .progress-pill {
+      background: rgba(253, 224, 71, 0.12);
+      color: var(--gold);
+      border: 1px solid rgba(253, 224, 71, 0.35);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      backdrop-filter: blur(10px);
+      white-space: nowrap;
+    }
+
+    .hint-box {
+      align-self: center;
+      pointer-events: auto;
+      position: relative;
+      max-width: 350px;
+      text-align: center;
+      background: rgba(13, 19, 36, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      padding: 12px 16px 13px;
+      backdrop-filter: blur(12px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    .hint-box.hidden {
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+    }
+
+    .btn-close-hint {
+      position: absolute;
+      top: 7px;
+      right: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .hint-box h1 {
+      margin: 0 0 5px;
+      font-size: clamp(1.08rem, 4vw, 1.4rem);
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    .hint-box p {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      line-height: 1.45;
+    }
+
+    .bottom-area {
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .star-card {
+      pointer-events: auto;
+      width: min(100%, 460px);
+      background: rgba(13, 20, 40, 0.86);
+      border: 1px solid rgba(253, 224, 71, 0.38);
+      border-radius: 20px;
+      padding: 13px 15px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+      transform: translateY(14px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.32s ease, transform 0.32s ease;
+    }
+
+    .star-card.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .star-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .star-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .star-sub {
+      font-size: 0.68rem;
+      color: var(--cyan);
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .star-message {
+      margin: 0;
+      font-size: 0.83rem;
+      line-height: 1.5;
+      color: #f1f5f9;
+    }
+
+    .control-dock {
+      pointer-events: auto;
+      width: min(100%, 460px);
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 20px;
+      padding: 9px 10px;
+      backdrop-filter: blur(14px);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .dock-btn {
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      border-radius: 13px;
+      padding: 8px 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: transform 0.14s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .dock-btn:active { transform: scale(0.96); }
+
+    .dock-btn.active {
+      background: rgba(253, 224, 71, 0.18);
+      border-color: rgba(253, 224, 71, 0.65);
+      color: var(--gold);
+    }
+
+    .toast-banner {
+      position: fixed;
+      top: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.92);
+      color: var(--gold);
+      border: 1px solid rgba(253, 224, 71, 0.42);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast-banner.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <canvas id="skyCanvas"></canvas>
+  <div class="toast-banner" id="toastBanner"></div>
+
+  <div class="hud-layer">
+    <div class="top-bar">
+      <a href="https://bbckarawang.github.io/virsagi/tanjoubi/" class="btn-back">
+        <span>←</span>
+        <span>Kembali</span>
+      </a>
+      <div class="top-actions">
+        <button type="button" class="pill-chip" id="toggleHintBtn">Sembunyikan</button>
+        <div class="progress-pill" id="starCounter">0 / 9 Bintang</div>
+      </div>
+    </div>
+
+    <div class="hint-box" id="hintBox">
+      <button type="button" class="btn-close-hint" id="closeHintBtn" aria-label="Tutup">✕</button>
+      <h1>Planetarium Sagittarius</h1>
+      <p>Geser kubah langit malam dan sentuh bintang-bintang di rasi Sagittarius untuk membuka pesan yang tersimpan di dalamnya.</p>
+    </div>
+
+    <div class="bottom-area">
+      <div class="star-card" id="starCard">
+        <div class="star-card-head">
+          <div class="star-title" id="starTitle">✦ Kaus Australis</div>
+          <div class="star-sub" id="starSub">Bintang Utama</div>
+        </div>
+        <p class="star-message" id="starMessage"></p>
+      </div>
+
+      <div class="control-dock">
+        <button type="button" class="dock-btn active" id="btnLines">
+          <span>✨</span>
+          <span>Garis Rasi</span>
+        </button>
+        <button type="button" class="dock-btn" id="btnMeteor">
+          <span>🌠</span>
+          <span>Bintang Jatuh</span>
+        </button>
+        <button type="button" class="dock-btn" id="btnCenter">
+          <span>🏹</span>
+          <span>Pusatkan</span>
+        </button>
+        <button type="button" class="dock-btn" id="btnSound">
+          <span>🔔</span>
+          <span id="soundLabel">Nada: On</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SAGITTARIUS_STARS = [
+      {
+        id: "kaus-australis",
+        name: "Kaus Australis (ε Sgr)",
+        tag: "Bintang Paling Terang",
+        x: -0.14,
+        y: 0.24,
+        mag: 1.0,
+        color: "#fde047",
+        message: "Seperti bintang paling terang di busur Sagittarius, kehadiranmu selalu jadi cahaya pertama yang paling mudah ditemukan di langit malam."
+      },
+      {
+        id: "kaus-media",
+        name: "Kaus Media (δ Sgr)",
+        tag: "Busur Tengah",
+        x: -0.18,
+        y: 0.04,
+        mag: 0.85,
+        color: "#fef08a",
+        message: "Di antara hari-hari sibuk dan langkah yang panjang, semoga kamu selalu punya ruang tenang untuk bernapas dan merasa cukup."
+      },
+      {
+        id: "kaus-borealis",
+        name: "Kaus Borealis (λ Sgr)",
+        tag: "Puncak Tutup Teapot",
+        x: -0.05,
+        y: -0.18,
+        mag: 0.88,
+        color: "#fde047",
+        message: "Untuk setiap mimpi tinggi yang sedang kamu tuju—semoga semesta selalu melapangkan jalannya satu per satu."
+      },
+      {
+        id: "alnasi",
+        name: "Alnasl (γ² Sgr)",
+        tag: "Ujung Anak Panah",
+        x: -0.36,
+        y: 0.09,
+        mag: 0.84,
+        color: "#38bdf8",
+        message: "Anak panah Sagittarius selalu mengarah lurus ke depan—persis seperti keberanianmu melangkah ke babak usia yang baru."
+      },
+      {
+        id: "ascella",
+        name: "Ascella (ζ Sgr)",
+        tag: "Dasar Teapot",
+        x: 0.08,
+        y: 0.19,
+        mag: 0.86,
+        color: "#fb7185",
+        message: "Terima kasih sudah jadi sosok yang hangat, tulus, dan bikin momen sederhana terasa istimewa."
+      },
+      {
+        id: "nunki",
+        name: "Nunki (σ Sgr)",
+        tag: "Bintang Lautan Langit",
+        x: 0.12,
+        y: -0.05,
+        mag: 0.94,
+        color: "#93c5fd",
+        message: "Setenang langit Desember saat malam cerah—semoga hatimu selalu damai dan dijauhkan dari resah yang tak perlu."
+      },
+      {
+        id: "phi-sgr",
+        name: "Phi Sagittarii (φ Sgr)",
+        tag: "Jantung Rasi",
+        x: -0.02,
+        y: 0.01,
+        mag: 0.78,
+        color: "#fde68a",
+        message: "Di titik tengah rasi ini tersimpan satu doa kecil: semoga tawa dan bahagiamu selalu awet sepanjang tahun."
+      },
+      {
+        id: "tau-sgr",
+        name: "Tau Sagittarii (τ Sgr)",
+        tag: "Pegangan Teapot",
+        x: 0.25,
+        y: 0.08,
+        mag: 0.80,
+        color: "#c4b5fd",
+        message: "Kapan pun kamu butuh tempat bersandar atau bercerita, ingatlah kamu tidak pernah berjalan sendirian."
+      },
+      {
+        id: "december-wish",
+        name: "Bintang 5 Desember ✨",
+        tag: "Bintang Spesialmu",
+        x: 0.26,
+        y: -0.22,
+        mag: 1.05,
+        color: "#fb7185",
+        special: true,
+        message: "Selamat merayakan semesta kecilmu, Sagittarius. Semoga setiap langkahmu selalu bertemu hal-hal baik, hangat, dan penuh cinta."
+      }
+    ];
+
+    // Garis penghubung pola Teapot + Bintang Spesial
+    const CONSTELLATION_LINKS = [
+      ["alnasi", "kaus-media"],
+      ["alnasi", "kaus-australis"],
+      ["kaus-australis", "kaus-media"],
+      ["kaus-media", "kaus-borealis"],
+      ["kaus-borealis", "phi-sgr"],
+      ["phi-sgr", "kaus-media"],
+      ["phi-sgr", "nunki"],
+      ["kaus-borealis", "nunki"],
+      ["kaus-australis", "ascella"],
+      ["ascella", "phi-sgr"],
+      ["ascella", "tau-sgr"],
+      ["nunki", "tau-sgr"],
+      ["nunki", "december-wish"]
+    ];
+
+    const canvas = document.getElementById("skyCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let width = 0, height = 0, dpr = 1;
+    let showLines = true;
+    let soundEnabled = true;
+    let hintHidden = false;
+    let activeStarId = null;
+    const discoveredIds = new Set();
+
+    // Camera pan & smooth spring
+    let panX = 0, panY = 0;
+    let targetPanX = 0, targetPanY = 0;
+    let isDragging = false;
+    let dragStartX = 0, dragStartY = 0;
+    let panStartX = 0, panStartY = 0;
+    let pointerMoved = false;
+
+    // Background stars, shooting stars, and sparkle bursts
+    const bgStars = [];
+    const meteors = [];
+    const bursts = [];
+
+    // Soft Web Audio chime
+    let audioCtx = null;
+
+    function playStarChime(freq = 660) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.48, now + 0.35);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.075, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.58);
+      } catch (_) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toastBanner");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2500);
+    }
+
+    function setHintHidden(hidden) {
+      hintHidden = hidden;
+      document.getElementById("hintBox").classList.toggle("hidden", hidden);
+      document.getElementById("toggleHintBtn").textContent = hidden ? "Petunjuk" : "Sembunyikan";
+    }
+
+    function resizeCanvas() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function initSkyObjects() {
+      bgStars.length = 0;
+      const count = 230;
+      const palette = ["#ffffff", "#fef08a", "#bae6fd", "#ddd6fe", "#fecdd3"];
+      for (let i = 0; i < count; i++) {
+        bgStars.push({
+          nx: (Math.random() - 0.5) * 2.2,
+          ny: (Math.random() - 0.5) * 2.2,
+          depth: 0.25 + Math.random() * 0.75,
+          r: 0.6 + Math.random() * 1.7,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.012 + Math.random() * 0.025,
+          color: palette[i % palette.length]
+        });
+      }
+    }
+
+    function spawnMeteor() {
+      const startX = width * (0.15 + Math.random() * 0.75);
+      const startY = height * (0.06 + Math.random() * 0.28);
+      const angle = Math.PI * (0.68 + Math.random() * 0.16);
+      const speed = 9 + Math.random() * 6;
+      meteors.push({
+        x: startX,
+        y: startY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 1.0,
+        len: 75 + Math.random() * 55
+      });
+    }
+
+    function spawnBurst(x, y, color) {
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + Math.random() * 0.2;
+        const spd = 1.2 + Math.random() * 2.6;
+        bursts.push({
+          x,
+          y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          life: 1,
+          color
+        });
+      }
+    }
+
+    function getStarScreenPos(star) {
+      const scale = Math.min(width, height) * 0.88;
+      const cx = width * 0.5 + panX;
+      const cy = height * 0.44 + panY;
+      return {
+        x: cx + star.x * scale,
+        y: cy + star.y * scale
+      };
+    }
+
+    function selectStar(star, idx) {
+      activeStarId = star.id;
+      discoveredIds.add(star.id);
+
+      document.getElementById("starCounter").textContent =
+        `${discoveredIds.size} / ${SAGITTARIUS_STARS.length} Bintang`;
+
+      const titleEl = document.getElementById("starTitle");
+      const subEl = document.getElementById("starSub");
+      const msgEl = document.getElementById("starMessage");
+      const cardEl = document.getElementById("starCard");
+
+      titleEl.textContent = `${star.special ? "💖" : "✦"} ${star.name}`;
+      subEl.textContent = star.tag;
+      msgEl.textContent = star.message;
+      cardEl.classList.add("visible");
+
+      if (!hintHidden) setHintHidden(true);
+
+      const pos = getStarScreenPos(star);
+      spawnBurst(pos.x, pos.y, star.color);
+      playStarChime(520 + idx * 55);
+
+      if (discoveredIds.size === SAGITTARIUS_STARS.length && !selectStar._allDone) {
+        selectStar._allDone = true;
+        spawnMeteor();
+        setTimeout(spawnMeteor, 450);
+        showToast("Semua bintang Sagittarius telah bersinar ✨");
+      }
+    }
+
+    function drawNebula(t) {
+      const cx = width * 0.5 + panX * 0.4;
+      const cy = height * 0.44 + panY * 0.4;
+      const r1 = Math.max(width, height) * 0.52;
+
+      const g1 = ctx.createRadialGradient(cx - r1 * 0.18, cy - r1 * 0.1, 10, cx, cy, r1);
+      g1.addColorStop(0, "rgba(99, 102, 241, 0.14)");
+      g1.addColorStop(0.5, "rgba(236, 72, 153, 0.06)");
+      g1.addColorStop(1, "rgba(4, 6, 13, 0)");
+      ctx.fillStyle = g1;
+      ctx.fillRect(0, 0, width, height);
+
+      // Subtle Milky Way diagonal band
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-0.48 + Math.sin(t * 0.00015) * 0.02);
+      const bandGrad = ctx.createLinearGradient(0, -140, 0, 140);
+      bandGrad.addColorStop(0, "rgba(56, 189, 248, 0)");
+      bandGrad.addColorStop(0.5, "rgba(148, 163, 184, 0.075)");
+      bandGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = bandGrad;
+      ctx.fillRect(-width, -140, width * 2, 280);
+      ctx.restore();
+    }
+
+    function drawDomeGrid() {
+      const cx = width * 0.5 + panX * 0.28;
+      const cy = height * 0.44 + panY * 0.28;
+      const baseR = Math.min(width, height) * 0.36;
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.07)";
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseR * (0.55 + i * 0.32), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawBackgroundStars(t) {
+      const span = Math.max(width, height) * 0.72;
+      for (let i = 0; i < bgStars.length; i++) {
+        const s = bgStars[i];
+        const sx = width * 0.5 + s.nx * span + panX * s.depth;
+        const sy = height * 0.46 + s.ny * span + panY * s.depth;
+        if (sx < -10 || sx > width + 10 || sy < -10 || sy > height + 10) continue;
+
+        const twinkle = 0.45 + 0.55 * Math.sin(t * s.speed + s.phase);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = s.color;
+        ctx.globalAlpha = 0.25 + twinkle * 0.68;
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawConstellation(t) {
+      const starMap = {};
+      SAGITTARIUS_STARS.forEach(s => {
+        starMap[s.id] = { star: s, pos: getStarScreenPos(s) };
+      });
+
+      // Lines
+      if (showLines) {
+        ctx.save();
+        CONSTELLATION_LINKS.forEach(([idA, idB]) => {
+          const a = starMap[idA];
+          const b = starMap[idB];
+          if (!a || !b) return;
+          const bothLit = discoveredIds.has(idA) && discoveredIds.has(idB);
+          ctx.beginPath();
+          ctx.moveTo(a.pos.x, a.pos.y);
+          ctx.lineTo(b.pos.x, b.pos.y);
+          ctx.strokeStyle = bothLit ? "rgba(253, 224, 71, 0.62)" : "rgba(148, 163, 184, 0.28)";
+          ctx.lineWidth = bothLit ? 1.8 : 1.2;
+          ctx.setLineDash(bothLit ? [] : [4, 5]);
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      // Stars
+      SAGITTARIUS_STARS.forEach((star, idx) => {
+        const { x, y } = starMap[star.id].pos;
+        const isSelected = activeStarId === star.id;
+        const isDiscovered = discoveredIds.has(star.id);
+        const pulse = 0.85 + 0.15 * Math.sin(t * 0.004 + idx);
+        const coreR = (star.special ? 6.5 : 4.8) * star.mag * (isSelected ? 1.35 : 1);
+
+        // Outer halo
+        const haloR = coreR * (isSelected ? 5.2 : isDiscovered ? 3.8 : 3.0) * pulse;
+        const grad = ctx.createRadialGradient(x, y, 1, x, y, haloR);
+        grad.addColorStop(0, star.color + "aa");
+        grad.addColorStop(0.5, star.color + "30");
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, haloR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cross sparkle rays
+        ctx.save();
+        ctx.strokeStyle = star.color;
+        ctx.globalAlpha = isSelected ? 0.9 : 0.55;
+        ctx.lineWidth = 1.2;
+        const rayLen = coreR * (isSelected ? 3.1 : 2.1) * pulse;
+        ctx.beginPath();
+        ctx.moveTo(x - rayLen, y);
+        ctx.lineTo(x + rayLen, y);
+        ctx.moveTo(x, y - rayLen);
+        ctx.lineTo(x, y + rayLen);
+        ctx.stroke();
+        ctx.restore();
+
+        // Bright core
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, coreR, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = star.color;
+        ctx.shadowBlur = 14;
+        ctx.fill();
+        ctx.restore();
+
+        // Star label
+        ctx.save();
+        ctx.font = star.special ? "700 11px system-ui, sans-serif" : "600 10px system-ui, sans-serif";
+        ctx.fillStyle = isSelected ? "#fde047" : isDiscovered ? "#e2e8f0" : "rgba(148, 163, 184, 0.78)";
+        ctx.textAlign = "center";
+        const shortLabel = star.name.split(" (")[0];
+        ctx.fillText(shortLabel, x, y + coreR + 15);
+        ctx.restore();
+      });
+    }
+
+    function drawMeteors() {
+      for (let i = meteors.length - 1; i >= 0; i--) {
+        const m = meteors[i];
+        m.x += m.vx;
+        m.y += m.vy;
+        m.life -= 0.018;
+        if (m.life <= 0) {
+          meteors.splice(i, 1);
+          continue;
+        }
+        const mag = Math.hypot(m.vx, m.vy) || 1;
+        const tx = m.x - (m.vx / mag) * m.len;
+        const ty = m.y - (m.vy / mag) * m.len;
+
+        const grad = ctx.createLinearGradient(m.x, m.y, tx, ty);
+        grad.addColorStop(0, `rgba(254, 240, 138, ${m.life})`);
+        grad.addColorStop(1, "rgba(56, 189, 248, 0)");
+
+        ctx.save();
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawBursts() {
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const b = bursts[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        b.vx *= 0.96;
+        b.vy *= 0.96;
+        b.life -= 0.026;
+        if (b.life <= 0) {
+          bursts.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 2.2 * b.life, 0, Math.PI * 2);
+        ctx.fillStyle = b.color;
+        ctx.globalAlpha = b.life;
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function loop(now) {
+      panX += (targetPanX - panX) * 0.1;
+      panY += (targetPanY - panY) * 0.1;
+
+      if (Math.random() < 0.0035 && meteors.length < 2) {
+        spawnMeteor();
+      }
+
+      ctx.clearRect(0, 0, width, height);
+      drawNebula(now);
+      drawDomeGrid();
+      drawBackgroundStars(now);
+      drawConstellation(now);
+      drawMeteors();
+      drawBursts();
+
+      requestAnimationFrame(loop);
+    }
+
+    function findNearestStar(clientX, clientY) {
+      let best = null;
+      let bestIdx = -1;
+      let bestDist = 34; // generous touch hit radius
+      SAGITTARIUS_STARS.forEach((star, idx) => {
+        const pos = getStarScreenPos(star);
+        const d = Math.hypot(clientX - pos.x, clientY - pos.y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = star;
+          bestIdx = idx;
+        }
+      });
+      return best ? { star: best, idx: bestIdx } : null;
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      pointerMoved = false;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      panStartX = targetPanX;
+      panStartY = targetPanY;
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - dragStartX;
+      const dy = e.clientY - dragStartY;
+      if (Math.hypot(dx, dy) > 6) pointerMoved = true;
+
+      const maxPanX = width * 0.34;
+      const maxPanY = height * 0.30;
+      targetPanX = Math.max(-maxPanX, Math.min(maxPanX, panStartX + dx));
+      targetPanY = Math.max(-maxPanY, Math.min(maxPanY, panStartY + dy));
+    });
+
+    canvas.addEventListener("pointerup", (e) => {
+      isDragging = false;
+      if (!pointerMoved) {
+        const hit = findNearestStar(e.clientX, e.clientY);
+        if (hit) {
+          selectStar(hit.star, hit.idx);
+        } else {
+          spawnBurst(e.clientX, e.clientY, "#bae6fd");
+        }
+      }
+    });
+
+    canvas.addEventListener("pointercancel", () => {
+      isDragging = false;
+    });
+
+    document.getElementById("closeHintBtn").addEventListener("click", () => setHintHidden(true));
+    document.getElementById("toggleHintBtn").addEventListener("click", () => setHintHidden(!hintHidden));
+
+    document.getElementById("btnLines").addEventListener("click", (e) => {
+      showLines = !showLines;
+      e.currentTarget.classList.toggle("active", showLines);
+    });
+
+    document.getElementById("btnMeteor").addEventListener("click", () => {
+      spawnMeteor();
+      setTimeout(spawnMeteor, 240);
+      playStarChime(880);
+    });
+
+    document.getElementById("btnCenter").addEventListener("click", () => {
+      targetPanX = 0;
+      targetPanY = 0;
+      showToast("Kubah langit dipusatkan ke Sagittarius");
+    });
+
+    document.getElementById("btnSound").addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById("soundLabel").textContent = soundEnabled ? "Nada: On" : "Nada: Off";
+      if (soundEnabled) playStarChime(660);
+    });
+
+    window.addEventListener("resize", resizeCanvas);
+
+    resizeCanvas();
+    initSkyObjects();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
