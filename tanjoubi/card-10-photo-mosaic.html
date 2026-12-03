@@ -8,7 +8,7 @@
     :root {
       --bg-deep: #0b132b;
       --bg-mid: #1c2541;
-      --card-glass: rgba(255, 255, 255, 0.93);
+      --card-glass: rgba(255, 255, 255, 0.94);
       --text-dark: #1f2937;
       --text-muted: #4b5563;
       --gold: #f59e0b;
@@ -153,7 +153,7 @@
       height: 28px;
       border-radius: 50%;
       border: 2px solid rgba(255, 255, 255, 0.9);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
       overflow: hidden;
       display: grid;
       place-items: center;
@@ -169,9 +169,15 @@
     }
 
     .swatch-label {
-      font-size: 0.68rem;
+      font-size: 0.65rem;
       font-weight: 800;
       color: var(--text-dark);
+      text-align: center;
+      line-height: 1.15;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .active-mission-box {
@@ -191,12 +197,12 @@
     }
 
     .prompt-color-pill {
-      width: 42px;
-      height: 42px;
+      width: 44px;
+      height: 44px;
       border-radius: 14px;
       flex-shrink: 0;
       border: 2px solid #ffffff;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
     }
 
     .prompt-text-wrap h3 {
@@ -256,6 +262,7 @@
       background: #fffbeb;
       border: 1px solid #fde68a;
       color: #92400e;
+      line-height: 1.35;
     }
 
     .analysis-result.show { display: flex; }
@@ -263,18 +270,6 @@
       background: #ecfdf5;
       border-color: #a7f3d0;
       color: #065f46;
-    }
-
-    .force-accept-btn {
-      border: 1px solid currentColor;
-      background: transparent;
-      color: inherit;
-      border-radius: 999px;
-      padding: 4px 9px;
-      font-size: 0.7rem;
-      font-weight: 800;
-      cursor: pointer;
-      white-space: nowrap;
     }
 
     /* Mosaic Frame */
@@ -342,7 +337,6 @@
       display: block;
     }
 
-    /* Completion Banner inside Mosaic Card */
     .completion-bar {
       display: none;
       padding: 12px 14px;
@@ -424,7 +418,6 @@
       box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
     }
 
-    /* Custom Confirm Modal (No browser confirm/alert) */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -516,8 +509,8 @@
         <div class="prompt-row">
           <div class="prompt-color-pill" id="promptColorPill"></div>
           <div class="prompt-text-wrap">
-            <h3 id="promptHeading">Misi 1: Fotokan Benda Merah</h3>
-            <p id="promptDesc">Cari benda apa saja yang berwarna merah di sekitarmu lalu jepret.</p>
+            <h3 id="promptHeading">Misi 1: Menyiapkan Palet...</h3>
+            <p id="promptDesc">Menganalisis warna dominan pada foto kenangan...</p>
           </div>
         </div>
 
@@ -537,7 +530,6 @@
 
         <div class="analysis-result" id="analysisResult">
           <span id="analysisText"></span>
-          <button type="button" class="force-accept-btn" id="forceAcceptBtn">Tetap Pakai</button>
         </div>
       </div>
     </section>
@@ -565,69 +557,245 @@
       </div>
 
       <div class="mosaic-footer">
-        <span id="footerHintText">Kumpulkan 5 warna untuk menyalakan seluruh ubin mosaik.</span>
+        <span id="footerHintText">Kumpulkan 5 warna di atas untuk menyalakan seluruh ubin mosaik.</span>
         <button type="button" class="mini-pill-btn" id="resetMissionBtn">Ulangi Misi</button>
       </div>
     </section>
   </div>
 
   <script>
-    const STORAGE_KEY = "virsagi_card10_mosaic_progress_v1";
+    const STORAGE_KEY = "virsagi_card10_mosaic_dynamic_v2";
+    const PASS_THRESHOLD = 50;
 
-    const DEFAULT_TARGET_DATA_URL = "data:image/jpeg;
+    // File foto target di folder GitHub yang sama
+    const DEFAULT_TARGET_DATA_URL = "target.jpg";
 
-    const MISSIONS = [
-      {
-        id: "red",
-        label: "Merah",
-        hex: "#dc2626",
-        rgb: [220, 38, 38],
-        title: "Fotokan Benda Merah",
-        desc: "Cari benda apa saja yang berwarna merah di sekitarmu lalu jepret."
-      },
-      {
-        id: "black",
-        label: "Hitam",
-        hex: "#18181b",
-        rgb: [24, 24, 27],
-        title: "Fotokan Benda Hitam",
-        desc: "Cari benda gelap atau hitam pekat di dekatmu."
-      },
-      {
-        id: "yellow",
-        label: "Kuning",
-        hex: "#eab308",
-        rgb: [234, 179, 8],
-        title: "Fotokan Benda Kuning / Cokelat",
-        desc: "Cari benda berwarna kuning, emas, oranye, atau cokelat hangat."
-      },
-      {
-        id: "green",
-        label: "Hijau",
-        hex: "#16a34a",
-        rgb: [22, 163, 74],
-        title: "Fotokan Benda Hijau",
-        desc: "Cari daun, tanaman, atau benda berwarna hijau."
-      },
-      {
-        id: "blue",
-        label: "Biru",
-        hex: "#2563eb",
-        rgb: [37, 99, 235],
-        title: "Fotokan Benda Biru / Abu",
-        desc: "Cari benda berwarna biru, navy, atau abu-abu sejuk."
-      }
-    ];
-
+    let missions = [];
     let activeMissionIdx = 0;
-    let collected = {}; // id -> { rgb, avgRgb, thumbUrl, score }
-    let pendingCandidate = null;
+    let collected = {};
     let targetImg = new Image();
     let gridCols = 48;
     let showOriginal = false;
 
     const canvas = document.getElementById("mosaicCanvas");
     const ctx = canvas.getContext("2d");
+
+    function rgbToHex(r, g, b) {
+      return "#" + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+    }
+
+    function rgbToHsv(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      const d = max - min;
+      let h = 0;
+      const s = max === 0 ? 0 : d / max;
+      const v = max;
+      if (d !== 0) {
+        switch (max) {
+          case r: h = ((g - b) / d + (g < b ? 6 : 0)) * 60; break;
+          case g: h = ((b - r) / d + 2) * 60; break;
+          case b: h = ((r - g) / d + 4) * 60; break;
+        }
+      }
+      return { h, s, v };
+    }
+
+    function rgbToLab(r, g, b) {
+      let R = r / 255, G = g / 255, B = b / 255;
+      R = R > 0.04045 ? Math.pow((R + 0.055) / 1.055, 2.4) : R / 12.92;
+      G = G > 0.04045 ? Math.pow((G + 0.055) / 1.055, 2.4) : G / 12.92;
+      B = B > 0.04045 ? Math.pow((B + 0.055) / 1.055, 2.4) : B / 12.92;
+
+      let X = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047;
+      let Y = (R * 0.2126 + G * 0.7152 + B * 0.0722) / 1.00000;
+      let Z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883;
+
+      X = X > 0.008856 ? Math.cbrt(X) : (7.787 * X) + 16 / 116;
+      Y = Y > 0.008856 ? Math.cbrt(Y) : (7.787 * Y) + 16 / 116;
+      Z = Z > 0.008856 ? Math.cbrt(Z) : (7.787 * Z) + 16 / 116;
+
+      return [(116 * Y) - 16, 500 * (X - Y), 200 * (Y - Z)];
+    }
+
+    function labDistSq(lab1, lab2) {
+      const dL = lab1[0] - lab2[0];
+      const da = lab1[1] - lab2[1];
+      const db = lab1[2] - lab2[2];
+      return dL * dL + da * da + db * db;
+    }
+
+    function describeRgbColor(r, g, b) {
+      const { h, s, v } = rgbToHsv(r, g, b);
+      if (v <= 0.23) {
+        return { label: "Hitam Pekat", hint: "benda hitam pekat atau bayangan gelap" };
+      }
+      if (v >= 0.86 && s <= 0.16) {
+        return { label: "Putih Terang", hint: "benda putih bersih, kertas, atau dinding terang" };
+      }
+      if (s <= 0.18) {
+        if (v < 0.50) return { label: "Abu Gelap", hint: "benda abu-abu tua atau logam gelap" };
+        return { label: "Abu Terang", hint: "benda abu-abu muda, perak, atau kain netral" };
+      }
+
+      if (h <= 16 || h >= 342) {
+        if (v < 0.45) return { label: "Merah Marun", hint: "benda merah tua, marun, atau merah bata" };
+        if (s < 0.45 && v > 0.72) return { label: "Merah Muda", hint: "benda pink, pastel, atau merah muda lembut" };
+        return { label: "Merah", hint: "benda berwarna merah menyala di sekitarmu" };
+      }
+      if (h > 16 && h <= 38) {
+        if (v < 0.55) return { label: "Cokelat", hint: "benda kayu, kulit, kopi, atau cokelat tua" };
+        if (s < 0.45 && v >= 0.72) return { label: "Krem Hangat", hint: "benda krem, beige, atau cokelat susu" };
+        return { label: "Oranye", hint: "benda berwarna oranye atau jingga hangat" };
+      }
+      if (h > 38 && h <= 66) {
+        if (v < 0.55) return { label: "Zaitun / Emas Tua", hint: "benda kuning tua, mustard, atau cokelat zaitun" };
+        return { label: "Kuning", hint: "benda berwarna kuning cerah atau emas" };
+      }
+      if (h > 66 && h <= 165) {
+        if (v < 0.42) return { label: "Hijau Tua", hint: "daun tua, rumput gelap, atau benda hijau botol" };
+        return { label: "Hijau", hint: "daun segar, tanaman, atau benda berwarna hijau" };
+      }
+      if (h > 165 && h <= 200) {
+        return { label: "Toska / Cyan", hint: "benda biru kehijauan, toska, atau pirus" };
+      }
+      if (h > 200 && h <= 255) {
+        if (v < 0.42) return { label: "Biru Navy", hint: "benda biru dongker, denim gelap, atau navy" };
+        if (v > 0.72 && s < 0.45) return { label: "Biru Langit", hint: "benda biru muda, pastel, atau langit cerah" };
+        return { label: "Biru", hint: "benda berwarna biru di dekatmu" };
+      }
+      if (h > 255 && h <= 300) {
+        return { label: "Ungu", hint: "benda berwarna ungu, lavender, atau violet" };
+      }
+      return { label: "Magenta / Pink", hint: "benda berwarna pink cerah atau magenta" };
+    }
+
+    function extractDominantMissions(imgEl) {
+      const sampleW = 72;
+      const sampleH = Math.max(24, Math.round(imgEl.naturalHeight * (sampleW / imgEl.naturalWidth)));
+      const off = document.createElement("canvas");
+      off.width = sampleW;
+      off.height = sampleH;
+      const oCtx = off.getContext("2d");
+      oCtx.drawImage(imgEl, 0, 0, sampleW, sampleH);
+      const data = oCtx.getImageData(0, 0, sampleW, sampleH).data;
+
+      const pixels = [];
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        pixels.push({ rgb: [r, g, b], lab: rgbToLab(r, g, b) });
+      }
+
+      const K = 5;
+      const centroids = [pixels[Math.floor(pixels.length * 0.35)].lab.slice()];
+      while (centroids.length < K) {
+        let bestIdx = 0;
+        let maxMinDist = -1;
+        for (let i = 0; i < pixels.length; i += 3) {
+          let minDist = Infinity;
+          for (let c = 0; c < centroids.length; c++) {
+            const d = labDistSq(pixels[i].lab, centroids[c]);
+            if (d < minDist) minDist = d;
+          }
+          if (minDist > maxMinDist) {
+            maxMinDist = minDist;
+            bestIdx = i;
+          }
+        }
+        centroids.push(pixels[bestIdx].lab.slice());
+      }
+
+      const counts = new Array(K).fill(0);
+      for (let iter = 0; iter < 10; iter++) {
+        const sumL = new Array(K).fill(0);
+        const sumA = new Array(K).fill(0);
+        const sumB = new Array(K).fill(0);
+        counts.fill(0);
+
+        for (let i = 0; i < pixels.length; i++) {
+          let bestC = 0;
+          let bestD = Infinity;
+          for (let c = 0; c < K; c++) {
+            const d = labDistSq(pixels[i].lab, centroids[c]);
+            if (d < bestD) {
+              bestD = d;
+              bestC = c;
+            }
+          }
+          sumL[bestC] += pixels[i].lab[0];
+          sumA[bestC] += pixels[i].lab[1];
+          sumB[bestC] += pixels[i].lab[2];
+          counts[bestC]++;
+        }
+
+        for (let c = 0; c < K; c++) {
+          if (counts[c] > 0) {
+            centroids[c][0] = sumL[c] / counts[c];
+            centroids[c][1] = sumA[c] / counts[c];
+            centroids[c][2] = sumB[c] / counts[c];
+          }
+        }
+      }
+
+      const sumR = new Array(K).fill(0);
+      const sumG = new Array(K).fill(0);
+      const sumBl = new Array(K).fill(0);
+      counts.fill(0);
+
+      for (let i = 0; i < pixels.length; i++) {
+        let bestC = 0;
+        let bestD = Infinity;
+        for (let c = 0; c < K; c++) {
+          const d = labDistSq(pixels[i].lab, centroids[c]);
+          if (d < bestD) {
+            bestD = d;
+            bestC = c;
+          }
+        }
+        sumR[bestC] += pixels[i].rgb[0];
+        sumG[bestC] += pixels[i].rgb[1];
+        sumBl[bestC] += pixels[i].rgb[2];
+        counts[bestC]++;
+      }
+
+      const rawClusters = [];
+      for (let c = 0; c < K; c++) {
+        const n = Math.max(1, counts[c]);
+        const rgb = [
+          Math.round(sumR[c] / n),
+          Math.round(sumG[c] / n),
+          Math.round(sumBl[c] / n)
+        ];
+        rawClusters.push({
+          rgb,
+          lab: rgbToLab(rgb[0], rgb[1], rgb[2]),
+          weight: counts[c]
+        });
+      }
+
+      rawClusters.sort((a, b) => b.weight - a.weight);
+
+      const usedLabels = {};
+      return rawClusters.map((cl, idx) => {
+        const info = describeRgbColor(cl.rgb[0], cl.rgb[1], cl.rgb[2]);
+        let finalLabel = info.label;
+        if (usedLabels[finalLabel]) {
+          usedLabels[finalLabel]++;
+          finalLabel = `${info.label} ${usedLabels[finalLabel]}`;
+        } else {
+          usedLabels[finalLabel] = 1;
+        }
+        return {
+          id: String(idx),
+          label: finalLabel,
+          hex: rgbToHex(cl.rgb[0], cl.rgb[1], cl.rgb[2]),
+          rgb: cl.rgb,
+          lab: cl.lab,
+          title: `Fotokan Warna ${finalLabel}`,
+          desc: `Cari ${info.hint} yang mendekati kotak warna di samping lalu jepret.`
+        };
+      });
+    }
 
     function saveProgress() {
       try {
@@ -647,7 +815,7 @@
         if (parsed && typeof parsed.collected === "object" && parsed.collected !== null) {
           collected = parsed.collected;
         }
-        if (typeof parsed.activeMissionIdx === "number" && parsed.activeMissionIdx >= 0 && parsed.activeMissionIdx < MISSIONS.length) {
+        if (typeof parsed.activeMissionIdx === "number" && parsed.activeMissionIdx >= 0 && parsed.activeMissionIdx < 5) {
           activeMissionIdx = parsed.activeMissionIdx;
         }
         if ([32, 48, 60].includes(parsed.gridCols)) {
@@ -667,7 +835,7 @@
         div.style.opacity = "0";
         div.style.transition = "opacity 0.25s ease";
         setTimeout(() => div.remove(), 260);
-      }, 2400);
+      }, 2500);
     }
 
     function playTone(freqs) {
@@ -692,24 +860,7 @@
       } catch (_) {}
     }
 
-    function rgbToHsv(r, g, b) {
-      r /= 255; g /= 255; b /= 255;
-      const max = Math.max(r, g, b), min = Math.min(r, g, b);
-      const d = max - min;
-      let h = 0;
-      const s = max === 0 ? 0 : d / max;
-      const v = max;
-      if (d !== 0) {
-        switch (max) {
-          case r: h = ((g - b) / d + (g < b ? 6 : 0)) * 60; break;
-          case g: h = ((b - r) / d + 2) * 60; break;
-          case b: h = ((r - g) / d + 4) * 60; break;
-        }
-      }
-      return { h, s, v };
-    }
-
-    function evaluateColorMatch(imgEl, missionId) {
+    function evaluateColorMatch(imgEl, missionObj) {
       const off = document.createElement("canvas");
       const size = 96;
       off.width = size;
@@ -717,39 +868,30 @@
       const oCtx = off.getContext("2d");
       oCtx.drawImage(imgEl, 0, 0, size, size);
 
-      const start = Math.floor(size * 0.2);
-      const span = Math.floor(size * 0.6);
+      const start = Math.floor(size * 0.18);
+      const span = Math.floor(size * 0.64);
       const data = oCtx.getImageData(start, start, span, span).data;
 
       let matchPixels = 0;
       let totalPixels = 0;
       let sumR = 0, sumG = 0, sumB = 0;
 
+      const thresholdSq = 34 * 34;
+
       for (let i = 0; i < data.length; i += 4) {
         const r = data[i], g = data[i + 1], b = data[i + 2];
         sumR += r; sumG += g; sumB += b;
         totalPixels++;
 
-        const { h, s, v } = rgbToHsv(r, g, b);
-        let isMatch = false;
-
-        if (missionId === "red") {
-          isMatch = ((h <= 22 || h >= 332) && s >= 0.24 && v >= 0.16);
-        } else if (missionId === "black") {
-          isMatch = (v <= 0.34 && s <= 0.55);
-        } else if (missionId === "yellow") {
-          isMatch = (h >= 18 && h <= 65 && s >= 0.22 && v >= 0.22);
-        } else if (missionId === "green") {
-          isMatch = (h >= 66 && h <= 168 && s >= 0.20 && v >= 0.16);
-        } else if (missionId === "blue") {
-          isMatch = ((h >= 175 && h <= 265 && s >= 0.18) || (s <= 0.24 && v >= 0.25 && v <= 0.72));
+        const pixLab = rgbToLab(r, g, b);
+        const distSq = labDistSq(pixLab, missionObj.lab);
+        if (distSq <= thresholdSq) {
+          matchPixels++;
         }
-
-        if (isMatch) matchPixels++;
       }
 
       const ratio = matchPixels / Math.max(1, totalPixels);
-      const score = Math.min(100, Math.round(ratio * 145));
+      const score = Math.min(100, Math.round(ratio * 150));
       const avgRgb = [
         Math.round(sumR / totalPixels),
         Math.round(sumG / totalPixels),
@@ -762,31 +904,36 @@
       thumbCanvas.getContext("2d").drawImage(imgEl, 0, 0, 72, 72);
 
       return {
-        passed: score >= 35,
+        passed: score >= PASS_THRESHOLD,
         score,
         avgRgb,
         thumbUrl: thumbCanvas.toDataURL("image/jpeg", 0.72)
       };
     }
 
-    function classifyPixelCategory(r, g, b) {
-      const { h, s, v } = rgbToHsv(r, g, b);
-      if (v <= 0.28) return "black";
-      if ((h <= 22 || h >= 332) && s >= 0.22) return "red";
-      if (h >= 18 && h <= 65 && s >= 0.18) return "yellow";
-      if (h >= 66 && h <= 168 && s >= 0.18) return "green";
-      return "blue";
+    function classifyTileToMissionId(r, g, b) {
+      const pixLab = rgbToLab(r, g, b);
+      let bestId = "0";
+      let bestDist = Infinity;
+      for (let i = 0; i < missions.length; i++) {
+        const d = labDistSq(pixLab, missions[i].lab);
+        if (d < bestDist) {
+          bestDist = d;
+          bestId = missions[i].id;
+        }
+      }
+      return bestId;
     }
 
     function renderMosaicCanvas() {
-      if (!targetImg || !targetImg.naturalWidth) return;
+      if (!targetImg || !targetImg.naturalWidth || missions.length === 0) return;
 
       const w = 540;
       const h = Math.round(targetImg.naturalHeight * (w / targetImg.naturalWidth));
       canvas.width = w;
       canvas.height = h;
 
-      const isComplete = Object.keys(collected).length === MISSIONS.length;
+      const isComplete = Object.keys(collected).length === missions.length;
 
       if (showOriginal && isComplete) {
         ctx.drawImage(targetImg, 0, 0, w, h);
@@ -830,13 +977,13 @@
           const meanG = sumG / Math.max(1, count);
           const meanB = sumB / Math.max(1, count);
 
-          const cat = classifyPixelCategory(meanR, meanG, meanB);
-          const isUnlocked = Boolean(collected[cat]);
+          const catId = classifyTileToMissionId(meanR, meanG, meanB);
+          const isUnlocked = Boolean(collected[catId]);
 
           let tileR, tileG, tileB;
 
           if (isUnlocked) {
-            const sw = collected[cat].rgb;
+            const sw = collected[catId].avgRgb || collected[catId].rgb;
             tileR = Math.round(0.88 * meanR + 0.12 * sw[0]);
             tileG = Math.round(0.88 * meanG + 0.12 * sw[1]);
             tileB = Math.round(0.88 * meanB + 0.12 * sw[2]);
@@ -869,8 +1016,10 @@
     }
 
     function renderUI() {
+      if (missions.length === 0) return;
+
       const doneCount = Object.keys(collected).length;
-      const totalCount = MISSIONS.length;
+      const totalCount = missions.length;
       const isComplete = doneCount === totalCount;
 
       document.getElementById("missionCounter").textContent = `${doneCount}/${totalCount} Ubin`;
@@ -879,7 +1028,7 @@
       const strip = document.getElementById("swatchStrip");
       strip.innerHTML = "";
 
-      MISSIONS.forEach((m, idx) => {
+      missions.forEach((m, idx) => {
         const item = document.createElement("button");
         item.type = "button";
         const isDone = Boolean(collected[m.id]);
@@ -905,7 +1054,6 @@
         item.appendChild(lbl);
         item.addEventListener("click", () => {
           activeMissionIdx = idx;
-          pendingCandidate = null;
           document.getElementById("analysisResult").classList.remove("show");
           saveProgress();
           renderUI();
@@ -913,7 +1061,7 @@
         strip.appendChild(item);
       });
 
-      const current = MISSIONS[activeMissionIdx];
+      const current = missions[activeMissionIdx];
       document.getElementById("promptColorPill").style.background = current.hex;
       document.getElementById("promptHeading").textContent = `Misi ${activeMissionIdx + 1}: ${current.title}`;
       document.getElementById("promptDesc").textContent = current.desc;
@@ -935,7 +1083,7 @@
         document.getElementById("mosaicStatusLabel").textContent = doneCount === 0
           ? "Terkunci (0/5 warna)"
           : `Terbuka (${doneCount}/${totalCount} warna)`;
-        document.getElementById("footerHintText").textContent = "Kumpulkan 5 warna untuk menyalakan seluruh ubin mosaik.";
+        document.getElementById("footerHintText").textContent = "Kumpulkan 5 warna di atas untuk menyalakan seluruh ubin mosaik.";
       }
 
       renderMosaicCanvas();
@@ -949,49 +1097,44 @@
         score: evalRes.score
       };
 
-      const nextIncomplete = MISSIONS.findIndex((m) => !collected[m.id]);
+      const nextIncomplete = missions.findIndex((m) => !collected[m.id]);
       if (nextIncomplete >= 0) {
         activeMissionIdx = nextIncomplete;
       }
 
-      pendingCandidate = null;
       saveProgress();
 
       const doneNow = Object.keys(collected).length;
-      if (doneNow === MISSIONS.length) {
+      if (doneNow === missions.length) {
         playTone([523.25, 659.25, 783.99, 1046.5]);
-        toast("🎉 Semua 5 warna terkumpul! Foto mosaik kenangan kita terbuka.");
+        toast("🎉 Hebat! Semua 5 warna terkumpul dan mosaik kenangan terbuka.");
       } else {
         playTone([523.25, 659.25]);
-        toast(`Ubin ${missionObj.label} terbuka (${doneNow}/${MISSIONS.length})!`);
+        toast(`Ubin ${missionObj.label} terbuka (${doneNow}/${missions.length})!`);
       }
 
       renderUI();
     }
 
     function handleMissionFile(file) {
-      if (!file) return;
+      if (!file || missions.length === 0) return;
       const reader = new FileReader();
       reader.onload = (ev) => {
         const tempImg = new Image();
         tempImg.onload = () => {
-          const current = MISSIONS[activeMissionIdx];
-          const res = evaluateColorMatch(tempImg, current.id);
+          const current = missions[activeMissionIdx];
+          const res = evaluateColorMatch(tempImg, current);
           const box = document.getElementById("analysisResult");
           const txt = document.getElementById("analysisText");
-          const forceBtn = document.getElementById("forceAcceptBtn");
 
           box.classList.add("show");
           if (res.passed) {
             box.classList.add("pass");
             txt.textContent = `Cocok! Warna ${current.label} terdeteksi (${res.score}%).`;
-            forceBtn.style.display = "none";
             acceptMissionPhoto(current, res);
           } else {
             box.classList.remove("pass");
-            txt.textContent = `Warna ${current.label} kurang dominan (${res.score}%). Coba lebih dekat atau klik Tetap Pakai.`;
-            forceBtn.style.display = "inline-block";
-            pendingCandidate = { mission: current, res };
+            txt.textContent = `Belum pas — kecocokan warna ${current.label} baru ${res.score}% (minimal ${PASS_THRESHOLD}%). Coba arahkan kamera lebih dekat ke benda berwarna ${current.label.toLowerCase()}!`;
             playTone([330, 293.66]);
           }
         };
@@ -1013,14 +1156,6 @@
     document.getElementById("cameraInput").addEventListener("change", (e) => handleMissionFile(e.target.files[0]));
     document.getElementById("galleryInput").addEventListener("change", (e) => handleMissionFile(e.target.files[0]));
 
-    document.getElementById("forceAcceptBtn").addEventListener("click", () => {
-      if (!pendingCandidate) return;
-      const box = document.getElementById("analysisResult");
-      box.classList.add("pass");
-      document.getElementById("forceAcceptBtn").style.display = "none";
-      acceptMissionPhoto(pendingCandidate.mission, pendingCandidate.res);
-    });
-
     document.getElementById("toggleDensityBtn").addEventListener("click", () => {
       gridCols = gridCols === 48 ? 32 : gridCols === 32 ? 60 : 48;
       document.getElementById("toggleDensityBtn").textContent = `Grid: ${gridCols}`;
@@ -1029,7 +1164,7 @@
     });
 
     document.getElementById("toggleOriginalBtn").addEventListener("click", (e) => {
-      if (Object.keys(collected).length < MISSIONS.length) return;
+      if (Object.keys(collected).length < missions.length) return;
       showOriginal = !showOriginal;
       e.target.classList.toggle("active", showOriginal);
       e.target.textContent = showOriginal ? "Mode Mosaik" : "Lihat Asli";
@@ -1048,7 +1183,6 @@
       }
     });
 
-    // Custom Modal Reset Flow
     const resetModal = document.getElementById("resetModal");
     document.getElementById("resetMissionBtn").addEventListener("click", () => {
       resetModal.classList.add("show");
@@ -1065,7 +1199,6 @@
     document.getElementById("confirmResetBtn").addEventListener("click", () => {
       collected = {};
       activeMissionIdx = 0;
-      pendingCandidate = null;
       showOriginal = false;
       try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
       document.getElementById("analysisResult").classList.remove("show");
@@ -1075,7 +1208,11 @@
     });
 
     loadProgress();
-    targetImg.onload = () => renderUI();
+    targetImg.crossOrigin = "anonymous";
+    targetImg.onload = () => {
+      missions = extractDominantMissions(targetImg);
+      renderUI();
+    };
     targetImg.src = DEFAULT_TARGET_DATA_URL;
   </script>
 </body>
