@@ -296,7 +296,6 @@
       color: #f1f5f9;
     }
 
-    /* === PERBAIKAN DOCK BAWAH AGAR TIDAK OVERFLOW DI LAYAR SEMPIT === */
     .control-dock {
       pointer-events: auto;
       width: 100%;
@@ -393,7 +392,7 @@
     <div class="hint-box" id="hintBox">
       <button type="button" class="btn-close-hint" id="closeHintBtn" aria-label="Tutup">✕</button>
       <h1>Planetarium VirSagi</h1>
-      <p>Ketuk <strong>🧭 Gyro: Off</strong> di kanan atas lalu arahkan HP ke atas untuk meneropong rasi <strong>Sagittarius</strong> &amp; <strong>Virgo</strong>.</p>
+      <p>Ketuk <strong>🧭 Gyro: Off</strong> lalu gerakkan HP perlahan ke kiri, kanan, atau atas untuk membidik bintang. Ketuk <strong>🏹 Pusat</strong> jika ingin mengkalibrasi ulang titik tengah.</p>
     </div>
 
     <div class="bottom-area">
@@ -622,9 +621,13 @@
     let panStartX = 0, panStartY = 0;
     let pointerMoved = false;
 
+    // === SENSOR FUSION STATE (Gyroscope Rate + Gravity Accelerometer) ===
     let gyroActive = false;
-    let gyroBaseAlpha = null;
-    let gyroBaseBeta = null;
+    let hasMotionRate = false;
+    let lastMotionTs = 0;
+    let fusedYawDeg = 0;
+    let fusedPitchDeg = 0;
+    let basePitchDeg = null;
     let liveHeadingDeg = 180;
     let liveAltDeg = 35;
 
@@ -787,36 +790,67 @@
       }
     }
 
-    function handleDeviceOrientation(e) {
+    function handleDeviceMotion(e) {
       if (!gyroActive) return;
-      if (e.alpha === null || e.beta === null) return;
 
-      if (gyroBaseAlpha === null) {
-        gyroBaseAlpha = e.alpha;
-        gyroBaseBeta = e.beta;
+      const rot = e.rotationRate;
+      const acc = e.accelerationIncludingGravity;
+      const now = performance.now();
+
+      if (rot && rot.alpha !== null && rot.beta !== null) {
+        hasMotionRate = true;
+        if (lastMotionTs > 0) {
+          const dt = Math.min(0.05, (now - lastMotionTs) / 1000);
+          const yawRate = Math.abs(rot.beta) > 0.35 ? rot.beta : 0;
+          const pitchRate = Math.abs(rot.alpha) > 0.35 ? rot.alpha : 0;
+
+          fusedYawDeg = Math.max(-68, Math.min(68, fusedYawDeg + yawRate * dt * 1.15));
+          fusedPitchDeg = Math.max(-48, Math.min(48, fusedPitchDeg + pitchRate * dt * 1.15));
+        }
+        lastMotionTs = now;
       }
 
-      let deltaAlpha = e.alpha - gyroBaseAlpha;
-      if (deltaAlpha > 180) deltaAlpha -= 360;
-      if (deltaAlpha < -180) deltaAlpha += 360;
+      if (acc && acc.y !== null && acc.z !== null) {
+        const tiltDeg = Math.atan2(acc.z, acc.y) * (180 / Math.PI);
+        if (basePitchDeg === null) {
+          basePitchDeg = tiltDeg;
+        }
+        const gravOffset = Math.max(-48, Math.min(48, -(tiltDeg - basePitchDeg)));
+        fusedPitchDeg = fusedPitchDeg * 0.92 + gravOffset * 0.08;
+        liveAltDeg = Math.max(0, Math.min(90, Math.round(45 - tiltDeg)));
+      }
 
-      const deltaBeta = e.beta - gyroBaseBeta;
-
-      const maxPanX = width * 0.72;
+      const maxPanX = width * 0.82;
       const maxPanY = height * 0.48;
+      targetPanX = (fusedYawDeg / 65) * maxPanX;
+      targetPanY = (fusedPitchDeg / 45) * maxPanY;
+      liveHeadingDeg = (Math.round(180 - fusedYawDeg * 1.6) + 360) % 360;
+    }
 
-      targetPanX = Math.max(-maxPanX, Math.min(maxPanX, deltaAlpha * 6.5));
-      targetPanY = Math.max(-maxPanY, Math.min(maxPanY, deltaBeta * 5.2));
+    function handleDeviceOrientationFallback(e) {
+      if (!gyroActive || hasMotionRate) return;
+      if (e.gamma === null || e.beta === null) return;
 
-      liveHeadingDeg = (Math.round(e.alpha) + 360) % 360;
-      liveAltDeg = Math.max(-20, Math.min(90, Math.round(e.beta - 25)));
+      if (basePitchDeg === null) {
+        basePitchDeg = e.beta;
+      }
+      const dPitch = Math.max(-45, Math.min(45, e.beta - basePitchDeg));
+      const dRoll = Math.max(-55, Math.min(55, -e.gamma));
+
+      const maxPanX = width * 0.82;
+      const maxPanY = height * 0.48;
+      targetPanX = (dRoll / 55) * maxPanX;
+      targetPanY = (dPitch / 45) * maxPanY;
+      liveHeadingDeg = (Math.round(180 - dRoll * 1.5) + 360) % 360;
+      liveAltDeg = Math.max(0, Math.min(90, Math.round(e.beta - 20)));
     }
 
     async function toggleGyroscope() {
       const btn = document.getElementById("btnGyro");
       if (gyroActive) {
         gyroActive = false;
-        window.removeEventListener("deviceorientation", handleDeviceOrientation);
+        window.removeEventListener("devicemotion", handleDeviceMotion);
+        window.removeEventListener("deviceorientation", handleDeviceOrientationFallback);
         btn.classList.remove("active");
         btn.textContent = "🧭 Gyro: Off";
         showToast("Mode Gyro dimatikan (geser layar manual).");
@@ -824,23 +858,29 @@
       }
 
       try {
-        if (typeof DeviceOrientationEvent !== "undefined" &&
-            typeof DeviceOrientationEvent.requestPermission === "function") {
-          const perm = await DeviceOrientationEvent.requestPermission();
+        if (typeof DeviceMotionEvent !== "undefined" &&
+            typeof DeviceMotionEvent.requestPermission === "function") {
+          const perm = await DeviceMotionEvent.requestPermission();
           if (perm !== "granted") {
             showToast("Izin sensor gerak ditolak browser.");
             return;
           }
         }
 
-        gyroBaseAlpha = null;
-        gyroBaseBeta = null;
+        hasMotionRate = false;
+        lastMotionTs = 0;
+        fusedYawDeg = 0;
+        fusedPitchDeg = 0;
+        basePitchDeg = null;
         gyroActive = true;
-        window.addEventListener("deviceorientation", handleDeviceOrientation);
+
+        window.addEventListener("devicemotion", handleDeviceMotion);
+        window.addEventListener("deviceorientation", handleDeviceOrientationFallback);
+
         btn.classList.add("active");
         btn.textContent = "🧭 Gyro: On";
         if (!hintHidden) setHintHidden(true);
-        showToast("Arahkan HP ke atas untuk meneropong rasi bintang!");
+        showToast("Gyro presisi aktif! Arahkan HP ke kiri/kanan/atas.");
       } catch (_) {
         showToast("Sensor gyroscope tidak tersedia di perangkat ini.");
       }
@@ -1139,8 +1179,8 @@
       const dt = Math.min(50, now - lastFrameTime);
       lastFrameTime = now;
 
-      panX += (targetPanX - panX) * 0.11;
-      panY += (targetPanY - panY) * 0.11;
+      panX += (targetPanX - panX) * 0.14;
+      panY += (targetPanY - panY) * 0.14;
 
       updateTelemetry();
       updateReticleLock(dt);
@@ -1192,8 +1232,8 @@
       const dy = e.clientY - dragStartY;
       if (Math.hypot(dx, dy) > 6) pointerMoved = true;
 
-      const maxPanX = width * 0.72;
-      const maxPanY = height * 0.44;
+      const maxPanX = width * 0.82;
+      const maxPanY = height * 0.48;
       targetPanX = Math.max(-maxPanX, Math.min(maxPanX, panStartX + dx));
       targetPanY = Math.max(-maxPanY, Math.min(maxPanY, panStartY + dy));
     });
@@ -1231,11 +1271,12 @@
     });
 
     document.getElementById("btnCenter").addEventListener("click", () => {
-      gyroBaseAlpha = null;
-      gyroBaseBeta = null;
+      fusedYawDeg = 0;
+      fusedPitchDeg = 0;
+      basePitchDeg = null;
       targetPanX = 0;
       targetPanY = 0;
-      showToast("Kubah langit dipusatkan ke Sagittarius");
+      showToast("Titik tengah & gyro dikalibrasi ulang ke Sagittarius");
     });
 
     document.getElementById("btnSound").addEventListener("click", () => {
