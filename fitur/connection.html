@@ -341,20 +341,26 @@
     .toast {
       position: fixed;
       top: 18px;
-      background: rgba(15, 23, 42, 0.95);
-      border: 1px solid rgba(251, 191, 36, 0.35);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(251, 191, 36, 0.45);
       color: #f8fafc;
       padding: 10px 18px;
       border-radius: 99px;
-      font-size: 0.84rem;
+      font-size: 0.85rem;
+      font-weight: 500;
       opacity: 0;
-      transform: translateY(-20px);
-      transition: all 0.35s ease;
+      transform: translateY(-20px) scale(0.95);
+      transition: all 0.32s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 99;
       pointer-events: none;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.48);
     }
-    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.show { opacity: 1; transform: translateY(0) scale(1); }
+    .toast.tease {
+      border-color: rgba(251, 113, 133, 0.7);
+      background: rgba(30, 20, 38, 0.97);
+      color: #ffe4e6;
+    }
   </style>
 </head>
 <body>
@@ -417,6 +423,7 @@
     const VIRSAGI_INDEX_URL = "https://bbckarawang.github.io/virsagi/";
     const GAS_URL = "https://script.google.com/macros/s/AKfycbyhtM35HtjDwUgg3X8OtmDFT_Q9Rdsw_4Dtx8EgctGy2PdzcJTE0ioNz4ShmFF07alG/exec";
     const MAX_WARMTH_LEVEL = 10;
+    const DUPLICATE_MSG = "Kan tadi udah? 😜";
 
     let isReturningToIndex = false;
 
@@ -469,6 +476,7 @@
     let isSyncing = false;
     let lastRemoteSignature = "";
     let isHistoryExpanded = false;
+    let toastTimer = null;
 
     let currentSeparation = 1.0;
     let currentWarmthGlow = 0.2;
@@ -507,6 +515,23 @@
 
     function triggerSqueezeAnimation() {
       squeezeBoost = 1.0;
+    }
+
+    function showToast(msg, isTease = false) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.toggle("tease", isTease);
+      t.classList.add("show");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        t.classList.remove("show");
+        t.classList.remove("tease");
+      }, 2800);
+    }
+
+    function notifyAlreadyInState() {
+      if (navigator.vibrate) navigator.vibrate([30, 25, 30]);
+      showToast(DUPLICATE_MSG, true);
     }
 
     function initCosmosAndScene() {
@@ -881,13 +906,6 @@
       requestAnimationFrame(drawScene);
     }
 
-    function showToast(msg) {
-      const t = document.getElementById("toast");
-      t.textContent = msg;
-      t.classList.add("show");
-      setTimeout(() => t.classList.remove("show"), 2800);
-    }
-
     function spawnParticles(count = 7) {
       const stage = document.getElementById("stage");
       const symbols = ["✨", "🤍", "♍", "♐", "💫", "🌸", "🔥"];
@@ -996,7 +1014,13 @@
     }
 
     async function reuniteHands() {
-      if (isSyncing || appState.status === "BERTEMU") return;
+      if (isSyncing) return;
+      await pullLatestState(false);
+      if (appState.status === "BERTEMU") {
+        notifyAlreadyInState();
+        return;
+      }
+
       isSyncing = true;
       setButtonsLocked(true);
 
@@ -1073,7 +1097,13 @@
     }
 
     async function partWays() {
-      if (isSyncing || appState.status === "TERPISAH") return;
+      if (isSyncing) return;
+      await pullLatestState(false);
+      if (appState.status === "TERPISAH") {
+        notifyAlreadyInState();
+        return;
+      }
+
       isSyncing = true;
       setButtonsLocked(true);
 
