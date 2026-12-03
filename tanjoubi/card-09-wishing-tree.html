@@ -943,13 +943,6 @@
       height: 38px;
     }
 
-    .audio-drive-link {
-      font-size: 0.73rem;
-      font-weight: 700;
-      color: #1d4ed8;
-      text-decoration: underline;
-    }
-
     .letter-bottom-bar {
       width: 100%;
       max-width: 400px;
@@ -1288,7 +1281,6 @@
         <div class="audio-box" id="readAudioBox">
           <span id="readAudioStatus" style="font-size:0.76rem;font-weight:700;"></span>
           <audio controls preload="metadata" class="wish-audio-player" id="readAudioPlayer" style="display:none;"></audio>
-          <a id="readAudioExternalLink" class="audio-drive-link" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">Buka rekaman di Google Drive ↗</a>
         </div>
       </div>
 
@@ -1416,6 +1408,10 @@
     let recordedChunks = [];
     let isRecording = false;
     let autoSaveAfterStop = false;
+
+    const audioBlobCache = new Map();
+    let activeReadBlobUrl = "";
+    let audioLoadRequestId = 0;
 
     let audioCtx = null;
     let windAudioRunning = false;
@@ -2184,7 +2180,7 @@
 
         const sub = document.createElement("div");
         sub.className = "archive-sub";
-        sub.textContent = w.category + (w.audioUrl ? " • Ada rekaman suara" : "");
+        sub.textContent = w.category + (w.audioUrl ? " • Ada pesan suara" : "");
 
         left.appendChild(t);
         left.appendChild(sub);
@@ -2295,7 +2291,6 @@
     }
 
     const readAudioPlayer = document.getElementById("readAudioPlayer");
-    const readAudioExternalLink = document.getElementById("readAudioExternalLink");
     const readAudioStatus = document.getElementById("readAudioStatus");
 
     const composeAudioPlayer = document.getElementById("composeAudioPlayer");
@@ -2308,30 +2303,68 @@
       return m ? (m[1] || m[2]) : "";
     }
 
-    function bindReadAudioPlayer(audioUrl, audioName) {
+    function base64ToBlobUrl(base64Str, mimeType) {
+      const clean = String(base64Str || "").replace(/^data:.*?;base64,/, "").replace(/\s+/g, "");
+      const binary = atob(clean);
+      const len = binary.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], { type: mimeType || "audio/webm" });
+      return URL.createObjectURL(blob);
+    }
+
+    async function bindReadAudioPlayer(audioUrl) {
+      const reqId = ++audioLoadRequestId;
       readAudioPlayer.pause();
+      readAudioPlayer.removeAttribute("src");
+      readAudioPlayer.style.display = "none";
+
       if (!audioUrl) {
-        readAudioPlayer.removeAttribute("src");
-        readAudioPlayer.style.display = "none";
-        readAudioExternalLink.style.display = "none";
-        readAudioStatus.textContent = "Tidak ada rekaman suara pada lampion ini.";
+        readAudioStatus.textContent = "Tidak ada pesan suara pada lampion ini.";
         return;
       }
 
-      readAudioPlayer.src = audioUrl;
-      readAudioPlayer.load();
-      readAudioPlayer.style.display = "block";
-      readAudioStatus.textContent = "🎙️ " + (audioName || "Rekaman suara");
-
       const driveId = extractDriveId(audioUrl);
-      if (driveId) {
-        readAudioExternalLink.href = `https://drive.google.com/file/d/${driveId}/view`;
-        readAudioExternalLink.style.display = "inline-block";
-      } else if (audioUrl.startsWith("http")) {
-        readAudioExternalLink.href = audioUrl;
-        readAudioExternalLink.style.display = "inline-block";
-      } else {
-        readAudioExternalLink.style.display = "none";
+      if (!driveId) {
+        readAudioPlayer.src = audioUrl;
+        readAudioPlayer.load();
+        readAudioPlayer.style.display = "block";
+        readAudioStatus.textContent = "🎙️ Pesan Suara";
+        return;
+      }
+
+      if (audioBlobCache.has(driveId)) {
+        const cachedBlobUrl = audioBlobCache.get(driveId);
+        readAudioPlayer.src = cachedBlobUrl;
+        readAudioPlayer.load();
+        readAudioPlayer.style.display = "block";
+        readAudioStatus.textContent = "🎙️ Pesan Suara";
+        return;
+      }
+
+      readAudioStatus.textContent = "⏳ Memuat pesan suara...";
+
+      try {
+        const res = await fetch(`${WEB_APP_URL}?action=getAudio&fileId=${encodeURIComponent(driveId)}&t=${Date.now()}`);
+        const data = await res.json();
+        if (reqId !== audioLoadRequestId) return;
+
+        if (data && data.ok && data.base64) {
+          const blobUrl = base64ToBlobUrl(data.base64, data.mimeType);
+          audioBlobCache.set(driveId, blobUrl);
+          activeReadBlobUrl = blobUrl;
+          readAudioPlayer.src = blobUrl;
+          readAudioPlayer.load();
+          readAudioPlayer.style.display = "block";
+          readAudioStatus.textContent = "🎙️ Pesan Suara";
+        } else {
+          readAudioStatus.textContent = "Gagal memuat pesan suara.";
+        }
+      } catch (_) {
+        if (reqId !== audioLoadRequestId) return;
+        readAudioStatus.textContent = "Gagal memuat pesan suara.";
       }
     }
 
@@ -2364,12 +2397,12 @@
     }
 
     function resetDraftFields() {
+      audioLoadRequestId++;
       document.getElementById("composeTitle").value = "";
       document.getElementById("composeBody").value = "";
       readAudioPlayer.pause();
       readAudioPlayer.removeAttribute("src");
       readAudioPlayer.style.display = "none";
-      readAudioExternalLink.style.display = "none";
       clearComposeAudioDraft("Opsional: rekam pesan suara");
     }
 
@@ -2408,7 +2441,7 @@
       document.getElementById("composeCategory").value = target.category;
 
       if (isExisting) {
-        bindReadAudioPlayer(target.audioUrl, target.audioName);
+        bindReadAudioPlayer(target.audioUrl);
       }
 
       setComposeMode(!isExisting);
@@ -2499,7 +2532,7 @@
               previewUrl
             };
 
-            composeAudioStatus.textContent = `Rekaman siap (${fileName})`;
+            composeAudioStatus.textContent = "Rekaman siap dilampirkan";
             retakeAudioBtn.style.display = "inline-block";
             deleteAudioDraftBtn.style.display = "inline-block";
 
@@ -2563,7 +2596,7 @@
         let audioNameFinal = "";
 
         if (hasAudio) {
-          composeAudioStatus.textContent = "Mengunggah audio ke Google Drive...";
+          composeAudioStatus.textContent = "Menyimpan pesan suara...";
           const upRes = await sendToSheet({
             action: "uploadAudio",
             base64: pendingAudioPayload.base64,
@@ -2579,6 +2612,14 @@
 
           audioUrlFinal = String(upRes.audioUrl).trim();
           audioNameFinal = String(upRes.audioName || pendingAudioPayload.fileName).trim();
+
+          const newDriveId = extractDriveId(audioUrlFinal);
+          if (newDriveId && pendingAudioPayload.base64) {
+            try {
+              const cachedUrl = base64ToBlobUrl(pendingAudioPayload.base64, pendingAudioPayload.mimeType);
+              audioBlobCache.set(newDriveId, cachedUrl);
+            } catch (_) {}
+          }
         }
 
         const sameYearItems = state.wishes.filter((w) => Number(w.year) === Number(yearVal));
