@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Card 06 — Frekuensi Rahasia & Gachapon</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+    :root {
+      --bg-dark: #0f0c1d;
+      --bg-card: #1b1633;
+      --accent-pink: #ff5e8e;
+      --accent-gold: #ffd166;
+      --accent-cyan: #4cc9f0;
+      --accent-purple: #9d4edd;
+      --text-light: #f8f7ff;
+      --text-muted: #a59ec9;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at top, #231942 0%, var(--bg-dark) 75%);
+      color: var(--text-light);
+      font-family: 'Fredoka', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Canvas Efek Partikel & Kembang Api */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    /* Top Navigation Bar */
+    .top-bar {
+      width: 100%;
+      max-width: 480px;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 20;
+    }
+
+    .btn-back {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: var(--text-light);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      backdrop-filter: blur(8px);
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    .btn-back:active {
+      transform: scale(0.94);
+    }
+
+    .badge-card {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--accent-gold);
+      background: rgba(255, 209, 102, 0.12);
+      border: 1px solid rgba(255, 209, 102, 0.35);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+
+    /* Container Utama */
+    .container {
+      width: 100%;
+      max-width: 440px;
+      padding: 10px 20px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 10;
+    }
+
+    /* ================= FASE 1: RADIO TUNER ================= */
+    #radio-stage {
+      width: 100%;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .radio-box {
+      background: linear-gradient(145deg, #2a214a, #17122b);
+      border: 2px solid #48387a;
+      border-radius: 28px;
+      padding: 22px 20px 26px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55), inset 0 2px 10px rgba(255, 255, 255, 0.1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .radio-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .radio-brand {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.78rem;
+      letter-spacing: 1.5px;
+      color: var(--text-muted);
+    }
+
+    .signal-led {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #443b66;
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+
+    .signal-led.near {
+      background: var(--accent-gold);
+      box-shadow: 0 0 12px var(--accent-gold);
+    }
+
+    .signal-led.locked {
+      background: #06d6a0;
+      box-shadow: 0 0 16px #06d6a0;
+    }
+
+    /* Layar Frekuensi */
+    .tuner-screen {
+      background: #0b0914;
+      border: 2px solid #35295e;
+      border-radius: 16px;
+      padding: 16px 14px;
+      position: relative;
+      margin-bottom: 20px;
+      box-shadow: inset 0 4px 15px rgba(0, 0, 0, 0.8);
+    }
+
+    .freq-readout {
+      font-family: 'Space Mono', monospace;
+      font-size: 2.1rem;
+      font-weight: 700;
+      text-align: center;
+      color: var(--accent-cyan);
+      text-shadow: 0 0 12px rgba(76, 201, 240, 0.6);
+      letter-spacing: 2px;
+      margin-bottom: 12px;
+      transition: color 0.3s, text-shadow 0.3s;
+    }
+
+    .freq-readout.locked {
+      color: var(--accent-pink);
+      text-shadow: 0 0 16px rgba(255, 94, 142, 0.85);
+    }
+
+    .scale-track {
+      position: relative;
+      height: 34px;
+      background: repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.22) 0px,
+        rgba(255, 255, 255, 0.22) 2px,
+        transparent 2px,
+        transparent 10px
+      );
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .tuner-needle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: var(--accent-pink);
+      box-shadow: 0 0 10px var(--accent-pink);
+      left: 0%;
+      transition: left 0.05s linear;
+    }
+
+    /* Speaker & Bubble Area */
+    .speaker-area {
+      position: relative;
+      height: 110px;
+      background: radial-gradient(#120e24 2px, transparent 2px);
+      background-size: 8px 8px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      margin-bottom: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: visible;
+    }
+
+    .hint-whisper {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 0 16px;
+      opacity: 0.85;
+    }
+
+    /* Speech Bubbles Lucu */
+    .bubble-container {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .cute-bubble {
+      position: absolute;
+      background: #ffffff;
+      color: #1f1738;
+      font-weight: 700;
+      font-size: 0.85rem;
+      padding: 8px 14px;
+      border-radius: 20px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+      animation: floatBubble 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      z-index: 30;
+    }
+
+    .cute-bubble::after {
+      content: '';
+      position: absolute;
+      bottom: -6px;
+      left: 20px;
+      border-width: 6px 6px 0;
+      border-style: solid;
+      border-color: #ffffff transparent transparent;
+    }
+
+    @keyframes floatBubble {
+      0% {
+        opacity: 0;
+        transform: translateY(25px) scale(0.4) rotate(-6deg);
+      }
+      20% {
+        opacity: 1;
+        transform: translateY(-10px) scale(1.06) rotate(3deg);
+      }
+      80% {
+        opacity: 1;
+        transform: translateY(-38px) scale(1) rotate(-2deg);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-65px) scale(0.9);
+      }
+    }
+
+    /* Slider & Knob Kontrol */
+    .dial-controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    input[type="range"].freq-slider {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: #100c21;
+      border: 1px solid #3c2f6b;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].freq-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ffd166, #f77f00);
+      border: 3px solid #fff;
+      box-shadow: 0 4px 12px rgba(247, 127, 0, 0.6);
+      cursor: grab;
+    }
+
+    .fine-tune-btns {
+      display: flex;
+      gap: 14px;
+      margin-top: 4px;
+    }
+
+    .btn-step {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text-light);
+      padding: 8px 18px;
+      border-radius: 12px;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .btn-step:active {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* ================= FASE 2: GACHAPON MESIN REALISTIS ================= */
+    #gacha-stage {
+      display: none;
+      width: 100%;
+      flex-direction: column;
+      align-items: center;
+      animation: popIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.85) translateY(20px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .gacha-title {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .gacha-title h2 {
+      margin: 0 0 4px;
+      font-size: 1.45rem;
+      color: var(--accent-gold);
+    }
+
+    .gacha-title p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    /* Badan Mesin Gachapon dengan Refleksi & Kedalaman Realistis */
+    .gacha-machine {
+      width: 300px;
+      background: linear-gradient(105deg, #ff7aa2 0%, #ff4d82 28%, #e6396b 76%, #b8234e 100%);
+      border-radius: 150px 150px 34px 34px;
+      padding: 20px 18px 24px;
+      box-shadow:
+        0 26px 50px rgba(0, 0, 0, 0.65),
+        0 0 35px rgba(255, 94, 142, 0.22),
+        inset 4px 4px 14px rgba(255, 255, 255, 0.42),
+        inset -6px -8px 18px rgba(95, 10, 38, 0.55);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      border: 2px solid rgba(255, 194, 214, 0.65);
+    }
+
+    /* Kilau lengkungan atas mesin */
+    .gacha-machine::before {
+      content: '';
+      position: absolute;
+      top: 12px;
+      left: 26px;
+      width: 70px;
+      height: 120px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0));
+      transform: rotate(-22deg);
+      pointer-events: none;
+    }
+
+    /* Kubah Kaca Kapsul */
+    .gacha-dome {
+      width: 244px;
+      height: 224px;
+      background: radial-gradient(circle at 50% 22%, rgba(255, 185, 212, 0.55), rgba(255, 120, 165, 0.24) 62%, rgba(55, 15, 35, 0.55) 100%);
+      border-radius: 122px 122px 96px 96px;
+      border: 3px solid rgba(255, 225, 236, 0.78);
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 18px;
+      box-shadow:
+        inset 0 12px 24px rgba(255, 255, 255, 0.35),
+        inset 0 -18px 28px rgba(40, 8, 22, 0.65),
+        0 8px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Pantulan cahaya melengkung di kaca kubah */
+    .gacha-dome::after {
+      content: '';
+      position: absolute;
+      top: 14px;
+      left: 22px;
+      width: 56px;
+      height: 135px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.02));
+      transform: rotate(-18deg);
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .dome-ball {
+      position: absolute;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      box-shadow:
+        inset -5px -6px 10px rgba(0, 0, 0, 0.32),
+        inset 3px 3px 6px rgba(255, 255, 255, 0.55),
+        0 4px 8px rgba(0, 0, 0, 0.3);
+      will-change: transform;
+      z-index: 2;
+    }
+
+    /* Separuh warna atas & separuh putih bawah dengan shading bola 3D */
+    .dome-ball .ball-top {
+      position: absolute;
+      inset: 0 0 50% 0;
+      background: var(--ball-color, #ff5e8e);
+      box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.18);
+    }
+
+    .dome-ball .ball-bottom {
+      position: absolute;
+      inset: 50% 0 0 0;
+      background: linear-gradient(180deg, #ffffff 0%, #e4e1ef 100%);
+    }
+
+    .dome-ball .ball-shine {
+      position: absolute;
+      top: 5px;
+      left: 7px;
+      width: 12px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.72);
+      transform: rotate(-25deg);
+      pointer-events: none;
+    }
+
+    .gacha-machine.shaking {
+      animation: machineRattle 0.12s infinite alternate;
+    }
+
+    @keyframes machineRattle {
+      0% { transform: translateX(-2px) rotate(-0.6deg); }
+      100% { transform: translateX(2px) rotate(0.6deg); }
+    }
+
+    /* Tuas Putar Gacha Realistis */
+    .crank-plate {
+      width: 116px;
+      height: 116px;
+      background: radial-gradient(circle at 35% 30%, #ffffff, #f2e9f0 75%, #d9c7d5 100%);
+      border-radius: 50%;
+      border: 4px solid #ffd166;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        0 9px 18px rgba(60, 10, 25, 0.45),
+        inset 0 3px 6px rgba(255, 255, 255, 0.9),
+        inset 0 -4px 8px rgba(140, 110, 130, 0.35);
+      cursor: pointer;
+      position: relative;
+      margin-bottom: 12px;
+      transition: transform 0.15s ease;
+    }
+
+    .crank-plate:active {
+      transform: scale(0.96);
+    }
+
+    .crank-handle {
+      width: 88px;
+      height: 24px;
+      background: linear-gradient(180deg, #ffe08a 0%, #ffab2e 52%, #d96b00 100%);
+      border-radius: 999px;
+      border: 2px solid #fffdf5;
+      box-shadow:
+        0 4px 8px rgba(0, 0, 0, 0.32),
+        inset 0 2px 3px rgba(255, 255, 255, 0.75);
+      transition: transform 0.95s cubic-bezier(0.32, 1.28, 0.45, 1);
+      position: relative;
+    }
+
+    .crank-handle::after {
+      content: '';
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ffffff, #e0a800);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    .crank-handle.spinning {
+      transform: rotate(540deg);
+    }
+
+    .crank-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #fff;
+      background: rgba(35, 8, 22, 0.35);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    /* Pintu Keluar Kapsul */
+    .dispenser-chute {
+      width: 96px;
+      height: 58px;
+      background: linear-gradient(180deg, #1b0914 0%, #3b1329 100%);
+      border-radius: 16px;
+      border: 3px solid rgba(255, 194, 214, 0.75);
+      box-shadow: inset 0 6px 14px rgba(0, 0, 0, 0.8), 0 4px 10px rgba(0, 0, 0, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .dropped-capsule {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 2px solid #fff;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5), inset 0 2px 5px rgba(255, 255, 255, 0.6);
+      cursor: pointer;
+      display: none;
+      animation: dropCapBounce 0.65s cubic-bezier(0.28, 1.35, 0.45, 1) forwards;
+    }
+
+    @keyframes dropCapBounce {
+      0% { transform: translateY(-48px) scale(0.45) rotate(-35deg); opacity: 0; }
+      65% { transform: translateY(4px) scale(1.06) rotate(12deg); opacity: 1; }
+      85% { transform: translateY(-4px) scale(0.98) rotate(-4deg); }
+      100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    /* ================= MODAL KARTU KUPON ================= */
+    .coupon-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 7, 22, 0.85);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 60;
+    }
+
+    .coupon-card {
+      width: 100%;
+      max-width: 360px;
+      background: linear-gradient(135deg, #fffdf7 0%, #fff0f5 100%);
+      color: #231942;
+      border-radius: 24px;
+      padding: 26px 22px;
+      text-align: center;
+      border: 3px dashed #ff5e8e;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      animation: popIn 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .coupon-tag {
+      display: inline-block;
+      background: #ff5e8e;
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+
+    .coupon-emoji {
+      font-size: 3.4rem;
+      margin: 6px 0;
+    }
+
+    .coupon-name {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin: 6px 0 8px;
+      color: #1b1633;
+    }
+
+    .coupon-desc {
+      font-size: 0.92rem;
+      color: #5e548e;
+      line-height: 1.45;
+      margin-bottom: 20px;
+    }
+
+    .btn-claim {
+      width: 100%;
+      background: linear-gradient(90deg, #ff5e8e, #9d4edd);
+      color: #fff;
+      border: none;
+      padding: 13px;
+      border-radius: 14px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(255, 94, 142, 0.4);
+    }
+
+    /* Koleksi Kupon Tersimpan */
+    .wallet-section {
+      width: 100%;
+      margin-top: 26px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 16px;
+    }
+
+    .wallet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--accent-gold);
+    }
+
+    .wallet-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .wallet-item {
+      background: rgba(27, 22, 51, 0.9);
+      border-left: 4px solid var(--accent-pink);
+      padding: 10px 12px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.88rem;
+    }
+
+    .toast-notif {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #06d6a0;
+      color: #0b0914;
+      font-weight: 700;
+      font-size: 0.88rem;
+      padding: 10px 20px;
+      border-radius: 999px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 80;
+      white-space: nowrap;
+    }
+
+    .toast-notif.show {
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- Navigasi Atas -->
+  <div class="top-bar">
+    <a href="https://bbckarawang.github.io/virsagi/tanjoubi" class="btn-back" id="btnBack">
+      ← Kembali
+    </a>
+    <span class="badge-card">CARD 06 / 12</span>
+  </div>
+
+  <div class="container">
+    <!-- FASE 1: RADIO FREKUENSI HATI -->
+    <div id="radio-stage">
+      <div class="radio-box">
+        <div class="radio-header">
+          <span class="radio-brand">VIRSAGI ANALOG TUNER</span>
+          <div class="signal-led" id="signalLed"></div>
+        </div>
+
+        <div class="tuner-screen">
+          <div class="freq-readout" id="freqDisplay">01.50 MHz</div>
+          <div class="scale-track">
+            <div class="tuner-needle" id="tunerNeedle"></div>
+          </div>
+        </div>
+
+        <div class="speaker-area" id="speakerArea">
+          <div class="hint-whisper" id="hintText">
+            Putar gelombang kanan & kiri...<br>cari sinyal yang tersembunyi 📻✨
+          </div>
+          <div class="bubble-container" id="bubbleContainer"></div>
+        </div>
+
+        <div class="dial-controls">
+          <input type="range" class="freq-slider" id="freqSlider" min="0" max="1231" value="150" />
+          <div class="fine-tune-btns">
+            <button class="btn-step" id="btnMinus">- 0.01</button>
+            <button class="btn-step" id="btnPlus">+ 0.01</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FASE 2: GACHAPON KUPON KASIH SAYANG -->
+    <div id="gacha-stage">
+      <div class="gacha-title">
+        <h2>🎉 Happy Birthday, Sagittarius Girl!</h2>
+        <p>Sinyal 05.12 MHz terkunci! Putar tuasnya untuk ambil kuponmu ✨</p>
+      </div>
+
+      <div class="gacha-machine" id="gachaMachine">
+        <div class="gacha-dome" id="gachaDome"></div>
+        <div class="crank-plate" id="crankBtn" title="Putar Tuas">
+          <div class="crank-handle" id="crankHandle"></div>
+        </div>
+        <div class="crank-label" id="spinCounter">Ketuk tuas untuk memutar!</div>
+        <div class="dispenser-chute">
+          <div class="dropped-capsule" id="droppedCapsule">
+            <div class="ball-top"></div>
+            <div class="ball-bottom"></div>
+            <div class="ball-shine"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dompet Kupon yang Sudah Didapat -->
+      <div class="wallet-section">
+        <div class="wallet-header">
+          <span>🎟️ Koleksi Kupon Kamu</span>
+          <span id="walletCount">0 / 10</span>
+        </div>
+        <div class="wallet-list" id="walletList">
+          <div style="font-size: 0.84rem; color: var(--text-muted); text-align: center;">
+            Belum ada kupon terbuka. Putar gachapon di atas!
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Buka Kapsul -->
+  <div class="coupon-overlay" id="couponOverlay">
+    <div class="coupon-card">
+      <span class="coupon-tag">VOUCHER SPESIAL DESY</span>
+      <div class="coupon-emoji" id="modalEmoji">🎟️</div>
+      <div class="coupon-name" id="modalTitle">Nama Kupon</div>
+      <div class="coupon-desc" id="modalDesc">Deskripsi kupon</div>
+      <button class="btn-claim" id="btnSaveCoupon">Simpan ke Dompet Kupon ✨</button>
+    </div>
+  </div>
+
+  <div class="toast-notif" id="toastNotif">Kupon tersimpan!</div>
+
+  <script>
+    // ==========================================
+    // 1. NAVIGASI BACK HP & TOUCHPAD
+    // ==========================================
+    const RETURN_URL = "https://bbckarawang.github.io/virsagi/tanjoubi";
+
+    window.history.pushState({ page: "card-06" }, "", window.location.href);
+    window.addEventListener("popstate", () => {
+      window.location.href = RETURN_URL;
+    });
+
+    // ==========================================
+    // 2. DATA 10 KUPON KASIH SAYANG (LOKAL ONLY)
+    // ==========================================
+    const COUPONS = [
+      {
+        id: 1,
+        emoji: "😇",
+        title: "Kupon Bebas Ngambek 1x",
+        desc: "Kartu sakti anti-debat! Kalau lagi bad mood atau ngambek, langsung dimaafin dan dibujuk tanpa banyak tanya."
+      },
+      {
+        id: 2,
+        emoji: "💆‍♀️",
+        title: "Kupon Pijat Bahu 5 Menit",
+        desc: "Berlaku kapan saja saat bahu pegal atau capek habis beraktivitas. Pijatan penuh kasih sayang dari Virgo."
+      },
+      {
+        id: 3,
+        emoji: "🤝",
+        title: "Kupon Gandeng Tangan Anti-Lepas",
+        desc: "Berlaku pas lagi jalan bareng di luar. Aku wajib gandeng tangan kamu terus (atau rangkul) biar kamu merasa selalu ditemani."
+      },
+      {
+        id: 4,
+        emoji: "🎬",
+        title: "Kupon Nonton",
+        desc: "Bebas pilih film, series, atau anime apa pun untuk ditonton bareng tanpa protes!"
+      },
+      {
+        id: 5,
+        emoji: "🍢",
+        title: "Kupon Jajan Apa Aja",
+        desc: "Berlaku untuk berburu street food, minuman manis, atau camilan favorit kamu kalo lagi pengen."
+      },
+      {
+        id: 6,
+        emoji: "🌙",
+        title: "Kupon Sesi Curhat",
+        desc: "Sesi dengerin cerita atau keluh kesah soal kerjaan sambil pegangan tangan, 100% fokus tanpa main HP"
+      },
+      {
+        id: 7,
+        emoji: "🍽️",
+        title: "Kupon Penentu Menu Makan",
+        desc: "Berlaku saat kita makan bareng atau pesan GoFood/GrabFood. Pilihanmu mutlak, aku gak bakal protes atau minta ganti tempat."
+      },
+      {
+        id: 8,
+        emoji: "🎮",
+        title: "Kupon Menang Game 1x",
+        desc: "Saat main game berdua di VirSagi, aku wajib ngalah (atau bantu tim kamu menang) satu ronde penuh!"
+      },
+      {
+        id: 9,
+        emoji: "🫂",
+        title: "Kupon Peluk Charger 5 Menit",
+        desc: "Berlaku kapan saja saat kita ketemu. Pelukan erat tanpa ngomong apa-apa buat nge-charge ulang energi kamu yang udah habis."
+      },
+      {
+        id: 10,
+        emoji: "🥰",
+        title: "Kupon Paket Peluk & Cium",
+        desc: "Kartu sakti buat minta peluk lama plus cium kening, pipi atau bibir sepuasnya pas lagi kangen berat atau lagi pengen dimanja."
+      }
+    ];
+
+    // ==========================================
+    // 3. WEB AUDIO API SYNTHESIZER (NO MP3)
+    // ==========================================
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playRadioStatic(distance) {
+      initAudio();
+      const bufferSize = audioCtx.sampleRate * 0.08;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * 0.18;
+      }
+
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = distance < 30 ? 1800 : 900;
+
+      const gain = audioCtx.createGain();
+      const vol = Math.min(0.16, Math.max(0.02, distance / 600));
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      noise.start();
+
+      if (distance > 0 && distance <= 25) {
+        const osc = audioCtx.createOscillator();
+        const beepGain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 880 - distance * 12;
+        beepGain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+        beepGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.07);
+        osc.connect(beepGain);
+        beepGain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.07);
+      }
+    }
+
+    function playHappyBirthdayMelody() {
+      initAudio();
+      const notes = [
+        { f: 261.63, d: 0.25 }, { f: 261.63, d: 0.25 }, { f: 293.66, d: 0.5 }, { f: 261.63, d: 0.5 }, { f: 349.23, d: 0.5 }, { f: 329.63, d: 0.9 },
+        { f: 261.63, d: 0.25 }, { f: 261.63, d: 0.25 }, { f: 293.66, d: 0.5 }, { f: 261.63, d: 0.5 }, { f: 392.00, d: 0.5 }, { f: 349.23, d: 0.9 },
+        { f: 261.63, d: 0.25 }, { f: 261.63, d: 0.25 }, { f: 523.25, d: 0.5 }, { f: 440.00, d: 0.5 }, { f: 349.23, d: 0.5 }, { f: 329.63, d: 0.5 }, { f: 293.66, d: 0.8 },
+        { f: 466.16, d: 0.25 }, { f: 466.16, d: 0.25 }, { f: 440.00, d: 0.5 }, { f: 349.23, d: 0.5 }, { f: 392.00, d: 0.5 }, { f: 349.23, d: 1.0 }
+      ];
+
+      let time = audioCtx.currentTime + 0.05;
+      notes.forEach(n => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(n.f, time);
+
+        gain.gain.setValueAtTime(0.001, time);
+        gain.gain.linearRampToValueAtTime(0.18, time + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + n.d);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(time);
+        osc.stop(time + n.d);
+        time += n.d * 0.92;
+      });
+    }
+
+    function playCrankSound() {
+      initAudio();
+      for (let i = 0; i < 8; i++) {
+        const t = audioCtx.currentTime + i * 0.085;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(210 + i * 32, t);
+        gain.gain.setValueAtTime(0.075, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.055);
+      }
+    }
+
+    function playBallBounceSound(intensity = 0.6) {
+      if (!audioCtx || audioCtx.state === "suspended") return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      const baseFreq = 190 + Math.random() * 140;
+      osc.frequency.setValueAtTime(baseFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.35, now + 0.045);
+
+      const vol = Math.min(0.05, Math.max(0.008, intensity * 0.04));
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.055);
+    }
+
+    function playPopChime() {
+      initAudio();
+      const freqs = [523.25, 659.25, 783.99, 1046.50];
+      freqs.forEach((f, idx) => {
+        const t = audioCtx.currentTime + idx * 0.07;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.15, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.35);
+      });
+    }
+
+    // ==========================================
+    // 4. LOGIKA FASE 1: RADIO TUNER (TARGET 05.12)
+    // ==========================================
+    const TARGET_FREQ = 512; // 05.12 MHz
+    const freqSlider = document.getElementById("freqSlider");
+    const freqDisplay = document.getElementById("freqDisplay");
+    const tunerNeedle = document.getElementById("tunerNeedle");
+    const signalLed = document.getElementById("signalLed");
+    const hintText = document.getElementById("hintText");
+    const bubbleContainer = document.getElementById("bubbleContainer");
+    const radioStage = document.getElementById("radio-stage");
+    const gachaStage = document.getElementById("gacha-stage");
+
+    let isUnlocked = false;
+
+    function formatFreq(val) {
+      const num = (val / 100).toFixed(2);
+      return num.padStart(5, "0") + " MHz";
+    }
+
+    function updateTuner(val) {
+      if (isUnlocked) return;
+      val = Math.max(0, Math.min(1231, parseInt(val, 10)));
+      freqSlider.value = val;
+      freqDisplay.textContent = formatFreq(val);
+
+      const percent = (val / 1231) * 100;
+      tunerNeedle.style.left = `calc(${percent}% - 1.5px)`;
+
+      const diff = Math.abs(val - TARGET_FREQ);
+      playRadioStatic(diff);
+
+      if (diff === 0) {
+        triggerBirthdaySignal();
+      } else if (diff <= 25) {
+        signalLed.className = "signal-led near";
+        hintText.innerHTML = "Sinyal makin kuat... geser pelan-pelan! 📡✨";
+      } else {
+        signalLed.className = "signal-led";
+        hintText.innerHTML = "Putar gelombang kanan & kiri...<br>cari sinyal yang tersembunyi 📻✨";
+      }
+    }
+
+    freqSlider.addEventListener("input", (e) => updateTuner(e.target.value));
+    document.getElementById("btnMinus").addEventListener("click", () => updateTuner(parseInt(freqSlider.value) - 1));
+    document.getElementById("btnPlus").addEventListener("click", () => updateTuner(parseInt(freqSlider.value) + 1));
+
+    function spawnCuteBubbles() {
+      const messages = [
+        "🎂 Happy Birthday Desy!",
+        "♐ Sagittarius Girl Day!",
+        "✨ 05.12 MHz Terkunci!",
+        "💖 Wish you all the best!",
+        "🎁 Ada kejutan buatmu..."
+      ];
+
+      messages.forEach((msg, i) => {
+        setTimeout(() => {
+          const b = document.createElement("div");
+          b.className = "cute-bubble";
+          b.textContent = msg;
+          b.style.left = `${10 + (i % 3) * 22}%`;
+          b.style.top = `${45 - (i % 2) * 20}%`;
+          bubbleContainer.appendChild(b);
+          setTimeout(() => b.remove(), 2900);
+        }, i * 450);
+      });
+    }
+
+    function triggerBirthdaySignal() {
+      isUnlocked = true;
+      signalLed.className = "signal-led locked";
+      freqDisplay.classList.add("locked");
+      hintText.innerHTML = "<strong style='color:#ffd166;'>SINYAL ULANG TAHUN DITEMUKAN! 🎉</strong>";
+
+      playHappyBirthdayMelody();
+      spawnCuteBubbles();
+      launchFireworks(6);
+
+      setTimeout(() => {
+        radioStage.style.opacity = "0";
+        radioStage.style.transform = "translateY(-20px)";
+        setTimeout(() => {
+          radioStage.style.display = "none";
+          gachaStage.style.display = "flex";
+          initGachaDome();
+        }, 600);
+      }, 3600);
+    }
+
+    // ==========================================
+    // 5. LOGIKA FASE 2: GACHAPON FISIKA REALISTIS (2D RIGID-LIKE COLLISION)
+    // ==========================================
+    const gachaDome = document.getElementById("gachaDome");
+    const gachaMachine = document.getElementById("gachaMachine");
+    const crankBtn = document.getElementById("crankBtn");
+    const crankHandle = document.getElementById("crankHandle");
+    const droppedCapsule = document.getElementById("droppedCapsule");
+    const spinCounter = document.getElementById("spinCounter");
+
+    const couponOverlay = document.getElementById("couponOverlay");
+    const modalEmoji = document.getElementById("modalEmoji");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalDesc = document.getElementById("modalDesc");
+    const btnSaveCoupon = document.getElementById("btnSaveCoupon");
+
+    const walletList = document.getElementById("walletList");
+    const walletCount = document.getElementById("walletCount");
+    const toastNotif = document.getElementById("toastNotif");
+
+    let savedCouponIds = JSON.parse(localStorage.getItem("virsagi_desy_coupons_06") || "[]");
+    let currentDrawnCoupon = null;
+    let isSpinning = false;
+
+    const ballPalette = [
+      "linear-gradient(180deg, #ff7aa2 0%, #e6396b 100%)",
+      "linear-gradient(180deg, #ffe082 0%, #f5b935 100%)",
+      "linear-gradient(180deg, #7be0ff 0%, #29b6f6 100%)",
+      "linear-gradient(180deg, #c285ff 0%, #8e44ad 100%)",
+      "linear-gradient(180deg, #4df0c0 0%, #00b894 100%)"
+    ];
+
+    // Simulasi bola 2D di dalam kubah (koordinat x, y dari kiri-bawah kubah)
+    const DOME_W = 244;
+    const DOME_H = 224;
+    const BALL_R = 23; // diameter 46px
+    let balls = [];
+    let physicsRaf = null;
+    let isStirring = false;
+    let stirTimer = 0;
+    let lastSoundTime = 0;
+
+    function createBall(x, y, colorIdx, angle) {
+      const el = document.createElement("div");
+      el.className = "dome-ball";
+      el.style.setProperty("--ball-color", ballPalette[colorIdx % ballPalette.length]);
+      el.innerHTML = `<div class="ball-top"></div><div class="ball-bottom"></div><div class="ball-shine"></div>`;
+      gachaDome.appendChild(el);
+      return {
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 1.4,
+        vy: (Math.random() - 0.5) * 1.2,
+        r: BALL_R,
+        angle: angle || (Math.random() * 60 - 30),
+        vAngle: (Math.random() - 0.5) * 2,
+        colorIdx,
+        el
+      };
+    }
+
+    function renderBallsDOM() {
+      balls.forEach(b => {
+        // Konversi koordinat (x, y dari bawah kubah) ke (left, top)
+        const left = b.x - b.r;
+        const top = (DOME_H - b.y) - b.r;
+        b.el.style.transform = `translate3d(${left.toFixed(1)}px, ${top.toFixed(1)}px, 0) rotate(${b.angle.toFixed(1)}deg)`;
+      });
+    }
+
+    function stepBallPhysics() {
+      const gravity = 0.34;
+      const damping = 0.985;
+      const restitution = 0.52;
+      const centerX = DOME_W / 2;
+
+      if (isStirring) {
+        stirTimer--;
+        if (stirTimer <= 0) {
+          isStirring = false;
+        }
+      }
+
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+
+        if (isStirring) {
+          // Pusaran & lompatan realistis saat tuas diputar
+          const dxFromCenter = b.x - centerX;
+          const dyFromMid = b.y - 95;
+          const swirlX = -dyFromMid * 0.018;
+          const swirlY = -dxFromCenter * 0.012;
+          b.vx += swirlX + (Math.random() - 0.5) * 2.6;
+          b.vy += swirlY + Math.random() * 2.8 + 0.55;
+          b.vAngle += (Math.random() - 0.5) * 14;
+        } else {
+          b.vy -= gravity;
+        }
+
+        b.vx *= damping;
+        b.vy *= damping;
+        b.vAngle *= 0.96;
+
+        b.x += b.vx;
+        b.y += b.vy;
+        b.angle += b.vAngle;
+
+        // Batas lantai kubah (sedikit melengkung di bagian bawah)
+        const floorCurve = Math.pow((b.x - centerX) / (DOME_W * 0.5), 2) * 14;
+        const minY = b.r + 4 + floorCurve;
+        if (b.y < minY) {
+          if (Math.abs(b.vy) > 2.2 && performance.now() - lastSoundTime > 90) {
+            playBallBounceSound(Math.min(1, Math.abs(b.vy) / 9));
+            lastSoundTime = performance.now();
+          }
+          b.y = minY;
+          b.vy = -b.vy * restitution;
+          b.vx *= 0.88;
+          b.vAngle = (b.vx * 2.2);
+        }
+
+        // Batas dinding kiri & kanan kubah
+        const minX = b.r + 4;
+        const maxX = DOME_W - b.r - 4;
+        if (b.x < minX) {
+          b.x = minX;
+          b.vx = -b.vx * restitution;
+        } else if (b.x > maxX) {
+          b.x = maxX;
+          b.vx = -b.vx * restitution;
+        }
+
+        // Batas atap melengkung kubah
+        const maxY = DOME_H - b.r - 4;
+        if (b.y > maxY) {
+          b.y = maxY;
+          b.vy = -b.vy * restitution;
+        }
+      }
+
+      // Tabrakan antar-bola (beberapa iterasi agar tumpukan tidak saling menembus)
+      for (let iter = 0; iter < 3; iter++) {
+        for (let i = 0; i < balls.length; i++) {
+          for (let j = i + 1; j < balls.length; j++) {
+            const a = balls[i];
+            const b = balls[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = a.r + b.r;
+
+            if (dist > 0 && dist < minDist) {
+              const overlap = (minDist - dist) * 0.5;
+              const nx = dx / dist;
+              const ny = dy / dist;
+
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+
+              const rvx = b.vx - a.vx;
+              const rvy = b.vy - a.vy;
+              const velAlongNormal = rvx * nx + rvy * ny;
+
+              if (velAlongNormal < 0) {
+                const jImpulse = -(1 + restitution) * velAlongNormal * 0.5;
+                const impX = jImpulse * nx;
+                const impY = jImpulse * ny;
+                a.vx -= impX;
+                a.vy -= impY;
+                b.vx += impX;
+                b.vy += impY;
+                a.vAngle += impX * 1.5;
+                b.vAngle -= impX * 1.5;
+              }
+            }
+          }
+        }
+      }
+
+      renderBallsDOM();
+      physicsRaf = requestAnimationFrame(stepBallPhysics);
+    }
+
+    function initGachaDome() {
+      gachaDome.innerHTML = "";
+      balls = [];
+
+      // Susunan awal menyerupai tumpukan kapsul di kubah kaca
+      const rows = [
+        [34, 28, 0, -18], [80, 28, 1, 22], [126, 28, 2, -12], [172, 28, 3, 16], [212, 32, 4, -24],
+        [32, 74, 0, -15], [78, 74, 1, 10], [124, 74, 2, -20], [170, 74, 3, 14], [210, 78, 4, 25],
+        [38, 120, 0, 20], [84, 120, 1, -22], [130, 120, 2, 12], [176, 120, 3, -16]
+      ];
+
+      rows.forEach(([x, y, cIdx, ang]) => {
+        balls.push(createBall(x, y, cIdx, ang));
+      });
+
+      // Biarkan bola mengendap secara alami dengan gravitasi saat pertama kali muncul
+      for (let warmup = 0; warmup < 25; warmup++) {
+        for (let i = 0; i < balls.length; i++) {
+          balls[i].vy -= 0.34;
+          balls[i].y += balls[i].vy;
+          const minY = balls[i].r + 4;
+          if (balls[i].y < minY) {
+            balls[i].y = minY;
+            balls[i].vy = 0;
+          }
+        }
+      }
+
+      renderBallsDOM();
+      if (!physicsRaf) {
+        physicsRaf = requestAnimationFrame(stepBallPhysics);
+      }
+      renderWallet();
+    }
+
+    crankBtn.addEventListener("click", () => {
+      if (isSpinning || droppedCapsule.style.display === "block") return;
+
+      const available = COUPONS.filter(c => !savedCouponIds.includes(c.id));
+      if (available.length === 0) {
+        showToast("Semua 10 kupon sudah kamu koleksi! 🎉");
+        return;
+      }
+
+      isSpinning = true;
+      isStirring = true;
+      stirTimer = 56;
+      playCrankSound();
+      crankHandle.classList.add("spinning");
+      gachaMachine.classList.add("shaking");
+      spinCounter.textContent = "Memutar tuas & mengaduk kapsul...";
+
+      setTimeout(() => {
+        gachaMachine.classList.remove("shaking");
+      }, 650);
+
+      setTimeout(() => {
+        crankHandle.classList.remove("spinning");
+        isStirring = false;
+
+        currentDrawnCoupon = available[Math.floor(Math.random() * available.length)];
+        const pickedColor = ballPalette[Math.floor(Math.random() * ballPalette.length)];
+        droppedCapsule.querySelector(".ball-top").style.background = pickedColor;
+        droppedCapsule.style.display = "block";
+        spinCounter.textContent = "Kapsul jatuh! Klik di bawah untuk buka 👇";
+        isSpinning = false;
+        playPopChime();
+      }, 980);
+    });
+
+    droppedCapsule.addEventListener("click", () => {
+      if (!currentDrawnCoupon) return;
+      droppedCapsule.style.display = "none";
+      spinCounter.textContent = "Ketuk tuas untuk memutar lagi!";
+
+      modalEmoji.textContent = currentDrawnCoupon.emoji;
+      modalTitle.textContent = currentDrawnCoupon.title;
+      modalDesc.textContent = currentDrawnCoupon.desc;
+      couponOverlay.style.display = "flex";
+      launchFireworks(3);
+    });
+
+    btnSaveCoupon.addEventListener("click", () => {
+      if (currentDrawnCoupon && !savedCouponIds.includes(currentDrawnCoupon.id)) {
+        savedCouponIds.push(currentDrawnCoupon.id);
+        localStorage.setItem("virsagi_desy_coupons_06", JSON.stringify(savedCouponIds));
+      }
+      couponOverlay.style.display = "none";
+      renderWallet();
+      showToast("Kupon tersimpan di localStorage! 🎟️");
+      currentDrawnCoupon = null;
+    });
+
+    function renderWallet() {
+      walletCount.textContent = `${savedCouponIds.length} / ${COUPONS.length}`;
+      if (savedCouponIds.length === 0) return;
+
+      walletList.innerHTML = "";
+      savedCouponIds.forEach(id => {
+        const c = COUPONS.find(item => item.id === id);
+        if (!c) return;
+        const item = document.createElement("div");
+        item.className = "wallet-item";
+        item.innerHTML = `
+          <span>${c.emoji} <strong>${c.title}</strong></span>
+          <span style="font-size:0.75rem; color:#06d6a0;">TERSIMPAN</span>
+        `;
+        walletList.appendChild(item);
+      });
+    }
+
+    function showToast(msg) {
+      toastNotif.textContent = msg;
+      toastNotif.classList.add("show");
+      setTimeout(() => toastNotif.classList.remove("show"), 2600);
+    }
+
+    // ==========================================
+    // 6. ANIMASI KEMBANG API & PARTIKEL CANVAS
+    // ==========================================
+    const canvas = document.getElementById("fx-canvas");
+    const ctx = canvas.getContext("2d");
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function launchFireworks(bursts = 4) {
+      const colors = ["#ff5e8e", "#ffd166", "#4cc9f0", "#06d6a0", "#ffffff"];
+      for (let b = 0; b < bursts; b++) {
+        setTimeout(() => {
+          const cx = Math.random() * canvas.width * 0.7 + canvas.width * 0.15;
+          const cy = Math.random() * canvas.height * 0.45 + canvas.height * 0.12;
+          for (let i = 0; i < 38; i++) {
+            const angle = (Math.PI * 2 * i) / 38;
+            const speed = Math.random() * 4.5 + 1.5;
+            particles.push({
+              x: cx,
+              y: cy,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              alpha: 1,
+              color: colors[Math.floor(Math.random() * colors.length)],
+              size: Math.random() * 3.5 + 2
+            });
+          }
+        }, b * 320);
+      }
+    }
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.06;
+        p.alpha -= 0.016;
+
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      requestAnimationFrame(animateParticles);
+    }
+    animateParticles();
+
+    tunerNeedle.style.left = `calc(${(150 / 1231) * 100}% - 1.5px)`;
+    renderWallet();
+  </script>
+</body>
+</html>
