@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Card 11 — Interactive Spatial Audio | VirSagi</title>
+  <style>
+    :root {
+      --bg-void: #05070e;
+      --surface: rgba(15, 21, 38, 0.72);
+      --surface-border: rgba(255, 255, 255, 0.14);
+      --text-main: #f8fafc;
+      --text-dim: #94a3b8;
+      --accent-gold: #fde047;
+      --accent-rose: #fb7185;
+      --accent-cyan: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #11182e 0%, #070a14 62%, var(--bg-void) 100%);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    canvas#spatialCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+    }
+
+    .hud-layer {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 14px 20px;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .btn-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      color: var(--text-main);
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      backdrop-filter: blur(12px);
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    .btn-back:active { transform: scale(0.96); }
+
+    .badge-mode {
+      background: rgba(253, 224, 71, 0.12);
+      color: var(--accent-gold);
+      border: 1px solid rgba(253, 224, 71, 0.35);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      backdrop-filter: blur(10px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 58vw;
+    }
+
+    .center-stage {
+      align-self: center;
+      text-align: center;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      max-width: 360px;
+    }
+
+    .center-hint {
+      transition: opacity 0.55s ease;
+    }
+
+    .center-hint h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.15rem, 4.2vw, 1.55rem);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.75);
+    }
+
+    .center-hint p {
+      margin: 0 auto;
+      max-width: 340px;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      line-height: 1.45;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+    }
+
+    .whisper-quote {
+      font-size: 0.84rem;
+      font-style: italic;
+      color: #fef08a;
+      letter-spacing: 0.015em;
+      text-shadow: 0 2px 16px rgba(253, 224, 71, 0.35), 0 2px 10px rgba(0, 0, 0, 0.9);
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.9s ease, transform 0.9s ease;
+      padding: 0 12px;
+    }
+
+    .whisper-quote.show {
+      opacity: 0.92;
+      transform: translateY(0);
+    }
+
+    .bottom-dock {
+      pointer-events: auto;
+      align-self: center;
+      width: min(100%, 480px);
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 22px;
+      padding: 11px 12px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .source-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .ctrl-btn {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      border-radius: 14px;
+      padding: 9px 6px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.14s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ctrl-btn:active { transform: scale(0.96); }
+
+    .ctrl-btn.active {
+      background: rgba(253, 224, 71, 0.18);
+      border-color: rgba(253, 224, 71, 0.65);
+      color: var(--accent-gold);
+    }
+
+    .sub-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.72rem;
+      color: var(--text-dim);
+    }
+
+    .meter-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill-chip {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 0.68rem;
+      color: #cbd5e1;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .pill-chip.active {
+      border-color: rgba(56, 189, 248, 0.65);
+      color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .toast-banner {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.92);
+      color: var(--accent-gold);
+      border: 1px solid rgba(253, 224, 71, 0.4);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast-banner.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <canvas id="spatialCanvas"></canvas>
+  <div class="toast-banner" id="toastBanner"></div>
+
+  <div class="hud-layer">
+    <div class="top-bar">
+      <a href="https://bbckarawang.github.io/virsagi/tanjoubi/" class="btn-back">
+        <span>←</span>
+        <span>Kembali</span>
+      </a>
+      <div class="badge-mode" id="modeBadge">Siap • Sentuh &amp; Dengarkan</div>
+    </div>
+
+    <div class="center-stage">
+      <div class="center-hint" id="centerHint">
+        <h1>Bunga Suara Ruang</h1>
+        <p>Putar instrumental, bicara pelan, atau sentuh ruang gelap—kelopak &amp; gelombang cahaya akan mekar mengikuti frekuensinya.</p>
+      </div>
+      <div class="whisper-quote" id="whisperQuote"></div>
+    </div>
+
+    <div class="bottom-dock">
+      <div class="source-row">
+        <button type="button" class="ctrl-btn" id="btnInstrumental">
+          <span>🎼</span>
+          <span>Instrumental</span>
+        </button>
+        <button type="button" class="ctrl-btn" id="btnMic">
+          <span>🎙️</span>
+          <span>Mic</span>
+        </button>
+        <button type="button" class="ctrl-btn" id="btnAudioFile">
+          <span>🎵</span>
+          <span id="audioFileLabel">File</span>
+        </button>
+        <button type="button" class="ctrl-btn active" id="btnAmbient">
+          <span>✨</span>
+          <span>Ambient</span>
+        </button>
+      </div>
+
+      <div class="sub-row">
+        <span id="freqReadout">Bass -- • Mid -- • Treble --</span>
+        <div class="meter-pills">
+          <button type="button" class="pill-chip active" data-palette="sagittarius">Sagittarius</button>
+          <button type="button" class="pill-chip" data-palette="sakura">Senja</button>
+          <button type="button" class="pill-chip" data-palette="aurora">Aurora</button>
+        </div>
+      </div>
+
+      <input type="file" id="audioInput" accept="audio/*" style="display:none;" />
+      <audio id="playerEl" crossorigin="anonymous" loop preload="auto" style="display:none;"></audio>
+    </div>
+  </div>
+
+  <script>
+    // Simpan file MP3 instrumental (durasi asli ~6 menit) di folder yang sama dengan nama ini:
+    const INSTRUMENTAL_SRC = "spatial-instrumental.mp3";
+
+    const WHISPERS = [
+      "Setiap nada kecil ikut menumbuhkan cahaya di ruang ini.",
+      "Tenang seperti langit malam, hangat seperti melodi yang berulang.",
+      "Sentuh ruang gelapnya—biarkan riak cahaya menari mengikuti suara.",
+      "Untuk langkah-langkah indahmu ke depan, tanpa tergesa."
+    ];
+
+    const canvas = document.getElementById("spatialCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const PALETTES = {
+      sagittarius: {
+        core: "#fde047",
+        petalInner: "#fb7185",
+        petalOuter: "#818cf8",
+        waveLow: "#f59e0b",
+        waveMid: "#ec4899",
+        waveHigh: "#38bdf8"
+      },
+      sakura: {
+        core: "#fef08a",
+        petalInner: "#f472b6",
+        petalOuter: "#fda4af",
+        waveLow: "#fb7185",
+        waveMid: "#f472b6",
+        waveHigh: "#fde68a"
+      },
+      aurora: {
+        core: "#a7f3d0",
+        petalInner: "#2dd4bf",
+        petalOuter: "#60a5fa",
+        waveLow: "#10b981",
+        waveMid: "#38bdf8",
+        waveHigh: "#c084fc"
+      }
+    };
+
+    let currentPaletteKey = "sagittarius";
+    let width = 0, height = 0, dpr = 1;
+    let pointer = { x: 0.5, y: 0.44, active: false };
+    let smoothAnchor = { x: 0.5, y: 0.44 };
+
+    // Web Audio state
+    let audioCtx = null;
+    let analyser = null;
+    let freqData = null;
+    let sourceMode = "ambient"; // "instrumental" | "mic" | "file" | "ambient"
+    let micStream = null;
+    let micSourceNode = null;
+    let fileSourceNode = null;
+    let ambientPhase = 0;
+
+    // Smoothed frequency bands + gradual bloom memory
+    let bandLow = 0.12;
+    let bandMid = 0.10;
+    let bandHigh = 0.08;
+    let bloomLevel = 0.25;
+    let bloomMemory = 0.15; // gradual blooming accumulation
+
+    // Spatial particles & touch ripples
+    const PARTICLE_COUNT = 175;
+    const particles = [];
+    const ripples = [];
+
+    // Subtle poetic whisper rotation
+    let whisperIdx = 0;
+    let lastWhisperAt = 0;
+    let whisperVisible = false;
+
+    function showToast(msg) {
+      const el = document.getElementById("toastBanner");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function triggerWhisper(forceNext = false) {
+      const now = performance.now();
+      if (!forceNext && now - lastWhisperAt < 9000) return;
+      lastWhisperAt = now;
+
+      const quoteEl = document.getElementById("whisperQuote");
+      quoteEl.textContent = `“${WHISPERS[whisperIdx % WHISPERS.length]}”`;
+      whisperIdx++;
+      quoteEl.classList.add("show");
+      whisperVisible = true;
+
+      clearTimeout(triggerWhisper._hideT);
+      triggerWhisper._hideT = setTimeout(() => {
+        quoteEl.classList.remove("show");
+        whisperVisible = false;
+      }, 5200);
+    }
+
+    function spawnRipple(x, y) {
+      const pal = PALETTES[currentPaletteKey] || PALETTES.sagittarius;
+      ripples.push({
+        x,
+        y,
+        radius: 8,
+        maxRadius: Math.max(width, height) * 0.28,
+        alpha: 0.65,
+        color: pal.waveHigh
+      });
+      if (ripples.length > 8) ripples.shift();
+    }
+
+    function resizeCanvas() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function initParticles() {
+      particles.length = 0;
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        particles.push({
+          angle: (i / PARTICLE_COUNT) * Math.PI * 2,
+          radiusFactor: 0.14 + Math.random() * 0.86,
+          speed: (0.0018 + Math.random() * 0.0058) * (Math.random() < 0.5 ? 1 : -1),
+          size: 1.1 + Math.random() * 2.5,
+          alpha: 0.22 + Math.random() * 0.68,
+          band: i % 3
+        });
+      }
+    }
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      if (!analyser) {
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.82;
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+      }
+    }
+
+    function attachElementToAnalyser(player) {
+      if (!fileSourceNode) {
+        fileSourceNode = audioCtx.createMediaElementSource(player);
+        fileSourceNode.connect(analyser);
+        analyser.connect(audioCtx.destination);
+      }
+    }
+
+    function stopMicStream() {
+      if (micSourceNode) {
+        try { micSourceNode.disconnect(); } catch (_) {}
+        micSourceNode = null;
+      }
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+      }
+    }
+
+    function pausePlayer() {
+      const player = document.getElementById("playerEl");
+      player.pause();
+    }
+
+    function updateButtonsUI() {
+      document.getElementById("btnInstrumental").classList.toggle("active", sourceMode === "instrumental");
+      document.getElementById("btnMic").classList.toggle("active", sourceMode === "mic");
+      document.getElementById("btnAudioFile").classList.toggle("active", sourceMode === "file");
+      document.getElementById("btnAmbient").classList.toggle("active", sourceMode === "ambient");
+
+      const badge = document.getElementById("modeBadge");
+      if (sourceMode === "instrumental") {
+        badge.textContent = "🎼 Instrumental (Loop)";
+      } else if (sourceMode === "mic") {
+        badge.textContent = "🎙️ Mikrofon Aktif";
+      } else if (sourceMode === "file") {
+        const name = document.getElementById("audioFileLabel").textContent;
+        badge.textContent = `🎵 ${name}`;
+      } else {
+        badge.textContent = "✨ Simfoni Ambient";
+      }
+    }
+
+    async function activateInstrumental() {
+      try {
+        ensureAudioContext();
+        stopMicStream();
+
+        const player = document.getElementById("playerEl");
+        attachElementToAnalyser(player);
+
+        if (!player.src || !player.src.endsWith(INSTRUMENTAL_SRC)) {
+          player.src = INSTRUMENTAL_SRC;
+        }
+
+        sourceMode = "instrumental";
+        updateButtonsUI();
+        await player.play();
+        triggerWhisper(true);
+        showToast("Memutar instrumental ruang (loop otomatis).");
+      } catch (_) {
+        showToast("Pastikan file spatial-instrumental.mp3 ada di folder yang sama.");
+      }
+    }
+
+    async function activateMic() {
+      try {
+        ensureAudioContext();
+        pausePlayer();
+        stopMicStream();
+
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          },
+          video: false
+        });
+
+        micSourceNode = audioCtx.createMediaStreamSource(micStream);
+        micSourceNode.connect(analyser);
+        sourceMode = "mic";
+        updateButtonsUI();
+        triggerWhisper(true);
+        showToast("Mikrofon aktif — coba bersenandung atau bicara pelan.");
+      } catch (_) {
+        showToast("Akses mikrofon tidak tersedia. Kembali ke Ambient.");
+        activateAmbient();
+      }
+    }
+
+    function activateAmbient() {
+      stopMicStream();
+      pausePlayer();
+      sourceMode = "ambient";
+      updateButtonsUI();
+    }
+
+    function handleAudioFileSelected(file) {
+      if (!file) return;
+      ensureAudioContext();
+      stopMicStream();
+
+      const player = document.getElementById("playerEl");
+      attachElementToAnalyser(player);
+      player.src = URL.createObjectURL(file);
+
+      const shortName = file.name.replace(/\.[^/.]+$/, "").slice(0, 12);
+      document.getElementById("audioFileLabel").textContent = shortName || "File";
+      sourceMode = "file";
+      updateButtonsUI();
+
+      player.play().then(() => {
+        triggerWhisper(true);
+        showToast(`Memutar: ${file.name}`);
+      }).catch(() => {
+        showToast("Ketuk layar untuk mulai memutar audio.");
+      });
+    }
+
+    function sampleBands() {
+      const usingAnalyser = (sourceMode === "mic" || sourceMode === "file" || sourceMode === "instrumental") && analyser && freqData;
+
+      if (usingAnalyser) {
+        analyser.getByteFrequencyData(freqData);
+        const len = freqData.length;
+        const lowEnd = Math.max(2, Math.floor(len * 0.16));
+        const midEnd = Math.max(lowEnd + 2, Math.floor(len * 0.52));
+
+        let sumLow = 0, sumMid = 0, sumHigh = 0;
+        for (let i = 0; i < lowEnd; i++) sumLow += freqData[i];
+        for (let i = lowEnd; i < midEnd; i++) sumMid += freqData[i];
+        for (let i = midEnd; i < len; i++) sumHigh += freqData[i];
+
+        const rawLow = sumLow / (lowEnd * 255);
+        const rawMid = sumMid / ((midEnd - lowEnd) * 255);
+        const rawHigh = sumHigh / (Math.max(1, len - midEnd) * 255);
+
+        bandLow += (rawLow - bandLow) * 0.22;
+        bandMid += (rawMid - bandMid) * 0.24;
+        bandHigh += (rawHigh - bandHigh) * 0.26;
+      } else {
+        ambientPhase += 0.022;
+        const pulse = 0.5 + 0.5 * Math.sin(ambientPhase * 1.15);
+        const shimmer = 0.5 + 0.5 * Math.cos(ambientPhase * 2.6);
+        const swell = 0.5 + 0.5 * Math.sin(ambientPhase * 0.6 + 1.1);
+
+        bandLow += ((0.13 + pulse * 0.32) - bandLow) * 0.08;
+        bandMid += ((0.11 + swell * 0.30) - bandMid) * 0.08;
+        bandHigh += ((0.08 + shimmer * 0.26) - bandHigh) * 0.08;
+      }
+
+      const energy = Math.min(1, bandLow * 0.55 + bandMid * 0.35 + bandHigh * 0.25);
+      bloomLevel += (energy - bloomLevel) * 0.14;
+
+      // Gradual bloom accumulation when sound is present, gentle decay when quiet
+      if (energy > 0.22) {
+        bloomMemory = Math.min(1, bloomMemory + (energy - 0.18) * 0.0085);
+      } else {
+        bloomMemory = Math.max(0.12, bloomMemory - 0.0018);
+      }
+
+      if (energy > 0.42 && !whisperVisible) {
+        triggerWhisper(false);
+      }
+
+      document.getElementById("freqReadout").textContent =
+        `Bass ${Math.round(bandLow * 100)}% • Mid ${Math.round(bandMid * 100)}% • Treble ${Math.round(bandHigh * 100)}%`;
+    }
+
+    function drawRipples() {
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const rp = ripples[i];
+        rp.radius += 2.2 + bloomLevel * 3.2;
+        rp.alpha *= 0.968;
+
+        if (rp.alpha < 0.02 || rp.radius > rp.maxRadius) {
+          ripples.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
+        ctx.strokeStyle = rp.color;
+        ctx.globalAlpha = rp.alpha * 0.55;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawSpatialWave(cx, cy, pal) {
+      const maxR = Math.min(width, height) * 0.44;
+      const rings = 3;
+
+      for (let rIdx = 0; rIdx < rings; rIdx++) {
+        const bandVal = rIdx === 0 ? bandLow : rIdx === 1 ? bandMid : bandHigh;
+        const strokeCol = rIdx === 0 ? pal.waveLow : rIdx === 1 ? pal.waveMid : pal.waveHigh;
+        const baseRadius = maxR * (0.38 + rIdx * 0.18) + (bloomLevel * 26 + bloomMemory * 22);
+        const amp = (10 + bandVal * 68) * (1 - rIdx * 0.14);
+
+        ctx.save();
+        ctx.beginPath();
+        const steps = 120;
+        for (let s = 0; s <= steps; s++) {
+          const theta = (s / steps) * Math.PI * 2;
+          const waveOffset =
+            Math.sin(theta * (5 + rIdx * 2) + performance.now() * 0.0022 * (rIdx % 2 === 0 ? 1 : -1)) * amp * 0.65 +
+            Math.cos(theta * 3 - performance.now() * 0.0015) * amp * 0.35;
+
+          const rad = Math.max(24, baseRadius + waveOffset);
+          const px = cx + Math.cos(theta) * rad;
+          const py = cy + Math.sin(theta) * rad;
+
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = strokeCol;
+        ctx.globalAlpha = 0.22 + bandVal * 0.45;
+        ctx.lineWidth = 1.6 + bandVal * 2.4;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawDigitalFlower(cx, cy, pal) {
+      const minDim = Math.min(width, height);
+      const bloomFactor = 0.42 + bloomLevel * 0.85 + bloomMemory * 0.55;
+
+      const auraR = minDim * (0.14 + bloomLevel * 0.18 + bloomMemory * 0.14);
+      const auraGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, auraR);
+      auraGrad.addColorStop(0, pal.core + "5c");
+      auraGrad.addColorStop(0.55, pal.petalInner + "24");
+      auraGrad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = auraGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, auraR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer petals (8 petals)
+      const outerCount = 8;
+      const outerLen = minDim * (0.095 + bandLow * 0.13 + bandMid * 0.05 + bloomMemory * 0.06);
+      const outerWid = outerLen * (0.38 + bandMid * 0.24);
+      const rotOuter = performance.now() * 0.00026;
+
+      for (let i = 0; i < outerCount; i++) {
+        const angle = rotOuter + (i / outerCount) * Math.PI * 2;
+        const localFlex = Math.sin(performance.now() * 0.004 + i) * 0.12 * bandMid;
+        drawPetal(cx, cy, angle, outerLen * (1 + localFlex), outerWid, pal.petalOuter, 0.34 + bloomLevel * 0.22 + bloomMemory * 0.14);
+      }
+
+      // Inner petals (6 petals)
+      const innerCount = 6;
+      const innerLen = minDim * (0.068 + bandMid * 0.10 + bandHigh * 0.06 + bloomMemory * 0.045);
+      const innerWid = innerLen * (0.44 + bandHigh * 0.22);
+      const rotInner = -performance.now() * 0.00042;
+
+      for (let i = 0; i < innerCount; i++) {
+        const angle = rotInner + (i / innerCount) * Math.PI * 2;
+        const localFlex = Math.cos(performance.now() * 0.0055 + i * 1.3) * 0.14 * bandHigh;
+        drawPetal(cx, cy, angle, innerLen * (1 + localFlex), innerWid, pal.petalInner, 0.52 + bloomLevel * 0.28 + bloomMemory * 0.12);
+      }
+
+      // Glowing stamen core
+      const coreR = Math.max(10, minDim * (0.024 + bandHigh * 0.028) * Math.min(1.45, bloomFactor));
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+      ctx.fillStyle = pal.core;
+      ctx.shadowColor = pal.core;
+      ctx.shadowBlur = 18 + bloomLevel * 22 + bloomMemory * 16;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawPetal(cx, cy, angle, length, widthPetal, colorHex, alpha) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.globalAlpha = Math.min(0.92, alpha);
+
+      const grad = ctx.createLinearGradient(0, 0, length, 0);
+      grad.addColorStop(0, colorHex);
+      grad.addColorStop(1, "rgba(255, 255, 255, 0.12)");
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(length * 0.52, -widthPetal, length, 0);
+      ctx.quadraticCurveTo(length * 0.52, widthPetal, 0, 0);
+      ctx.closePath();
+
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawParticles(cx, cy, pal) {
+      const maxOrbit = Math.max(width, height) * 0.56;
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const bandAmp = p.band === 0 ? bandLow : p.band === 1 ? bandMid : bandHigh;
+        p.angle += p.speed * (0.7 + bandAmp * 3.4);
+
+        const breath = Math.sin(performance.now() * 0.002 + i) * 14 * bandAmp;
+        const dist = p.radiusFactor * maxOrbit + breath;
+        const px = cx + Math.cos(p.angle) * dist;
+        const py = cy + Math.sin(p.angle) * dist;
+
+        const col = p.band === 0 ? pal.waveLow : p.band === 1 ? pal.waveMid : pal.waveHigh;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(px, py, p.size * (0.75 + bandAmp * 1.35), 0, Math.PI * 2);
+        ctx.fillStyle = col;
+        ctx.globalAlpha = Math.min(0.95, p.alpha * (0.55 + bandAmp * 1.4));
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function loop() {
+      sampleBands();
+
+      const targetX = pointer.active ? pointer.x : 0.5;
+      const targetY = pointer.active ? pointer.y : 0.44;
+      smoothAnchor.x += (targetX - smoothAnchor.x) * 0.08;
+      smoothAnchor.y += (targetY - smoothAnchor.y) * 0.08;
+
+      const cx = smoothAnchor.x * width;
+      const cy = smoothAnchor.y * height;
+      const pal = PALETTES[currentPaletteKey] || PALETTES.sagittarius;
+
+      ctx.fillStyle = "rgba(6, 9, 19, 0.22)";
+      ctx.fillRect(0, 0, width, height);
+
+      drawRipples();
+      drawParticles(cx, cy, pal);
+      drawSpatialWave(cx, cy, pal);
+      drawDigitalFlower(cx, cy, pal);
+
+      requestAnimationFrame(loop);
+    }
+
+    function updatePointerFromClient(clientX, clientY, createRipple = false) {
+      pointer.x = Math.max(0.12, Math.min(0.88, clientX / Math.max(1, width)));
+      pointer.y = Math.max(0.14, Math.min(0.74, clientY / Math.max(1, height)));
+      pointer.active = true;
+      document.getElementById("centerHint").style.opacity = "0.22";
+      if (createRipple) {
+        spawnRipple(clientX, clientY);
+        bloomMemory = Math.min(1, bloomMemory + 0.045);
+      }
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      updatePointerFromClient(e.clientX, e.clientY, true);
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (e.buttons > 0 || e.pointerType === "touch") {
+        updatePointerFromClient(e.clientX, e.clientY, false);
+      }
+    });
+
+    document.getElementById("btnInstrumental").addEventListener("click", activateInstrumental);
+    document.getElementById("btnMic").addEventListener("click", activateMic);
+    document.getElementById("btnAmbient").addEventListener("click", activateAmbient);
+
+    document.getElementById("btnAudioFile").addEventListener("click", () => {
+      document.getElementById("audioInput").value = "";
+      document.getElementById("audioInput").click();
+    });
+
+    document.getElementById("audioInput").addEventListener("change", (e) => {
+      handleAudioFileSelected(e.target.files[0]);
+    });
+
+    document.querySelectorAll(".pill-chip[data-palette]").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        currentPaletteKey = chip.dataset.palette;
+        document.querySelectorAll(".pill-chip[data-palette]").forEach((c) => {
+          c.classList.toggle("active", c === chip);
+        });
+        showToast(`Palet warna: ${chip.textContent}`);
+      });
+    });
+
+    window.addEventListener("resize", resizeCanvas);
+
+    resizeCanvas();
+    initParticles();
+    updateButtonsUI();
+    loop();
+  </script>
+</body>
+</html>
