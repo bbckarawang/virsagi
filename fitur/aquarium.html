@@ -621,7 +621,6 @@
     const TEN_MINUTES_SEC = 600;
     let isReturningToIndex = false;
 
-    // Rate penurunan poin per detik (lebih santai sesuai ritme makan 3x sehari)
     const ACTIVE_DECAY_PER_SEC = {
       hunger: 0.035,
       cleanBase: 0.06,
@@ -1228,7 +1227,6 @@
           ? ACTIVE_DECAY_PER_SEC.moodBoosted
           : ACTIVE_DECAY_PER_SEC.moodBase;
 
-        // Peluruhan kenyang saat absen dibuat lebih lembut agar sesuai ritme makan 3x/hari
         const awayHungerRate = ACTIVE_DECAY_PER_SEC.hunger * 0.55;
         state.hunger = Math.max(0, +(state.hunger - elapsedSec * awayHungerRate).toFixed(1));
         state.cleanliness = Math.max(0, +(state.cleanliness - elapsedSec * cleanRate).toFixed(1));
@@ -1336,30 +1334,125 @@
       try { return JSON.parse(val); } catch (_) { return fallback; }
     }
 
+    function mergeUniqueArray(arrA, arrB, fallback = []) {
+      const a = Array.isArray(arrA) ? arrA : [];
+      const b = Array.isArray(arrB) ? arrB : [];
+      const merged = Array.from(new Set(a.concat(b).filter(Boolean)));
+      return merged.length > 0 ? merged : fallback;
+    }
+
     function normalizeState(raw) {
       const def = defaultState();
+      const parsedSkins = parseJsonField(raw.unlocked_skins, def.unlocked_skins);
+      const parsedOwned = parseJsonField(raw.owned_items, def.owned_items);
+      const parsedDecor = parseJsonField(raw.equipped_decor, {});
+      const parsedCodex = parseJsonField(raw.codex, {});
+      const parsedGift = parseJsonField(raw.virgo_gift, {});
+      const parsedTrait = parseJsonField(raw.trait, {});
+      const parsedStats = parseJsonField(raw.stats_count, {});
+
+      const mergedHistory = mergeUniqueArray(
+        def.codex.history,
+        Array.isArray(parsedCodex.history) ? parsedCodex.history : [],
+        def.codex.history
+      );
+
       return {
         ...def,
         ...raw,
-        coins: Number(raw.coins ?? def.coins),
+        coins: Math.max(Number(raw.coins ?? def.coins), 0),
         hunger: Number(raw.hunger ?? def.hunger),
         cleanliness: Number(raw.cleanliness ?? def.cleanliness),
         mood: Number(raw.mood ?? def.mood),
         active_days: Number(raw.active_days ?? def.active_days),
         last_updated: Number(raw.last_updated ?? def.last_updated),
-        unlocked_skins: parseJsonField(raw.unlocked_skins, def.unlocked_skins),
-        owned_items: parseJsonField(raw.owned_items, def.owned_items),
-        equipped_decor: { ...def.equipped_decor, ...parseJsonField(raw.equipped_decor, {}) },
-        codex: { ...def.codex, ...parseJsonField(raw.codex, {}) },
-        virgo_gift: { ...def.virgo_gift, ...parseJsonField(raw.virgo_gift, {}) },
-        trait: { ...def.trait, ...parseJsonField(raw.trait, {}) },
-        stats_count: { ...def.stats_count, ...parseJsonField(raw.stats_count, {}) }
+        unlocked_skins: mergeUniqueArray(parsedSkins, def.unlocked_skins, def.unlocked_skins),
+        owned_items: mergeUniqueArray(parsedOwned, def.owned_items, def.owned_items),
+        equipped_decor: { ...def.equipped_decor, ...parsedDecor },
+        codex: {
+          ...def.codex,
+          ...parsedCodex,
+          pearls: Math.max(Number(parsedCodex.pearls ?? def.codex.pearls), 0),
+          meteors: Math.max(Number(parsedCodex.meteors ?? def.codex.meteors), 0),
+          secret_bottles: Math.max(Number(parsedCodex.secret_bottles ?? def.codex.secret_bottles), 0),
+          history: mergedHistory
+        },
+        virgo_gift: { ...def.virgo_gift, ...parsedGift },
+        trait: { ...def.trait, ...parsedTrait },
+        stats_count: { ...def.stats_count, ...parsedStats }
+      };
+    }
+
+    function combineStates(localS, remoteS) {
+      if (!remoteS) return localS;
+      if (!localS) return remoteS;
+
+      const localTime = Number(localS.last_updated) || 0;
+      const remoteTime = Number(remoteS.last_updated) || 0;
+      const primary = localTime >= remoteTime ? localS : remoteS;
+      const secondary = localTime >= remoteTime ? remoteS : localS;
+
+      const mergedSkins = mergeUniqueArray(localS.unlocked_skins, remoteS.unlocked_skins, ["classic_sagi"]);
+      const mergedOwned = mergeUniqueArray(localS.owned_items, remoteS.owned_items, ["reef", "sand_white"]);
+      const mergedHistory = mergeUniqueArray(localS.codex?.history, remoteS.codex?.history, ["Nova (Hari 1)"]);
+
+      let chosenSkin = primary.equipped_skin || secondary.equipped_skin || "classic_sagi";
+      if (!mergedSkins.includes(chosenSkin)) {
+        chosenSkin = mergedSkins[mergedSkins.length - 1] || "classic_sagi";
+      }
+
+      const chosenDecor = {
+        ...defaultState().equipped_decor,
+        ...(secondary.equipped_decor || {}),
+        ...(primary.equipped_decor || {})
+      };
+      Object.keys(chosenDecor).forEach(slot => {
+        const val = chosenDecor[slot];
+        if (val && val !== "none" && !mergedOwned.includes(val)) {
+          const alt = secondary.equipped_decor?.[slot];
+          chosenDecor[slot] = (alt && (alt === "none" || mergedOwned.includes(alt))) ? alt : (DECORS[slot]?.[0]?.id || "none");
+        }
+      });
+
+      const mergedCodex = {
+        ...defaultState().codex,
+        ...(secondary.codex || {}),
+        ...(primary.codex || {}),
+        pearls: Math.max(Number(localS.codex?.pearls || 0), Number(remoteS.codex?.pearls || 0)),
+        meteors: Math.max(Number(localS.codex?.meteors || 0), Number(remoteS.codex?.meteors || 0)),
+        secret_bottles: Math.max(Number(localS.codex?.secret_bottles || 0), Number(remoteS.codex?.secret_bottles || 0)),
+        history: mergedHistory
+      };
+
+      const hasPendingGift = Number(remoteS.virgo_gift?.coins || 0) > 0 || Boolean(remoteS.virgo_gift?.item);
+      const chosenGift = hasPendingGift ? remoteS.virgo_gift : (primary.virgo_gift || secondary.virgo_gift);
+
+      return {
+        ...secondary,
+        ...primary,
+        coins: Math.max(Number(localS.coins || 0), Number(remoteS.coins || 0), Number(primary.coins || 0)),
+        active_days: Math.max(Number(localS.active_days || 1), Number(remoteS.active_days || 1)),
+        last_updated: Math.max(localTime, remoteTime),
+        equipped_skin: chosenSkin,
+        unlocked_skins: mergedSkins,
+        owned_items: mergedOwned,
+        equipped_decor: chosenDecor,
+        codex: mergedCodex,
+        virgo_gift: chosenGift,
+        trait: { ...(secondary.trait || {}), ...(primary.trait || {}) },
+        stats_count: {
+          bubbles: Math.max(Number(localS.stats_count?.bubbles || 0), Number(remoteS.stats_count?.bubbles || 0)),
+          krill: Math.max(Number(localS.stats_count?.krill || 0), Number(remoteS.stats_count?.krill || 0)),
+          night_visits: Math.max(Number(localS.stats_count?.night_visits || 0), Number(remoteS.stats_count?.night_visits || 0))
+        }
       };
     }
 
     function saveLocal() {
       state.last_updated = Date.now();
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(state));
+      try {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(state));
+      } catch (_) {}
     }
 
     async function syncToSheet(silent = false) {
@@ -1382,19 +1475,19 @@
       const cached = localStorage.getItem(LOCAL_KEY);
       let localState = null;
       if (cached) {
-        localState = normalizeState(JSON.parse(cached));
-        state = localState;
+        try {
+          localState = normalizeState(JSON.parse(cached));
+          state = localState;
+        } catch (_) {}
       }
 
       if (WEB_APP_URL && !WEB_APP_URL.includes("PASTE_YOUR")) {
         try {
-          const res = await fetch(`${WEB_APP_URL}?action=get_aquarium`);
+          const res = await fetch(`${WEB_APP_URL}?action=get_aquarium&_t=${Date.now()}`, { cache: "no-store" });
           const json = await res.json();
           if (json && json.ok && json.data) {
             const remoteState = normalizeState(json.data);
-            if (!localState || (localState.last_updated || 0) <= (remoteState.last_updated || 0)) {
-              state = remoteState;
-            }
+            state = combineStates(localState, remoteState);
           }
         } catch (_) {}
       }
@@ -1427,7 +1520,7 @@
       if (food.hunger > 0 && state.status !== "critical") {
         if (now < fish.fullUntil || state.hunger >= 96) {
           if (now >= fish.fullUntil && state.hunger >= 96) {
-            fish.fullUntil = now + 120000; // 2 menit jeda kenyang
+            fish.fullUntil = now + 120000;
           }
           const remSec = Math.max(1, Math.ceil((fish.fullUntil - now) / 1000));
           const remMin = Math.floor(remSec / 60);
@@ -1456,9 +1549,9 @@
       state.coins -= food.cost;
       if (food.hunger) {
         state.hunger = Math.min(100, +(state.hunger + food.hunger).toFixed(1));
-        fish.nextFeedAllowedAt = now + 7000; // Jeda 7 detik antar suapan biar seru & bertahap
+        fish.nextFeedAllowedAt = now + 7000;
         if (state.hunger >= 96) {
-          fish.fullUntil = now + 120000; // Setelah penuh, tunggu 2 menit baru makan lagi
+          fish.fullUntil = now + 120000;
         }
       }
       state.mood = Math.min(100, +(state.mood + (food.mood || 0)).toFixed(1));
@@ -1479,7 +1572,6 @@
         state.critical_since = null;
       }
 
-      const mealLabel = getMealSessionLabel();
       if (food.hunger > 0) {
         for (let i = 0; i < 6; i++) {
           pellets.push({
@@ -1887,7 +1979,7 @@
             if (!owned) {
               if (state.coins < item.cost) return toast("Koin belum cukup!");
               state.coins -= item.cost;
-              state.owned_items.push(item.id);
+              if (!state.owned_items.includes(item.id)) state.owned_items.push(item.id);
               toast(`Membeli ${item.name}!`);
             }
             state.equipped_decor[decorSlot] = item.id;
@@ -1941,7 +2033,8 @@
               if (!phase.skinUnlocked) return toast("Capai Fase Dewasa (Hari 26+) dulu ya!");
               if (state.coins < sk.cost) return toast("Koin belum cukup!");
               state.coins -= sk.cost;
-              state.unlocked_skins.push(sk.id);
+              if (!state.unlocked_skins.includes(sk.id)) state.unlocked_skins.push(sk.id);
+              toast(`Skin ${sk.name} berhasil dibeli & terbuka!`);
             }
             state.equipped_skin = sk.id;
             playTone(700, 0.15, "triangle");
