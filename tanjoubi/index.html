@@ -1027,12 +1027,12 @@
 
     <section class="rules-bar" aria-label="Aturan Kartu">
       <div class="rule-item">
-        <span>1 Kartu per Hari</span>
-        Kartu 1 mulai 5 Desember, Kartu 2 mulai 6 Desember, dan seterusnya hingga Kartu 12.
+        <span>Jadwal + Wajib Scan UNO Sekali</span>
+        Kartu 1 mulai 5 Des, Kartu 2 mulai 6 Des, dst. Saat gilirannya tiba, scan QR kartu UNO-nya sekali untuk membuka segel.
       </div>
       <div class="rule-item">
         <span>Terbuka Selamanya</span>
-        Kartu yang sudah terbuka bisa dikunjungi kembali kapan pun.
+        Kartu yang sudah terbuka lewat scan bisa langsung dibuka ulang dari menu kapan saja.
       </div>
     </section>
 
@@ -1259,39 +1259,60 @@
       }
     }
 
+    function formatUnlockDateLabel(cardId) {
+      const dt = getCardUnlockDate(cardId);
+      const bulan = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+      return `${dt.getDate()} ${bulan[dt.getMonth()]}`;
+    }
+
     function attemptOpenCard(card, state, todayStr, options = {}) {
       const fromScan = Boolean(options.fromScan);
       const isAlreadyUnlocked = state.unlockedIds.includes(card.id);
       const allowedByDate = isCardScheduledOpen(card.id, todayStr);
+      const labelNum = String(card.id).padStart(2, "0");
 
+      // Kartu yang sudah pernah di-scan (atau mode preview) langsung terbuka selamanya dari menu
       if (isPreview || isAlreadyUnlocked) {
         window.location.href = card.file;
         return;
       }
 
+      // Belum masuk tanggal gilirannya
       if (!allowedByDate) {
         showToast(
           fromScan
-            ? "Eits, nakal ya kamu asal scan aja! Sabar dulu, kartu ini baru terbuka pas waktunya ✨"
-            : "Eits, nakal ya kamu! Kartu ini belum waktunya terbuka, tunggu gilirannya ya ✨"
+            ? `Eits, ketahuan asal scan Card ${labelNum}! Sabar ya, giliran kartu ini baru mulai ${formatUnlockDateLabel(card.id)} ✨`
+            : `Eits, belum gilirannya! Card ${labelNum} baru bisa dibuka mulai ${formatUnlockDateLabel(card.id)} ✨`
         );
         return;
       }
 
+      // Sudah masuk jadwalnya, tetapi diklik dari menu tanpa scan kartu UNO
+      if (!fromScan) {
+        showToast(
+          `Segel Card ${labelNum} sudah siap, tapi wajib di-scan pakai kartu UNO-nya sekali dulu ya 🃏✨`
+        );
+        return;
+      }
+
+      // Valid: sudah masuk jadwal DAN datang dari scan kartu UNO -> terbuka selamanya
       state.unlockedIds.push(card.id);
       state.lastOpenDate = todayStr;
       saveState(state);
 
       syncToSheet({
         sheet: "activity_log",
-        action: fromScan ? "scan_unlock_card" : "unlock_card",
+        action: "scan_unlock_card",
         cardId: card.id,
         cardTitle: card.title,
         date: todayStr,
         totalUnlocked: state.unlockedIds.length
       });
 
-      window.location.href = card.file;
+      showToast(`Segel Card ${labelNum} berhasil terbuka selamanya! Meluncur... ✨`);
+      setTimeout(() => {
+        window.location.href = card.file;
+      }, 280);
     }
 
     function processScannedCardIfNeeded(state, todayStr) {
@@ -1454,16 +1475,22 @@
           <div class="sealed-box">✦ • ✦ • ✦</div>
         `;
 
-      const canOpenNow = isPreview || isActiveUnlocked || isActiveScheduled;
+      const canDirectOpen = isPreview || isActiveUnlocked;
       const ctaLabel = isPreview
         ? "Buka Kartu →"
         : isActiveUnlocked
           ? "Buka Ulang Kartu →"
           : isActiveScheduled
-            ? "Buka Segel Kartu"
-            : "Terkunci";
+            ? "Scan Kartu UNO Dulu"
+            : `Mulai ${formatUnlockDateLabel(activeCard.id)}`;
 
-      const ctaClass = canOpenNow ? "can-open" : "is-locked";
+      const metaText = revealActive
+        ? activeCard.tag
+        : isActiveScheduled
+          ? "Jadwal sudah tiba — scan QR kartu UNO untuk membuka segel"
+          : `Belum waktunya (buka mulai ${formatUnlockDateLabel(activeCard.id)})`;
+
+      const ctaClass = canDirectOpen ? "can-open" : "is-locked";
 
       panel.innerHTML = `
         <div class="detail-top">
@@ -1478,7 +1505,7 @@
         </div>
         ${bodyHtml}
         <div class="detail-actions">
-          <span class="detail-meta">${revealActive ? activeCard.tag : "Segel belum terbuka"}</span>
+          <span class="detail-meta">${metaText}</span>
           <button type="button" class="open-card-btn ${ctaClass}" id="actionCardBtn">${ctaLabel}</button>
         </div>
       `;
