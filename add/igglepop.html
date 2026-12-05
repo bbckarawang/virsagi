@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Iggle Pop! — Mobile Touchscreen Edition</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@500;700;800&display=swap');
+
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a2e1a;
+      font-family: 'Fredoka', 'Inter', sans-serif;
+      color: #ffffff;
+      touch-action: none;
+    }
+    canvas { display: block; touch-action: none; }
+    .pop-logo {
+      font-family: 'Fredoka', sans-serif;
+      color: #fef08a;
+      -webkit-text-stroke: 2.5px #9a3412;
+      text-shadow: 0 4px 0 #7c2d12, 0 8px 18px rgba(0, 0, 0, 0.45);
+    }
+    .pop-panel {
+      background: linear-gradient(160deg, #fffbeb 0%, #fef3c7 100%);
+      border: 4px solid #f59e0b;
+      color: #451a03;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+    }
+    .pop-btn {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      border: 2.5px solid #14532d;
+      color: #ffffff;
+      text-shadow: 0 1.5px 0 #14532d;
+      font-weight: 700;
+      transition: transform 0.08s ease;
+    }
+    .pop-btn:active { transform: scale(0.95); }
+    .wood-btn {
+      background: linear-gradient(180deg, #78350f 0%, #451a03 100%);
+      border: 2px solid #fbbf24;
+      color: #fef3c7;
+      font-weight: 700;
+      transition: transform 0.08s ease;
+    }
+    .wood-btn:active { transform: scale(0.95); }
+    .hero-card {
+      border: 2.5px solid #d97706;
+      background: #ffffff;
+      transition: transform 0.1s ease, border-color 0.1s ease, background 0.1s ease;
+    }
+    .hero-card.selected {
+      border-color: #16a34a;
+      background: #dcfce7;
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh] w-screen overflow-hidden bg-[#142918]">
+
+  <!-- Top PopCap Style HUD -->
+  <header class="w-full px-3 py-1.5 bg-[#2a1a0e] border-b-2 border-amber-500/60 flex items-center justify-between gap-2 z-20 shrink-0">
+    <div class="flex items-center gap-2.5">
+      <div class="flex items-center gap-1 bg-black/35 px-2.5 py-1 rounded-xl border border-amber-400/40">
+        <span class="text-[11px] text-amber-200">Lv</span>
+        <span id="hud-level" class="font-bold text-amber-300 text-sm">1</span>
+      </div>
+      <div class="flex items-center gap-1 bg-black/35 px-2.5 py-1 rounded-xl border border-rose-400/40" title="Nyawa">
+        <span id="hud-lives" class="text-xs tracking-tighter">❤️❤️❤️</span>
+      </div>
+      <div class="hidden xs:flex items-center gap-1 bg-black/35 px-2 py-1 rounded-xl border border-emerald-400/40">
+        <span class="text-[10px] text-emerald-200">Sisa:</span>
+        <span id="hud-left" class="font-bold text-emerald-300 text-xs">0</span>
+      </div>
+    </div>
+
+    <!-- Active Power-ups -->
+    <div class="flex items-center gap-1">
+      <span id="buff-zap" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-yellow-400/25 border border-yellow-300 text-yellow-200 animate-pulse">⚡ ZAP</span>
+      <span id="buff-shield" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-400/25 border border-sky-300 text-sky-200">🛡️</span>
+      <span id="buff-speed" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400/25 border border-emerald-300 text-emerald-200">👟</span>
+      <span id="buff-freeze" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-400/25 border border-cyan-200 text-cyan-100">❄️</span>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="text-right leading-none">
+        <div class="text-[9px] text-amber-200/75">SKOR</div>
+        <div id="hud-score" class="font-bold text-yellow-300 text-sm tabular-nums">0</div>
+      </div>
+      <button id="btn-sound" class="wood-btn px-2 py-1 rounded-xl text-xs">🔊</button>
+      <button id="btn-pause" class="wood-btn px-2 py-1 rounded-xl text-xs">⏸</button>
+    </div>
+  </header>
+
+  <!-- Main Maze Canvas -->
+  <main id="stage-container" class="relative flex-1 w-full min-h-0 flex items-center justify-center overflow-hidden bg-[#142918]">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Start Overlay (Hero Selection + Instructions) -->
+    <div id="overlay-start" class="absolute inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 z-30">
+      <div class="pop-panel rounded-3xl max-w-sm w-full p-4 sm:p-5 text-center">
+        <div class="inline-block px-3 py-0.5 rounded-full bg-amber-200 border border-amber-500 text-amber-900 text-[11px] font-bold mb-1">
+          PopCap Classic 2004 • Touchscreen
+        </div>
+        <h1 class="pop-logo text-4xl sm:text-5xl font-bold tracking-tight mb-1">Iggle Pop!</h1>
+        <p class="text-xs text-amber-900/85 mb-3 font-medium">
+          Bebaskan Iggle dari gelembung, bentuk barisan di belakangmu, dan antar ke <strong>Rumah Teleportasi</strong> sesuai warnanya. Hindari Zoog!
+        </p>
+
+        <div class="text-[11px] font-bold text-amber-900 mb-1.5">Pilih Karaktermu:</div>
+        <div id="hero-picker" class="grid grid-cols-5 gap-1.5 mb-4">
+          <button type="button" data-hero="0" class="hero-card selected rounded-xl p-1.5 text-center">
+            <div class="w-6 h-6 rounded-full mx-auto bg-orange-500 border-2 border-orange-900"></div>
+            <div class="text-[10px] font-bold mt-0.5">Fizzy</div>
+          </button>
+          <button type="button" data-hero="1" class="hero-card rounded-xl p-1.5 text-center">
+            <div class="w-6 h-6 rounded-full mx-auto bg-pink-500 border-2 border-pink-900"></div>
+            <div class="text-[10px] font-bold mt-0.5">Dizzy</div>
+          </button>
+          <button type="button" data-hero="2" class="hero-card rounded-xl p-1.5 text-center">
+            <div class="w-6 h-6 rounded-full mx-auto bg-teal-500 border-2 border-teal-900"></div>
+            <div class="text-[10px] font-bold mt-0.5">Rizzo</div>
+          </button>
+          <button type="button" data-hero="3" class="hero-card rounded-xl p-1.5 text-center">
+            <div class="w-6 h-6 rounded-full mx-auto bg-amber-800 border-2 border-amber-950"></div>
+            <div class="text-[10px] font-bold mt-0.5">Bozz</div>
+          </button>
+          <button type="button" data-hero="4" class="hero-card rounded-xl p-1.5 text-center">
+            <div class="w-6 h-6 rounded-full mx-auto bg-purple-600 border-2 border-purple-950"></div>
+            <div class="text-[10px] font-bold mt-0.5">Dr.Iggle</div>
+          </button>
+        </div>
+
+        <button id="btn-start" class="pop-btn w-full py-3 rounded-2xl text-base shadow-lg">
+          MULAI SELAMATKAN IGGLES!
+        </button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="overlay-pause" class="hidden absolute inset-0 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 z-30">
+      <div class="pop-panel rounded-3xl max-w-xs w-full p-5 text-center">
+        <h2 class="pop-logo text-3xl font-bold mb-1">DIJEDA</h2>
+        <p class="text-xs font-bold text-amber-900/75 mb-4">Rekor Tertinggi: <span id="pause-best">0</span></p>
+        <div class="flex flex-col gap-2.5">
+          <button id="btn-resume" class="pop-btn py-2.5 rounded-2xl text-base">Lanjutkan</button>
+          <button id="btn-restart-pause" class="wood-btn py-2.5 rounded-2xl text-sm">Ulangi Level 1</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Clear Overlay (with PopCap Medal!) -->
+    <div id="overlay-level" class="hidden absolute inset-0 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 z-30">
+      <div class="pop-panel rounded-3xl max-w-xs w-full p-5 text-center">
+        <div id="clear-medal" class="text-4xl mb-1">🥇</div>
+        <h2 class="pop-logo text-2xl font-bold mb-0.5">LEVEL <span id="clear-level-num">1</span> SELESAI!</h2>
+        <div id="clear-rank" class="text-xs font-extrabold uppercase tracking-wider text-amber-700 mb-3">Medali Emas</div>
+        <div class="bg-white/80 rounded-2xl p-3 mb-4 border-2 border-amber-300 flex justify-around text-xs">
+          <div><div class="text-[10px] opacity-70">Bonus</div><div id="clear-bonus" class="font-bold text-emerald-700 text-sm">+500</div></div>
+          <div><div class="text-[10px] opacity-70">Total Skor</div><div id="clear-score" class="font-bold text-amber-900 text-sm">0</div></div>
+        </div>
+        <button id="btn-next-level" class="pop-btn w-full py-3 rounded-2xl text-base shadow">
+          LEVEL BERIKUTNYA →
+        </button>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="overlay-gameover" class="hidden absolute inset-0 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 z-30">
+      <div class="pop-panel rounded-3xl max-w-xs w-full p-5 text-center">
+        <div class="text-3xl mb-1">👾</div>
+        <h2 class="pop-logo text-3xl font-bold mb-1">GAME OVER</h2>
+        <p class="text-xs font-semibold text-amber-900/80 mb-3">Para Zoog berhasil menangkapmu!</p>
+        <div class="bg-white/80 rounded-2xl p-3 mb-4 border-2 border-amber-300 grid grid-cols-3 gap-1.5 text-xs">
+          <div><div class="text-[10px] opacity-70">Level</div><div id="over-level" class="font-bold text-base">1</div></div>
+          <div><div class="text-[10px] opacity-70">Skor</div><div id="over-score" class="font-bold text-base">0</div></div>
+          <div><div class="text-[10px] opacity-70">Rekor</div><div id="over-best" class="font-bold text-emerald-700 text-base">0</div></div>
+        </div>
+        <button id="btn-retry" class="pop-btn w-full py-3 rounded-2xl text-base shadow">
+          MAIN LAGI
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Ergonomic Mobile Touchscreen D-Pad (plus Swipe anywhere on Maze) -->
+  <footer class="w-full px-3 py-2 bg-[#2a1a0e] border-t-2 border-amber-500/60 flex items-center justify-between gap-2 z-20 shrink-0">
+    <div class="text-[10px] text-amber-200/80 leading-tight max-w-[130px] hidden sm:block">
+      Geser layar ke 4 arah atau gunakan tombol panah di kanan
+    </div>
+    <div class="flex items-center gap-2 mx-auto sm:mx-0">
+      <button id="dpad-left"  class="wood-btn w-14 h-12 rounded-2xl text-xl flex items-center justify-center">◀</button>
+      <div class="flex flex-col gap-1.5">
+        <button id="dpad-up"   class="wood-btn w-14 h-10 rounded-xl text-base flex items-center justify-center">▲</button>
+        <button id="dpad-down" class="wood-btn w-14 h-10 rounded-xl text-base flex items-center justify-center">▼</button>
+      </div>
+      <button id="dpad-right" class="wood-btn w-14 h-12 rounded-2xl text-xl flex items-center justify-center">▶</button>
+    </div>
+  </footer>
+
+  <script>
+  (() => {
+    // =========================================================================
+    // CONSTANTS & WORLDS (15 x 17 Classic Maze Grid)
+    // =========================================================================
+    const COLS = 15;
+    const ROWS = 17;
+    const TILE = 34;
+    const VW = COLS * TILE; // 510
+    const VH = ROWS * TILE; // 578
+
+    const HEROES = [
+      { name: 'Fizzy',    color: '#f97316', dark: '#9a3412', accessory: 'tuft' },
+      { name: 'Dizzy',    color: '#ec4899', dark: '#831843', accessory: 'bow' },
+      { name: 'Rizzo',    color: '#14b8a6', dark: '#115e59', accessory: 'propeller' },
+      { name: 'Bozz',     color: '#92400e', dark: '#451a03', accessory: 'tie' },
+      { name: 'Dr.Iggle', color: '#9333ea', dark: '#581c87', accessory: 'glasses' }
+    ];
+
+    // 4 Iggle Colors (Green, Orange, Yellow, Blue)
+    const IGGLE_COLORS = [
+      { id: 'green',  main: '#22c55e', light: '#86efac', dark: '#14532d' },
+      { id: 'orange', main: '#f97316', light: '#fdba74', dark: '#7c2d12' },
+      { id: 'yellow', main: '#eab308', light: '#fef08a', dark: '#713f12' },
+      { id: 'blue',   main: '#3b82f6', light: '#93c5fd', dark: '#1e3a8a' }
+    ];
+
+    const WORLDS = [
+      { name: 'Iggle Haven',  floor: '#4d7c3f', floor2: '#436e36', wall: '#1f4d23', wallTop: '#388e3c' },
+      { name: 'Dusty Valley', floor: '#d9a76a', floor2: '#c99455', wall: '#7c2d12', wallTop: '#b45309' },
+      { name: 'Frosty Peaks', floor: '#bae6fd', floor2: '#93c5fd', wall: '#1e3a8a', wallTop: '#0284c7' },
+      { name: 'Spooky Woods', floor: '#3b2b54', floor2: '#312247', wall: '#1e1b4b', wallTop: '#4c1d95' }
+    ];
+
+    // 1 = Wall, 0 = Path
+    const MAZE_TEMPLATES = [
+      [
+        '111111111111111',
+        '100000010000001',
+        '101111010111101',
+        '100000000000001',
+        '101101111101101',
+        '100000010000001',
+        '111011010110111',
+        '100010000010001',
+        '101010111010101',
+        '100000000000001',
+        '111011010110111',
+        '100000010000001',
+        '101101111101101',
+        '100000000000001',
+        '101111010111101',
+        '100000010000001',
+        '111111111111111'
+      ],
+      [
+        '111111111111111',
+        '100000000000001',
+        '101101111101101',
+        '101000010000101',
+        '101011010110101',
+        '100010000010001',
+        '111010111010111',
+        '100000000000001',
+        '101110101011101',
+        '100000000000001',
+        '111010111010111',
+        '100010000010001',
+        '101011010110101',
+        '101000010000101',
+        '101101111101101',
+        '100000000000001',
+        '111111111111111'
+      ]
+    ];
+
+    // =========================================================================
+    // AUDIO ENGINE (PopCap Bouncy Synth + Retro SFX)
+    // =========================================================================
+    class IggleAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.bgmTimer = null;
+        this.step = 0;
+        this.melody = [
+          523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33,
+          523.25, 587.33, 659.25, 783.99, 1046.5, 880.0, 783.99, 659.25
+        ];
+      }
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        this.startBGM();
+      }
+      startBGM() {
+        if (this.bgmTimer) return;
+        this.bgmTimer = setInterval(() => {
+          if (this.muted || !this.ctx || state.mode !== 'playing') return;
+          const f = this.melody[this.step % this.melody.length];
+          this.step++;
+          this.tone(f, f * 1.01, 0.16, 'triangle', 0.035);
+          if (this.step % 2 === 0) this.tone(f * 0.25, f * 0.25, 0.14, 'sine', 0.04);
+        }, 210);
+      }
+      tone(f1, f2, dur, type = 'sine', vol = 0.14, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f1, now);
+        if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(30, f2), now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+      rescue() { this.tone(480, 820, 0.1, 'sine', 0.16); }
+      deliver(combo) {
+        const b = 520 + Math.min(combo, 8) * 85;
+        this.tone(b, b * 1.4, 0.12, 'triangle', 0.16);
+        this.tone(b * 1.5, b * 1.9, 0.1, 'sine', 0.11, 0.04);
+      }
+      powerup() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, f, 0.09, 'sine', 0.12, i * 0.04)); }
+      hurt() { this.tone(240, 90, 0.28, 'sawtooth', 0.18); }
+      zapKill() { this.tone(660, 1200, 0.12, 'square', 0.1); }
+      levelClear() { [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, f, 0.18, 'triangle', 0.15, i * 0.08)); }
+    }
+    const audio = new IggleAudio();
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const stageContainer = document.getElementById('stage-container');
+
+    let scale = 1, offsetX = 0, offsetY = 0;
+
+    const state = {
+      mode: 'start',
+      heroIdx: 0,
+      level: 1,
+      score: 0,
+      bestScore: 0,
+      lives: 3,
+      maze: [],
+      world: WORLDS[0],
+      player: { x: 7, y: 7, dir: { x: 0, y: 0 }, nextDir: { x: 0, y: 0 }, trail: [] },
+      chain: [],      // array of { colorIdx, x, y }
+      trapped: [],    // array of { x, y, colorIdx }
+      pads: [],       // array of { x, y, colorIdx }
+      zoogs: [],      // array of { x, y, dir, kind: 'cloud'|'shooter', scaredTimer, respawnTimer }
+      bubbles: [],    // enemy projectile bubbles
+      powerups: [],   // { x, y, kind: 'zap'|'speed'|'shield'|'freeze'|'1up' }
+      particles: [],
+      texts: [],
+      zapTimer: 0,
+      speedTimer: 0,
+      shieldTimer: 0,
+      freezeTimer: 0,
+      invulnTimer: 0,
+      comboColor: -1,
+      comboCount: 0,
+      maxCombo: 0,
+      time: 0,
+      lastTime: 0
+    };
+
+    try {
+      state.bestScore = parseInt(localStorage.getItem('iggle_pop_best') || '0', 10) || 0;
+    } catch (_) {}
+
+    function saveBest() {
+      if (state.score > state.bestScore) state.bestScore = state.score;
+      try { localStorage.setItem('iggle_pop_best', String(state.bestScore)); } catch (_) {}
+    }
+
+    function resizeCanvas() {
+      const rect = stageContainer.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      canvas.style.width = rect.width + 'px';
+      canvas.style.height = rect.height + 'px';
+
+      scale = Math.min(rect.width / VW, rect.height / VH);
+      offsetX = (rect.width - VW * scale) / 2;
+      offsetY = (rect.height - VH * scale) / 2;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // =========================================================================
+    // MAZE & LEVEL SETUP
+    // =========================================================================
+    function isWall(gx, gy) {
+      if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return true;
+      return state.maze[gy][gx] === 1;
+    }
+
+    function getOpenCells() {
+      const cells = [];
+      for (let y = 1; y < ROWS - 1; y++) {
+        for (let x = 1; x < COLS - 1; x++) {
+          if (state.maze[y][x] === 0) cells.push({ x, y });
+        }
+      }
+      return cells;
+    }
+
+    function initLevel(lvl) {
+      state.level = lvl;
+      state.world = WORLDS[(lvl - 1) % WORLDS.length];
+      const tpl = MAZE_TEMPLATES[(lvl - 1) % MAZE_TEMPLATES.length];
+      state.maze = tpl.map(row => row.split('').map(Number));
+
+      state.player = {
+        x: 7, y: 9,
+        dir: { x: 0, y: 0 },
+        nextDir: { x: 0, y: 0 },
+        trail: Array.from({ length: 40 }, () => ({ x: 7, y: 9 }))
+      };
+
+      state.chain = [];
+      state.trapped = [];
+      state.pads = [];
+      state.zoogs = [];
+      state.bubbles = [];
+      state.powerups = [];
+      state.particles = [];
+      state.texts = [];
+      state.zapTimer = 0;
+      state.speedTimer = 0;
+      state.shieldTimer = 0;
+      state.freezeTimer = 0;
+      state.invulnTimer = 1.5;
+      state.comboColor = -1;
+      state.comboCount = 0;
+      state.maxCombo = 0;
+
+      // Place 4 Color-Coded Teleport Pads in the 4 corners of the maze
+      const padSpots = [
+        { x: 1, y: 1, colorIdx: 0 },
+        { x: COLS - 2, y: 1, colorIdx: 1 },
+        { x: 1, y: ROWS - 2, colorIdx: 2 },
+        { x: COLS - 2, y: ROWS - 2, colorIdx: 3 }
+      ];
+      state.pads = padSpots;
+
+      const occupied = new Set(['7,9', ...padSpots.map(p => `${p.x},${p.y}`)]);
+      const open = getOpenCells().filter(c => !occupied.has(`${c.x},${c.y}`));
+      // Shuffle open cells
+      for (let i = open.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [open[i], open[j]] = [open[j], open[i]];
+      }
+
+      // Spawn trapped Iggles (scales with level: 8, 10, 12...)
+      const iggleCount = Math.min(20, 6 + lvl * 2);
+      for (let i = 0; i < iggleCount && open.length > 0; i++) {
+        const cell = open.pop();
+        state.trapped.push({ x: cell.x, y: cell.y, colorIdx: i % 4 });
+      }
+
+      // Spawn Zoogs (Patrol & Bubble-Shooters)
+      const zoogCount = Math.min(6, 2 + Math.floor((lvl + 1) / 2));
+      const zoogStarts = [{ x: 7, y: 3 }, { x: 3, y: 7 }, { x: 11, y: 7 }, { x: 7, y: 13 }, { x: 3, y: 3 }, { x: 11, y: 13 }];
+      for (let i = 0; i < zoogCount; i++) {
+        const zs = zoogStarts[i % zoogStarts.length];
+        state.zoogs.push({
+          x: zs.x, y: zs.y,
+          homeX: zs.x, homeY: zs.y,
+          dir: i % 2 === 0 ? { x: 1, y: 0 } : { x: -1, y: 0 },
+          kind: i % 3 === 2 ? 'shooter' : 'cloud',
+          shootTimer: 3 + Math.random() * 3,
+          respawnTimer: 0
+        });
+      }
+
+      // Spawn 2 initial Power-Ups
+      const pKinds = ['zap', 'speed', 'shield', 'freeze'];
+      for (let i = 0; i < 2 && open.length > 0; i++) {
+        const cell = open.pop();
+        state.powerups.push({ x: cell.x, y: cell.y, kind: pKinds[Math.floor(Math.random() * pKinds.length)] });
+      }
+
+      state.mode = 'playing';
+      hideAllOverlays();
+      updateHUD();
+      audio.unlock();
+    }
+
+    // =========================================================================
+    // MOVEMENT & PAC-MAN CORNERING
+    // =========================================================================
+    function moveEntityGrid(ent, speed, dt) {
+      const step = speed * dt;
+      // Check if trying to turn to nextDir
+      if (ent.nextDir && (ent.nextDir.x !== 0 || ent.nextDir.y !== 0)) {
+        const cx = Math.round(ent.x);
+        const cy = Math.round(ent.y);
+        if (Math.abs(ent.x - cx) < 0.24 && Math.abs(ent.y - cy) < 0.24) {
+          if (!isWall(cx + ent.nextDir.x, cy + ent.nextDir.y)) {
+            if (ent.nextDir.x !== ent.dir.x || ent.nextDir.y !== ent.dir.y) {
+              ent.x = cx;
+              ent.y = cy;
+              ent.dir = { ...ent.nextDir };
+            }
+          }
+        }
+      }
+
+      if (ent.dir.x === 0 && ent.dir.y === 0) return;
+
+      const nx = ent.x + ent.dir.x * step;
+      const ny = ent.y + ent.dir.y * step;
+      const lookX = ent.dir.x > 0 ? Math.ceil(nx - 0.05) : (ent.dir.x < 0 ? Math.floor(nx + 0.05) : Math.round(nx));
+      const lookY = ent.dir.y > 0 ? Math.ceil(ny - 0.05) : (ent.dir.y < 0 ? Math.floor(ny + 0.05) : Math.round(ny));
+
+      if (!isWall(lookX, lookY)) {
+        ent.x = nx;
+        ent.y = ny;
+      } else {
+        ent.x = Math.round(ent.x);
+        ent.y = Math.round(ent.y);
+      }
+    }
+
+    function addScore(pts, gx, gy, label = '') {
+      state.score += pts;
+      saveBest();
+      if (gx !== undefined) {
+        state.texts.push({
+          x: (gx + 0.5) * TILE,
+          y: gy * TILE,
+          text: `${label}+${pts}`,
+          color: '#fef08a',
+          life: 0.95,
+          maxLife: 0.95
+        });
+      }
+    }
+
+    function burst(gx, gy, color, count = 12) {
+      const px = (gx + 0.5) * TILE;
+      const py = (gy + 0.5) * TILE;
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 50 + Math.random() * 110;
+        state.particles.push({ x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2.5 + Math.random() * 3.5, color, life: 0.45, maxLife: 0.45 });
+      }
+    }
+
+    // =========================================================================
+    // UPDATE LOOP
+    // =========================================================================
+    function update(dt) {
+      state.time += dt;
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+      for (let i = state.texts.length - 1; i >= 0; i--) {
+        const t = state.texts[i];
+        t.y -= 24 * dt; t.life -= dt;
+        if (t.life <= 0) state.texts.splice(i, 1);
+      }
+
+      if (state.mode !== 'playing') return;
+
+      if (state.zapTimer > 0) state.zapTimer = Math.max(0, state.zapTimer - dt);
+      if (state.speedTimer > 0) state.speedTimer = Math.max(0, state.speedTimer - dt);
+      if (state.shieldTimer > 0) state.shieldTimer = Math.max(0, state.shieldTimer - dt);
+      if (state.freezeTimer > 0) state.freezeTimer = Math.max(0, state.freezeTimer - dt);
+      if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+
+      // 1. Move Player
+      const pSpeed = state.speedTimer > 0 ? 7.2 : 5.0;
+      const prevX = state.player.x, prevY = state.player.y;
+      moveEntityGrid(state.player, pSpeed, dt);
+
+      if (Math.hypot(state.player.x - prevX, state.player.y - prevY) > 0.01) {
+        state.player.trail.unshift({ x: state.player.x, y: state.player.y });
+        if (state.player.trail.length > 160) state.player.trail.pop();
+      }
+
+      // Update trailing Iggle chain positions
+      state.chain.forEach((ig, idx) => {
+        const tIdx = Math.min(state.player.trail.length - 1, (idx + 1) * 5);
+        ig.x = state.player.trail[tIdx].x;
+        ig.y = state.player.trail[tIdx].y;
+      });
+
+      // 2. Collect Trapped Iggles
+      for (let i = state.trapped.length - 1; i >= 0; i--) {
+        const tr = state.trapped[i];
+        if (Math.hypot(state.player.x - tr.x, state.player.y - tr.y) < 0.65) {
+          state.trapped.splice(i, 1);
+          state.chain.push({ colorIdx: tr.colorIdx, x: state.player.x, y: state.player.y });
+          audio.rescue();
+          burst(tr.x, tr.y, '#e0f2fe', 10);
+          addScore(25, tr.x, tr.y);
+        }
+      }
+
+      // 3. Deliver Iggles to Color-Coded Teleport Pads
+      for (const pad of state.pads) {
+        if (Math.hypot(state.player.x - pad.x, state.player.y - pad.y) < 0.65) {
+          // Deliver all matching Iggles in chain!
+          let delivered = 0;
+          for (let i = state.chain.length - 1; i >= 0; i--) {
+            if (state.chain[i].colorIdx === pad.colorIdx) {
+              state.chain.splice(i, 1);
+              delivered++;
+            }
+          }
+          if (delivered > 0) {
+            if (state.comboColor === pad.colorIdx) state.comboCount += delivered;
+            else { state.comboColor = pad.colorIdx; state.comboCount = delivered; }
+            state.maxCombo = Math.max(state.maxCombo, state.comboCount);
+            const pts = delivered * 100 * state.comboCount;
+            audio.deliver(state.comboCount);
+            burst(pad.x, pad.y, IGGLE_COLORS[pad.colorIdx].light, 16);
+            addScore(pts, pad.x, pad.y, state.comboCount > 1 ? `KOMBO x${state.comboCount}! ` : '');
+          }
+        }
+      }
+
+      // 4. Collect Power-Ups
+      for (let i = state.powerups.length - 1; i >= 0; i--) {
+        const pw = state.powerups[i];
+        if (Math.hypot(state.player.x - pw.x, state.player.y - pw.y) < 0.65) {
+          state.powerups.splice(i, 1);
+          audio.powerup();
+          if (pw.kind === 'zap') state.zapTimer = 7.0;
+          else if (pw.kind === 'speed') state.speedTimer = 7.0;
+          else if (pw.kind === 'shield') state.shieldTimer = 8.0;
+          else if (pw.kind === 'freeze') state.freezeTimer = 5.0;
+          else if (pw.kind === '1up') state.lives = Math.min(5, state.lives + 1);
+          addScore(150, pw.x, pw.y, 'ITEM! ');
+        }
+      }
+
+      // Random periodic power-up spawn
+      if (state.powerups.length < 2 && Math.random() < dt * 0.14) {
+        const open = getOpenCells();
+        if (open.length > 0) {
+          const c = open[Math.floor(Math.random() * open.length)];
+          const kinds = ['zap', 'speed', 'shield', 'freeze', '1up'];
+          state.powerups.push({ x: c.x, y: c.y, kind: kinds[Math.floor(Math.random() * kinds.length)] });
+        }
+      }
+
+      // 5. Move Zoogs & Handle Collisions
+      for (const z of state.zoogs) {
+        if (z.respawnTimer > 0) {
+          z.respawnTimer -= dt;
+          continue;
+        }
+        if (state.freezeTimer <= 0) {
+          const zSpeed = state.zapTimer > 0 ? 2.4 : (3.1 + Math.min(state.level * 0.2, 1.5));
+          // Choose direction at intersections
+          const cx = Math.round(z.x), cy = Math.round(z.y);
+          if (Math.abs(z.x - cx) < 0.12 && Math.abs(z.y - cy) < 0.12) {
+            const dirs = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }]
+              .filter(d => !isWall(cx + d.x, cy + d.y));
+            const nonRev = dirs.filter(d => !(d.x === -z.dir.x && d.y === -z.dir.y));
+            const choices = nonRev.length > 0 ? nonRev : dirs;
+
+            if (choices.length > 0) {
+              // Smart chase or flee if scared!
+              choices.sort((a, b) => {
+                const da = Math.hypot((cx + a.x) - state.player.x, (cy + a.y) - state.player.y);
+                const db = Math.hypot((cx + b.x) - state.player.x, (cy + b.y) - state.player.y);
+                return state.zapTimer > 0 ? db - da : da - db;
+              });
+              z.dir = Math.random() < 0.72 ? choices[0] : choices[Math.floor(Math.random() * choices.length)];
+            }
+          }
+          z.x += z.dir.x * zSpeed * dt;
+          z.y += z.dir.y * zSpeed * dt;
+
+          // Shooter Zoog fires bubble
+          if (z.kind === 'shooter' && state.zapTimer <= 0) {
+            z.shootTimer -= dt;
+            if (z.shootTimer <= 0) {
+              z.shootTimer = 4.5 + Math.random() * 2.5;
+              state.bubbles.push({ x: z.x, y: z.y, vx: z.dir.x * 4.5, vy: z.dir.y * 4.5, life: 4 });
+            }
+          }
+        }
+
+        // Zoog vs Player
+        if (Math.hypot(z.x - state.player.x, z.y - state.player.y) < 0.65) {
+          if (state.zapTimer > 0) {
+            // Chomp scared Zoog!
+            z.respawnTimer = 4.5;
+            z.x = z.homeX; z.y = z.homeY;
+            audio.zapKill();
+            burst(state.player.x, state.player.y, '#fde047', 14);
+            addScore(200, state.player.x, state.player.y, 'ZAP! ');
+          } else if (state.shieldTimer <= 0 && state.invulnTimer <= 0) {
+            state.lives--;
+            state.invulnTimer = 2.0;
+            audio.hurt();
+            burst(state.player.x, state.player.y, '#ef4444', 18);
+            if (state.lives <= 0) {
+              state.mode = 'gameover';
+              showGameOver();
+              return;
+            }
+          }
+        }
+
+        // Zoog vs Trailing Chain (re-traps Iggles!)
+        if (state.zapTimer <= 0) {
+          for (let i = 0; i < state.chain.length; i++) {
+            const ig = state.chain[i];
+            if (Math.hypot(z.x - ig.x, z.y - ig.y) < 0.55) {
+              const dropped = state.chain.splice(i);
+              for (const d of dropped) {
+                state.trapped.push({ x: Math.round(d.x), y: Math.round(d.y), colorIdx: d.colorIdx });
+              }
+              audio.hurt();
+              break;
+            }
+          }
+        }
+      }
+
+      // 6. Enemy Bubbles
+      for (let i = state.bubbles.length - 1; i >= 0; i--) {
+        const b = state.bubbles[i];
+        b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+        if (b.life <= 0 || isWall(Math.round(b.x), Math.round(b.y))) {
+          state.bubbles.splice(i, 1);
+          continue;
+        }
+        if (Math.hypot(b.x - state.player.x, b.y - state.player.y) < 0.55 && state.shieldTimer <= 0 && state.invulnTimer <= 0) {
+          state.bubbles.splice(i, 1);
+          state.lives--;
+          state.invulnTimer = 2.0;
+          audio.hurt();
+          if (state.lives <= 0) { state.mode = 'gameover'; showGameOver(); return; }
+        }
+      }
+
+      // 7. Check Level Clear (All Iggles rescued and delivered!)
+      if (state.trapped.length === 0 && state.chain.length === 0) {
+        state.mode = 'level_clear';
+        const bonus = 300 + state.level * 150;
+        addScore(bonus);
+        audio.levelClear();
+
+        const medalEl = document.getElementById('clear-medal');
+        const rankEl = document.getElementById('clear-rank');
+        if (state.maxCombo >= 4) { medalEl.textContent = '💎'; rankEl.textContent = 'Medali Platinum!'; }
+        else if (state.maxCombo >= 3) { medalEl.textContent = '🥇'; rankEl.textContent = 'Medali Emas!'; }
+        else if (state.maxCombo >= 2) { medalEl.textContent = '🥈'; rankEl.textContent = 'Medali Perak'; }
+        else { medalEl.textContent = '🥉'; rankEl.textContent = 'Medali Perunggu'; }
+
+        document.getElementById('clear-level-num').textContent = state.level;
+        document.getElementById('clear-bonus').textContent = '+' + bonus;
+        document.getElementById('clear-score').textContent = state.score.toLocaleString('id-ID');
+        document.getElementById('overlay-level').classList.remove('hidden');
+      }
+
+      updateHUD();
+    }
+
+    // =========================================================================
+    // RENDERING (PopCap Cartoon Fuzzy Iggles, Bubbles, Zoogs & Lush Maze)
+    // =========================================================================
+    function drawFuzzyIggle(px, py, radius, color, darkColor, accessory = null, inBubble = false) {
+      ctx.save();
+      ctx.translate(px, py);
+
+      // Shadow
+      ctx.beginPath();
+      ctx.ellipse(0, radius * 0.8, radius * 0.85, radius * 0.35, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fill();
+
+      // Fuzzy body spikes
+      ctx.fillStyle = color;
+      ctx.strokeStyle = darkColor;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      const spikes = 12;
+      for (let i = 0; i < spikes * 2; i++) {
+        const rad = i % 2 === 0 ? radius * 1.08 : radius * 0.88;
+        const a = (i * Math.PI) / spikes;
+        const x = Math.cos(a) * rad;
+        const y = Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Cute big eyes
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(-radius * 0.32, -radius * 0.12, radius * 0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(radius * 0.32, -radius * 0.12, radius * 0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111827';
+      ctx.beginPath(); ctx.arc(-radius * 0.28, -radius * 0.12, radius * 0.13, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(radius * 0.28, -radius * 0.12, radius * 0.13, 0, Math.PI * 2); ctx.fill();
+
+      // Smile
+      ctx.strokeStyle = darkColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, radius * 0.15, radius * 0.25, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+
+      // Accessories for playable heroes
+      if (accessory === 'glasses') {
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-radius * 0.62, -radius * 0.38, radius * 0.52, radius * 0.45);
+        ctx.strokeRect(radius * 0.1, -radius * 0.38, radius * 0.52, radius * 0.45);
+      } else if (accessory === 'bow') {
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.arc(0, -radius * 0.95, 4, 0, Math.PI * 2); ctx.fill();
+      } else if (accessory === 'tie') {
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.moveTo(0, radius * 0.4); ctx.lineTo(-4, radius * 0.9); ctx.lineTo(4, radius * 0.9); ctx.closePath(); ctx.fill();
+      }
+
+      // Glossy soap bubble prison
+      if (inBubble) {
+        const pulse = 1 + Math.sin(state.time * 4 + px) * 0.05;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 1.42 * pulse, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.32)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(-radius * 0.55, -radius * 0.55, radius * 0.28, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function drawZoog(z) {
+      const px = (z.x + 0.5) * TILE;
+      const py = (z.y + 0.5) * TILE;
+      const r = TILE * 0.4;
+      const scared = state.zapTimer > 0;
+
+      ctx.save();
+      ctx.translate(px, py);
+
+      // Cloud-like Zoog body
+      ctx.fillStyle = scared ? '#38bdf8' : (z.kind === 'shooter' ? '#dc2626' : '#7e22ce');
+      ctx.strokeStyle = scared ? '#0369a1' : '#3b0764';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + state.time * 2;
+        const bx = Math.cos(a) * r * 0.65;
+        const by = Math.sin(a) * r * 0.55;
+        ctx.moveTo(bx + r * 0.45, by);
+        ctx.arc(bx, by, r * 0.45, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      // Oversized Angry (or Worried!) Eyes
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(-5, -2, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(5, -2, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111';
+      ctx.beginPath(); ctx.arc(-4.5, -2, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(4.5, -2, 2.2, 0, Math.PI * 2); ctx.fill();
+
+      if (!scared) {
+        // Angry eyebrows
+        ctx.strokeStyle = '#111';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-9, -7); ctx.lineTo(-2, -4);
+        ctx.moveTo(9, -7); ctx.lineTo(2, -4);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function render() {
+      const rect = stageContainer.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(scale, scale);
+
+      const w = state.world;
+      // 1. Maze Floor & Lush 3D Hedge Walls
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const px = x * TILE, py = y * TILE;
+          if (state.maze[y] && state.maze[y][x] === 1) {
+            ctx.fillStyle = w.wall;
+            ctx.fillRect(px, py, TILE, TILE);
+            ctx.fillStyle = w.wallTop;
+            ctx.beginPath();
+            ctx.roundRect(px + 2, py + 2, TILE - 4, TILE - 6, 6);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = (x + y) % 2 === 0 ? w.floor : w.floor2;
+            ctx.fillRect(px, py, TILE, TILE);
+          }
+        }
+      }
+
+      // 2. Color-Coded Teleport Pads
+      for (const pad of state.pads) {
+        const cx = (pad.x + 0.5) * TILE;
+        const cy = (pad.y + 0.5) * TILE;
+        const col = IGGLE_COLORS[pad.colorIdx];
+        const pulse = 1 + Math.sin(state.time * 5 + pad.colorIdx) * 0.1;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.beginPath();
+        ctx.arc(0, 0, TILE * 0.44 * pulse, 0, Math.PI * 2);
+        ctx.fillStyle = col.main;
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, TILE * 0.22, 0, Math.PI * 2);
+        ctx.fillStyle = col.light;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 3. Power-Ups
+      const pwIcons = { zap: '⚡', speed: '👟', shield: '🛡️', freeze: '❄️', '1up': '❤️' };
+      for (const pw of state.powerups) {
+        const cx = (pw.x + 0.5) * TILE;
+        const cy = (pw.y + 0.5) * TILE + Math.sin(state.time * 5 + pw.x) * 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, TILE * 0.36, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.fill();
+        ctx.font = '18px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pwIcons[pw.kind] || '⭐', cx, cy + 1);
+      }
+
+      // 4. Trapped Iggles in Bubbles
+      for (const tr of state.trapped) {
+        const col = IGGLE_COLORS[tr.colorIdx];
+        drawFuzzyIggle((tr.x + 0.5) * TILE, (tr.y + 0.5) * TILE, TILE * 0.28, col.main, col.dark, null, true);
+      }
+
+      // 5. Trailing Rescued Iggle Chain
+      for (let i = state.chain.length - 1; i >= 0; i--) {
+        const ig = state.chain[i];
+        const col = IGGLE_COLORS[ig.colorIdx];
+        drawFuzzyIggle((ig.x + 0.5) * TILE, (ig.y + 0.5) * TILE, TILE * 0.3, col.main, col.dark, null, false);
+      }
+
+      // 6. Player Hero
+      const hero = HEROES[state.heroIdx];
+      const blinkSkip = state.invulnTimer > 0 && Math.floor(state.time * 14) % 2 === 0;
+      if (!blinkSkip) {
+        const px = (state.player.x + 0.5) * TILE;
+        const py = (state.player.y + 0.5) * TILE;
+        if (state.shieldTimer > 0) {
+          ctx.beginPath();
+          ctx.arc(px, py, TILE * 0.48, 0, Math.PI * 2);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+        drawFuzzyIggle(px, py, TILE * 0.38, hero.color, hero.dark, hero.accessory, false);
+      }
+
+      // 7. Zoogs & Bubbles
+      for (const z of state.zoogs) {
+        if (z.respawnTimer <= 0) drawZoog(z);
+      }
+      for (const b of state.bubbles) {
+        ctx.beginPath();
+        ctx.arc((b.x + 0.5) * TILE, (b.y + 0.5) * TILE, 8, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(248, 113, 113, 0.55)';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // 8. Particles & Texts
+      for (const p of state.particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = p.color; ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      for (const t of state.texts) {
+        ctx.globalAlpha = Math.max(0, t.life / t.maxLife);
+        ctx.font = '800 15px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000000';
+        ctx.fillText(t.text, t.x + 1.5, t.y + 1.5);
+        ctx.fillStyle = t.color;
+        ctx.fillText(t.text, t.x, t.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - state.lastTime) / 1000 || 0.016);
+      state.lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // HUD & OVERLAYS
+    // =========================================================================
+    function updateHUD() {
+      document.getElementById('hud-level').textContent = state.level;
+      document.getElementById('hud-lives').textContent = '❤️'.repeat(Math.max(0, state.lives));
+      document.getElementById('hud-left').textContent = state.trapped.length + state.chain.length;
+      document.getElementById('hud-score').textContent = state.score.toLocaleString('id-ID');
+
+      document.getElementById('buff-zap').classList.toggle('hidden', state.zapTimer <= 0);
+      document.getElementById('buff-shield').classList.toggle('hidden', state.shieldTimer <= 0);
+      document.getElementById('buff-speed').classList.toggle('hidden', state.speedTimer <= 0);
+      document.getElementById('buff-freeze').classList.toggle('hidden', state.freezeTimer <= 0);
+    }
+
+    function hideAllOverlays() {
+      ['overlay-start', 'overlay-pause', 'overlay-level', 'overlay-gameover'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+
+    function showGameOver() {
+      saveBest();
+      document.getElementById('over-level').textContent = state.level;
+      document.getElementById('over-score').textContent = state.score.toLocaleString('id-ID');
+      document.getElementById('over-best').textContent = state.bestScore.toLocaleString('id-ID');
+      document.getElementById('overlay-gameover').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // TOUCHSCREEN SWIPE + D-PAD + KEYBOARD INPUTS
+    // =========================================================================
+    function setDir(dx, dy) {
+      if (state.mode !== 'playing') return;
+      audio.unlock();
+      state.player.nextDir = { x: dx, y: dy };
+    }
+
+    let swipeStartX = 0, swipeStartY = 0;
+    canvas.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      audio.unlock();
+      swipeStartX = e.touches[0].clientX;
+      swipeStartY = e.touches[0].clientY;
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      const dx = e.touches[0].clientX - swipeStartX;
+      const dy = e.touches[0].clientY - swipeStartY;
+      if (Math.hypot(dx, dy) > 18) {
+        if (Math.abs(dx) > Math.abs(dy)) setDir(dx > 0 ? 1 : -1, 0);
+        else setDir(0, dy > 0 ? 1 : -1);
+        swipeStartX = e.touches[0].clientX;
+        swipeStartY = e.touches[0].clientY;
+      }
+    }, { passive: false });
+
+    document.getElementById('dpad-up').addEventListener('pointerdown', (e) => { e.preventDefault(); setDir(0, -1); });
+    document.getElementById('dpad-down').addEventListener('pointerdown', (e) => { e.preventDefault(); setDir(0, 1); });
+    document.getElementById('dpad-left').addEventListener('pointerdown', (e) => { e.preventDefault(); setDir(-1, 0); });
+    document.getElementById('dpad-right').addEventListener('pointerdown', (e) => { e.preventDefault(); setDir(1, 0); });
+
+    window.addEventListener('keydown', (e) => {
+      if (state.mode === 'playing') {
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); setDir(0, -1); }
+        else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); setDir(0, 1); }
+        else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); setDir(-1, 0); }
+        else if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); setDir(1, 0); }
+      }
+      if (e.code === 'KeyP' || e.code === 'Escape') {
+        if (state.mode === 'playing') {
+          state.mode = 'paused';
+          document.getElementById('pause-best').textContent = state.bestScore.toLocaleString('id-ID');
+          document.getElementById('overlay-pause').classList.remove('hidden');
+        } else if (state.mode === 'paused') {
+          state.mode = 'playing';
+          document.getElementById('overlay-pause').classList.add('hidden');
+        }
+      }
+    });
+
+    // Hero Picker
+    document.querySelectorAll('#hero-picker .hero-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#hero-picker .hero-card').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        state.heroIdx = parseInt(btn.dataset.hero, 10) || 0;
+      });
+    });
+
+    document.getElementById('btn-start').addEventListener('click', () => {
+      state.score = 0; state.lives = 3; initLevel(1);
+    });
+    document.getElementById('btn-next-level').addEventListener('click', () => {
+      initLevel(state.level + 1);
+    });
+    document.getElementById('btn-retry').addEventListener('click', () => {
+      state.score = 0; state.lives = 3; initLevel(1);
+    });
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      if (state.mode === 'playing') {
+        state.mode = 'paused';
+        document.getElementById('pause-best').textContent = state.bestScore.toLocaleString('id-ID');
+        document.getElementById('overlay-pause').classList.remove('hidden');
+      } else if (state.mode === 'paused') {
+        state.mode = 'playing';
+        document.getElementById('overlay-pause').classList.add('hidden');
+      }
+    });
+    document.getElementById('btn-resume').addEventListener('click', () => {
+      state.mode = 'playing';
+      document.getElementById('overlay-pause').classList.add('hidden');
+    });
+    document.getElementById('btn-restart-pause').addEventListener('click', () => {
+      state.score = 0; state.lives = 3; initLevel(1);
+    });
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+      audio.muted = !audio.muted;
+      e.currentTarget.textContent = audio.muted ? '🔇' : '🔊';
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = () => {
+      state.maze = MAZE_TEMPLATES[0].map(row => row.split('').map(Number));
+      resizeCanvas();
+      updateHUD();
+      requestAnimationFrame(loop);
+    };
+  })();
+  </script>
+</body>
+</html>
