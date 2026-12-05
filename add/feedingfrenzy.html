@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Feeding Frenzy — Mobile Touchscreen Edition</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@500;700;800&display=swap');
+
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #032541;
+      font-family: 'Fredoka', 'Inter', sans-serif;
+      color: #ffffff;
+      touch-action: none;
+    }
+    canvas { display: block; touch-action: none; }
+    .ff-logo {
+      font-family: 'Fredoka', sans-serif;
+      color: #fde047;
+      -webkit-text-stroke: 2.5px #9a3412;
+      text-shadow: 0 4px 0 #7c2d12, 0 10px 22px rgba(0, 0, 0, 0.55);
+    }
+    .ff-panel {
+      background: linear-gradient(160deg, #0e7490 0%, #075985 100%);
+      border: 3px solid #bae6fd;
+      box-shadow: 0 16px 42px rgba(0, 15, 30, 0.72), inset 0 1px 0 rgba(255,255,255,0.35);
+    }
+    .ff-btn {
+      background: linear-gradient(180deg, #facc15 0%, #ea580c 100%);
+      border: 2.5px solid #fef08a;
+      color: #431407;
+      font-weight: 700;
+      transition: transform 0.08s ease;
+    }
+    .ff-btn:active { transform: scale(0.95); }
+    .sea-btn {
+      background: linear-gradient(180deg, #0284c7 0%, #0c4a6e 100%);
+      border: 1.5px solid #7dd3fc;
+      color: #e0f2fe;
+      font-weight: 700;
+      transition: transform 0.08s ease;
+    }
+    .sea-btn:active { transform: scale(0.95); }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh] w-screen overflow-hidden bg-[#032541]">
+
+  <!-- Classic Feeding Frenzy Top HUD (Growth Bar + Frenzy + Lives + Score) -->
+  <header class="w-full px-3 py-1.5 bg-[#063659]/95 border-b-2 border-sky-300/40 flex items-center justify-between gap-2 z-20 shrink-0">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="bg-black/35 px-2 py-1 rounded-xl border border-sky-300/35 text-xs font-bold text-amber-300 shrink-0">
+        Lv <span id="hud-level">1</span>
+      </div>
+
+      <!-- Growth Progress Bar with 3 Size Markers -->
+      <div class="flex flex-col w-28 sm:w-44">
+        <div class="flex justify-between text-[9px] text-sky-100/85 mb-0.5">
+          <span>GROWTH</span>
+          <span id="hud-frenzy" class="font-bold text-yellow-300">1x</span>
+        </div>
+        <div class="relative w-full h-2.5 bg-black/55 rounded-full overflow-hidden border border-sky-300/45">
+          <div id="hud-growth-bar" class="h-full bg-gradient-to-r from-emerald-400 via-yellow-300 to-orange-400 transition-all duration-150" style="width: 0%"></div>
+          <div class="absolute top-0 bottom-0 left-[35%] w-0.5 bg-white/75"></div>
+          <div class="absolute top-0 bottom-0 left-[72%] w-0.5 bg-white/75"></div>
+        </div>
+      </div>
+
+      <div id="hud-lives" class="text-xs tracking-tighter shrink-0">🐟🐟🐟</div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <div class="text-right leading-none mr-0.5">
+        <div class="text-[9px] text-sky-200/75">SKOR</div>
+        <div id="hud-score" class="font-bold text-yellow-300 text-sm tabular-nums">0</div>
+      </div>
+      <button id="btn-sound" class="sea-btn px-2 py-1 rounded-xl text-xs">🔊</button>
+      <button id="btn-pause" class="sea-btn px-2 py-1 rounded-xl text-xs">⏸</button>
+    </div>
+  </header>
+
+  <!-- Fullscreen Ocean Playfield -->
+  <main id="stage-container" class="relative flex-1 w-full min-h-0 flex items-center justify-center overflow-hidden bg-[#032541]">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Floating Dash / Surge Button (Bottom-Right for Thumb) -->
+    <button id="btn-dash" class="ff-btn absolute bottom-4 right-4 w-16 h-16 rounded-full flex flex-col items-center justify-center shadow-xl z-10 opacity-95">
+      <span class="text-lg leading-none">💨</span>
+      <span class="text-[10px] font-extrabold">DASH</span>
+    </button>
+
+    <!-- Start Overlay -->
+    <div id="overlay-start" class="absolute inset-0 bg-[#02192c]/80 backdrop-blur-xs flex items-center justify-center p-4 z-30">
+      <div class="ff-panel rounded-3xl max-w-sm w-full p-5 text-center">
+        <div class="inline-block px-3 py-0.5 rounded-full bg-sky-950/60 border border-sky-300/40 text-sky-200 text-[11px] font-bold mb-1.5">
+          PopCap Classic 2004 • Touchscreen
+        </div>
+        <h1 class="ff-logo text-4xl sm:text-5xl font-bold tracking-tight mb-1">FEEDING FRENZY</h1>
+        <p class="text-xs text-sky-100/90 mb-3 leading-relaxed">
+          Sentuh &amp; geser di layar untuk berenang. Makan ikan yang <strong>lebih kecil</strong> untuk tumbuh besar, kumpulkan mutiara kerang, dan hindari Hiu serta Barakuda!
+        </p>
+
+        <div class="bg-black/30 rounded-2xl p-3 mb-4 border border-sky-300/25 text-left text-[11px] space-y-1 text-sky-100">
+          <div>👆 <strong>Geser layar:</strong> Berenang ke segala arah</div>
+          <div>💨 <strong>Tombol DASH / Ketuk 2x:</strong> Melesat cepat menerkam</div>
+          <div>🦪 <strong>Kerang Dasar Laut:</strong> Ambil mutiara saat terbuka</div>
+          <div>🔥 <strong>Feeding Frenzy:</strong> Makan beruntun untuk skor 2x–4x!</div>
+        </div>
+
+        <button id="btn-start" class="ff-btn w-full py-3 rounded-2xl text-base shadow-lg">
+          MULAI BERENANG!
+        </button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="overlay-pause" class="hidden absolute inset-0 bg-[#02192c]/80 backdrop-blur-xs flex items-center justify-center p-4 z-30">
+      <div class="ff-panel rounded-3xl max-w-xs w-full p-5 text-center">
+        <h2 class="ff-logo text-3xl font-bold mb-1">DIJEDA</h2>
+        <p class="text-xs text-sky-100/80 mb-4">Rekor Tertinggi: <span id="pause-best" class="text-yellow-300 font-bold">0</span></p>
+        <div class="flex flex-col gap-2.5">
+          <button id="btn-resume" class="ff-btn py-2.5 rounded-2xl text-base">Lanjutkan</button>
+          <button id="btn-restart-pause" class="sea-btn py-2.5 rounded-2xl text-sm">Ulangi Level 1</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Clear Overlay -->
+    <div id="overlay-level" class="hidden absolute inset-0 bg-[#02192c]/80 backdrop-blur-xs flex items-center justify-center p-4 z-30">
+      <div class="ff-panel rounded-3xl max-w-xs w-full p-5 text-center">
+        <div class="text-4xl mb-1">🏆</div>
+        <h2 class="ff-logo text-2xl font-bold mb-1">LEVEL <span id="clear-level-num">1</span> SELESAI!</h2>
+        <p class="text-xs text-emerald-300 font-semibold mb-3">Kamu menjadi penguasa lautan!</p>
+        <div class="bg-black/35 rounded-2xl p-3 mb-4 border border-sky-300/30 flex justify-around text-xs">
+          <div><div class="text-[10px] opacity-75">Bonus</div><div id="clear-bonus" class="font-bold text-emerald-300 text-sm">+500</div></div>
+          <div><div class="text-[10px] opacity-75">Total Skor</div><div id="clear-score" class="font-bold text-yellow-300 text-sm">0</div></div>
+        </div>
+        <button id="btn-next-level" class="ff-btn w-full py-3 rounded-2xl text-base shadow">
+          LEVEL BERIKUTNYA →
+        </button>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="overlay-gameover" class="hidden absolute inset-0 bg-[#02192c]/85 backdrop-blur-xs flex items-center justify-center p-4 z-30">
+      <div class="ff-panel rounded-3xl max-w-xs w-full p-5 text-center">
+        <div class="text-3xl mb-1">🦈</div>
+        <h2 class="ff-logo text-3xl font-bold mb-1">TERTELAN!</h2>
+        <p class="text-xs text-sky-100/80 mb-3">Predator laut berhasil menangkapmu.</p>
+        <div class="bg-black/35 rounded-2xl p-3 mb-4 border border-sky-300/30 grid grid-cols-3 gap-1.5 text-xs">
+          <div><div class="text-[10px] opacity-75">Level</div><div id="over-level" class="font-bold text-base">1</div></div>
+          <div><div class="text-[10px] opacity-75">Skor</div><div id="over-score" class="font-bold text-yellow-300 text-base">0</div></div>
+          <div><div class="text-[10px] opacity-75">Rekor</div><div id="over-best" class="font-bold text-emerald-300 text-base">0</div></div>
+        </div>
+        <button id="btn-retry" class="ff-btn w-full py-3 rounded-2xl text-base shadow">
+          MAIN LAGI
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+  (() => {
+    // =========================================================================
+    // CONSTANTS & OCEAN CONFIG (Portrait/Responsive Virtual Space: 540 x 820)
+    // =========================================================================
+    const VW = 540;
+    const VH = 820;
+
+    // Fish Tiers: 0=Minnow, 1=Butterfly, 2=Tuna, 3=Barracuda, 4=Shark
+    const FISH_DEFS = [
+      { tier: 0, name: 'Minnow',    r: 13, speed: 95,  pts: 10,  growth: 4,  c1: '#fde047', c2: '#38bdf8' },
+      { tier: 1, name: 'Butterfly', r: 21, speed: 115, pts: 25,  growth: 7,  c1: '#22d3ee', c2: '#facc15' },
+      { tier: 2, name: 'Tuna',      r: 31, speed: 130, pts: 50,  growth: 11, c1: '#14b8a6', c2: '#cbd5e1' },
+      { tier: 3, name: 'Barracuda', r: 42, speed: 165, pts: 100, growth: 15, c1: '#64748b', c2: '#e2e8f0' },
+      { tier: 4, name: 'Shark',     r: 56, speed: 145, pts: 200, growth: 20, c1: '#475569', c2: '#f1f5f9' }
+    ];
+
+    // =========================================================================
+    // AUDIO ENGINE (PopCap Tropical Ocean Synth + Chomp/Grow/Frenzy SFX)
+    // =========================================================================
+    class FrenzyAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.bgmTimer = null;
+        this.step = 0;
+        this.melody = [
+          659.25, 0, 783.99, 880.0, 783.99, 0, 659.25, 587.33,
+          523.25, 0, 659.25, 783.99, 659.25, 0, 587.33, 0
+        ];
+      }
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        this.startBGM();
+      }
+      startBGM() {
+        if (this.bgmTimer) return;
+        this.bgmTimer = setInterval(() => {
+          if (this.muted || !this.ctx || state.mode !== 'playing') return;
+          const f = this.melody[this.step % this.melody.length];
+          if (f > 0) this.tone(f, f * 1.01, 0.16, 'triangle', 0.035);
+          if (this.step % 4 === 0) this.tone(164.81, 164.81, 0.22, 'sine', 0.045);
+          this.step++;
+        }, 190);
+      }
+      tone(f1, f2, dur, type = 'sine', vol = 0.14, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f1, now);
+        if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(30, f2), now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+      chomp()  { this.tone(360, 680, 0.08, 'sine', 0.15); }
+      dash()   { this.tone(240, 480, 0.12, 'triangle', 0.1); }
+      pearl()  { [659, 880, 1174].forEach((f, i) => this.tone(f, f, 0.1, 'sine', 0.14, i * 0.04)); }
+      grow()   { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, f, 0.15, 'triangle', 0.16, i * 0.06)); }
+      hurt()   { this.tone(200, 75, 0.3, 'sawtooth', 0.18); }
+      clear()  { [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, f, 0.2, 'triangle', 0.16, i * 0.08)); }
+    }
+    const audio = new FrenzyAudio();
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const stageContainer = document.getElementById('stage-container');
+
+    let scale = 1, offsetX = 0, offsetY = 0;
+
+    const state = {
+      mode: 'start',
+      level: 1,
+      score: 0,
+      bestScore: 0,
+      lives: 3,
+      player: {
+        x: VW / 2, y: VH / 2,
+        vx: 0, vy: 0,
+        targetX: VW / 2, targetY: VH / 2,
+        facing: 1,
+        stage: 0, // 0=Small, 1=Medium, 2=Large
+        r: 18,
+        growth: 0,
+        maxGrowth: 100,
+        biteAnim: 0,
+        dashTimer: 0,
+        dashCooldown: 0,
+        invulnTimer: 0
+      },
+      frenzyCount: 0,
+      frenzyTimer: 0,
+      frenzyMult: 1,
+      fish: [],
+      warnings: [],
+      clams: [],
+      powerups: [],
+      particles: [],
+      texts: [],
+      bubbles: [],
+      shieldTimer: 0,
+      freezeTimer: 0,
+      magnetTimer: 0,
+      spawnTimer: 0,
+      time: 0,
+      lastTime: 0
+    };
+
+    try {
+      state.bestScore = parseInt(localStorage.getItem('feeding_frenzy_best') || '0', 10) || 0;
+    } catch (_) {}
+
+    function saveBest() {
+      if (state.score > state.bestScore) state.bestScore = state.score;
+      try { localStorage.setItem('feeding_frenzy_best', String(state.bestScore)); } catch (_) {}
+    }
+
+    function resizeCanvas() {
+      const rect = stageContainer.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      canvas.style.width = rect.width + 'px';
+      canvas.style.height = rect.height + 'px';
+
+      scale = Math.min(rect.width / VW, rect.height / VH);
+      offsetX = (rect.width - VW * scale) / 2;
+      offsetY = (rect.height - VH * scale) / 2;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function screenToVirtual(cx, cy) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: (cx - rect.left - offsetX) / scale, y: (cy - rect.top - offsetY) / scale };
+    }
+
+    // =========================================================================
+    // LEVEL & SPAWNING
+    // =========================================================================
+    function initAmbientBubbles() {
+      state.bubbles = Array.from({ length: 22 }, () => ({
+        x: Math.random() * VW,
+        y: Math.random() * VH,
+        r: 2 + Math.random() * 5,
+        sp: 22 + Math.random() * 35
+      }));
+    }
+
+    function initLevel(lvl) {
+      state.level = lvl;
+      state.player = {
+        x: VW / 2, y: VH / 2,
+        vx: 0, vy: 0,
+        targetX: VW / 2, targetY: VH / 2,
+        facing: 1,
+        stage: 0,
+        r: 18,
+        growth: 0,
+        maxGrowth: 90 + lvl * 25,
+        biteAnim: 0,
+        dashTimer: 0,
+        dashCooldown: 0,
+        invulnTimer: 1.5
+      };
+      state.frenzyCount = 0;
+      state.frenzyTimer = 0;
+      state.frenzyMult = 1;
+      state.fish = [];
+      state.warnings = [];
+      state.powerups = [];
+      state.particles = [];
+      state.texts = [];
+      state.shieldTimer = 0;
+      state.freezeTimer = 0;
+      state.magnetTimer = 0;
+
+      // Bottom Giant Clams
+      state.clams = [
+        { x: 145, y: VH - 36, openTimer: 3, isOpen: false, hasPearl: true, isBlack: false },
+        { x: 395, y: VH - 36, openTimer: 6, isOpen: false, hasPearl: true, isBlack: true }
+      ];
+
+      // Starter fish
+      for (let i = 0; i < 8; i++) spawnFish(0);
+      for (let i = 0; i < 3; i++) spawnFish(1);
+
+      state.mode = 'playing';
+      hideAllOverlays();
+      updateHUD();
+      audio.unlock();
+    }
+
+    function spawnFish(forcedTier = null) {
+      const pStage = state.player.stage;
+      let tier = forcedTier;
+      if (tier === null) {
+        const r = Math.random();
+        if (r < 0.44) tier = 0;
+        else if (r < 0.72) tier = 1;
+        else if (r < 0.88) tier = 2;
+        else if (r < 0.96) tier = 3;
+        else tier = 4;
+      }
+
+      const def = FISH_DEFS[tier];
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const y = 75 + Math.random() * (VH - 165);
+      const speedMult = 1 + (state.level - 1) * 0.08;
+
+      // Big predators show a warning '!' first!
+      if (tier >= 3 && tier > pStage) {
+        state.warnings.push({
+          x: dir === 1 ? 26 : VW - 26,
+          y,
+          dir,
+          tier,
+          timer: 1.1
+        });
+        return;
+      }
+
+      state.fish.push({
+        tier,
+        x: dir === 1 ? -def.r - 10 : VW + def.r + 10,
+        y,
+        dir,
+        r: def.r,
+        speed: def.speed * speedMult * (0.85 + Math.random() * 0.3),
+        wobble: Math.random() * Math.PI * 2
+      });
+    }
+
+    function burst(x, y, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 45 + Math.random() * 110;
+        state.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2.5 + Math.random() * 3.5, color, life: 0.4, maxLife: 0.4 });
+      }
+    }
+
+    function triggerDash() {
+      if (state.mode !== 'playing') return;
+      if (state.player.dashCooldown <= 0) {
+        state.player.dashTimer = 0.28;
+        state.player.dashCooldown = 0.75;
+        audio.dash();
+        burst(state.player.x - state.player.facing * state.player.r, state.player.y, '#bae6fd', 8);
+      }
+    }
+
+    // =========================================================================
+    // UPDATE
+    // =========================================================================
+    function update(dt) {
+      state.time += dt;
+
+      for (const b of state.bubbles) {
+        b.y -= b.sp * dt;
+        if (b.y < -10) { b.y = VH + 10; b.x = Math.random() * VW; }
+      }
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+      for (let i = state.texts.length - 1; i >= 0; i--) {
+        const t = state.texts[i];
+        t.y -= 26 * dt; t.life -= dt;
+        if (t.life <= 0) state.texts.splice(i, 1);
+      }
+
+      if (state.mode !== 'playing') return;
+
+      const p = state.player;
+      if (p.biteAnim > 0) p.biteAnim = Math.max(0, p.biteAnim - dt * 6);
+      if (p.dashTimer > 0) p.dashTimer = Math.max(0, p.dashTimer - dt);
+      if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+      if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+      if (state.shieldTimer > 0) state.shieldTimer = Math.max(0, state.shieldTimer - dt);
+      if (state.freezeTimer > 0) state.freezeTimer = Math.max(0, state.freezeTimer - dt);
+      if (state.magnetTimer > 0) state.magnetTimer = Math.max(0, state.magnetTimer - dt);
+
+      // Frenzy decay
+      if (state.frenzyTimer > 0) {
+        state.frenzyTimer -= dt;
+        if (state.frenzyTimer <= 0) {
+          state.frenzyCount = 0;
+          state.frenzyMult = 1;
+        }
+      }
+
+      // 1. Player Smooth Swim Toward Target
+      const dx = p.targetX - p.x;
+      const dy = p.targetY - p.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 3) {
+        const maxSpd = p.dashTimer > 0 ? 520 : 280;
+        const spd = Math.min(maxSpd, dist * 9);
+        p.x += (dx / dist) * spd * dt;
+        p.y += (dy / dist) * spd * dt;
+        if (Math.abs(dx) > 4) p.facing = dx >= 0 ? 1 : -1;
+      }
+      p.x = Math.max(p.r, Math.min(VW - p.r, p.x));
+      p.y = Math.max(55, Math.min(VH - 34, p.y));
+
+      // 2. Spawn Fish & Power-ups
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0 && state.fish.length < 18 + state.level * 2) {
+        state.spawnTimer = Math.max(0.32, 0.72 - state.level * 0.04);
+        spawnFish();
+      }
+      if (state.powerups.length < 1 && Math.random() < dt * 0.09) {
+        const kinds = ['shield', 'freeze', 'magnet'];
+        state.powerups.push({
+          x: 60 + Math.random() * (VW - 120),
+          y: VH - 20,
+          vy: -48,
+          kind: kinds[Math.floor(Math.random() * kinds.length)]
+        });
+      }
+
+      // 3. Predator Warnings -> Spawn Predator
+      for (let i = state.warnings.length - 1; i >= 0; i--) {
+        const w = state.warnings[i];
+        w.timer -= dt;
+        if (w.timer <= 0) {
+          const def = FISH_DEFS[w.tier];
+          state.fish.push({
+            tier: w.tier,
+            x: w.dir === 1 ? -def.r - 10 : VW + def.r + 10,
+            y: w.y,
+            dir: w.dir,
+            r: def.r,
+            speed: def.speed * (1 + (state.level - 1) * 0.08),
+            wobble: 0
+          });
+          state.warnings.splice(i, 1);
+        }
+      }
+
+      // 4. Giant Clams & Pearls
+      for (const cl of state.clams) {
+        cl.openTimer -= dt;
+        if (cl.openTimer <= 0) {
+          cl.isOpen = !cl.isOpen;
+          cl.openTimer = cl.isOpen ? 4.0 : 5.5;
+          if (cl.isOpen) cl.hasPearl = true;
+        }
+        if (cl.isOpen && cl.hasPearl && Math.hypot(p.x - cl.x, p.y - (cl.y - 12)) < p.r + 16) {
+          cl.hasPearl = false;
+          const pts = (cl.isBlack ? 400 : 200) * state.frenzyMult;
+          state.score += pts;
+          saveBest();
+          audio.pearl();
+          burst(cl.x, cl.y - 12, '#fef08a', 14);
+          state.texts.push({ x: cl.x, y: cl.y - 25, text: `MUTIARA! +${pts}`, color: '#fef08a', life: 1.0, maxLife: 1.0 });
+        }
+      }
+
+      // 5. Power-Up Bubbles
+      for (let i = state.powerups.length - 1; i >= 0; i--) {
+        const pw = state.powerups[i];
+        pw.y += pw.vy * dt;
+        if (pw.y < 30) { state.powerups.splice(i, 1); continue; }
+        if (Math.hypot(p.x - pw.x, p.y - pw.y) < p.r + 18) {
+          if (pw.kind === 'shield') state.shieldTimer = 8;
+          else if (pw.kind === 'freeze') state.freezeTimer = 5;
+          else if (pw.kind === 'magnet') state.magnetTimer = 7;
+          audio.pearl();
+          burst(pw.x, pw.y, '#7dd3fc', 12);
+          state.powerups.splice(i, 1);
+        }
+      }
+
+      // 6. Update Fish & Eat / Predator Collision
+      const edibleMaxTier = p.stage; // stage 0 eats tier 0; stage 1 eats 0..1; stage 2 eats 0..2!
+      for (let i = state.fish.length - 1; i >= 0; i--) {
+        const f = state.fish[i];
+        f.wobble += dt * 4;
+
+        if (state.freezeTimer <= 0) {
+          // Magnet pulls edible fish gently toward player!
+          if (state.magnetTimer > 0 && f.tier <= edibleMaxTier) {
+            const mdx = p.x - f.x, mdy = p.y - f.y;
+            const md = Math.hypot(mdx, mdy);
+            if (md < 180 && md > 1) {
+              f.x += (mdx / md) * 140 * dt;
+              f.y += (mdy / md) * 140 * dt;
+            }
+          }
+          f.x += f.dir * f.speed * dt;
+          f.y += Math.sin(f.wobble) * 16 * dt;
+        }
+
+        if (f.x < -90 || f.x > VW + 90) {
+          state.fish.splice(i, 1);
+          continue;
+        }
+
+        const hitDist = Math.hypot(p.x - f.x, p.y - f.y);
+        if (hitDist < p.r + f.r * 0.78) {
+          if (f.tier <= edibleMaxTier) {
+            // EAT FISH!
+            const def = FISH_DEFS[f.tier];
+            state.fish.splice(i, 1);
+            p.biteAnim = 1;
+            audio.chomp();
+            burst(f.x, f.y, def.c1, 8);
+
+            // Frenzy Combo
+            state.frenzyCount++;
+            state.frenzyTimer = 2.6;
+            const prevMult = state.frenzyMult;
+            if (state.frenzyCount >= 10) state.frenzyMult = 4;
+            else if (state.frenzyCount >= 6) state.frenzyMult = 3;
+            else if (state.frenzyCount >= 3) state.frenzyMult = 2;
+            if (state.frenzyMult > prevMult) {
+              state.texts.push({ x: p.x, y: p.y - 32, text: `FRENZY ${state.frenzyMult}x!`, color: '#fde047', life: 1.0, maxLife: 1.0 });
+            }
+
+            const pts = def.pts * state.frenzyMult;
+            state.score += pts;
+            p.growth += def.growth;
+            saveBest();
+            state.texts.push({ x: f.x, y: f.y - 10, text: `+${pts}`, color: '#ffffff', life: 0.7, maxLife: 0.7 });
+
+            // Check Growth Stage Up!
+            const pct = p.growth / p.maxGrowth;
+            if (p.stage === 0 && pct >= 0.35) {
+              p.stage = 1; p.r = 25; audio.grow();
+              state.texts.push({ x: p.x, y: p.y - 38, text: 'TUMBUH BESAR!', color: '#4ade80', life: 1.2, maxLife: 1.2 });
+            } else if (p.stage === 1 && pct >= 0.72) {
+              p.stage = 2; p.r = 34; audio.grow();
+              state.texts.push({ x: p.x, y: p.y - 38, text: 'MAKSIMAL!', color: '#facc15', life: 1.2, maxLife: 1.2 });
+            } else if (pct >= 1.0) {
+              // Level Clear!
+              state.mode = 'level_clear';
+              const bonus = 400 + state.level * 150;
+              state.score += bonus;
+              saveBest();
+              audio.clear();
+              document.getElementById('clear-level-num').textContent = state.level;
+              document.getElementById('clear-bonus').textContent = '+' + bonus;
+              document.getElementById('clear-score').textContent = state.score.toLocaleString('id-ID');
+              document.getElementById('overlay-level').classList.remove('hidden');
+              return;
+            }
+          } else if (state.shieldTimer <= 0 && p.invulnTimer <= 0) {
+            // Bitten by bigger Predator!
+            state.lives--;
+            p.invulnTimer = 2.0;
+            state.frenzyCount = 0;
+            state.frenzyMult = 1;
+            audio.hurt();
+            burst(p.x, p.y, '#ef4444', 18);
+            if (state.lives <= 0) {
+              state.mode = 'gameover';
+              showGameOver();
+              return;
+            }
+          }
+        }
+      }
+
+      updateHUD();
+    }
+
+    // =========================================================================
+    // RENDERING (Sunlit Reef, Coral, Clams, Cartoon Fish & Frenzy Glow)
+    // =========================================================================
+    function drawOceanReef() {
+      const g = ctx.createLinearGradient(0, 0, 0, VH);
+      g.addColorStop(0, '#0ea5e9');
+      g.addColorStop(0.25, '#0284c7');
+      g.addColorStop(0.75, '#075985');
+      g.addColorStop(1, '#082f49');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, VW, VH);
+
+      // Sunlight beams
+      for (let i = 0; i < 4; i++) {
+        const rx = 50 + i * 135 + Math.sin(state.time * 0.7 + i) * 20;
+        const rg = ctx.createLinearGradient(rx, 0, rx + 50, VH * 0.75);
+        rg.addColorStop(0, 'rgba(224, 242, 254, 0.18)');
+        rg.addColorStop(1, 'rgba(224, 242, 254, 0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(rx - 20, 0); ctx.lineTo(rx + 25, 0);
+        ctx.lineTo(rx + 100, VH * 0.75); ctx.lineTo(rx + 15, VH * 0.75);
+        ctx.closePath(); ctx.fill();
+      }
+
+      // Sandy ocean floor & coral silhouettes
+      ctx.fillStyle = '#c29b61';
+      ctx.beginPath();
+      ctx.moveTo(0, VH - 36);
+      ctx.quadraticCurveTo(VW * 0.3, VH - 48, VW * 0.65, VH - 32);
+      ctx.quadraticCurveTo(VW * 0.85, VH - 24, VW, VH - 38);
+      ctx.lineTo(VW, VH); ctx.lineTo(0, VH); ctx.closePath();
+      ctx.fill();
+
+      // Swaying kelp
+      ctx.fillStyle = 'rgba(22, 163, 74, 0.5)';
+      for (let i = 0; i < 8; i++) {
+        const kx = 30 + i * 72;
+        const sw = Math.sin(state.time * 2 + i) * 10;
+        ctx.beginPath();
+        ctx.moveTo(kx - 7, VH - 30);
+        ctx.quadraticCurveTo(kx + sw, VH - 80, kx + sw * 1.4, VH - 120);
+        ctx.quadraticCurveTo(kx + sw + 10, VH - 80, kx + 7, VH - 30);
+        ctx.fill();
+      }
+
+      // Bubbles
+      for (const b of state.bubbles) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+    }
+
+    function drawCartoonFish(x, y, r, dir, c1, c2, isPlayer = false, bite = 0, isShark = false) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(dir, 1);
+
+      // Tail fin wag
+      const tailWag = Math.sin(state.time * (isPlayer ? 14 : 9) + y) * 0.22;
+      ctx.save();
+      ctx.translate(-r * 0.85, 0);
+      ctx.rotate(tailWag);
+      ctx.fillStyle = c2;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-r * 0.72, -r * 0.55);
+      ctx.lineTo(-r * 0.5, 0);
+      ctx.lineTo(-r * 0.72, r * 0.55);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+
+      // Dorsal fin
+      ctx.fillStyle = c2;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.25, -r * 0.65);
+      ctx.lineTo(isShark ? -r * 0.45 : -r * 0.1, isShark ? -r * 1.25 : -r * 1.05);
+      ctx.lineTo(r * 0.25, -r * 0.62);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      // Body
+      const grad = ctx.createLinearGradient(0, -r * 0.75, 0, r * 0.75);
+      grad.addColorStop(0, c1);
+      grad.addColorStop(1, c2);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r, r * 0.72, 0, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Mouth / Chomp
+      if (bite > 0.1 || isShark) {
+        ctx.fillStyle = '#7f1d1d';
+        ctx.beginPath();
+        ctx.moveTo(r * 0.45, 0);
+        ctx.lineTo(r * 0.98, -r * 0.22 * (bite || 0.7));
+        ctx.lineTo(r * 0.98, r * 0.22 * (bite || 0.7));
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Eye
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(r * 0.42, -r * 0.22, r * 0.22, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(r * 0.48, -r * 0.22, r * 0.1, 0, Math.PI * 2); ctx.fill();
+
+      ctx.restore();
+    }
+
+    function render() {
+      const rect = stageContainer.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(scale, scale);
+
+      drawOceanReef();
+
+      // Giant Clams
+      for (const cl of state.clams) {
+        ctx.save();
+        ctx.translate(cl.x, cl.y);
+        ctx.fillStyle = '#9d174d';
+        ctx.strokeStyle = '#500724';
+        ctx.lineWidth = 2;
+        // Bottom shell
+        ctx.beginPath(); ctx.ellipse(0, 4, 24, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Top shell
+        ctx.save();
+        ctx.translate(0, cl.isOpen ? -16 : -2);
+        ctx.beginPath(); ctx.ellipse(0, 0, 24, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
+        // Pearl
+        if (cl.isOpen && cl.hasPearl) {
+          ctx.beginPath();
+          ctx.arc(0, -6, 7, 0, Math.PI * 2);
+          ctx.fillStyle = cl.isBlack ? '#1e293b' : '#fef9c3';
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Power-ups
+      const pwIcons = { shield: '🛡️', freeze: '❄️', magnet: '⭐' };
+      for (const pw of state.powerups) {
+        ctx.beginPath();
+        ctx.arc(pw.x, pw.y, 17, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.4)';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.font = '18px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pwIcons[pw.kind] || '⭐', pw.x, pw.y + 1);
+      }
+
+      // Fish
+      for (const f of state.fish) {
+        const def = FISH_DEFS[f.tier];
+        drawCartoonFish(f.x, f.y, f.r, f.dir, def.c1, def.c2, false, 0, f.tier === 4);
+      }
+
+      // Predator Entry Warnings
+      for (const w of state.warnings) {
+        ctx.save();
+        ctx.translate(w.x, w.y);
+        ctx.beginPath();
+        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.85)';
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 18px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('!', 0, 1);
+        ctx.restore();
+      }
+
+      // Player Fish (Andy the Angelfish)
+      const p = state.player;
+      const blink = p.invulnTimer > 0 && Math.floor(state.time * 14) % 2 === 0;
+      if (!blink) {
+        if (state.frenzyMult > 1) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * 1.35, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+          ctx.fill();
+        }
+        if (state.shieldTimer > 0) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * 1.4, 0, Math.PI * 2);
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+        drawCartoonFish(p.x, p.y, p.r, p.facing, '#fb923c', '#facc15', true, p.biteAnim, false);
+      }
+
+      // Particles & Texts
+      for (const pt of state.particles) {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fillStyle = pt.color; ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      for (const t of state.texts) {
+        ctx.globalAlpha = Math.max(0, t.life / t.maxLife);
+        ctx.font = '800 16px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000000';
+        ctx.fillText(t.text, t.x + 1.5, t.y + 1.5);
+        ctx.fillStyle = t.color;
+        ctx.fillText(t.text, t.x, t.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - state.lastTime) / 1000 || 0.016);
+      state.lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // HUD & OVERLAYS
+    // =========================================================================
+    function updateHUD() {
+      document.getElementById('hud-level').textContent = state.level;
+      document.getElementById('hud-lives').textContent = '🐟'.repeat(Math.max(0, state.lives));
+      document.getElementById('hud-score').textContent = state.score.toLocaleString('id-ID');
+      document.getElementById('hud-frenzy').textContent = state.frenzyMult + 'x';
+      const pct = Math.min(100, Math.round((state.player.growth / state.player.maxGrowth) * 100));
+      document.getElementById('hud-growth-bar').style.width = pct + '%';
+    }
+
+    function hideAllOverlays() {
+      ['overlay-start', 'overlay-pause', 'overlay-level', 'overlay-gameover'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+
+    function showGameOver() {
+      saveBest();
+      document.getElementById('over-level').textContent = state.level;
+      document.getElementById('over-score').textContent = state.score.toLocaleString('id-ID');
+      document.getElementById('over-best').textContent = state.bestScore.toLocaleString('id-ID');
+      document.getElementById('overlay-gameover').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // TOUCHSCREEN + MOUSE + DASH CONTROLS
+    // =========================================================================
+    let lastTapTime = 0;
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      audio.unlock();
+      const now = Date.now();
+      if (now - lastTapTime < 260) triggerDash();
+      lastTapTime = now;
+      const pt = screenToVirtual(e.touches[0].clientX, e.touches[0].clientY);
+      state.player.targetX = pt.x;
+      state.player.targetY = pt.y;
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      const pt = screenToVirtual(e.touches[0].clientX, e.touches[0].clientY);
+      state.player.targetX = pt.x;
+      state.player.targetY = pt.y;
+    }, { passive: false });
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (state.mode !== 'playing') return;
+      const pt = screenToVirtual(e.clientX, e.clientY);
+      state.player.targetX = pt.x;
+      state.player.targetY = pt.y;
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (state.mode !== 'playing') return;
+      audio.unlock();
+      triggerDash();
+    });
+
+    document.getElementById('btn-dash').addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      audio.unlock();
+      triggerDash();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && state.mode === 'playing') { e.preventDefault(); triggerDash(); }
+      else if (e.code === 'KeyP' || e.code === 'Escape') {
+        if (state.mode === 'playing') {
+          state.mode = 'paused';
+          document.getElementById('pause-best').textContent = state.bestScore.toLocaleString('id-ID');
+          document.getElementById('overlay-pause').classList.remove('hidden');
+        } else if (state.mode === 'paused') {
+          state.mode = 'playing';
+          document.getElementById('overlay-pause').classList.add('hidden');
+        }
+      }
+    });
+
+    document.getElementById('btn-start').addEventListener('click', () => {
+      state.score = 0; state.lives = 3; initLevel(1);
+    });
+    document.getElementById('btn-next-level').addEventListener('click', () => {
+      initLevel(state.level + 1);
+    });
+    document.getElementById('btn-retry').addEventListener('click', () => {
+      state.score = 0; state.lives = 3; initLevel(1);
+    });
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      if (state.mode === 'playing') {
+        state.mode = 'paused';
+        document.getElementById('pause-best').textContent = state.bestScore.toLocaleString('id-ID');
+        document.getElementById('overlay-pause').classList.remove('hidden');
+      } else if (state.mode === 'paused') {
+        state.mode = 'playing';
+        document.getElementById('overlay-pause').classList.add('hidden');
+      }
+    });
+    document.getElementById('btn-resume').addEventListener('click', () => {
+      state.mode = 'playing';
+      document.getElementById('overlay-pause').classList.add('hidden');
+    });
+    document.getElementById('btn-restart-pause').addEventListener('click', () => {
+      state.score = 0; state.lives = 3; initLevel(1);
+    });
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+      audio.muted = !audio.muted;
+      e.currentTarget.textContent = audio.muted ? '🔇' : '🔊';
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = () => {
+      initAmbientBubbles();
+      resizeCanvas();
+      updateHUD();
+      requestAnimationFrame(loop);
+    };
+  })();
+  </script>
+</body>
+</html>
