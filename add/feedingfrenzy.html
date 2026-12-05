@@ -48,6 +48,8 @@
       transition: transform 0.08s ease;
     }
     .sea-btn:active { transform: scale(0.95); }
+    .hero-pick { border: 2px solid rgba(186,230,253,0.4); background: rgba(0,0,0,0.25); transition: transform 0.1s, border-color 0.1s; }
+    .hero-pick.selected { border-color: #fde047; background: rgba(250,204,21,0.2); transform: scale(1.04); }
   </style>
 </head>
 <body class="flex flex-col h-[100dvh] w-screen overflow-hidden bg-[#032541]">
@@ -111,6 +113,18 @@
           <div>💨 <strong>Tombol DASH / Ketuk 2x:</strong> Melesat cepat menerkam</div>
           <div>🦪 <strong>Kerang Dasar Laut:</strong> Ambil mutiara saat terbuka</div>
           <div>🔥 <strong>Feeding Frenzy:</strong> Makan beruntun untuk skor 2x–4x!</div>
+        </div>
+
+        <div class="text-[11px] font-bold text-sky-100 mb-1.5">Pilih Ikanmu:</div>
+        <div id="ff-hero-picker" class="grid grid-cols-2 gap-2 mb-3">
+          <button type="button" data-hero="0" class="hero-pick selected rounded-xl p-2 flex items-center justify-center gap-2 text-xs font-bold">
+            <span class="w-4 h-4 rounded-full bg-orange-400 border border-yellow-200 inline-block"></span>
+            <span>Andy (Angelfish)</span>
+          </button>
+          <button type="button" data-hero="1" class="hero-pick rounded-xl p-2 flex items-center justify-center gap-2 text-xs font-bold">
+            <span class="w-4 h-4 rounded-full bg-red-500 border border-white inline-block"></span>
+            <span>Leon (Lionfish)</span>
+          </button>
         </div>
 
         <button id="btn-start" class="ff-btn w-full py-3 rounded-2xl text-base shadow-lg">
@@ -249,6 +263,7 @@
 
     const state = {
       mode: 'start',
+      heroIdx: 0,
       level: 1,
       score: 0,
       bestScore: 0,
@@ -281,6 +296,8 @@
       freezeTimer: 0,
       magnetTimer: 0,
       spawnTimer: 0,
+      schoolTimer: 7,
+      hazards: [],
       time: 0,
       lastTime: 0
     };
@@ -352,6 +369,8 @@
       state.shieldTimer = 0;
       state.freezeTimer = 0;
       state.magnetTimer = 0;
+      state.hazards = [];
+      state.schoolTimer = 6;
 
       // Bottom Giant Clams
       state.clams = [
@@ -482,7 +501,37 @@
       p.x = Math.max(p.r, Math.min(VW - p.r, p.x));
       p.y = Math.max(55, Math.min(VH - 34, p.y));
 
-      // 2. Spawn Fish & Power-ups
+      // 2. Spawn Fish, Schools, Hazards & Power-ups
+      state.schoolTimer -= dt;
+      if (state.schoolTimer <= 0) {
+        state.schoolTimer = 9 + Math.random() * 5;
+        const sDir = Math.random() < 0.5 ? 1 : -1;
+        const baseY = 110 + Math.random() * (VH - 260);
+        for (let k = 0; k < 5; k++) {
+          const def = FISH_DEFS[0];
+          state.fish.push({
+            tier: 0,
+            x: (sDir === 1 ? -20 - k * 28 : VW + 20 + k * 28),
+            y: baseY + ((k % 2 === 0 ? -1 : 1) * 14),
+            dir: sDir,
+            r: def.r,
+            speed: def.speed * 1.15,
+            wobble: k * 0.6
+          });
+        }
+      }
+      if (state.hazards.length < (state.level >= 2 ? 2 : 1) && Math.random() < dt * 0.14) {
+        const isJelly = state.level >= 2 && Math.random() < 0.5;
+        state.hazards.push({
+          kind: isJelly ? 'jelly' : 'puffer',
+          x: isJelly ? (70 + Math.random() * (VW - 140)) : (Math.random() < 0.5 ? -30 : VW + 30),
+          y: isJelly ? (VH - 40) : (100 + Math.random() * (VH - 220)),
+          dir: Math.random() < 0.5 ? 1 : -1,
+          puffed: false,
+          puffTimer: 2.0,
+          r: 22
+        });
+      }
       state.spawnTimer -= dt;
       if (state.spawnTimer <= 0 && state.fish.length < 18 + state.level * 2) {
         state.spawnTimer = Math.max(0.32, 0.72 - state.level * 0.04);
@@ -548,6 +597,39 @@
           audio.pearl();
           burst(pw.x, pw.y, '#7dd3fc', 12);
           state.powerups.splice(i, 1);
+        }
+      }
+
+      // 5b. Update Hazards (Pufferfish & Stinging Jellyfish)
+      for (let i = state.hazards.length - 1; i >= 0; i--) {
+        const h = state.hazards[i];
+        if (state.freezeTimer <= 0) {
+          if (h.kind === 'jelly') {
+            h.y -= 42 * dt;
+            h.x += Math.sin(state.time * 3 + i) * 18 * dt;
+            if (h.y < -30) { state.hazards.splice(i, 1); continue; }
+          } else {
+            h.x += h.dir * 75 * dt;
+            h.puffTimer -= dt;
+            if (h.puffTimer <= 0) { h.puffed = !h.puffed; h.puffTimer = h.puffed ? 2.4 : 2.8; }
+            if (h.x < -50 || h.x > VW + 50) { state.hazards.splice(i, 1); continue; }
+          }
+        }
+        const hr = h.puffed ? 30 : h.r;
+        if (Math.hypot(p.x - h.x, p.y - h.y) < p.r + hr * 0.8) {
+          if (h.kind === 'puffer' && !h.puffed && p.stage >= 1) {
+            state.hazards.splice(i, 1);
+            p.biteAnim = 1;
+            audio.chomp();
+            state.score += 60 * state.frenzyMult;
+            saveBest();
+          } else if (state.shieldTimer <= 0 && p.invulnTimer <= 0) {
+            state.lives--;
+            p.invulnTimer = 2.0;
+            audio.hurt();
+            burst(p.x, p.y, '#ef4444', 16);
+            if (state.lives <= 0) { state.mode = 'gameover'; showGameOver(); return; }
+          }
         }
       }
 
@@ -678,6 +760,22 @@
       ctx.lineTo(VW, VH); ctx.lineTo(0, VH); ctx.closePath();
       ctx.fill();
 
+      // Colorful coral reefs on seafloor
+      const corals = [
+        { x: 65, c: '#f472b6', h: 32 },
+        { x: 220, c: '#fb923c', h: 28 },
+        { x: 340, c: '#c084fc', h: 34 },
+        { x: 475, c: '#fb7185', h: 30 }
+      ];
+      corals.forEach(cr => {
+        ctx.fillStyle = cr.c;
+        ctx.beginPath();
+        ctx.arc(cr.x, VH - 36, 12, Math.PI, 0);
+        ctx.arc(cr.x - 10, VH - 44, 7, 0, Math.PI * 2);
+        ctx.arc(cr.x + 10, VH - 46, 8, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
       // Swaying kelp
       ctx.fillStyle = 'rgba(22, 163, 74, 0.5)';
       for (let i = 0; i < 8; i++) {
@@ -733,17 +831,25 @@
       ctx.closePath();
       ctx.fill(); ctx.stroke();
 
-      // Body
+      // Body (sleek for Barracuda if r==42, plump otherwise)
+      const isCuda = !isPlayer && !isShark && r >= 40;
       const grad = ctx.createLinearGradient(0, -r * 0.75, 0, r * 0.75);
       grad.addColorStop(0, c1);
       grad.addColorStop(1, c2);
       ctx.beginPath();
-      ctx.ellipse(0, 0, r, r * 0.72, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, isCuda ? r * 1.25 : r, isCuda ? r * 0.45 : r * 0.72, 0, 0, Math.PI * 2);
       ctx.fillStyle = grad;
       ctx.fill();
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 2;
       ctx.stroke();
+
+      // Leon the Lionfish stripes!
+      if (isPlayer && state.heroIdx === 1) {
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.fillRect(-r * 0.35, -r * 0.62, r * 0.18, r * 1.24);
+        ctx.fillRect(r * 0.05, -r * 0.65, r * 0.18, r * 1.3);
+      }
 
       // Mouth / Chomp
       if (bite > 0.1 || isShark) {
@@ -818,6 +924,46 @@
         ctx.fillText(pwIcons[pw.kind] || '⭐', pw.x, pw.y + 1);
       }
 
+      // Hazards (Pufferfish & Stinging Jellyfish)
+      for (const h of state.hazards) {
+        ctx.save();
+        ctx.translate(h.x, h.y);
+        if (h.kind === 'jelly') {
+          ctx.fillStyle = 'rgba(232, 121, 249, 0.75)';
+          ctx.strokeStyle = '#fdf4ff';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, 0, 16, Math.PI, 0); ctx.fill(); ctx.stroke();
+          for (let tx = -10; tx <= 10; tx += 5) {
+            ctx.beginPath(); ctx.moveTo(tx, 0); ctx.lineTo(tx + Math.sin(state.time * 8 + tx) * 4, 22); ctx.stroke();
+          }
+        } else {
+          const pr = h.puffed ? 28 : 19;
+          if (h.puffed) {
+            ctx.fillStyle = '#fde047';
+            for (let a = 0; a < 12; a++) {
+              const ang = (a / 12) * Math.PI * 2;
+              ctx.beginPath();
+              ctx.arc(Math.cos(ang) * (pr + 3), Math.sin(ang) * (pr + 3), 3.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#713f12';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, 0, pr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#111';
+          ctx.beginPath(); ctx.arc(h.dir * 6, -4, 3, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Golden Frenzy screen border when Frenzy >= 3x
+      if (state.frenzyMult >= 3) {
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(0, 0, VW, VH);
+      }
+
       // Fish
       for (const f of state.fish) {
         const def = FISH_DEFS[f.tier];
@@ -857,7 +1003,9 @@
           ctx.lineWidth = 3;
           ctx.stroke();
         }
-        drawCartoonFish(p.x, p.y, p.r, p.facing, '#fb923c', '#facc15', true, p.biteAnim, false);
+        const hc1 = state.heroIdx === 1 ? '#ef4444' : '#fb923c';
+        const hc2 = state.heroIdx === 1 ? '#fca5a5' : '#facc15';
+        drawCartoonFish(p.x, p.y, p.r, p.facing, hc1, hc2, true, p.biteAnim, false);
       }
 
       // Particles & Texts
@@ -972,6 +1120,14 @@
           document.getElementById('overlay-pause').classList.add('hidden');
         }
       }
+    });
+
+    document.querySelectorAll('#ff-hero-picker .hero-pick').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#ff-hero-picker .hero-pick').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        state.heroIdx = parseInt(btn.dataset.hero, 10) || 0;
+      });
     });
 
     document.getElementById('btn-start').addEventListener('click', () => {
