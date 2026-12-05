@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Chuzzle Deluxe — Mobile Touchscreen Edition</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@500;700;800&display=swap');
+
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1b0b2e;
+      font-family: 'Fredoka', 'Inter', sans-serif;
+      color: #ffffff;
+      touch-action: none;
+    }
+    canvas { display: block; touch-action: none; }
+    .chuz-logo {
+      font-family: 'Fredoka', sans-serif;
+      background: linear-gradient(180deg, #fde047 0%, #f472b6 55%, #a855f7 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 3px 0 #3b0764) drop-shadow(0 6px 14px rgba(0,0,0,0.5));
+    }
+    .chuz-panel {
+      background: linear-gradient(160deg, #3b0764 0%, #1e1b4b 100%);
+      border: 3px solid #f0abfc;
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255,255,255,0.25);
+    }
+    .chuz-btn {
+      background: linear-gradient(180deg, #f472b6 0%, #db2777 100%);
+      border: 2.5px solid #fbcfe8;
+      color: #ffffff;
+      font-weight: 700;
+      transition: transform 0.08s ease;
+    }
+    .chuz-btn:active { transform: scale(0.95); }
+    .purp-btn {
+      background: linear-gradient(180deg, #6d28d9 0%, #4c1d95 100%);
+      border: 1.5px solid #c4b5fd;
+      color: #f3e8ff;
+      font-weight: 700;
+      transition: transform 0.08s ease;
+    }
+    .purp-btn:active { transform: scale(0.95); }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh] w-screen overflow-hidden bg-[#1b0b2e]">
+
+  <!-- Top Chuzzle Deluxe HUD (Level, Potion Flask Progress, Score) -->
+  <header class="w-full px-3 py-1.5 bg-[#2a1045]/95 border-b-2 border-fuchsia-400/40 flex items-center justify-between gap-2 z-20 shrink-0">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="bg-black/35 px-2.5 py-1 rounded-xl border border-fuchsia-300/35 text-xs font-bold text-amber-300 shrink-0">
+        Lv <span id="hud-level">1</span>
+      </div>
+
+      <!-- Potion Flask Meter -->
+      <div class="flex items-center gap-1.5">
+        <span class="text-sm">🧪</span>
+        <div class="flex flex-col w-24 sm:w-36">
+          <div class="flex justify-between text-[9px] text-fuchsia-200/80 mb-0.5">
+            <span id="hud-mode-label">Classic</span>
+            <span id="hud-flask-text">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-black/55 rounded-full overflow-hidden border border-fuchsia-300/45">
+            <div id="hud-flask-bar" class="h-full bg-gradient-to-r from-cyan-400 via-fuchsia-400 to-amber-300 transition-all duration-200" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <div class="text-right leading-none mr-1">
+        <div class="text-[9px] text-fuchsia-200/75">SKOR</div>
+        <div id="hud-score" class="font-bold text-yellow-300 text-sm tabular-nums">0</div>
+      </div>
+      <button id="btn-hint" class="purp-btn px-2 py-1 rounded-xl text-xs" title="Petunjuk">💡</button>
+      <button id="btn-sound" class="purp-btn px-2 py-1 rounded-xl text-xs" title="Suara">🔊</button>
+      <button id="btn-pause" class="purp-btn px-2 py-1 rounded-xl text-xs" title="Jeda">⏸</button>
+    </div>
+  </header>
+
+  <!-- Main Chuzzle Board -->
+  <main id="stage-container" class="relative flex-1 w-full min-h-0 flex items-center justify-center overflow-hidden bg-[#1b0b2e]">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Start Overlay -->
+    <div id="overlay-start" class="absolute inset-0 bg-[#120621]/85 backdrop-blur-xs flex items-center justify-center p-4 z-30">
+      <div class="chuz-panel rounded-3xl max-w-sm w-full p-5 text-center">
+        <div class="inline-block px-3 py-0.5 rounded-full bg-fuchsia-950/70 border border-fuchsia-300/40 text-fuchsia-200 text-[11px] font-bold mb-1.5">
+          PopCap Classic 2005 • Touchscreen
+        </div>
+        <h1 class="chuz-logo text-4xl sm:text-5xl font-bold tracking-tight mb-1">CHUZZLE</h1>
+        <div class="text-xs font-bold tracking-widest text-amber-300 uppercase mb-3">Deluxe Edition</div>
+        <p class="text-xs text-fuchsia-100/90 mb-3 leading-relaxed">
+          <strong>Geser seluruh baris atau kolom</strong> untuk menyatukan <strong>3+ Chuzzle</strong> berwarna sama! Satukan 5+ Chuzzle untuk membuat <strong>Super Chuzzle ⚡</strong>.
+        </p>
+
+        <div class="bg-black/30 rounded-2xl p-3 mb-4 border border-fuchsia-300/25 text-left text-[11px] space-y-1 text-fuchsia-100">
+          <div>👆 <strong>Geser Baris / Kolom:</strong> Chuzzle berputar melingkari tepi papan</div>
+          <div>🔒 <strong>Gembok (Classic):</strong> Cocokkan Chuzzle tergembok untuk membukanya</div>
+          <div>🧪 <strong>Botol Ramuan:</strong> Penuhkan botol untuk naik level!</div>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <button id="btn-start-classic" class="chuz-btn w-full py-3 rounded-2xl text-base shadow-lg">
+            MAIN CLASSIC
+          </button>
+          <button id="btn-start-zen" class="purp-btn w-full py-2.5 rounded-2xl text-sm">
+            Main Zen Mode (Santai)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="overlay-pause" class="hidden absolute inset-0 bg-[#120621]/80 backdrop-blur-xs flex items-center justify-center p-4 z-30">
+      <div class="chuz-panel rounded-3xl max-w-xs w-full p-5 text-center">
+        <h2 class="chuz-logo text-3xl font-bold mb-1">DIJEDA</h2>
+        <p class="text-xs text-fuchsia-200/80 mb-4">Rekor Tertinggi: <span id="pause-best" class="text-yellow-300 font-bold">0</span></p>
+        <div class="flex flex-col gap-2.5">
+          <button id="btn-resume" class="chuz-btn py-2.5 rounded-2xl text-base">Lanjutkan</button>
+          <button id="btn-restart-pause" class="purp-btn py-2.5 rounded-2xl text-sm">Kembali ke Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Clear Overlay -->
+    <div id="overlay-level" class="hidden absolute inset-0 bg-[#120621]/80 backdrop-blur-xs flex items-center justify-center p-4 z-30">
+      <div class="chuz-panel rounded-3xl max-w-xs w-full p-5 text-center">
+        <div class="text-4xl mb-1">🧪✨</div>
+        <h2 class="chuz-logo text-2xl font-bold mb-1">BOTOL PENUH!</h2>
+        <p class="text-xs text-emerald-300 font-semibold mb-3">Level <span id="clear-level-num">1</span> selesai!</p>
+        <div class="bg-black/35 rounded-2xl p-3 mb-4 border border-fuchsia-300/30 flex justify-around text-xs">
+          <div><div class="text-[10px] opacity-75">Bonus</div><div id="clear-bonus" class="font-bold text-emerald-300 text-sm">+500</div></div>
+          <div><div class="text-[10px] opacity-75">Total Skor</div><div id="clear-score" class="font-bold text-yellow-300 text-sm">0</div></div>
+        </div>
+        <button id="btn-next-level" class="chuz-btn w-full py-3 rounded-2xl text-base shadow">
+          LEVEL BERIKUTNYA →
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+  (() => {
+    // =========================================================================
+    // CONSTANTS & CONFIG (8 x 8 Classic Chuzzle Grid)
+    // =========================================================================
+    const GRID = 8;
+    const VW = 480;
+    const VH = 560;
+    const CELL = 54;
+    const BOARD_X = (VW - GRID * CELL) / 2; // 24
+    const BOARD_Y = (VH - GRID * CELL) / 2; // 64
+    const BOARD_SIZE = GRID * CELL;         // 432
+
+    const CHUZZLE_COLORS = [
+      { id: 'red',    main: '#ef4444', light: '#fca5a5', dark: '#7f1d1d' },
+      { id: 'orange', main: '#f97316', light: '#fdba74', dark: '#7c2d12' },
+      { id: 'yellow', main: '#eab308', light: '#fef08a', dark: '#713f12' },
+      { id: 'green',  main: '#22c55e', light: '#86efac', dark: '#14532d' },
+      { id: 'blue',   main: '#3b82f6', light: '#93c5fd', dark: '#1e3a8a' },
+      { id: 'purple', main: '#a855f7', light: '#e9d5ff', dark: '#581c87' },
+      { id: 'pink',   main: '#ec4899', light: '#fbcfe8', dark: '#831843' }
+    ];
+
+    // =========================================================================
+    // AUDIO ENGINE (PopCap Funky Chuzzle Synth + Boing/Pop/Lock SFX)
+    // =========================================================================
+    class ChuzzleAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.bgmTimer = null;
+        this.step = 0;
+        this.bass = [130.81, 0, 155.56, 174.61, 196.0, 0, 174.61, 155.56];
+        this.lead = [523.25, 622.25, 783.99, 0, 698.46, 622.25, 523.25, 392.0];
+      }
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        this.startBGM();
+      }
+      startBGM() {
+        if (this.bgmTimer) return;
+        this.bgmTimer = setInterval(() => {
+          if (this.muted || !this.ctx || state.mode !== 'playing') return;
+          const s = this.step % 8;
+          if (this.bass[s] > 0) this.tone(this.bass[s], this.bass[s], 0.16, 'triangle', 0.04);
+          if (this.lead[s] > 0 && this.step % 2 === 0) this.tone(this.lead[s], this.lead[s], 0.14, 'sine', 0.03);
+          this.step++;
+        }, 210);
+      }
+      tone(f1, f2, dur, type = 'sine', vol = 0.14, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f1, now);
+        if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(30, f2), now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+      slideTick() { this.tone(280, 340, 0.03, 'sine', 0.05); }
+      snapBack()  { this.tone(300, 180, 0.11, 'triangle', 0.12); }
+      pop(combo = 1) {
+        const b = 460 + Math.min(combo, 7) * 85;
+        this.tone(b, b * 1.5, 0.11, 'sine', 0.16);
+        this.tone(b * 1.25, b * 1.8, 0.09, 'triangle', 0.1, 0.035);
+      }
+      superPop() { this.tone(220, 880, 0.28, 'sawtooth', 0.14); }
+      levelUp()  { [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, f, 0.18, 'triangle', 0.15, i * 0.07)); }
+    }
+    const audio = new ChuzzleAudio();
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const stageContainer = document.getElementById('stage-container');
+
+    let scale = 1, offsetX = 0, offsetY = 0;
+
+    const state = {
+      mode: 'start', // 'start' | 'playing' | 'paused' | 'animating' | 'level_clear'
+      zenMode: false,
+      level: 1,
+      score: 0,
+      bestScore: 0,
+      numColors: 6,
+      flask: 0,
+      flaskMax: 35,
+      grid: [],      // 8x8 of { colorIdx, super: bool, rainbow: bool, locked: bool, dropOff: number }
+      drag: null,    // { startX, startY, row, col, axis: null|'row'|'col', offsetPx: 0, lastStep: 0 }
+      combo: 0,
+      hintCell: null,
+      hintTimer: 0,
+      particles: [],
+      texts: [],
+      pointer: { x: VW / 2, y: VH / 2 },
+      time: 0,
+      lastTime: 0
+    };
+
+    try {
+      state.bestScore = parseInt(localStorage.getItem('chuzzle_deluxe_best') || '0', 10) || 0;
+    } catch (_) {}
+
+    function saveBest() {
+      if (state.score > state.bestScore) state.bestScore = state.score;
+      try { localStorage.setItem('chuzzle_deluxe_best', String(state.bestScore)); } catch (_) {}
+    }
+
+    function resizeCanvas() {
+      const rect = stageContainer.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      canvas.style.width = rect.width + 'px';
+      canvas.style.height = rect.height + 'px';
+
+      scale = Math.min(rect.width / VW, rect.height / VH);
+      offsetX = (rect.width - VW * scale) / 2;
+      offsetY = (rect.height - VH * scale) / 2;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function screenToVirtual(cx, cy) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: (cx - rect.left - offsetX) / scale, y: (cy - rect.top - offsetY) / scale };
+    }
+
+    // =========================================================================
+    // BOARD GENERATION & MATCHING
+    // =========================================================================
+    function makeChuzzle(colorIdx = null, dropOff = 0) {
+      return {
+        colorIdx: colorIdx !== null ? colorIdx : Math.floor(Math.random() * state.numColors),
+        super: false,
+        rainbow: false,
+        locked: false,
+        dropOff
+      };
+    }
+
+    function findMatchGroups(board = state.grid) {
+      const visited = Array.from({ length: GRID }, () => Array(GRID).fill(false));
+      const groups = [];
+
+      for (let r = 0; r < GRID; r++) {
+        for (let c = 0; c < GRID; c++) {
+          const cell = board[r][c];
+          if (!cell || visited[r][c] || cell.rainbow) continue;
+
+          const target = cell.colorIdx;
+          const queue = [[r, c]];
+          const group = [];
+          const localVisited = new Set([`${r},${c}`]);
+
+          while (queue.length > 0) {
+            const [cr, cc] = queue.shift();
+            group.push([cr, cc]);
+            const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+            for (const [dr, dc] of dirs) {
+              const nr = cr + dr, nc = cc + dc;
+              const key = `${nr},${nc}`;
+              if (nr >= 0 && nr < GRID && nc >= 0 && nc < GRID && !localVisited.has(key)) {
+                const nb = board[nr][nc];
+                if (nb && (nb.colorIdx === target || nb.rainbow)) {
+                  localVisited.add(key);
+                  queue.push([nr, nc]);
+                }
+              }
+            }
+          }
+
+          if (group.length >= 3) {
+            groups.push(group);
+            for (const [gr, gc] of group) {
+              if (!board[gr][gc].rainbow) visited[gr][gc] = true;
+            }
+          }
+        }
+      }
+      return groups;
+    }
+
+    function initLevel(lvl) {
+      state.level = lvl;
+      state.numColors = lvl <= 2 ? 6 : 7;
+      state.flask = 0;
+      state.flaskMax = 30 + lvl * 10;
+      state.combo = 0;
+      state.drag = null;
+      state.hintCell = null;
+      state.particles = [];
+      state.texts = [];
+
+      // Fill board without initial 3-matches
+      state.grid = Array.from({ length: GRID }, () => Array(GRID).fill(null));
+      for (let r = 0; r < GRID; r++) {
+        for (let c = 0; c < GRID; c++) {
+          let ch;
+          let tries = 0;
+          do {
+            ch = makeChuzzle(null, -(GRID - r) * CELL * 0.4);
+            state.grid[r][c] = ch;
+            tries++;
+          } while (tries < 20 && findMatchGroups().length > 0);
+        }
+      }
+
+      // Add padlocks in Classic Mode (Level 2+)
+      if (!state.zenMode && lvl >= 2) {
+        const locks = Math.min(4, lvl - 1);
+        for (let i = 0; i < locks; i++) {
+          const rr = Math.floor(Math.random() * GRID);
+          const cc = Math.floor(Math.random() * GRID);
+          state.grid[rr][cc].locked = true;
+        }
+      }
+
+      state.mode = 'playing';
+      hideAllOverlays();
+      updateHUD();
+      audio.unlock();
+    }
+
+    function isRowLocked(r) {
+      for (let c = 0; c < GRID; c++) if (state.grid[r][c]?.locked) return true;
+      return false;
+    }
+
+    function isColLocked(c) {
+      for (let r = 0; r < GRID; r++) if (state.grid[r][c]?.locked) return true;
+      return false;
+    }
+
+    function shiftRow(r, steps) {
+      const s = ((steps % GRID) + GRID) % GRID;
+      if (s === 0) return;
+      const rowCopy = state.grid[r].slice();
+      for (let c = 0; c < GRID; c++) {
+        state.grid[r][(c + s) % GRID] = rowCopy[c];
+      }
+    }
+
+    function shiftCol(c, steps) {
+      const s = ((steps % GRID) + GRID) % GRID;
+      if (s === 0) return;
+      const colCopy = Array.from({ length: GRID }, (_, r) => state.grid[r][c]);
+      for (let r = 0; r < GRID; r++) {
+        state.grid[(r + s) % GRID][c] = colCopy[r];
+      }
+    }
+
+    function resolveMatches() {
+      const groups = findMatchGroups();
+      if (groups.length === 0) {
+        state.combo = 0;
+        // Occasional lock spawn in Classic level 2+
+        if (!state.zenMode && state.level >= 2 && Math.random() < 0.08) {
+          const rr = Math.floor(Math.random() * GRID);
+          const cc = Math.floor(Math.random() * GRID);
+          if (state.grid[rr][cc] && !state.grid[rr][cc].super) state.grid[rr][cc].locked = true;
+        }
+        return false;
+      }
+
+      state.combo++;
+      const toPop = new Set();
+      let spawnSuperAt = null;
+
+      for (const grp of groups) {
+        if (grp.length >= 5) spawnSuperAt = grp[0];
+        for (const [r, c] of grp) toPop.add(`${r},${c}`);
+      }
+
+      // Expand 3x3 blast for any Super Chuzzle in the match!
+      const extraBlast = [];
+      for (const key of toPop) {
+        const [r, c] = key.split(',').map(Number);
+        if (state.grid[r][c]?.super) {
+          audio.superPop();
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              const nr = r + dr, nc = c + dc;
+              if (nr >= 0 && nr < GRID && nc >= 0 && nc < GRID) extraBlast.push(`${nr},${nc}`);
+            }
+          }
+        }
+      }
+      extraBlast.forEach(k => toPop.add(k));
+
+      audio.pop(state.combo);
+
+      // Pop & spawn particles
+      let poppedCount = 0;
+      let firstPos = null;
+      for (const key of toPop) {
+        const [r, c] = key.split(',').map(Number);
+        const ch = state.grid[r][c];
+        if (!ch) continue;
+        const px = BOARD_X + c * CELL + CELL / 2;
+        const py = BOARD_Y + r * CELL + CELL / 2;
+        if (!firstPos) firstPos = { x: px, y: py };
+
+        const col = ch.rainbow ? '#f472b6' : CHUZZLE_COLORS[ch.colorIdx].light;
+        for (let k = 0; k < 8; k++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 60 + Math.random() * 120;
+          state.particles.push({ x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 3 + Math.random() * 3.5, color: col, life: 0.45, maxLife: 0.45 });
+        }
+        state.grid[r][c] = null;
+        poppedCount++;
+      }
+
+      // Create Super Chuzzle if 5+ matched!
+      if (spawnSuperAt) {
+        const [sr, sc] = spawnSuperAt;
+        const superCh = makeChuzzle();
+        superCh.super = true;
+        state.grid[sr][sc] = superCh;
+      }
+
+      // Gravity drop + refill top
+      for (let c = 0; c < GRID; c++) {
+        let writeR = GRID - 1;
+        for (let r = GRID - 1; r >= 0; r--) {
+          if (state.grid[r][c] !== null) {
+            const ch = state.grid[r][c];
+            if (writeR !== r) {
+              ch.dropOff = (r - writeR) * CELL;
+              state.grid[writeR][c] = ch;
+              state.grid[r][c] = null;
+            }
+            writeR--;
+          }
+        }
+        let dropCount = 1;
+        for (let r = writeR; r >= 0; r--) {
+          const newCh = makeChuzzle(null, -(writeR - r + 1) * CELL);
+          if (Math.random() < 0.025) newCh.rainbow = true;
+          state.grid[r][c] = newCh;
+          dropCount++;
+        }
+      }
+
+      const pts = poppedCount * 30 * state.combo;
+      state.score += pts;
+      state.flask += poppedCount;
+      saveBest();
+
+      if (firstPos) {
+        const label = state.combo > 1 ? `KOMBO x${state.combo}! +${pts}` : `+${pts}`;
+        state.texts.push({ x: firstPos.x, y: firstPos.y, text: label, color: state.combo > 1 ? '#fde047' : '#ffffff', life: 0.9, maxLife: 0.9 });
+      }
+
+      // Check Bottle Full -> Level Up!
+      if (!state.zenMode && state.flask >= state.flaskMax) {
+        state.mode = 'level_clear';
+        const bonus = 500 + state.level * 150;
+        state.score += bonus;
+        saveBest();
+        audio.levelUp();
+        document.getElementById('clear-level-num').textContent = state.level;
+        document.getElementById('clear-bonus').textContent = '+' + bonus;
+        document.getElementById('clear-score').textContent = state.score.toLocaleString('id-ID');
+        document.getElementById('overlay-level').classList.remove('hidden');
+      }
+
+      updateHUD();
+
+      // Cascade chain check after brief drop settle
+      setTimeout(() => {
+        if (state.mode === 'playing') resolveMatches();
+      }, 240);
+
+      return true;
+    }
+
+    function findHintMove() {
+      for (let r = 0; r < GRID; r++) {
+        if (!isRowLocked(r)) {
+          for (let step = 1; step < GRID; step++) {
+            shiftRow(r, step);
+            const hasMatch = findMatchGroups().length > 0;
+            shiftRow(r, -step);
+            if (hasMatch) return { r, c: 0, dir: 'row' };
+          }
+        }
+      }
+      for (let c = 0; c < GRID; c++) {
+        if (!isColLocked(c)) {
+          for (let step = 1; step < GRID; step++) {
+            shiftCol(c, step);
+            const hasMatch = findMatchGroups().length > 0;
+            shiftCol(c, -step);
+            if (hasMatch) return { r: 0, c, dir: 'col' };
+          }
+        }
+      }
+      return null;
+    }
+
+    // =========================================================================
+    // UPDATE & RENDER
+    // =========================================================================
+    function update(dt) {
+      state.time += dt;
+
+      if (state.hintTimer > 0) {
+        state.hintTimer -= dt;
+        if (state.hintTimer <= 0) state.hintCell = null;
+      }
+
+      // Smooth drop-in animation
+      for (let r = 0; r < GRID; r++) {
+        for (let c = 0; c < GRID; c++) {
+          const ch = state.grid[r] && state.grid[r][c];
+          if (ch && ch.dropOff < 0) {
+            ch.dropOff = Math.min(0, ch.dropOff + 720 * dt);
+          }
+        }
+      }
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+      for (let i = state.texts.length - 1; i >= 0; i--) {
+        const t = state.texts[i];
+        t.y -= 28 * dt; t.life -= dt;
+        if (t.life <= 0) state.texts.splice(i, 1);
+      }
+    }
+
+    function drawChuzzleSprite(px, py, ch, rIndex, cIndex) {
+      const r = CELL * 0.42;
+      const t = state.time + rIndex * 0.7 + cIndex * 1.1;
+      const col = ch.rainbow
+        ? { main: `hsl(${(state.time * 160) % 360}, 90%, 60%)`, light: '#ffffff', dark: '#3b0764' }
+        : CHUZZLE_COLORS[ch.colorIdx];
+
+      ctx.save();
+      ctx.translate(px, py);
+
+      // Super Chuzzle electric aura
+      if (ch.super) {
+        ctx.beginPath();
+        ctx.arc(0, 0, r * (1.22 + Math.sin(state.time * 10) * 0.08), 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.4)';
+        ctx.fill();
+      }
+
+      // Hint highlight
+      if (state.hintCell && ((state.hintCell.dir === 'row' && state.hintCell.r === rIndex) || (state.hintCell.dir === 'col' && state.hintCell.c === cIndex))) {
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+
+      // Fuzzy Fur Tuft Silhouette
+      const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 2, 0, 0, r);
+      grad.addColorStop(0, col.light);
+      grad.addColorStop(0.55, col.main);
+      grad.addColorStop(1, col.dark);
+
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = col.dark;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      const spikes = 16;
+      for (let i = 0; i < spikes * 2; i++) {
+        const rad = i % 2 === 0 ? r * 1.06 : r * 0.9;
+        const a = (i * Math.PI) / spikes;
+        const x = Math.cos(a) * rad;
+        const y = Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Big Googly Eyes looking toward pointer!
+      const ang = Math.atan2(state.pointer.y - py, state.pointer.x - px);
+      const lookX = Math.cos(ang) * 2.2;
+      const lookY = Math.sin(ang) * 2.2;
+      const blink = Math.sin(t * 1.4) > 0.96 ? 0.2 : 1;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.ellipse(-r * 0.32, -r * 0.1, r * 0.3, r * 0.3 * blink, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(r * 0.32, -r * 0.1, r * 0.3, r * 0.3 * blink, 0, 0, Math.PI * 2); ctx.fill();
+
+      if (blink > 0.4) {
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(-r * 0.32 + lookX, -r * 0.1 + lookY, r * 0.14, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(r * 0.32 + lookX, -r * 0.1 + lookY, r * 0.14, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Padlock Overlay
+      if (ch.locked) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        ctx.font = '18px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🔒', 0, 2);
+      }
+
+      ctx.restore();
+    }
+
+    function render() {
+      const rect = stageContainer.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(scale, scale);
+
+      // PopCap Purple Velvet Background
+      const bg = ctx.createRadialGradient(VW / 2, VH / 2, 40, VW / 2, VH / 2, 420);
+      bg.addColorStop(0, '#3b0764');
+      bg.addColorStop(1, '#140524');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, VW, VH);
+
+      // Ornate Board Frame
+      ctx.fillStyle = 'rgba(15, 5, 30, 0.78)';
+      ctx.beginPath();
+      ctx.roundRect(BOARD_X - 8, BOARD_Y - 8, BOARD_SIZE + 16, BOARD_SIZE + 16, 16);
+      ctx.fill();
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Checkerboard cells
+      for (let r = 0; r < GRID; r++) {
+        for (let c = 0; c < GRID; c++) {
+          ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.02)';
+          ctx.fillRect(BOARD_X + c * CELL, BOARD_Y + r * CELL, CELL, CELL);
+        }
+      }
+
+      // Clip to board for seamless wrap-around sliding!
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(BOARD_X, BOARD_Y, BOARD_SIZE, BOARD_SIZE);
+      ctx.clip();
+
+      for (let r = 0; r < GRID; r++) {
+        for (let c = 0; c < GRID; c++) {
+          const ch = state.grid[r] && state.grid[r][c];
+          if (!ch) continue;
+
+          let dx = 0, dy = ch.dropOff || 0;
+          if (state.drag && state.drag.axis === 'row' && state.drag.row === r) {
+            dx = state.drag.offsetPx;
+          } else if (state.drag && state.drag.axis === 'col' && state.drag.col === c) {
+            dy += state.drag.offsetPx;
+          }
+
+          let drawX = BOARD_X + c * CELL + CELL / 2 + dx;
+          let drawY = BOARD_Y + r * CELL + CELL / 2 + dy;
+
+          // Wrap around seamlessly
+          if (dx !== 0) {
+            drawX = BOARD_X + ((((c * CELL + CELL / 2 + dx) % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE);
+          }
+          if (state.drag && state.drag.axis === 'col' && state.drag.col === c) {
+            drawY = BOARD_Y + ((((r * CELL + CELL / 2 + dy) % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE);
+          }
+
+          drawChuzzleSprite(drawX, drawY, ch, r, c);
+        }
+      }
+      ctx.restore();
+
+      // Particles & Floating Texts
+      for (const p of state.particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = p.color; ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      for (const t of state.texts) {
+        ctx.globalAlpha = Math.max(0, t.life / t.maxLife);
+        ctx.font = '800 17px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000000';
+        ctx.fillText(t.text, t.x + 1.5, t.y + 1.5);
+        ctx.fillStyle = t.color;
+        ctx.fillText(t.text, t.x, t.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - state.lastTime) / 1000 || 0.016);
+      state.lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // HUD & OVERLAYS
+    // =========================================================================
+    function updateHUD() {
+      document.getElementById('hud-level').textContent = state.level;
+      document.getElementById('hud-score').textContent = state.score.toLocaleString('id-ID');
+      document.getElementById('hud-mode-label').textContent = state.zenMode ? 'Zen Mode' : 'Classic';
+      const pct = state.zenMode ? 100 : Math.min(100, Math.round((state.flask / Math.max(1, state.flaskMax)) * 100));
+      document.getElementById('hud-flask-text').textContent = state.zenMode ? '∞' : (pct + '%');
+      document.getElementById('hud-flask-bar').style.width = pct + '%';
+    }
+
+    function hideAllOverlays() {
+      ['overlay-start', 'overlay-pause', 'overlay-level'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+
+    // =========================================================================
+    // TOUCHSCREEN & MOUSE SLIDE CONTROLS (ROW & COLUMN WRAP-AROUND!)
+    // =========================================================================
+    function startDrag(clientX, clientY) {
+      if (state.mode !== 'playing') return;
+      audio.unlock();
+      const pt = screenToVirtual(clientX, clientY);
+      state.pointer = pt;
+      const col = Math.floor((pt.x - BOARD_X) / CELL);
+      const row = Math.floor((pt.y - BOARD_Y) / CELL);
+      if (row >= 0 && row < GRID && col >= 0 && col < GRID) {
+        state.drag = { startX: pt.x, startY: pt.y, row, col, axis: null, offsetPx: 0, lastStep: 0 };
+      }
+    }
+
+    function moveDrag(clientX, clientY) {
+      const pt = screenToVirtual(clientX, clientY);
+      state.pointer = pt;
+      if (!state.drag || state.mode !== 'playing') return;
+
+      const dx = pt.x - state.drag.startX;
+      const dy = pt.y - state.drag.startY;
+
+      if (!state.drag.axis && Math.hypot(dx, dy) > 8) {
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          if (!isRowLocked(state.drag.row)) state.drag.axis = 'row';
+          else { audio.snapBack(); state.drag = null; return; }
+        } else {
+          if (!isColLocked(state.drag.col)) state.drag.axis = 'col';
+          else { audio.snapBack(); state.drag = null; return; }
+        }
+      }
+
+      if (state.drag.axis === 'row') {
+        state.drag.offsetPx = dx;
+        const step = Math.round(dx / CELL);
+        if (step !== state.drag.lastStep) {
+          state.drag.lastStep = step;
+          audio.slideTick();
+        }
+      } else if (state.drag.axis === 'col') {
+        state.drag.offsetPx = dy;
+        const step = Math.round(dy / CELL);
+        if (step !== state.drag.lastStep) {
+          state.drag.lastStep = step;
+          audio.slideTick();
+        }
+      }
+    }
+
+    function endDrag() {
+      if (!state.drag) return;
+      const d = state.drag;
+      state.drag = null;
+      if (!d.axis) return;
+
+      const steps = Math.round(d.offsetPx / CELL);
+      if (steps === 0) return;
+
+      if (d.axis === 'row') shiftRow(d.row, steps);
+      else shiftCol(d.col, steps);
+
+      if (!resolveMatches()) {
+        // Snap back if no match formed (authentic Chuzzle rule!)
+        if (d.axis === 'row') shiftRow(d.row, -steps);
+        else shiftCol(d.col, -steps);
+        audio.snapBack();
+      }
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      startDrag(e.clientX, e.clientY);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      e.preventDefault();
+      moveDrag(e.clientX, e.clientY);
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      e.preventDefault();
+      endDrag();
+    });
+    canvas.addEventListener('pointercancel', () => { state.drag = null; });
+
+    document.getElementById('btn-start-classic').addEventListener('click', () => {
+      state.zenMode = false; state.score = 0; initLevel(1);
+    });
+    document.getElementById('btn-start-zen').addEventListener('click', () => {
+      state.zenMode = true; state.score = 0; initLevel(1);
+    });
+    document.getElementById('btn-next-level').addEventListener('click', () => {
+      initLevel(state.level + 1);
+    });
+    document.getElementById('btn-hint').addEventListener('click', () => {
+      if (state.mode !== 'playing') return;
+      const h = findHintMove();
+      if (h) { state.hintCell = h; state.hintTimer = 2.5; }
+    });
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      if (state.mode === 'playing') {
+        state.mode = 'paused';
+        document.getElementById('pause-best').textContent = state.bestScore.toLocaleString('id-ID');
+        document.getElementById('overlay-pause').classList.remove('hidden');
+      } else if (state.mode === 'paused') {
+        state.mode = 'playing';
+        document.getElementById('overlay-pause').classList.add('hidden');
+      }
+    });
+    document.getElementById('btn-resume').addEventListener('click', () => {
+      state.mode = 'playing';
+      document.getElementById('overlay-pause').classList.add('hidden');
+    });
+    document.getElementById('btn-restart-pause').addEventListener('click', () => {
+      hideAllOverlays();
+      state.mode = 'start';
+      document.getElementById('overlay-start').classList.remove('hidden');
+    });
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+      audio.muted = !audio.muted;
+      e.currentTarget.textContent = audio.muted ? '🔇' : '🔊';
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = () => {
+      state.grid = Array.from({ length: GRID }, () => Array(GRID).fill(null).map(() => makeChuzzle()));
+      resizeCanvas();
+      updateHUD();
+      requestAnimationFrame(loop);
+    };
+  })();
+  </script>
+</body>
+</html>
