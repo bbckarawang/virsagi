@@ -183,9 +183,14 @@
           <div><div class="text-[10px] opacity-70">Skor</div><div id="over-score" class="font-bold text-base">0</div></div>
           <div><div class="text-[10px] opacity-70">Rekor</div><div id="over-best" class="font-bold text-emerald-700 text-base">0</div></div>
         </div>
-        <button id="btn-retry" class="pop-btn w-full py-3 rounded-2xl text-base shadow">
-          MAIN LAGI
-        </button>
+        <div class="flex flex-col gap-2">
+          <button id="btn-retry" class="pop-btn w-full py-3 rounded-2xl text-base shadow">
+            ULANGI LEVEL <span id="over-retry-lvl">1</span>
+          </button>
+          <button id="btn-retry-lvl1" class="wood-btn w-full py-2 rounded-2xl text-xs">
+            Mulai dari Level 1
+          </button>
+        </div>
       </div>
     </div>
   </main>
@@ -251,7 +256,7 @@
         '111011010110111',
         '100010000010001',
         '101010111010101',
-        '100000000000001',
+        '000000000000000',
         '111011010110111',
         '100000010000001',
         '101101111101101',
@@ -270,7 +275,7 @@
         '111010111010111',
         '100000000000001',
         '101110101011101',
-        '100000000000001',
+        '000000000000000',
         '111010111010111',
         '100010000010001',
         '101011010110101',
@@ -356,6 +361,7 @@
       heroIdx: 0,
       level: 1,
       score: 0,
+      levelStartScore: 0,
       bestScore: 0,
       lives: 3,
       maze: [],
@@ -427,6 +433,7 @@
 
     function initLevel(lvl) {
       state.level = lvl;
+      state.levelStartScore = state.score;
       state.world = WORLDS[(lvl - 1) % WORLDS.length];
       const tpl = MAZE_TEMPLATES[(lvl - 1) % MAZE_TEMPLATES.length];
       state.maze = tpl.map(row => row.split('').map(Number));
@@ -479,7 +486,8 @@
       const iggleCount = Math.min(20, 6 + lvl * 2);
       for (let i = 0; i < iggleCount && open.length > 0; i++) {
         const cell = open.pop();
-        state.trapped.push({ x: cell.x, y: cell.y, colorIdx: i % 4 });
+        const isGold = (i === iggleCount - 1 && lvl >= 2);
+        state.trapped.push({ x: cell.x, y: cell.y, colorIdx: i % 4, gold: isGold });
       }
 
       // Spawn Zoogs (Patrol & Bubble-Shooters)
@@ -537,6 +545,11 @@
       const lookX = ent.dir.x > 0 ? Math.ceil(nx - 0.05) : (ent.dir.x < 0 ? Math.floor(nx + 0.05) : Math.round(nx));
       const lookY = ent.dir.y > 0 ? Math.ceil(ny - 0.05) : (ent.dir.y < 0 ? Math.floor(ny + 0.05) : Math.round(ny));
 
+      // Warp Tunnel on row 9
+      if (Math.round(ent.y) === 9) {
+        if (nx < 0) { ent.x = COLS - 1; return; }
+        if (nx > COLS - 1) { ent.x = 0; return; }
+      }
       if (!isWall(lookX, lookY)) {
         ent.x = nx;
         ent.y = ny;
@@ -630,7 +643,7 @@
         const tr = state.trapped[i];
         if (Math.hypot(state.player.x - tr.x, state.player.y - tr.y) < 0.65) {
           state.trapped.splice(i, 1);
-          state.chain.push({ colorIdx: tr.colorIdx, x: state.player.x, y: state.player.y });
+          state.chain.push({ colorIdx: tr.colorIdx, gold: !!tr.gold, x: state.player.x, y: state.player.y });
           audio.rescue();
           burst(tr.x, tr.y, '#e0f2fe', 10);
           addScore(25, tr.x, tr.y);
@@ -643,7 +656,7 @@
           // Deliver all matching Iggles in chain!
           let delivered = 0;
           for (let i = state.chain.length - 1; i >= 0; i--) {
-            if (state.chain[i].colorIdx === pad.colorIdx) {
+            if (state.chain[i].colorIdx === pad.colorIdx || state.chain[i].gold) {
               state.chain.splice(i, 1);
               delivered++;
             }
@@ -652,7 +665,9 @@
             if (state.comboColor === pad.colorIdx) state.comboCount += delivered;
             else { state.comboColor = pad.colorIdx; state.comboCount = delivered; }
             state.maxCombo = Math.max(state.maxCombo, state.comboCount);
-            const pts = delivered * 100 * state.comboCount;
+            const hasGold = state.chain.length === 0;
+            const pts = delivered * 100 * state.comboCount * (hasGold ? 1 : 1);
+            if (state.comboCount >= 4) state.shieldTimer = Math.max(state.shieldTimer, 3.5);
             audio.deliver(state.comboCount);
             burst(pad.x, pad.y, IGGLE_COLORS[pad.colorIdx].light, 16);
             state.rings.push({ x: (pad.x + 0.5) * TILE, y: (pad.y + 0.5) * TILE, r: 8, maxR: 54, color: IGGLE_COLORS[pad.colorIdx].light, life: 0.4, maxLife: 0.4 });
@@ -1022,15 +1037,15 @@
 
       // 4. Trapped Iggles in Bubbles
       for (const tr of state.trapped) {
-        const col = IGGLE_COLORS[tr.colorIdx];
-        drawFuzzyIggle((tr.x + 0.5) * TILE, (tr.y + 0.5) * TILE, TILE * 0.28, col.main, col.dark, null, true);
+        const col = tr.gold ? { main: '#facc15', dark: '#a16207' } : IGGLE_COLORS[tr.colorIdx];
+        drawFuzzyIggle((tr.x + 0.5) * TILE, (tr.y + 0.5) * TILE, TILE * 0.28, col.main, col.dark, tr.gold ? 'bow' : null, true);
       }
 
       // 5. Trailing Rescued Iggle Chain
       for (let i = state.chain.length - 1; i >= 0; i--) {
         const ig = state.chain[i];
-        const col = IGGLE_COLORS[ig.colorIdx];
-        drawFuzzyIggle((ig.x + 0.5) * TILE, (ig.y + 0.5) * TILE, TILE * 0.3, col.main, col.dark, null, false);
+        const col = ig.gold ? { main: '#facc15', dark: '#a16207' } : IGGLE_COLORS[ig.colorIdx];
+        drawFuzzyIggle((ig.x + 0.5) * TILE, (ig.y + 0.5) * TILE, TILE * 0.3, col.main, col.dark, ig.gold ? 'bow' : null, false, i * 0.6);
       }
 
       // 6. Player Hero
@@ -1131,6 +1146,7 @@
     function showGameOver() {
       saveBest();
       document.getElementById('over-level').textContent = state.level;
+      document.getElementById('over-retry-lvl').textContent = state.level;
       document.getElementById('over-score').textContent = state.score.toLocaleString('id-ID');
       document.getElementById('over-best').textContent = state.bestScore.toLocaleString('id-ID');
       document.getElementById('overlay-gameover').classList.remove('hidden');
@@ -1207,6 +1223,9 @@
       initLevel(state.level + 1);
     });
     document.getElementById('btn-retry').addEventListener('click', () => {
+      state.score = state.levelStartScore; state.lives = 3; initLevel(state.level);
+    });
+    document.getElementById('btn-retry-lvl1').addEventListener('click', () => {
       state.score = 0; state.lives = 3; initLevel(1);
     });
     document.getElementById('btn-pause').addEventListener('click', () => {
