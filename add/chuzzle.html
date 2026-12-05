@@ -41,6 +41,14 @@
       transition: transform 0.08s ease;
     }
     .chuz-btn:active { transform: scale(0.95); }
+    .speed-btn {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      border: 2px solid #fef08a;
+      color: #451a03;
+      font-weight: 700;
+      transition: transform 0.08s ease;
+    }
+    .speed-btn:active { transform: scale(0.95); }
     .purp-btn {
       background: linear-gradient(180deg, #6d28d9 0%, #4c1d95 100%);
       border: 1.5px solid #c4b5fd;
@@ -53,14 +61,13 @@
 </head>
 <body class="flex flex-col h-[100dvh] w-screen overflow-hidden bg-[#1b0b2e]">
 
-  <!-- Top Chuzzle Deluxe HUD (Level, Potion Flask Progress, Score) -->
+  <!-- Top Chuzzle Deluxe HUD -->
   <header class="w-full px-3 py-1.5 bg-[#2a1045]/95 border-b-2 border-fuchsia-400/40 flex items-center justify-between gap-2 z-20 shrink-0">
-    <div class="flex items-center gap-2.5 min-w-0">
+    <div class="flex items-center gap-2 min-w-0">
       <div class="bg-black/35 px-2.5 py-1 rounded-xl border border-fuchsia-300/35 text-xs font-bold text-amber-300 shrink-0">
         Lv <span id="hud-level">1</span>
       </div>
 
-      <!-- Potion Flask Meter -->
       <div class="flex items-center gap-1.5">
         <span class="text-sm">🧪</span>
         <div class="flex flex-col w-24 sm:w-36">
@@ -96,25 +103,30 @@
         <div class="inline-block px-3 py-0.5 rounded-full bg-fuchsia-950/70 border border-fuchsia-300/40 text-fuchsia-200 text-[11px] font-bold mb-1.5">
           PopCap Classic 2005 • Touchscreen
         </div>
-        <h1 class="chuz-logo text-4xl sm:text-5xl font-bold tracking-tight mb-1">CHUZZLE</h1>
+        <h1 class="chuz-logo text-4xl sm:text-5xl font-bold tracking-tight mb-0.5">CHUZZLE</h1>
         <div class="text-xs font-bold tracking-widest text-amber-300 uppercase mb-3">Deluxe Edition</div>
         <p class="text-xs text-fuchsia-100/90 mb-3 leading-relaxed">
-          <strong>Geser seluruh baris atau kolom</strong> untuk menyatukan <strong>3+ Chuzzle</strong> berwarna sama! Satukan 5+ Chuzzle untuk membuat <strong>Super Chuzzle ⚡</strong>.
+          <strong>Geser seluruh baris atau kolom</strong> untuk menyatukan <strong>3+ Chuzzle</strong> sewarna! Temui <strong>Fat Chuzzle 2×2</strong>, <strong>Super Chuzzle ⚡</strong>, dan isi botol ramuan!
         </p>
 
-        <div class="bg-black/30 rounded-2xl p-3 mb-4 border border-fuchsia-300/25 text-left text-[11px] space-y-1 text-fuchsia-100">
-          <div>👆 <strong>Geser Baris / Kolom:</strong> Chuzzle berputar melingkari tepi papan</div>
-          <div>🔒 <strong>Gembok (Classic):</strong> Cocokkan Chuzzle tergembok untuk membukanya</div>
-          <div>🧪 <strong>Botol Ramuan:</strong> Penuhkan botol untuk naik level!</div>
+        <div class="bg-black/30 rounded-2xl p-2.5 mb-4 border border-fuchsia-300/25 text-left text-[11px] space-y-1 text-fuchsia-100">
+          <div>👆 <strong>Geser Baris/Kolom:</strong> Melingkari tepi papan</div>
+          <div>🐻 <strong>Fat Chuzzle 2×2:</strong> Menggeser 2 baris/kolom sekaligus</div>
+          <div>🔒 <strong>Gembok:</strong> Cocokkan Chuzzle tergembok untuk membukanya</div>
         </div>
 
         <div class="flex flex-col gap-2">
-          <button id="btn-start-classic" class="chuz-btn w-full py-3 rounded-2xl text-base shadow-lg">
+          <button id="btn-start-classic" class="chuz-btn w-full py-2.5 rounded-2xl text-base shadow-lg">
             MAIN CLASSIC
           </button>
-          <button id="btn-start-zen" class="purp-btn w-full py-2.5 rounded-2xl text-sm">
-            Main Zen Mode (Santai)
-          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-start-speed" class="speed-btn py-2.5 rounded-2xl text-xs">
+              ⚡ Speed Mode
+            </button>
+            <button id="btn-start-zen" class="purp-btn py-2.5 rounded-2xl text-xs">
+              🌿 Zen Mode
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -151,14 +163,14 @@
   <script>
   (() => {
     // =========================================================================
-    // CONSTANTS & CONFIG (8 x 8 Classic Chuzzle Grid)
+    // CONSTANTS & CONFIG (8 x 8 Grid + 3D Bubbling Potion Flask Header)
     // =========================================================================
     const GRID = 8;
     const VW = 480;
-    const VH = 560;
+    const VH = 580;
     const CELL = 54;
     const BOARD_X = (VW - GRID * CELL) / 2; // 24
-    const BOARD_Y = (VH - GRID * CELL) / 2; // 64
+    const BOARD_Y = 92;
     const BOARD_SIZE = GRID * CELL;         // 432
 
     const CHUZZLE_COLORS = [
@@ -172,7 +184,7 @@
     ];
 
     // =========================================================================
-    // AUDIO ENGINE (PopCap Funky Chuzzle Synth + Boing/Pop/Lock SFX)
+    // AUDIO ENGINE (Funky Synth + Sneeze, Clank, Boing, Pop, Super Blast)
     // =========================================================================
     class ChuzzleAudio {
       constructor() {
@@ -218,6 +230,8 @@
       }
       slideTick() { this.tone(280, 340, 0.03, 'sine', 0.05); }
       snapBack()  { this.tone(300, 180, 0.11, 'triangle', 0.12); }
+      clank()     { this.tone(140, 95, 0.09, 'square', 0.09); }
+      sneeze()    { this.tone(680, 920, 0.06, 'sine', 0.04); this.tone(420, 260, 0.08, 'triangle', 0.05, 0.07); }
       pop(combo = 1) {
         const b = 460 + Math.min(combo, 7) * 85;
         this.tone(b, b * 1.5, 0.11, 'sine', 0.16);
@@ -236,22 +250,28 @@
     const stageContainer = document.getElementById('stage-container');
 
     let scale = 1, offsetX = 0, offsetY = 0;
+    let nextFatId = 1;
 
     const state = {
-      mode: 'start', // 'start' | 'playing' | 'paused' | 'animating' | 'level_clear'
-      zenMode: false,
+      mode: 'start',
+      gameType: 'classic', // 'classic' | 'speed' | 'zen'
       level: 1,
       score: 0,
       bestScore: 0,
       numColors: 6,
       flask: 0,
       flaskMax: 35,
-      grid: [],      // 8x8 of { colorIdx, super: bool, rainbow: bool, locked: bool, dropOff: number }
-      drag: null,    // { startX, startY, row, col, axis: null|'row'|'col', offsetPx: 0, lastStep: 0 }
+      flaskVisual: 0,
+      grid: [],
+      drag: null,
+      lockShake: { axis: null, indices: [], timer: 0 },
+      shakeTimer: 0,
+      speedLockTimer: 0,
       combo: 0,
       hintCell: null,
       hintTimer: 0,
       particles: [],
+      furTufts: [],
       texts: [],
       pointer: { x: VW / 2, y: VH / 2 },
       time: 0,
@@ -287,7 +307,7 @@
     }
 
     // =========================================================================
-    // BOARD GENERATION & MATCHING
+    // BOARD GENERATION, FAT CHUZZLE 2x2 & MATCHING
     // =========================================================================
     function makeChuzzle(colorIdx = null, dropOff = 0) {
       return {
@@ -295,8 +315,23 @@
         super: false,
         rainbow: false,
         locked: false,
-        dropOff
+        fatId: 0,
+        fatRole: null, // 'tl' | 'tr' | 'bl' | 'br'
+        dropOff,
+        sneezeTimer: 0,
+        nextSneeze: 5 + Math.random() * 18
       };
+    }
+
+    function placeFatChuzzle(r, c, colorIdx) {
+      const id = nextFatId++;
+      const roles = [['tl', r, c], ['tr', r, c + 1], ['bl', r + 1, c], ['br', r + 1, c + 1]];
+      for (const [role, rr, cc] of roles) {
+        const ch = makeChuzzle(colorIdx, 0);
+        ch.fatId = id;
+        ch.fatRole = role;
+        state.grid[rr][cc] = ch;
+      }
     }
 
     function findMatchGroups(board = state.grid) {
@@ -330,7 +365,10 @@
             }
           }
 
-          if (group.length >= 3) {
+          // Note: A standalone 2x2 Fat Chuzzle has 4 cells of the same color!
+          // Only match if it includes at least one non-fat Chuzzle OR 5+ total cells (so a Fat Chuzzle doesn't auto-pop itself alone!)
+          const hasNormalOrExtra = group.some(([gr, gc]) => !board[gr][gc].fatId) || group.length > 4;
+          if (group.length >= 3 && hasNormalOrExtra) {
             groups.push(group);
             for (const [gr, gc] of group) {
               if (!board[gr][gc].rainbow) visited[gr][gc] = true;
@@ -345,14 +383,16 @@
       state.level = lvl;
       state.numColors = lvl <= 2 ? 6 : 7;
       state.flask = 0;
-      state.flaskMax = 30 + lvl * 10;
+      state.flaskVisual = 0;
+      state.flaskMax = 32 + lvl * 10;
       state.combo = 0;
       state.drag = null;
       state.hintCell = null;
       state.particles = [];
+      state.furTufts = [];
       state.texts = [];
+      state.speedLockTimer = 0;
 
-      // Fill board without initial 3-matches
       state.grid = Array.from({ length: GRID }, () => Array(GRID).fill(null));
       for (let r = 0; r < GRID; r++) {
         for (let c = 0; c < GRID; c++) {
@@ -366,13 +406,27 @@
         }
       }
 
-      // Add padlocks in Classic Mode (Level 2+)
-      if (!state.zenMode && lvl >= 2) {
+      // Add a 2x2 Fat Chuzzle in Level 2+ (and Level 1 in Speed Mode)
+      if (lvl >= 2 || state.gameType === 'speed') {
+        const fr = 2 + Math.floor(Math.random() * 4);
+        const fc = 2 + Math.floor(Math.random() * 4);
+        const fCol = Math.floor(Math.random() * state.numColors);
+        placeFatChuzzle(fr, fc, fCol);
+        // Ensure no accidental immediate match
+        if (findMatchGroups().length > 0) {
+          for (let dr = 0; dr < 2; dr++) for (let dc = 0; dc < 2; dc++) {
+            state.grid[fr + dr][fc + dc].colorIdx = (fCol + 1) % state.numColors;
+          }
+        }
+      }
+
+      // Add padlocks in Classic / Speed Mode (Level 2+)
+      if (state.gameType !== 'zen' && lvl >= 2) {
         const locks = Math.min(4, lvl - 1);
         for (let i = 0; i < locks; i++) {
           const rr = Math.floor(Math.random() * GRID);
           const cc = Math.floor(Math.random() * GRID);
-          state.grid[rr][cc].locked = true;
+          if (!state.grid[rr][cc].fatId) state.grid[rr][cc].locked = true;
         }
       }
 
@@ -380,6 +434,20 @@
       hideAllOverlays();
       updateHUD();
       audio.unlock();
+    }
+
+    function getAffectedRowsForDrag(r, c) {
+      const ch = state.grid[r][c];
+      if (!ch || !ch.fatId) return [r];
+      if (ch.fatRole === 'tl' || ch.fatRole === 'tr') return [r, (r + 1) % GRID];
+      return [(r - 1 + GRID) % GRID, r];
+    }
+
+    function getAffectedColsForDrag(r, c) {
+      const ch = state.grid[r][c];
+      if (!ch || !ch.fatId) return [c];
+      if (ch.fatRole === 'tl' || ch.fatRole === 'bl') return [c, (c + 1) % GRID];
+      return [(c - 1 + GRID) % GRID, c];
     }
 
     function isRowLocked(r) {
@@ -410,34 +478,68 @@
       }
     }
 
+    function spawnFurBurst(px, py, colorObj, count = 7) {
+      for (let k = 0; k < count; k++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 65 + Math.random() * 130;
+        state.particles.push({ x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2.5 + Math.random() * 3, color: colorObj.light, life: 0.45, maxLife: 0.45 });
+        state.furTufts.push({
+          x: px, y: py,
+          vx: Math.cos(a) * sp * 0.85,
+          vy: Math.sin(a) * sp * 0.85 - 20,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 12,
+          color: colorObj.main,
+          life: 0.65,
+          maxLife: 0.65
+        });
+      }
+    }
+
     function resolveMatches() {
       const groups = findMatchGroups();
       if (groups.length === 0) {
         state.combo = 0;
-        // Occasional lock spawn in Classic level 2+
-        if (!state.zenMode && state.level >= 2 && Math.random() < 0.08) {
+        if (state.gameType !== 'zen' && state.level >= 2 && Math.random() < 0.08) {
           const rr = Math.floor(Math.random() * GRID);
           const cc = Math.floor(Math.random() * GRID);
-          if (state.grid[rr][cc] && !state.grid[rr][cc].super) state.grid[rr][cc].locked = true;
+          if (state.grid[rr][cc] && !state.grid[rr][cc].super && !state.grid[rr][cc].fatId) {
+            state.grid[rr][cc].locked = true;
+          }
         }
         return false;
       }
 
       state.combo++;
+      state.speedLockTimer = 0;
       const toPop = new Set();
       let spawnSuperAt = null;
+      let fatBonus = 0;
 
       for (const grp of groups) {
         if (grp.length >= 5) spawnSuperAt = grp[0];
-        for (const [r, c] of grp) toPop.add(`${r},${c}`);
+        for (const [r, c] of grp) {
+          toPop.add(`${r},${c}`);
+          // If this cell is part of a Fat Chuzzle, pop all 4 of its cells!
+          const fid = state.grid[r][c]?.fatId;
+          if (fid) {
+            fatBonus = 250;
+            for (let rr = 0; rr < GRID; rr++) {
+              for (let cc = 0; cc < GRID; cc++) {
+                if (state.grid[rr][cc]?.fatId === fid) toPop.add(`${rr},${cc}`);
+              }
+            }
+          }
+        }
       }
 
-      // Expand 3x3 blast for any Super Chuzzle in the match!
+      // Super Chuzzle 3x3 blast
       const extraBlast = [];
       for (const key of toPop) {
         const [r, c] = key.split(',').map(Number);
         if (state.grid[r][c]?.super) {
           audio.superPop();
+          state.shakeTimer = 0.25;
           for (let dr = -1; dr <= 1; dr++) {
             for (let dc = -1; dc <= 1; dc++) {
               const nr = r + dr, nc = c + dc;
@@ -450,7 +552,6 @@
 
       audio.pop(state.combo);
 
-      // Pop & spawn particles
       let poppedCount = 0;
       let firstPos = null;
       for (const key of toPop) {
@@ -461,17 +562,12 @@
         const py = BOARD_Y + r * CELL + CELL / 2;
         if (!firstPos) firstPos = { x: px, y: py };
 
-        const col = ch.rainbow ? '#f472b6' : CHUZZLE_COLORS[ch.colorIdx].light;
-        for (let k = 0; k < 8; k++) {
-          const a = Math.random() * Math.PI * 2;
-          const sp = 60 + Math.random() * 120;
-          state.particles.push({ x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 3 + Math.random() * 3.5, color: col, life: 0.45, maxLife: 0.45 });
-        }
+        const colObj = ch.rainbow ? { main: '#ec4899', light: '#fbcfe8' } : CHUZZLE_COLORS[ch.colorIdx];
+        spawnFurBurst(px, py, colObj, 6);
         state.grid[r][c] = null;
         poppedCount++;
       }
 
-      // Create Super Chuzzle if 5+ matched!
       if (spawnSuperAt) {
         const [sr, sc] = spawnSuperAt;
         const superCh = makeChuzzle();
@@ -493,27 +589,24 @@
             writeR--;
           }
         }
-        let dropCount = 1;
         for (let r = writeR; r >= 0; r--) {
           const newCh = makeChuzzle(null, -(writeR - r + 1) * CELL);
           if (Math.random() < 0.025) newCh.rainbow = true;
           state.grid[r][c] = newCh;
-          dropCount++;
         }
       }
 
-      const pts = poppedCount * 30 * state.combo;
+      const pts = (poppedCount * 30 + fatBonus) * state.combo;
       state.score += pts;
       state.flask += poppedCount;
       saveBest();
 
       if (firstPos) {
-        const label = state.combo > 1 ? `KOMBO x${state.combo}! +${pts}` : `+${pts}`;
-        state.texts.push({ x: firstPos.x, y: firstPos.y, text: label, color: state.combo > 1 ? '#fde047' : '#ffffff', life: 0.9, maxLife: 0.9 });
+        const prefix = fatBonus > 0 ? 'FAT CHUZZLE! ' : (state.combo > 1 ? `KOMBO x${state.combo}! ` : '');
+        state.texts.push({ x: firstPos.x, y: firstPos.y, text: `${prefix}+${pts}`, color: state.combo > 1 || fatBonus > 0 ? '#fde047' : '#ffffff', life: 0.95, maxLife: 0.95 });
       }
 
-      // Check Bottle Full -> Level Up!
-      if (!state.zenMode && state.flask >= state.flaskMax) {
+      if (state.gameType !== 'zen' && state.flask >= state.flaskMax) {
         state.mode = 'level_clear';
         const bonus = 500 + state.level * 150;
         state.score += bonus;
@@ -527,7 +620,6 @@
 
       updateHUD();
 
-      // Cascade chain check after brief drop settle
       setTimeout(() => {
         if (state.mode === 'playing') resolveMatches();
       }, 240);
@@ -565,17 +657,47 @@
     function update(dt) {
       state.time += dt;
 
+      if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+      if (state.lockShake.timer > 0) state.lockShake.timer = Math.max(0, state.lockShake.timer - dt);
       if (state.hintTimer > 0) {
         state.hintTimer -= dt;
         if (state.hintTimer <= 0) state.hintCell = null;
       }
 
-      // Smooth drop-in animation
+      // Smooth flask fill visual
+      const targetFlask = state.gameType === 'zen' ? 1 : Math.min(1, state.flask / Math.max(1, state.flaskMax));
+      state.flaskVisual += (targetFlask - state.flaskVisual) * Math.min(1, dt * 6);
+
+      // Speed Mode pressure lock timer
+      if (state.mode === 'playing' && state.gameType === 'speed') {
+        state.speedLockTimer += dt;
+        if (state.speedLockTimer >= 8.0) {
+          state.speedLockTimer = 0;
+          const rr = Math.floor(Math.random() * GRID);
+          const cc = Math.floor(Math.random() * GRID);
+          if (state.grid[rr][cc] && !state.grid[rr][cc].fatId && !state.grid[rr][cc].locked) {
+            state.grid[rr][cc].locked = true;
+            audio.clank();
+          }
+        }
+      }
+
+      // Drop-in & Idle Sneeze/Shiver updates
       for (let r = 0; r < GRID; r++) {
         for (let c = 0; c < GRID; c++) {
           const ch = state.grid[r] && state.grid[r][c];
-          if (ch && ch.dropOff < 0) {
-            ch.dropOff = Math.min(0, ch.dropOff + 720 * dt);
+          if (!ch) continue;
+          if (ch.dropOff < 0) ch.dropOff = Math.min(0, ch.dropOff + 720 * dt);
+          if (state.mode === 'playing') {
+            if (ch.sneezeTimer > 0) ch.sneezeTimer -= dt;
+            else {
+              ch.nextSneeze -= dt;
+              if (ch.nextSneeze <= 0) {
+                ch.sneezeTimer = 0.45;
+                ch.nextSneeze = 10 + Math.random() * 20;
+                if (Math.random() < 0.25) audio.sneeze();
+              }
+            }
           }
         }
       }
@@ -585,6 +707,11 @@
         p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
         if (p.life <= 0) state.particles.splice(i, 1);
       }
+      for (let i = state.furTufts.length - 1; i >= 0; i--) {
+        const f = state.furTufts[i];
+        f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 180 * dt; f.rot += f.vrot * dt; f.life -= dt;
+        if (f.life <= 0) state.furTufts.splice(i, 1);
+      }
       for (let i = state.texts.length - 1; i >= 0; i--) {
         const t = state.texts[i];
         t.y -= 28 * dt; t.life -= dt;
@@ -592,8 +719,7 @@
       }
     }
 
-    function drawChuzzleSprite(px, py, ch, rIndex, cIndex) {
-      const r = CELL * 0.42;
+    function drawChuzzleBody(px, py, r, ch, rIndex, cIndex, isDragged) {
       const t = state.time + rIndex * 0.7 + cIndex * 1.1;
       const col = ch.rainbow
         ? { main: `hsl(${(state.time * 160) % 360}, 90%, 60%)`, light: '#ffffff', dark: '#3b0764' }
@@ -602,24 +728,33 @@
       ctx.save();
       ctx.translate(px, py);
 
-      // Super Chuzzle electric aura
+      // Sneeze shiver
+      if (ch.sneezeTimer > 0) {
+        ctx.translate(Math.sin(state.time * 65) * 2.5, Math.cos(state.time * 55) * 1.5);
+      }
+
+      // Elastic squish when dragged
+      if (isDragged) {
+        if (state.drag.axis === 'row') ctx.scale(1.08, 0.93);
+        else if (state.drag.axis === 'col') ctx.scale(0.93, 1.08);
+      }
+
       if (ch.super) {
         ctx.beginPath();
         ctx.arc(0, 0, r * (1.22 + Math.sin(state.time * 10) * 0.08), 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(253, 224, 71, 0.4)';
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.42)';
         ctx.fill();
       }
 
-      // Hint highlight
       if (state.hintCell && ((state.hintCell.dir === 'row' && state.hintCell.r === rIndex) || (state.hintCell.dir === 'col' && state.hintCell.c === cIndex))) {
         ctx.beginPath();
-        ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2);
+        ctx.arc(0, 0, r * 1.12, 0, Math.PI * 2);
         ctx.strokeStyle = '#fde047';
         ctx.lineWidth = 2.5;
         ctx.stroke();
       }
 
-      // Fuzzy Fur Tuft Silhouette
+      // Fuzzy Fur Silhouette
       const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 2, 0, 0, r);
       grad.addColorStop(0, col.light);
       grad.addColorStop(0.55, col.main);
@@ -627,9 +762,9 @@
 
       ctx.fillStyle = grad;
       ctx.strokeStyle = col.dark;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      const spikes = 16;
+      const spikes = ch.fatId ? 24 : 16;
       for (let i = 0; i < spikes * 2; i++) {
         const rad = i % 2 === 0 ? r * 1.06 : r * 0.9;
         const a = (i * Math.PI) / spikes;
@@ -642,15 +777,16 @@
       ctx.fill();
       ctx.stroke();
 
-      // Big Googly Eyes looking toward pointer!
+      // Big Googly Eyes (wide when dragged, blinking when idle, squint on sneeze)
       const ang = Math.atan2(state.pointer.y - py, state.pointer.x - px);
-      const lookX = Math.cos(ang) * 2.2;
-      const lookY = Math.sin(ang) * 2.2;
-      const blink = Math.sin(t * 1.4) > 0.96 ? 0.2 : 1;
+      const lookX = Math.cos(ang) * (ch.fatId ? 4 : 2.2);
+      const lookY = Math.sin(ang) * (ch.fatId ? 4 : 2.2);
+      const blink = ch.sneezeTimer > 0 ? 0.2 : (Math.sin(t * 1.4) > 0.96 ? 0.2 : 1);
+      const eyeMult = isDragged ? 1.22 : 1;
 
       ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.ellipse(-r * 0.32, -r * 0.1, r * 0.3, r * 0.3 * blink, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(r * 0.32, -r * 0.1, r * 0.3, r * 0.3 * blink, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-r * 0.32, -r * 0.1, r * 0.3 * eyeMult, r * 0.3 * blink * eyeMult, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(r * 0.32, -r * 0.1, r * 0.3 * eyeMult, r * 0.3 * blink * eyeMult, 0, 0, Math.PI * 2); ctx.fill();
 
       if (blink > 0.4) {
         ctx.fillStyle = '#0f172a';
@@ -658,7 +794,6 @@
         ctx.beginPath(); ctx.arc(r * 0.32 + lookX, -r * 0.1 + lookY, r * 0.14, 0, Math.PI * 2); ctx.fill();
       }
 
-      // Padlock Overlay
       if (ch.locked) {
         ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
         ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
@@ -671,6 +806,50 @@
       ctx.restore();
     }
 
+    function draw3DPotionFlask() {
+      const fx = 28, fy = 18, fw = 424, fh = 56;
+      // Glass Tube / Flask Container above board
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 5, 30, 0.72)';
+      ctx.beginPath();
+      ctx.roundRect(fx, fy + 10, fw, 32, 16);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(240, 171, 252, 0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Bubbling Liquid Fill
+      const fillW = Math.max(0, (fw - 8) * state.flaskVisual);
+      if (fillW > 2) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(fx + 4, fy + 14, fillW, 24, 12);
+        ctx.clip();
+        const lg = ctx.createLinearGradient(fx, 0, fx + fw, 0);
+        lg.addColorStop(0, '#06b6d4');
+        lg.addColorStop(0.5, '#d946ef');
+        lg.addColorStop(1, '#facc15');
+        ctx.fillStyle = lg;
+        ctx.fillRect(fx + 4, fy + 14, fillW, 24);
+
+        // Rising bubbles inside flask
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        for (let i = 0; i < 8; i++) {
+          const bx = fx + 14 + ((i * 53 + state.time * 28) % Math.max(10, fillW - 10));
+          const by = fy + 26 + Math.sin(state.time * 4 + i) * 6;
+          ctx.beginPath(); ctx.arc(bx, by, 2.5 + (i % 2), 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Glossy glass highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.beginPath();
+      ctx.roundRect(fx + 10, fy + 14, fw - 20, 6, 3);
+      ctx.fill();
+      ctx.restore();
+    }
+
     function render() {
       const rect = stageContainer.getBoundingClientRect();
       ctx.clearRect(0, 0, rect.width, rect.height);
@@ -679,14 +858,18 @@
       ctx.translate(offsetX, offsetY);
       ctx.scale(scale, scale);
 
-      // PopCap Purple Velvet Background
+      if (state.shakeTimer > 0) {
+        ctx.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
+      }
+
       const bg = ctx.createRadialGradient(VW / 2, VH / 2, 40, VW / 2, VH / 2, 420);
       bg.addColorStop(0, '#3b0764');
       bg.addColorStop(1, '#140524');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, VW, VH);
 
-      // Ornate Board Frame
+      draw3DPotionFlask();
+
       ctx.fillStyle = 'rgba(15, 5, 30, 0.78)';
       ctx.beginPath();
       ctx.roundRect(BOARD_X - 8, BOARD_Y - 8, BOARD_SIZE + 16, BOARD_SIZE + 16, 16);
@@ -695,7 +878,6 @@
       ctx.lineWidth = 3;
       ctx.stroke();
 
-      // Checkerboard cells
       for (let r = 0; r < GRID; r++) {
         for (let c = 0; c < GRID; c++) {
           ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.02)';
@@ -703,45 +885,75 @@
         }
       }
 
-      // Clip to board for seamless wrap-around sliding!
       ctx.save();
       ctx.beginPath();
       ctx.rect(BOARD_X, BOARD_Y, BOARD_SIZE, BOARD_SIZE);
       ctx.clip();
+
+      const drawnFatIds = new Set();
 
       for (let r = 0; r < GRID; r++) {
         for (let c = 0; c < GRID; c++) {
           const ch = state.grid[r] && state.grid[r][c];
           if (!ch) continue;
 
+          // If Fat Chuzzle, draw once from its 'tl' cell (spanning 2x2)
+          if (ch.fatId) {
+            if (drawnFatIds.has(ch.fatId)) continue;
+            if (ch.fatRole !== 'tl') continue;
+            drawnFatIds.add(ch.fatId);
+          }
+
           let dx = 0, dy = ch.dropOff || 0;
-          if (state.drag && state.drag.axis === 'row' && state.drag.row === r) {
+          let isDragged = false;
+          if (state.drag && state.drag.axis === 'row' && state.drag.rows.includes(r)) {
             dx = state.drag.offsetPx;
-          } else if (state.drag && state.drag.axis === 'col' && state.drag.col === c) {
+            isDragged = true;
+          } else if (state.drag && state.drag.axis === 'col' && state.drag.cols.includes(c)) {
             dy += state.drag.offsetPx;
+            isDragged = true;
           }
 
-          let drawX = BOARD_X + c * CELL + CELL / 2 + dx;
-          let drawY = BOARD_Y + r * CELL + CELL / 2 + dy;
-
-          // Wrap around seamlessly
-          if (dx !== 0) {
-            drawX = BOARD_X + ((((c * CELL + CELL / 2 + dx) % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE);
-          }
-          if (state.drag && state.drag.axis === 'col' && state.drag.col === c) {
-            drawY = BOARD_Y + ((((r * CELL + CELL / 2 + dy) % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE);
+          // Locked clank shake
+          if (state.lockShake.timer > 0) {
+            if (state.lockShake.axis === 'row' && state.lockShake.indices.includes(r)) dx += Math.sin(state.time * 60) * 5;
+            if (state.lockShake.axis === 'col' && state.lockShake.indices.includes(c)) dy += Math.sin(state.time * 60) * 5;
           }
 
-          drawChuzzleSprite(drawX, drawY, ch, r, c);
+          const baseOffset = ch.fatId ? CELL : CELL / 2;
+          let drawX = BOARD_X + c * CELL + baseOffset + dx;
+          let drawY = BOARD_Y + r * CELL + baseOffset + dy;
+
+          if (dx !== 0 && state.drag && state.drag.axis === 'row') {
+            drawX = BOARD_X + ((((c * CELL + baseOffset + dx) % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE);
+          }
+          if (state.drag && state.drag.axis === 'col' && state.drag.cols.includes(c)) {
+            drawY = BOARD_Y + ((((r * CELL + baseOffset + dy) % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE);
+          }
+
+          const radius = ch.fatId ? CELL * 0.88 : CELL * 0.42;
+          drawChuzzleBody(drawX, drawY, radius, ch, r, c, isDragged);
         }
       }
       ctx.restore();
 
-      // Particles & Floating Texts
+      // Particles & Fur Tufts
       for (const p of state.particles) {
         ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fillStyle = p.color; ctx.fill();
+      }
+      for (const f of state.furTufts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+        ctx.translate(f.x, f.y);
+        ctx.rotate(f.rot);
+        ctx.strokeStyle = f.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-5, 0); ctx.quadraticCurveTo(0, -4, 5, 0);
+        ctx.stroke();
+        ctx.restore();
       }
       ctx.globalAlpha = 1;
 
@@ -773,9 +985,10 @@
     function updateHUD() {
       document.getElementById('hud-level').textContent = state.level;
       document.getElementById('hud-score').textContent = state.score.toLocaleString('id-ID');
-      document.getElementById('hud-mode-label').textContent = state.zenMode ? 'Zen Mode' : 'Classic';
-      const pct = state.zenMode ? 100 : Math.min(100, Math.round((state.flask / Math.max(1, state.flaskMax)) * 100));
-      document.getElementById('hud-flask-text').textContent = state.zenMode ? '∞' : (pct + '%');
+      const labels = { classic: 'Classic', speed: 'Speed ⚡', zen: 'Zen 🌿' };
+      document.getElementById('hud-mode-label').textContent = labels[state.gameType] || 'Classic';
+      const pct = state.gameType === 'zen' ? 100 : Math.min(100, Math.round((state.flask / Math.max(1, state.flaskMax)) * 100));
+      document.getElementById('hud-flask-text').textContent = state.gameType === 'zen' ? '∞' : (pct + '%');
       document.getElementById('hud-flask-bar').style.width = pct + '%';
     }
 
@@ -786,7 +999,7 @@
     }
 
     // =========================================================================
-    // TOUCHSCREEN & MOUSE SLIDE CONTROLS (ROW & COLUMN WRAP-AROUND!)
+    // TOUCHSCREEN & MOUSE SLIDE CONTROLS (WITH 2-ROW FAT CHUZZLE SUPPORT)
     // =========================================================================
     function startDrag(clientX, clientY) {
       if (state.mode !== 'playing') return;
@@ -796,7 +1009,13 @@
       const col = Math.floor((pt.x - BOARD_X) / CELL);
       const row = Math.floor((pt.y - BOARD_Y) / CELL);
       if (row >= 0 && row < GRID && col >= 0 && col < GRID) {
-        state.drag = { startX: pt.x, startY: pt.y, row, col, axis: null, offsetPx: 0, lastStep: 0 };
+        state.drag = {
+          startX: pt.x, startY: pt.y,
+          row, col,
+          rows: getAffectedRowsForDrag(row, col),
+          cols: getAffectedColsForDrag(row, col),
+          axis: null, offsetPx: 0, lastStep: 0
+        };
       }
     }
 
@@ -810,28 +1029,32 @@
 
       if (!state.drag.axis && Math.hypot(dx, dy) > 8) {
         if (Math.abs(dx) >= Math.abs(dy)) {
-          if (!isRowLocked(state.drag.row)) state.drag.axis = 'row';
-          else { audio.snapBack(); state.drag = null; return; }
+          if (!state.drag.rows.some(r => isRowLocked(r))) state.drag.axis = 'row';
+          else {
+            state.lockShake = { axis: 'row', indices: state.drag.rows, timer: 0.25 };
+            audio.clank();
+            state.drag = null;
+            return;
+          }
         } else {
-          if (!isColLocked(state.drag.col)) state.drag.axis = 'col';
-          else { audio.snapBack(); state.drag = null; return; }
+          if (!state.drag.cols.some(c => isColLocked(c))) state.drag.axis = 'col';
+          else {
+            state.lockShake = { axis: 'col', indices: state.drag.cols, timer: 0.25 };
+            audio.clank();
+            state.drag = null;
+            return;
+          }
         }
       }
 
       if (state.drag.axis === 'row') {
         state.drag.offsetPx = dx;
         const step = Math.round(dx / CELL);
-        if (step !== state.drag.lastStep) {
-          state.drag.lastStep = step;
-          audio.slideTick();
-        }
+        if (step !== state.drag.lastStep) { state.drag.lastStep = step; audio.slideTick(); }
       } else if (state.drag.axis === 'col') {
         state.drag.offsetPx = dy;
         const step = Math.round(dy / CELL);
-        if (step !== state.drag.lastStep) {
-          state.drag.lastStep = step;
-          audio.slideTick();
-        }
+        if (step !== state.drag.lastStep) { state.drag.lastStep = step; audio.slideTick(); }
       }
     }
 
@@ -844,13 +1067,12 @@
       const steps = Math.round(d.offsetPx / CELL);
       if (steps === 0) return;
 
-      if (d.axis === 'row') shiftRow(d.row, steps);
-      else shiftCol(d.col, steps);
+      if (d.axis === 'row') d.rows.forEach(r => shiftRow(r, steps));
+      else d.cols.forEach(c => shiftCol(c, steps));
 
       if (!resolveMatches()) {
-        // Snap back if no match formed (authentic Chuzzle rule!)
-        if (d.axis === 'row') shiftRow(d.row, -steps);
-        else shiftCol(d.col, -steps);
+        if (d.axis === 'row') d.rows.forEach(r => shiftRow(r, -steps));
+        else d.cols.forEach(c => shiftCol(c, -steps));
         audio.snapBack();
       }
     }
@@ -871,10 +1093,13 @@
     canvas.addEventListener('pointercancel', () => { state.drag = null; });
 
     document.getElementById('btn-start-classic').addEventListener('click', () => {
-      state.zenMode = false; state.score = 0; initLevel(1);
+      state.gameType = 'classic'; state.score = 0; initLevel(1);
+    });
+    document.getElementById('btn-start-speed').addEventListener('click', () => {
+      state.gameType = 'speed'; state.score = 0; initLevel(1);
     });
     document.getElementById('btn-start-zen').addEventListener('click', () => {
-      state.zenMode = true; state.score = 0; initLevel(1);
+      state.gameType = 'zen'; state.score = 0; initLevel(1);
     });
     document.getElementById('btn-next-level').addEventListener('click', () => {
       initLevel(state.level + 1);
