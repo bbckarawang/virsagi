@@ -379,30 +379,38 @@
         <p id="boardStatusHint" class="text-xs text-slate-400 mt-2.5 text-center min-h-[18px]"></p>
       </div>
 
-      <!-- Bottom Action Controls (Undo, Reset, New Pattern - NO HINT) -->
-      <div class="glass-panel rounded-3xl p-3 grid grid-cols-3 gap-2.5">
+      <!-- Bottom Action Controls (Undo, Hint, Reset, New Pattern) -->
+      <div class="glass-panel rounded-3xl p-3 grid grid-cols-4 gap-2">
         <button id="btnUndo" onclick="App.undoMove()"
-          class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] disabled:opacity-35 disabled:pointer-events-none text-xs sm:text-sm font-semibold text-slate-100 transition active:scale-95">
-          <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          class="flex items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] disabled:opacity-35 disabled:pointer-events-none text-xs sm:text-sm font-semibold text-slate-100 transition active:scale-95">
+          <svg class="w-4 h-4 text-amber-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
           </svg>
           <span>Undo</span>
         </button>
 
+        <button id="btnHint" onclick="App.useHint()"
+          class="flex items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-xs sm:text-sm font-semibold text-amber-200 transition active:scale-95">
+          <svg class="w-4 h-4 text-amber-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+          </svg>
+          <span>Hint</span>
+        </button>
+
         <button onclick="App.resetBoard()"
-          class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] text-xs sm:text-sm font-semibold text-slate-100 transition active:scale-95">
-          <svg class="w-4 h-4 text-rose-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          class="flex items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] text-xs sm:text-sm font-semibold text-slate-100 transition active:scale-95">
+          <svg class="w-4 h-4 text-rose-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
           <span>Reset</span>
         </button>
 
         <button onclick="App.newPattern()"
-          class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-2xl bg-gradient-to-r from-emerald-500/80 to-indigo-500/80 hover:from-emerald-500 hover:to-indigo-500 text-xs sm:text-sm font-bold text-white shadow-lg shadow-indigo-500/20 transition active:scale-95">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          class="flex items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-gradient-to-r from-emerald-500/80 to-indigo-500/80 hover:from-emerald-500 hover:to-indigo-500 text-xs sm:text-sm font-bold text-white shadow-lg shadow-indigo-500/20 transition active:scale-95">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
           </svg>
-          <span>Pola Baru</span>
+          <span>Baru</span>
         </button>
       </div>
     </section>
@@ -833,10 +841,12 @@
       const SIZES = { santai: 3, standard: 4, tantangan: 5 };
       let size = 4;
       let initialBoard = [];
+      let solutionSteps = [];
       let board = [];
       let history = [];
       let selected = null;
       let dragStart = null;
+      let hintPair = null;
 
       function generate(diff) {
         size = SIZES[diff] || 4;
@@ -845,8 +855,10 @@
 
         // Reverse-generation filling 100% of all cells so the board starts completely full
         let grid = null;
+        let recordedReverse = [];
         for (let attempt = 0; attempt < 50; attempt++) {
           let g = Array.from({ length: size }, () => Array(size).fill(null));
+          let steps = [];
           const startR = Math.floor(Math.random() * size);
           const startC = Math.floor(Math.random() * size);
           const targetPool = diff === 'santai'
@@ -901,23 +913,27 @@
               g[pick.r][pick.c] = { type: 'num', val: v - 1 };
               g[er][ec] = { type: 'wild', op: '+', val: 1 };
             }
+            steps.push({ from: { r: er, c: ec }, to: { r: pick.r, c: pick.c } });
             filled++;
           }
 
           if (filled === totalCells) {
             grid = g;
+            recordedReverse = steps.reverse();
             break;
           }
         }
 
         // Guaranteed full-grid fallback if random splits stalled early
         if (!grid) {
-          grid = Array.from({ length: size }, (_, r) =>
-            Array.from({ length: size }, (_, c) => ({ type: 'num', val: (r + c) % 2 === 0 ? 1 : 1 }))
+          grid = Array.from({ length: size }, () =>
+            Array.from({ length: size }, () => ({ type: 'num', val: 1 }))
           );
+          recordedReverse = [];
         }
 
         initialBoard = cloneGrid(grid);
+        solutionSteps = recordedReverse;
         reset();
       }
 
@@ -929,6 +945,7 @@
         board = cloneGrid(initialBoard);
         history = [];
         selected = null;
+        hintPair = null;
         render();
       }
 
@@ -936,8 +953,112 @@
         if (history.length === 0) return false;
         board = history.pop();
         selected = null;
+        hintPair = null;
         render();
         return true;
+      }
+
+      function getMergeResult(src, dst) {
+        if (!src || !dst) return null;
+        if (src.type === 'num' && dst.type === 'num' && src.val === dst.val) {
+          return { type: 'num', val: src.val + dst.val };
+        }
+        if (src.type === 'wild' && dst.type === 'num') {
+          return { type: 'num', val: src.op === '+' ? dst.val + src.val : dst.val * src.val };
+        }
+        if (src.type === 'num' && dst.type === 'wild') {
+          return { type: 'num', val: dst.op === '+' ? src.val + dst.val : src.val * dst.val };
+        }
+        return null;
+      }
+
+      function findSolveMove(state) {
+        let count = 0;
+        let single = null;
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (state[r][c]) { count++; single = state[r][c]; }
+          }
+        }
+        if (count === 1 && single && single.type === 'num') return [];
+
+        const moves = [];
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const cur = state[r][c];
+            if (!cur) continue;
+            for (const [nr, nc] of getNeighbors(r, c, size, size)) {
+              const nb = state[nr][nc];
+              const res = getMergeResult(cur, nb);
+              if (res) {
+                moves.push({ r1: r, c1: c, r2: nr, c2: nc, res, score: (cur.type === 'wild' || nb.type === 'wild' ? 1 : 0) });
+              }
+            }
+          }
+        }
+        // Prefer normal identical merges first so wildcards aren't wasted prematurely
+        moves.sort((a, b) => a.score - b.score);
+        let budget = 2200;
+        function dfs(g) {
+          if (--budget <= 0) return null;
+          let rem = 0;
+          let last = null;
+          for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+              if (g[r][c]) { rem++; last = g[r][c]; }
+            }
+          }
+          if (rem === 1 && last && last.type === 'num') return [];
+
+          const localMoves = [];
+          for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+              const cur = g[r][c];
+              if (!cur) continue;
+              for (const [nr, nc] of getNeighbors(r, c, size, size)) {
+                const nb = g[nr][nc];
+                const res = getMergeResult(cur, nb);
+                if (res) localMoves.push({ r1: r, c1: c, r2: nr, c2: nc, res, w: (cur.type === 'wild' || nb.type === 'wild') ? 1 : 0 });
+              }
+            }
+          }
+          localMoves.sort((a, b) => a.w - b.w);
+          for (const m of localMoves) {
+            const next = cloneGrid(g);
+            next[m.r1][m.c1] = null;
+            next[m.r2][m.c2] = m.res;
+            const path = dfs(next);
+            if (path) return [m, ...path];
+          }
+          return null;
+        }
+        const solved = dfs(state);
+        return solved && solved.length > 0 ? solved[0] : (moves[0] || null);
+      }
+
+      function hint() {
+        // 1. If board is still at initial state and we have recorded reverse steps, use step 0
+        if (history.length === 0 && solutionSteps.length > 0) {
+          const st = solutionSteps[0];
+          if (getMergeResult(board[st.from.r][st.from.c], board[st.to.r][st.to.c])) {
+            hintPair = { r1: st.from.r, c1: st.from.c, r2: st.to.r, c2: st.to.c };
+            selected = { r: st.from.r, c: st.from.c };
+            render();
+            UI.toast('💡 Hint: Gabungkan dua ubin bercahaya kuning!');
+            return true;
+          }
+        }
+        // 2. Otherwise search live from current state
+        const move = findSolveMove(board);
+        if (move) {
+          hintPair = { r1: move.r1, c1: move.c1, r2: move.r2, c2: move.c2 };
+          selected = { r: move.r1, c: move.c1 };
+          render();
+          UI.toast('💡 Hint: Gabungkan dua ubin bercahaya kuning!');
+          return true;
+        }
+        UI.toast('⚠️ Jalur saat ini mentok, coba tekan Undo dulu ya!');
+        return false;
       }
 
       function canUndo() {
@@ -988,6 +1109,7 @@
         board[r1][c1] = null;
         board[r2][c2] = resultCell;
         selected = null;
+        hintPair = null;
         AudioEngine.sfx('merge');
         render();
         checkWin();
@@ -1054,6 +1176,7 @@
               tile.className = 'rounded-2xl bg-white/[0.025] border border-white/[0.04]';
             } else {
               const isSel = selected && selected.r === r && selected.c === c;
+              const isHinted = hintPair && ((hintPair.r1 === r && hintPair.c1 === c) || (hintPair.r2 === r && hintPair.c2 === c));
               const isWild = cell.type === 'wild';
               const numStyleMap = {
                 1: 'bg-indigo-500/35 border-indigo-400/55 text-indigo-100',
@@ -1069,7 +1192,7 @@
                 ? 'bg-gradient-to-br from-amber-400/30 to-rose-500/30 border-amber-400/65 text-amber-200'
                 : (numStyleMap[cell.val] || 'bg-gradient-to-br from-emerald-500/35 to-amber-500/25 border-emerald-300/60 text-white');
               tile.className = `rounded-2xl border-2 flex items-center justify-center font-display font-extrabold cursor-pointer transition-all duration-150 select-none shadow-lg ${valClass} ${
-                isSel ? 'ring-4 ring-emerald-300/75 scale-105 z-10' : 'hover:scale-[1.02]'
+                isHinted ? 'ring-4 ring-amber-300 animate-pulse scale-105 z-10' : isSel ? 'ring-4 ring-emerald-300/75 scale-105 z-10' : 'hover:scale-[1.02]'
               }`;
               tile.style.fontSize = size === 3 ? '1.65rem' : size === 4 ? '1.35rem' : '1.1rem';
               tile.textContent = isWild ? `${cell.op}${cell.val}` : cell.val;
@@ -1103,7 +1226,7 @@
         App.updateUndoBtn();
       }
 
-      return { generate, reset, undo, canUndo, render };
+      return { generate, reset, undo, canUndo, hint, render };
     })();
 
     /* ----------------------------------------------------------------------------
@@ -1120,6 +1243,7 @@
         { bg: 'rgba(45, 212, 191, 0.32)', border: '#2DD4BF' },
       ];
       let size = 6;
+      let solutionRects = [];
       let clues = []; // { r, c, area, shape: 'square'|'wide'|'tall'|'free' }
       let patches = []; // { id, r1, c1, r2, c2, colorIdx, valid }
       let history = [];
@@ -1160,6 +1284,7 @@
           }
         }
 
+        solutionRects = rects.map(r => ({ ...r }));
         // Convert each rectangle into a clue cell
         clues = rects.map(rect => {
           const cr = rect.r1 + Math.floor(Math.random() * rect.h);
@@ -1394,7 +1519,37 @@
         App.updateUndoBtn();
       }
 
-      return { generate, reset, undo, canUndo, render };
+      function hint() {
+        // Find a solution rectangle not yet correctly placed
+        const missing = solutionRects.find(sr =>
+          !patches.some(p => p.valid && p.r1 === sr.r1 && p.c1 === sr.c1 && p.r2 === sr.r2 && p.c2 === sr.c2)
+        );
+        if (!missing) return false;
+
+        history.push(patches.map(p => ({ ...p })));
+        const nonOverlapping = patches.filter(p =>
+          p.r2 < missing.r1 || p.r1 > missing.r2 || p.c2 < missing.c1 || p.c1 > missing.c2
+        );
+        const usedColors = new Set(nonOverlapping.map(p => p.colorIdx));
+        let colorIdx = 0;
+        while (usedColors.has(colorIdx)) colorIdx++;
+        colorIdx = colorIdx % PALETTE.length;
+
+        nonOverlapping.push({
+          id: Date.now() + Math.random(),
+          r1: missing.r1, c1: missing.c1, r2: missing.r2, c2: missing.c2,
+          colorIdx,
+          valid: true
+        });
+        patches = nonOverlapping;
+        AudioEngine.sfx('merge');
+        render();
+        UI.toast('💡 Hint: 1 blok valid berhasil dipasang!');
+        checkWin();
+        return true;
+      }
+
+      return { generate, reset, undo, canUndo, hint, render };
     })();
 
     /* ----------------------------------------------------------------------------
@@ -1403,6 +1558,7 @@
     const ZipGame = (() => {
       const SIZES = { santai: 4, standard: 6, tantangan: 7 };
       let size = 6;
+      let solutionPath = [];
       let checkpoints = new Map(); // "r,c" -> number (1..K)
       let totalCheckpoints = 0;
       let walls = new Set(); // "r1,c1|r2,c2" sorted
@@ -1461,6 +1617,7 @@
       function generate(diff) {
         size = SIZES[diff] || 6;
         const fullPath = buildHamiltonianPath(size);
+        solutionPath = fullPath.map(p => ({ ...p }));
         const total = fullPath.length;
 
         // Place checkpoints along the path
@@ -1682,7 +1839,36 @@
         App.updateUndoBtn();
       }
 
-      return { generate, reset, undo, canUndo, render };
+      function hint() {
+        if (solutionPath.length === 0) return false;
+        history.push(userPath.map(p => ({ ...p })));
+
+        // Find longest valid prefix matching solutionPath
+        let matchLen = 0;
+        while (
+          matchLen < userPath.length &&
+          matchLen < solutionPath.length &&
+          userPath[matchLen].r === solutionPath[matchLen].r &&
+          userPath[matchLen].c === solutionPath[matchLen].c
+        ) {
+          matchLen++;
+        }
+
+        const advanceBy = Math.min(3, solutionPath.length - matchLen);
+        if (advanceBy <= 0) return false;
+
+        userPath = solutionPath.slice(0, matchLen + advanceBy).map(p => ({ ...p }));
+        AudioEngine.sfx('merge');
+        render();
+        UI.toast(`💡 Hint: Jalur dilanjutkan ${advanceBy} langkah!`);
+
+        if (userPath.length === size * size) {
+          App.handleWin();
+        }
+        return true;
+      }
+
+      return { generate, reset, undo, canUndo, hint, render };
     })();
 
     /* ----------------------------------------------------------------------------
@@ -1958,7 +2144,36 @@
         App.updateUndoBtn();
       }
 
-      return { generate, reset, undo, canUndo, render };
+      function hint() {
+        // Prioritize fixing an incorrect non-empty cell first, then filling an empty cell
+        const wrongCells = [];
+        const emptyCells = [];
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (locked[r][c]) continue;
+            if (board[r][c] !== 0 && board[r][c] !== solution[r][c]) {
+              wrongCells.push({ r, c });
+            } else if (board[r][c] === 0) {
+              emptyCells.push({ r, c });
+            }
+          }
+        }
+        const pool = wrongCells.length > 0 ? wrongCells : emptyCells;
+        if (pool.length === 0) return false;
+
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        history.push(board.map(row => [...row]));
+        board[pick.r][pick.c] = solution[pick.r][pick.c];
+        AudioEngine.sfx('merge');
+        render();
+        UI.toast(wrongCells.length > 0
+          ? '💡 Hint: 1 simbol keliru sudah dikoreksi!'
+          : '💡 Hint: 1 petak terisi dengan simbol yang tepat!');
+        checkWin();
+        return true;
+      }
+
+      return { generate, reset, undo, canUndo, hint, render };
     })();
 
     /* ============================================================================
@@ -2109,6 +2324,15 @@
           AudioEngine.sfx('undo');
         }
         updateUndoBtn();
+      }
+
+      function useHint() {
+        if (isSolved || !currentGame) return;
+        const ctrl = META[currentGame].controller;
+        if (ctrl && typeof ctrl.hint === 'function') {
+          ctrl.hint();
+          updateUndoBtn();
+        }
       }
 
       function updateUndoBtn() {
@@ -2333,6 +2557,7 @@
         newPattern,
         resetBoard,
         undoMove,
+        useHint,
         updateUndoBtn,
         handleWin,
         closeVictoryModal,
