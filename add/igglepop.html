@@ -86,6 +86,7 @@
       <span id="buff-shield" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-400/25 border border-sky-300 text-sky-200">🛡️</span>
       <span id="buff-speed" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400/25 border border-emerald-300 text-emerald-200">👟</span>
       <span id="buff-freeze" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-400/25 border border-cyan-200 text-cyan-100">❄️</span>
+      <span id="buff-magnet" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-400/25 border border-rose-200 text-rose-100">🧲</span>
     </div>
 
     <div class="flex items-center gap-2 shrink-0">
@@ -336,6 +337,7 @@
       powerup() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, f, 0.09, 'sine', 0.12, i * 0.04)); }
       hurt() { this.tone(240, 90, 0.28, 'sawtooth', 0.18); }
       zapKill() { this.tone(660, 1200, 0.12, 'square', 0.1); }
+      bomb() { this.tone(180, 45, 0.32, 'sawtooth', 0.18); }
       levelClear() { [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, f, 0.18, 'triangle', 0.15, i * 0.08)); }
     }
     const audio = new IggleAudio();
@@ -371,6 +373,9 @@
       speedTimer: 0,
       shieldTimer: 0,
       freezeTimer: 0,
+      magnetTimer: 0,
+      shakeTimer: 0,
+      rings: [],
       invulnTimer: 0,
       comboColor: -1,
       comboCount: 0,
@@ -445,6 +450,9 @@
       state.speedTimer = 0;
       state.shieldTimer = 0;
       state.freezeTimer = 0;
+      state.magnetTimer = 0;
+      state.shakeTimer = 0;
+      state.rings = [];
       state.invulnTimer = 1.5;
       state.comboColor = -1;
       state.comboCount = 0;
@@ -490,7 +498,7 @@
       }
 
       // Spawn 2 initial Power-Ups
-      const pKinds = ['zap', 'speed', 'shield', 'freeze'];
+      const pKinds = ['zap', 'speed', 'shield', 'freeze', 'bomb', 'magnet'];
       for (let i = 0; i < 2 && open.length > 0; i++) {
         const cell = open.pop();
         state.powerups.push({ x: cell.x, y: cell.y, kind: pKinds[Math.floor(Math.random() * pKinds.length)] });
@@ -586,6 +594,12 @@
       if (state.speedTimer > 0) state.speedTimer = Math.max(0, state.speedTimer - dt);
       if (state.shieldTimer > 0) state.shieldTimer = Math.max(0, state.shieldTimer - dt);
       if (state.freezeTimer > 0) state.freezeTimer = Math.max(0, state.freezeTimer - dt);
+      if (state.magnetTimer > 0) state.magnetTimer = Math.max(0, state.magnetTimer - dt);
+      if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+      for (let i = state.rings.length - 1; i >= 0; i--) {
+        state.rings[i].life -= dt;
+        if (state.rings[i].life <= 0) state.rings.splice(i, 1);
+      }
       if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt);
 
       // 1. Move Player
@@ -607,6 +621,12 @@
 
       // 2. Collect Trapped Iggles
       for (let i = state.trapped.length - 1; i >= 0; i--) {
+        const trM = state.trapped[i];
+        if (state.magnetTimer > 0) {
+          const mdx = state.player.x - trM.x, mdy = state.player.y - trM.y;
+          const md = Math.hypot(mdx, mdy);
+          if (md < 4.5 && md > 0.4) { trM.x += (mdx / md) * 2.2 * dt; trM.y += (mdy / md) * 2.2 * dt; }
+        }
         const tr = state.trapped[i];
         if (Math.hypot(state.player.x - tr.x, state.player.y - tr.y) < 0.65) {
           state.trapped.splice(i, 1);
@@ -635,6 +655,7 @@
             const pts = delivered * 100 * state.comboCount;
             audio.deliver(state.comboCount);
             burst(pad.x, pad.y, IGGLE_COLORS[pad.colorIdx].light, 16);
+            state.rings.push({ x: (pad.x + 0.5) * TILE, y: (pad.y + 0.5) * TILE, r: 8, maxR: 54, color: IGGLE_COLORS[pad.colorIdx].light, life: 0.4, maxLife: 0.4 });
             addScore(pts, pad.x, pad.y, state.comboCount > 1 ? `KOMBO x${state.comboCount}! ` : '');
           }
         }
@@ -650,6 +671,17 @@
           else if (pw.kind === 'speed') state.speedTimer = 7.0;
           else if (pw.kind === 'shield') state.shieldTimer = 8.0;
           else if (pw.kind === 'freeze') state.freezeTimer = 5.0;
+          else if (pw.kind === 'magnet') state.magnetTimer = 8.0;
+          else if (pw.kind === 'bomb') {
+            audio.bomb();
+            state.shakeTimer = 0.28;
+            state.rings.push({ x: (pw.x + 0.5) * TILE, y: (pw.y + 0.5) * TILE, r: 10, maxR: 150, color: '#fb923c', life: 0.45, maxLife: 0.45 });
+            for (const zz of state.zoogs) {
+              if (Math.hypot(zz.x - pw.x, zz.y - pw.y) < 6) {
+                zz.respawnTimer = 5.0; zz.x = zz.homeX; zz.y = zz.homeY;
+              }
+            }
+          }
           else if (pw.kind === '1up') state.lives = Math.min(5, state.lives + 1);
           addScore(150, pw.x, pw.y, 'ITEM! ');
         }
@@ -660,7 +692,7 @@
         const open = getOpenCells();
         if (open.length > 0) {
           const c = open[Math.floor(Math.random() * open.length)];
-          const kinds = ['zap', 'speed', 'shield', 'freeze', '1up'];
+          const kinds = ['zap', 'speed', 'shield', 'freeze', 'bomb', 'magnet', '1up'];
           state.powerups.push({ x: c.x, y: c.y, kind: kinds[Math.floor(Math.random() * kinds.length)] });
         }
       }
@@ -717,6 +749,7 @@
             state.lives--;
             state.invulnTimer = 2.0;
             audio.hurt();
+            state.shakeTimer = 0.25;
             burst(state.player.x, state.player.y, '#ef4444', 18);
             if (state.lives <= 0) {
               state.mode = 'gameover';
@@ -785,9 +818,10 @@
     // =========================================================================
     // RENDERING (PopCap Cartoon Fuzzy Iggles, Bubbles, Zoogs & Lush Maze)
     // =========================================================================
-    function drawFuzzyIggle(px, py, radius, color, darkColor, accessory = null, inBubble = false) {
+    function drawFuzzyIggle(px, py, radius, color, darkColor, accessory = null, inBubble = false, bouncePhase = 0) {
+      const hop = inBubble ? Math.sin(state.time * 3 + px) * 2.2 : -Math.abs(Math.sin(state.time * 9 + bouncePhase)) * 3.2;
       ctx.save();
-      ctx.translate(px, py);
+      ctx.translate(px, py + hop);
 
       // Shadow
       ctx.beginPath();
@@ -895,13 +929,22 @@
       ctx.beginPath(); ctx.arc(4.5, -2, 2.2, 0, Math.PI * 2); ctx.fill();
 
       if (!scared) {
-        // Angry eyebrows
         ctx.strokeStyle = '#111';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(-9, -7); ctx.lineTo(-2, -4);
         ctx.moveTo(9, -7); ctx.lineTo(2, -4);
         ctx.stroke();
+      } else {
+        // Worried eyebrows + trembling sweat drop
+        ctx.strokeStyle = '#0c4a6e';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-9, -4); ctx.lineTo(-2, -7);
+        ctx.moveTo(9, -4); ctx.lineTo(2, -7);
+        ctx.stroke();
+        ctx.fillStyle = '#bae6fd';
+        ctx.beginPath(); ctx.arc(10, -8 + Math.sin(state.time * 16) * 2, 2.5, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
@@ -913,6 +956,7 @@
       ctx.save();
       ctx.translate(offsetX, offsetY);
       ctx.scale(scale, scale);
+      if (state.shakeTimer > 0) ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
 
       const w = state.world;
       // 1. Maze Floor & Lush 3D Hedge Walls
@@ -926,6 +970,10 @@
             ctx.beginPath();
             ctx.roundRect(px + 2, py + 2, TILE - 4, TILE - 6, 6);
             ctx.fill();
+            if ((x * 5 + y * 3) % 7 === 0) {
+              ctx.fillStyle = state.level % 4 === 1 ? '#fde047' : (state.level % 4 === 2 ? '#16a34a' : (state.level % 4 === 3 ? '#e0f2fe' : '#c084fc'));
+              ctx.beginPath(); ctx.arc(px + TILE / 2, py + TILE / 2, 3.2, 0, Math.PI * 2); ctx.fill();
+            }
           } else {
             ctx.fillStyle = (x + y) % 2 === 0 ? w.floor : w.floor2;
             ctx.fillRect(px, py, TILE, TILE);
@@ -958,7 +1006,7 @@
       }
 
       // 3. Power-Ups
-      const pwIcons = { zap: '⚡', speed: '👟', shield: '🛡️', freeze: '❄️', '1up': '❤️' };
+      const pwIcons = { zap: '⚡', speed: '👟', shield: '🛡️', freeze: '❄️', bomb: '💣', magnet: '🧲', '1up': '❤️' };
       for (const pw of state.powerups) {
         const cx = (pw.x + 0.5) * TILE;
         const cy = (pw.y + 0.5) * TILE + Math.sin(state.time * 5 + pw.x) * 3;
@@ -1015,6 +1063,19 @@
         ctx.stroke();
       }
 
+      // Expanding Portal & Bomb Rings
+      for (const rg of state.rings) {
+        const alpha = Math.max(0, rg.life / rg.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(rg.x, rg.y, rg.r + (rg.maxR - rg.r) * (1 - alpha), 0, Math.PI * 2);
+        ctx.strokeStyle = rg.color;
+        ctx.lineWidth = 4 * alpha;
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // 8. Particles & Texts
       for (const p of state.particles) {
         ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
@@ -1058,6 +1119,7 @@
       document.getElementById('buff-shield').classList.toggle('hidden', state.shieldTimer <= 0);
       document.getElementById('buff-speed').classList.toggle('hidden', state.speedTimer <= 0);
       document.getElementById('buff-freeze').classList.toggle('hidden', state.freezeTimer <= 0);
+      document.getElementById('buff-magnet').classList.toggle('hidden', state.magnetTimer <= 0);
     }
 
     function hideAllOverlays() {
