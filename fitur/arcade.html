@@ -3486,59 +3486,151 @@
       };
     })();
 
-    // #10 BUBBLE SHOOTER (Pantulan Dinding, Next Bubble + Swap, Floating Drop & Garis Batas Jelas)
+    // #10 BUBBLE SHOOTER (Batas Lebih Bawah, Smooth Drop, Bola Elemen, Boss Bubble & Combo)
     VirSagiArcade.Games.bubble = (() => {
       const ID = "bubble";
       const W = 320;
-      const H = 410;
-      const R = 15;
+      const H = 445;
+      const R = 14.5;
       const COLS = 9;
-      const ROWS = 10;
-      const DANGER_ROW = 8;
+      const ROWS = 12;
+      const DANGER_ROW = 11;
       const COLORS = ["#ff5d8f", "#4cc9f0", "#f5b942", "#4ade80", "#c77dff"];
 
       let canvas = null;
       let ctx = null;
       let rafId = null;
+      let lastTs = 0;
+
       let board = [];
-      let shooterColor = 1;
-      let nextColor = 2;
+      let shooterItem = { type: "normal", color: 1 };
+      let nextItem = { type: "normal", color: 2 };
       let aimAngle = -Math.PI / 2;
       let proj = null;
+
       let popEffects = [];
+      let floatingTexts = [];
+      let slideOffsetY = 0;
+      let shakeTimer = 0;
+
       let score = 0;
       let shots = 0;
+      let comboStreak = 0;
+      let bossCounter = 0;
       let isOver = false;
 
-      function cellCenter(r, c) {
+      function cellCenter(r, c, includeSlide = true) {
         const offset = r % 2 === 1 ? R : 0;
         const x = 22 + c * (R * 2 + 2) + offset;
-        const y = 24 + r * (R * 1.75);
+        const y = 22 + r * (R * 1.74) + (includeSlide ? slideOffsetY : 0);
         return { x, y };
       }
 
       function randomColorVal() {
-        const present = new Set(board.flat().filter((v) => v > 0));
-        if (present.size > 0 && present.size < COLORS.length && Math.random() < 0.75) {
+        const present = new Set();
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (board[r][c] && board[r][c].color) present.add(board[r][c].color);
+          }
+        }
+        if (present.size > 0 && present.size < COLORS.length && Math.random() < 0.78) {
           const arr = Array.from(present);
           return arr[Math.floor(Math.random() * arr.length)];
         }
         return 1 + Math.floor(Math.random() * COLORS.length);
       }
 
+      function nextBulletItem(forceElement = false) {
+        const roll = Math.random();
+        if (forceElement || roll < 0.16) {
+          const elems = ["bomb", "rainbow", "lightning"];
+          const pick = elems[Math.floor(Math.random() * elems.length)];
+          return { type: pick, color: 0 };
+        }
+        return { type: "normal", color: randomColorVal() };
+      }
+
+      function spawnFloatingText(x, y, text, color = "#f5b942") {
+        floatingTexts.push({ x, y, text, color, life: 1.0 });
+      }
+
+      function spawnBurst(x, y, color, count = 8, fall = false) {
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+          const spd = fall ? 15 + Math.random() * 25 : 35 + Math.random() * 65;
+          popEffects.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: fall ? 40 + Math.random() * 40 : Math.sin(ang) * spd,
+            color,
+            r: 2.5 + Math.random() * 2.5,
+            life: 1.0
+          });
+        }
+      }
+
       function seedRows(count = 4) {
-        board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+        board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
         for (let r = 0; r < count; r++) {
           for (let c = 0; c < COLS; c++) {
-            board[r][c] = 1 + Math.floor(Math.random() * COLORS.length);
+            board[r][c] = { color: 1 + Math.floor(Math.random() * COLORS.length) };
           }
         }
+        slideOffsetY = -(R * 1.74 * 2);
+      }
+
+      function trySpawnBossBubble() {
+        const candidates = [];
+        for (let c = 1; c < COLS - 2; c++) {
+          if (!board[0][c] && !board[0][c + 1] && !board[1][c] && !board[1][c + 1]) {
+            candidates.push(c);
+          }
+        }
+        if (candidates.length === 0) return;
+        const sc = candidates[Math.floor(Math.random() * candidates.length)];
+        const bossColor = 1 + Math.floor(Math.random() * COLORS.length);
+        const bossId = ++bossCounter;
+        const maxHp = 4;
+        const sharedBoss = { id: bossId, hp: maxHp, maxHp, rootR: 0, rootC: sc };
+
+        const coords = [[0, sc], [0, sc + 1], [1, sc], [1, sc + 1]];
+        coords.forEach(([rr, cc], idx) => {
+          board[rr][cc] = {
+            color: bossColor,
+            boss: sharedBoss,
+            isBossRoot: idx === 0
+          };
+        });
       }
 
       function addTopRow() {
         board.pop();
-        const newRow = Array.from({ length: COLS }, () => 1 + Math.floor(Math.random() * COLORS.length));
+        const newRow = Array.from({ length: COLS }, () => ({
+          color: 1 + Math.floor(Math.random() * COLORS.length)
+        }));
         board.unshift(newRow);
+
+        const seenBoss = new Set();
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const cell = board[r][c];
+            if (cell && cell.boss && !seenBoss.has(cell.boss.id)) {
+              seenBoss.add(cell.boss.id);
+              cell.boss.rootR = r;
+              cell.boss.rootC = c;
+              cell.isBossRoot = true;
+            } else if (cell && cell.boss) {
+              cell.isBossRoot = false;
+            }
+          }
+        }
+
+        if (shots % 10 === 0 && seenBoss.size === 0) {
+          trySpawnBossBubble();
+        }
+
+        slideOffsetY -= R * 1.74;
       }
 
       function getNeighbors(r, c) {
@@ -3560,7 +3652,8 @@
           found.push([r, c]);
           getNeighbors(r, c).forEach(([nr, nc]) => {
             const key = `${nr},${nc}`;
-            if (!visited.has(key) && board[nr][nc] === colorVal) {
+            const cell = board[nr][nc];
+            if (!visited.has(key) && cell && !cell.boss && cell.color === colorVal) {
               visited.add(key);
               stack.push([nr, nc]);
             }
@@ -3569,11 +3662,66 @@
         return found;
       }
 
+      function damageAdjacentBosses(poppedCoords, directHitColor = 0, directDamage = 1) {
+        const damagedBosses = new Map();
+        poppedCoords.forEach(([r, c]) => {
+          getNeighbors(r, c).forEach(([nr, nc]) => {
+            const cell = board[nr][nc];
+            if (cell && cell.boss) {
+              const bonus = directHitColor && cell.color === directHitColor ? 1 : 0;
+              const dmg = Math.max(directDamage, 1 + bonus);
+              const prev = damagedBosses.get(cell.boss.id) || 0;
+              damagedBosses.set(cell.boss.id, Math.max(prev, dmg));
+            }
+          });
+        });
+
+        let bossBonus = 0;
+        damagedBosses.forEach((dmg, bossId) => {
+          let targetBoss = null;
+          const bossCells = [];
+          for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+              const cell = board[r][c];
+              if (cell && cell.boss && cell.boss.id === bossId) {
+                targetBoss = cell.boss;
+                bossCells.push([r, c]);
+              }
+            }
+          }
+          if (!targetBoss) return;
+          targetBoss.hp -= dmg;
+          const p0 = cellCenter(targetBoss.rootR, targetBoss.rootC);
+          const bx = p0.x + R * 0.9;
+          const by = p0.y + R * 0.85;
+
+          if (targetBoss.hp <= 0) {
+            bossCells.forEach(([br, bc]) => {
+              const pt = cellCenter(br, bc);
+              spawnBurst(pt.x, pt.y, COLORS[board[br][bc].color - 1], 10, false);
+              board[br][bc] = null;
+            });
+            bossBonus += 250;
+            shakeTimer = 0.25;
+            spawnFloatingText(bx, by, "BOSS PECAH! +250", "#4ade80");
+            VirSagiArcade.playTone(920, 0.16, "triangle");
+          } else {
+            const newCol = 1 + Math.floor(Math.random() * COLORS.length);
+            bossCells.forEach(([br, bc]) => {
+              board[br][bc].color = newCol;
+            });
+            spawnFloatingText(bx, by, `-${dmg} HP!`, "#ff5d8f");
+            VirSagiArcade.playTone(540, 0.08, "sawtooth");
+          }
+        });
+        return bossBonus;
+      }
+
       function dropFloatingBubbles() {
         const anchored = new Set();
         const stack = [];
         for (let c = 0; c < COLS; c++) {
-          if (board[0][c] !== 0) {
+          if (board[0][c]) {
             anchored.add(`0,${c}`);
             stack.push([0, c]);
           }
@@ -3582,7 +3730,7 @@
           const [r, c] = stack.pop();
           getNeighbors(r, c).forEach(([nr, nc]) => {
             const key = `${nr},${nc}`;
-            if (!anchored.has(key) && board[nr][nc] !== 0) {
+            if (!anchored.has(key) && board[nr][nc]) {
               anchored.add(key);
               stack.push([nr, nc]);
             }
@@ -3592,10 +3740,11 @@
         let dropped = 0;
         for (let r = 0; r < ROWS; r++) {
           for (let c = 0; c < COLS; c++) {
-            if (board[r][c] !== 0 && !anchored.has(`${r},${c}`)) {
+            const cell = board[r][c];
+            if (cell && !anchored.has(`${r},${c}`)) {
               const pt = cellCenter(r, c);
-              popEffects.push({ x: pt.x, y: pt.y, color: COLORS[board[r][c] - 1], life: 1, fall: true });
-              board[r][c] = 0;
+              spawnBurst(pt.x, pt.y, COLORS[cell.color - 1], 5, true);
+              board[r][c] = null;
               dropped++;
             }
           }
@@ -3610,7 +3759,7 @@
         let bestDist = Infinity;
         for (let r = 0; r < ROWS; r++) {
           for (let c = 0; c < COLS; c++) {
-            if (board[r][c] !== 0) continue;
+            if (board[r][c]) continue;
             const pt = cellCenter(r, c);
             const d = Math.hypot(proj.x - pt.x, proj.y - pt.y);
             if (d < bestDist) {
@@ -3621,19 +3770,91 @@
           }
         }
 
-        board[bestR][bestC] = proj.color;
-        const cluster = collectCluster(bestR, bestC, proj.color);
-        if (cluster.length >= 3) {
-          cluster.forEach(([r, c]) => {
-            const pt = cellCenter(r, c);
-            popEffects.push({ x: pt.x, y: pt.y, color: COLORS[board[r][c] - 1], life: 1, fall: false });
-            board[r][c] = 0;
+        const impactPt = cellCenter(bestR, bestC);
+        let popped = [];
+        let extraBossDmg = 0;
+
+        if (proj.type === "bomb") {
+          const area = new Set([`${bestR},${bestC}`]);
+          const ring1 = getNeighbors(bestR, bestC);
+          ring1.forEach(([r1, c1]) => {
+            area.add(`${r1},${c1}`);
+            getNeighbors(r1, c1).forEach(([r2, c2]) => area.add(`${r2},${c2}`));
           });
-          const dropped = dropFloatingBubbles();
-          score += cluster.length * 15 + dropped * 25;
-          VirSagiArcade.updateBestIfHigher(ID, score);
-          VirSagiArcade.playTone(790, 0.08, "triangle");
+          area.forEach((key) => {
+            const [ar, ac] = key.split(",").map(Number);
+            if (board[ar][ac] && !board[ar][ac].boss) popped.push([ar, ac]);
+          });
+          popped.push([bestR, bestC]);
+          extraBossDmg = 2;
+          shakeTimer = 0.22;
+          spawnFloatingText(impactPt.x, impactPt.y, "BOOM! 🔥", "#fb923c");
+          VirSagiArcade.playTone(180, 0.18, "sawtooth");
+        } else if (proj.type === "lightning") {
+          for (let c = 0; c < COLS; c++) {
+            if (board[bestR][c] && !board[bestR][c].boss) popped.push([bestR, c]);
+          }
+          popped.push([bestR, bestC]);
+          extraBossDmg = 2;
+          shakeTimer = 0.18;
+          spawnFloatingText(W / 2, impactPt.y, "ZAP BARIS! ⚡", "#4cc9f0");
+          VirSagiArcade.playTone(880, 0.15, "square");
+        } else if (proj.type === "rainbow") {
+          const neighborColors = new Set();
+          getNeighbors(bestR, bestC).forEach(([nr, nc]) => {
+            if (board[nr][nc] && !board[nr][nc].boss) neighborColors.add(board[nr][nc].color);
+          });
+          const merged = new Set([`${bestR},${bestC}`]);
+          neighborColors.forEach((col) => {
+            getNeighbors(bestR, bestC).forEach(([nr, nc]) => {
+              if (board[nr][nc] && board[nr][nc].color === col) {
+                collectCluster(nr, nc, col).forEach(([cr, cc]) => merged.add(`${cr},${cc}`));
+              }
+            });
+          });
+          merged.forEach((k) => popped.push(k.split(",").map(Number)));
+          extraBossDmg = 1;
+          spawnFloatingText(impactPt.x, impactPt.y, "PELANGI! 🌈", "#c77dff");
         } else {
+          board[bestR][bestC] = { color: proj.color };
+          const cluster = collectCluster(bestR, bestC, proj.color);
+          if (cluster.length >= 3) {
+            popped = cluster;
+          } else {
+            damageAdjacentBosses([[bestR, bestC]], proj.color, 1);
+          }
+        }
+
+        if (popped.length > 0) {
+          comboStreak++;
+          const bossPoints = damageAdjacentBosses(popped, proj.color || 0, extraBossDmg || 1);
+
+          popped.forEach(([r, c]) => {
+            const cell = board[r][c];
+            if (cell && !cell.boss) {
+              const pt = cellCenter(r, c);
+              spawnBurst(pt.x, pt.y, COLORS[cell.color - 1], 7, false);
+              board[r][c] = null;
+            }
+          });
+          if (board[bestR][bestC] && !board[bestR][bestC].boss) {
+            board[bestR][bestC] = null;
+          }
+
+          const dropped = dropFloatingBubbles();
+          const mult = Math.min(4, 1 + (comboStreak - 1) * 0.5);
+          const gained = Math.round((popped.length * 15 + dropped * 30) * mult) + bossPoints;
+          score += gained;
+          VirSagiArcade.updateBestIfHigher(ID, score);
+
+          if (comboStreak >= 2) {
+            spawnFloatingText(impactPt.x, impactPt.y - 14, `COMBO ×${comboStreak}! +${gained}`, "#f5b942");
+          } else {
+            spawnFloatingText(impactPt.x, impactPt.y - 10, `+${gained}`, "#ffffff");
+          }
+          VirSagiArcade.playTone(Math.min(1040, 720 + comboStreak * 65), 0.08, "triangle");
+        } else {
+          comboStreak = 0;
           VirSagiArcade.playTone(460, 0.04, "sine");
         }
 
@@ -3641,15 +3862,16 @@
         shots++;
         if (shots % 5 === 0) addTopRow();
 
-        if (board.flat().every((v) => v === 0)) {
-          score += 120;
+        if (board.flat().every((v) => v === null)) {
+          score += 150;
           VirSagiArcade.updateBestIfHigher(ID, score);
+          spawnFloatingText(W / 2, H / 2, "PAPAN BERSIH! +150", "#4ade80");
           seedRows(4);
         }
 
         let crossedLimit = false;
         for (let r = DANGER_ROW; r < ROWS; r++) {
-          if (board[r].some((v) => v !== 0)) {
+          if (board[r].some((v) => v !== null)) {
             crossedLimit = true;
             break;
           }
@@ -3662,32 +3884,34 @@
           VirSagiArcade.showBanner(`Gelembung melewati garis batas! Skor: ${score} • Rekor: ${best}`);
         }
 
-        shooterColor = nextColor;
-        nextColor = randomColorVal();
+        shooterItem = nextItem;
+        nextItem = nextBulletItem(comboStreak === 3);
         updateStats();
       }
 
       function swapBubbles() {
         if (isOver || proj) return;
-        [shooterColor, nextColor] = [nextColor, shooterColor];
+        [shooterItem, nextItem] = [nextItem, shooterItem];
         VirSagiArcade.playTone(580, 0.04, "sine");
       }
 
       function updateStats() {
         const best = VirSagiArcade.readStorage(ID, "best", 0);
         const untilDrop = 5 - (shots % 5);
-        VirSagiArcade.setStats(`Skor: ${score} • Turun: ${untilDrop} tembakan • Rekor: ${best}`);
+        const comboTxt = comboStreak >= 2 ? ` • Combo ×${comboStreak}` : "";
+        VirSagiArcade.setStats(`Skor: ${score}${comboTxt} • Turun: ${untilDrop}× • Rekor: ${best}`);
       }
 
       function shoot() {
         if (isOver || proj) return;
-        const speed = 560;
+        const speed = 600;
         proj = {
           x: W / 2,
-          y: H - 36,
+          y: H - 34,
           vx: Math.cos(aimAngle) * speed,
           vy: Math.sin(aimAngle) * speed,
-          color: shooterColor
+          type: shooterItem.type,
+          color: shooterItem.color
         };
       }
 
@@ -3696,14 +3920,14 @@
         const rect = canvas.getBoundingClientRect();
         const px = ((clientX - rect.left) / rect.width) * W;
         const py = ((clientY - rect.top) / rect.height) * H;
-        const raw = Math.atan2(py - (H - 36), px - W / 2);
-        const clamped = Math.max(-Math.PI + 0.2, Math.min(-0.2, raw));
+        const raw = Math.atan2(py - (H - 34), px - W / 2);
+        const clamped = Math.max(-Math.PI + 0.18, Math.min(-0.18, raw));
         if (clamped < 0) aimAngle = clamped;
       }
 
       function drawAimTrajectory() {
         let x = W / 2;
-        let y = H - 36;
+        let y = H - 34;
         let vx = Math.cos(aimAngle);
         let vy = Math.sin(aimAngle);
 
@@ -3715,7 +3939,7 @@
         ctx.moveTo(x, y);
 
         let bounced = false;
-        for (let step = 0; step < 52; step++) {
+        for (let step = 0; step < 58; step++) {
           x += vx * 8;
           y += vy * 8;
           if (!bounced && (x - R <= 6 || x + R >= W - 6)) {
@@ -3731,23 +3955,116 @@
         ctx.restore();
       }
 
-      function drawBubbleCircle(x, y, rad, color) {
+      function drawBubbleCircle(x, y, rad, item) {
+        if (item.type === "bomb") {
+          const grad = ctx.createRadialGradient(x - 4, y - 4, 2, x, y, rad);
+          grad.addColorStop(0, "#fde047");
+          grad.addColorStop(0.55, "#f97316");
+          grad.addColorStop(1, "#dc2626");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.font = `${Math.round(rad * 1.1)}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🔥", x, y + 1);
+          return;
+        }
+        if (item.type === "lightning") {
+          const grad = ctx.createRadialGradient(x - 4, y - 4, 2, x, y, rad);
+          grad.addColorStop(0, "#ffffff");
+          grad.addColorStop(0.6, "#38bdf8");
+          grad.addColorStop(1, "#1d4ed8");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.font = `${Math.round(rad * 1.1)}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("⚡", x, y + 1);
+          return;
+        }
+        if (item.type === "rainbow") {
+          const grad = ctx.createLinearGradient(x - rad, y - rad, x + rad, y + rad);
+          grad.addColorStop(0, "#ff5d8f");
+          grad.addColorStop(0.33, "#f5b942");
+          grad.addColorStop(0.66, "#4ade80");
+          grad.addColorStop(1, "#4cc9f0");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.font = `${Math.round(rad * 1.05)}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🌈", x, y + 1);
+          return;
+        }
+
+        const color = COLORS[(item.color || 1) - 1];
         ctx.fillStyle = color;
         ctx.beginPath();
         ctx.arc(x, y, rad, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.36)";
         ctx.beginPath();
         ctx.arc(x - rad * 0.32, y - rad * 0.32, rad * 0.28, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      function loop() {
+      function drawBossBubble(boss, colorVal) {
+        const p0 = cellCenter(boss.rootR, boss.rootC);
+        const cx = p0.x + R * 0.95;
+        const cy = p0.y + R * 0.86;
+        const bigR = R * 1.88;
+        const baseColor = COLORS[colorVal - 1];
+
+        ctx.save();
+        ctx.fillStyle = baseColor;
+        ctx.beginPath();
+        ctx.arc(cx, cy, bigR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(255, 255, 255, 0.3)";
+        ctx.beginPath();
+        ctx.arc(cx - bigR * 0.35, cy - bigR * 0.35, bigR * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(9, 14, 28, 0.78)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`★${boss.hp}`, cx, cy + 0.5);
+        ctx.restore();
+      }
+
+      function loop(ts) {
         if (!ctx) return;
+        if (!lastTs) lastTs = ts;
+        const frameDt = Math.min(0.035, (ts - lastTs) / 1000);
+        lastTs = ts;
+
+        if (Math.abs(slideOffsetY) > 0.05) {
+          slideOffsetY *= Math.pow(0.0015, frameDt);
+          if (Math.abs(slideOffsetY) < 0.15) slideOffsetY = 0;
+        }
+        if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - frameDt);
+
         if (proj && !isOver) {
-          const subSteps = 2;
-          const dt = 0.016 / subSteps;
+          const subSteps = 3;
+          const dt = frameDt / subSteps;
           for (let s = 0; s < subSteps && proj; s++) {
             proj.x += proj.vx * dt;
             proj.y += proj.vy * dt;
@@ -3761,7 +4078,7 @@
             } else {
               outer: for (let r = 0; r < ROWS; r++) {
                 for (let c = 0; c < COLS; c++) {
-                  if (board[r][c] === 0) continue;
+                  if (!board[r][c]) continue;
                   const pt = cellCenter(r, c);
                   if (Math.hypot(proj.x - pt.x, proj.y - pt.y) < R * 1.82) {
                     snapProjectile();
@@ -3773,14 +4090,19 @@
           }
         }
 
+        ctx.save();
+        if (shakeTimer > 0) {
+          ctx.translate((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5);
+        }
+
         ctx.fillStyle = "#080d1a";
         ctx.fillRect(0, 0, W, H);
 
-        const limitY = cellCenter(DANGER_ROW, 0).y - R * 0.4;
-        const nearDanger = board[DANGER_ROW - 1].some((v) => v !== 0);
+        const limitY = cellCenter(DANGER_ROW, 0, false).y - R * 0.45;
+        const nearDanger = board[DANGER_ROW - 1].some((v) => v !== null);
         ctx.save();
         ctx.setLineDash([7, 5]);
-        ctx.strokeStyle = nearDanger ? "#ff5d8f" : "rgba(255, 93, 143, 0.52)";
+        ctx.strokeStyle = nearDanger ? "#ff5d8f" : "rgba(255, 93, 143, 0.55)";
         ctx.lineWidth = nearDanger ? 2.5 : 1.6;
         ctx.beginPath();
         ctx.moveTo(8, limitY);
@@ -3788,46 +4110,70 @@
         ctx.stroke();
         ctx.restore();
 
+        const bossesToDraw = [];
         for (let r = 0; r < ROWS; r++) {
           for (let c = 0; c < COLS; c++) {
-            const v = board[r][c];
-            if (!v) continue;
+            const cell = board[r][c];
+            if (!cell) continue;
+            if (cell.boss) {
+              if (cell.isBossRoot) bossesToDraw.push({ boss: cell.boss, color: cell.color });
+              continue;
+            }
             const pt = cellCenter(r, c);
-            drawBubbleCircle(pt.x, pt.y, R - 1, COLORS[v - 1]);
+            drawBubbleCircle(pt.x, pt.y, R - 1, { type: "normal", color: cell.color });
           }
         }
+        bossesToDraw.forEach(({ boss, color }) => drawBossBubble(boss, color));
 
         for (let i = popEffects.length - 1; i >= 0; i--) {
           const ef = popEffects[i];
-          ef.life -= 0.06;
-          if (ef.fall) ef.y += 4;
+          ef.life -= frameDt * 2.1;
+          ef.x += ef.vx * frameDt;
+          ef.y += ef.vy * frameDt;
           if (ef.life <= 0) {
             popEffects.splice(i, 1);
             continue;
           }
           ctx.save();
-          ctx.globalAlpha = ef.life;
-          ctx.strokeStyle = ef.color;
-          ctx.lineWidth = 2;
+          ctx.globalAlpha = Math.max(0, ef.life);
+          ctx.fillStyle = ef.color;
           ctx.beginPath();
-          ctx.arc(ef.x, ef.y, R * (1.4 - ef.life * 0.4), 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.arc(ef.x, ef.y, ef.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.life -= frameDt * 1.15;
+          ft.y -= 26 * frameDt;
+          if (ft.life <= 0) {
+            floatingTexts.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+          ctx.fillStyle = ft.color;
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(ft.text, ft.x, ft.y);
           ctx.restore();
         }
 
         if (!isOver) drawAimTrajectory();
 
         if (proj) {
-          drawBubbleCircle(proj.x, proj.y, R - 1, COLORS[proj.color - 1]);
+          drawBubbleCircle(proj.x, proj.y, R - 1, proj);
         }
 
-        drawBubbleCircle(W / 2, H - 36, R, COLORS[shooterColor - 1]);
-        drawBubbleCircle(W / 2 + 46, H - 30, R * 0.72, COLORS[nextColor - 1]);
-        ctx.fillStyle = "rgba(255,255,255,0.65)";
+        drawBubbleCircle(W / 2, H - 34, R, shooterItem);
+        drawBubbleCircle(W / 2 + 48, H - 28, R * 0.74, nextItem);
+        ctx.fillStyle = "rgba(255,255,255,0.68)";
         ctx.font = "10px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("NEXT", W / 2 + 46, H - 10);
+        ctx.fillText("NEXT", W / 2 + 48, H - 8);
 
+        ctx.restore();
         rafId = requestAnimationFrame(loop);
       }
 
@@ -3843,13 +4189,18 @@
       function restart() {
         score = 0;
         shots = 0;
+        comboStreak = 0;
+        bossCounter = 0;
         proj = null;
         popEffects = [];
+        floatingTexts = [];
+        slideOffsetY = 0;
+        shakeTimer = 0;
         isOver = false;
         aimAngle = -Math.PI / 2;
         seedRows(4);
-        shooterColor = randomColorVal();
-        nextColor = randomColorVal();
+        shooterItem = { type: "normal", color: randomColorVal() };
+        nextItem = nextBulletItem(false);
         updateStats();
       }
 
@@ -3871,12 +4222,13 @@
 
         const hint = document.createElement("p");
         hint.className = "hint-text";
-        hint.textContent = "Geser jari untuk memantulkan bidikan ke dinding, lepas untuk menembak. Jangan lewat garis batas merah!";
+        hint.textContent = "Manfaatkan bola elemen (🔥 Bom, ⚡ Petir, 🌈 Pelangi) & pecahkan Boss Bubble raksasa untuk bonus besar!";
 
         container.appendChild(canvas);
         container.appendChild(swapBtn);
         container.appendChild(hint);
         restart();
+        lastTs = 0;
         rafId = requestAnimationFrame(loop);
       }
 
@@ -3894,7 +4246,7 @@
       return {
         icon: "🫧",
         title: "Bubble Shooter",
-        desc: "Bidik dengan pantulan dinding & jaga jangan melewati garis batas.",
+        desc: "Bola elemen, Boss Bubble raksasa & gerakan mulus.",
         mount,
         unmount,
         restart
