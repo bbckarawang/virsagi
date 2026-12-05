@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>QuadraPop Ocean — Sony Ericsson Classic</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@600;700;800&display=swap');
+
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0d3a46;
+      font-family: 'Fredoka', 'Inter', sans-serif;
+      color: #ffffff;
+      touch-action: none;
+    }
+    canvas { display: block; touch-action: none; }
+    .quadra-logo {
+      font-family: 'Fredoka', sans-serif;
+      color: #eef7a8;
+      -webkit-text-stroke: 2.5px #2e6b27;
+      text-shadow: 0 0 18px rgba(255, 255, 255, 0.9), 0 4px 0 #1e4b19;
+    }
+    .aqua-panel {
+      background: linear-gradient(180deg, #7cd0de 0%, #58b4c7 100%);
+      border: 3px solid #ffffff;
+      box-shadow: 0 14px 36px rgba(0, 30, 45, 0.6);
+    }
+    .green-btn {
+      background: linear-gradient(180deg, #b6dc4b 0%, #6ea424 100%);
+      border: 2.5px solid #2e5d14;
+      color: #ffffff;
+      text-shadow: 0 1.5px 0 #2e5d14;
+      font-weight: 700;
+      transition: transform 0.08s ease, filter 0.1s ease;
+    }
+    .green-btn:active { transform: scale(0.95); filter: brightness(1.07); }
+    .sea-btn {
+      background: linear-gradient(180deg, #3c9fb5 0%, #1d6b80 100%);
+      border: 2px solid #bae6fd;
+      color: #ffffff;
+      font-weight: 700;
+      transition: transform 0.08s ease;
+    }
+    .sea-btn:active { transform: scale(0.95); }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh] w-screen overflow-hidden bg-[#184f5c]">
+
+  <!-- Slim Top Bar (Sound & Pause) -->
+  <header class="w-full px-3 py-1.5 bg-[#113f4b] border-b border-cyan-300/30 flex items-center justify-between z-20 shrink-0">
+    <div class="flex items-center gap-2">
+      <span class="text-base font-bold tracking-wide text-[#e5f58c] drop-shadow">QuadraPop</span>
+      <span class="text-[11px] px-2 py-0.5 rounded-full bg-cyan-500/25 border border-cyan-200/40 text-cyan-100">Ocean</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="text-xs text-cyan-100/85">Rekor: <strong id="hud-best" class="text-yellow-300">0</strong></span>
+      <button id="btn-sound" class="sea-btn px-2.5 py-1 rounded-xl text-xs" title="Suara & Musik">🔊</button>
+      <button id="btn-pause" class="sea-btn px-2.5 py-1 rounded-xl text-xs" title="Jeda">⏸</button>
+    </div>
+  </header>
+
+  <!-- Main Classic Ocean Canvas -->
+  <main id="stage-container" class="relative flex-1 w-full min-h-0 flex items-center justify-center overflow-hidden bg-[#184f5c]">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Classic QuadraPop Ocean Title Screen -->
+    <div id="overlay-start" class="absolute inset-0 bg-[#103b46]/75 backdrop-blur-xs flex items-center justify-center p-4 z-30">
+      <div class="aqua-panel rounded-3xl max-w-sm w-full p-5 text-center relative overflow-hidden">
+        <!-- Creature icons matching original splash -->
+        <div class="flex justify-center gap-5 mb-1 text-3xl drop-shadow">
+          <span>🪼</span><span>🦀</span>
+        </div>
+
+        <h1 class="quadra-logo text-4xl sm:text-5xl font-bold tracking-tight my-1">QuadraPop</h1>
+
+        <div class="flex justify-center gap-5 mt-1 mb-3 text-3xl drop-shadow">
+          <span>🐚</span><span>⭐</span>
+        </div>
+
+        <p class="text-xs font-semibold text-[#0b3847] bg-white/60 rounded-2xl p-2.5 mb-4 leading-relaxed">
+          Putar &amp; susun pasangan makhluk laut yang jatuh. Gabungkan <strong>4 atau lebih</strong> makhluk yang sama untuk meledakkannya!
+        </p>
+
+        <button id="btn-start" class="green-btn w-full py-3 rounded-2xl text-lg tracking-wide shadow-lg">
+          MAIN SEKARANG
+        </button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="overlay-pause" class="hidden absolute inset-0 bg-[#0b2f38]/80 backdrop-blur-xs flex items-center justify-center p-4 z-30">
+      <div class="aqua-panel rounded-3xl max-w-xs w-full p-5 text-center">
+        <h2 class="quadra-logo text-3xl font-bold mb-2">DIJEDA</h2>
+        <p class="text-xs font-bold text-[#0b3847] mb-4">Rekor Tertinggi: <span id="pause-best">0</span></p>
+        <div class="flex flex-col gap-2.5">
+          <button id="btn-resume" class="green-btn py-2.5 rounded-2xl text-base">Lanjutkan</button>
+          <button id="btn-restart-pause" class="sea-btn py-2.5 rounded-2xl text-sm">Ulangi dari Awal</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="overlay-gameover" class="hidden absolute inset-0 bg-[#0b2f38]/85 backdrop-blur-xs flex items-center justify-center p-4 z-30">
+      <div class="aqua-panel rounded-3xl max-w-xs w-full p-5 text-center">
+        <h2 class="quadra-logo text-3xl font-bold mb-1">GAME OVER</h2>
+        <p class="text-xs font-semibold text-[#0b3847] mb-3">Kolam laut sudah penuh!</p>
+        <div class="bg-white/65 rounded-2xl p-3 mb-4 grid grid-cols-3 gap-2 text-xs text-[#093240]">
+          <div><div class="text-[10px] opacity-75">Level</div><div id="over-level" class="font-extrabold text-base">1</div></div>
+          <div><div class="text-[10px] opacity-75">Skor</div><div id="over-score" class="font-extrabold text-base">0</div></div>
+          <div><div class="text-[10px] opacity-75">Rekor</div><div id="over-best" class="font-extrabold text-base">0</div></div>
+        </div>
+        <button id="btn-retry" class="green-btn w-full py-3 rounded-2xl text-base shadow-lg">
+          MAIN LAGI
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Mobile Touchscreen Controls (Keypad + Direct Gestures) -->
+  <footer class="w-full px-3 py-2 bg-[#113f4b] border-t border-cyan-300/30 flex items-center justify-between gap-2 z-20 shrink-0">
+    <div class="flex items-center gap-2">
+      <button id="ctrl-left" class="sea-btn w-14 h-12 rounded-2xl text-xl flex items-center justify-center">◀</button>
+      <button id="ctrl-right" class="sea-btn w-14 h-12 rounded-2xl text-xl flex items-center justify-center">▶</button>
+    </div>
+
+    <button id="ctrl-drop" class="sea-btn h-12 px-5 rounded-2xl text-sm flex items-center justify-center gap-1">
+      <span>⬇</span><span>Jatuh</span>
+    </button>
+
+    <button id="ctrl-rotate" class="green-btn h-12 px-6 rounded-2xl text-sm flex items-center justify-center gap-1.5 shadow">
+      <span class="text-lg">↻</span><span>Putar</span>
+    </button>
+  </footer>
+
+  <script>
+  (() => {
+    // =========================================================================
+    // CONSTANTS & CONFIG (Classic 6 x 12 Ocean Board + Right Seaweed Sidebar)
+    // =========================================================================
+    const COLS = 6;
+    const ROWS = 12;
+    const CELL = 46;
+    const BOARD_X = 14;
+    const BOARD_Y = 20;
+    const BOARD_W = COLS * CELL; // 276
+    const BOARD_H = ROWS * CELL; // 552
+    const VW = 390;
+    const VH = 594;
+
+    // 5 Classic QuadraPop Ocean Creatures:
+    // 0: Crab, 1: Starfish, 2: Jellyfish, 3: Pink Seashell, 4: Tropical Fish
+    const CREATURE_TYPES = ['crab', 'starfish', 'jelly', 'shell', 'fish'];
+
+    // =========================================================================
+    // OCEAN AUDIO & MIDI-STYLE MELODY (Web Audio API)
+    // =========================================================================
+    class OceanAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.bgmTimer = null;
+        this.step = 0;
+
+        // Main Theme (Title Screen): dreamy underwater harp/bell arpeggio (16 steps)
+        this.titleLead = [
+          523.25, 659.25, 783.99, 987.77, 1046.5, 987.77, 783.99, 659.25,
+          587.33, 698.46, 880.00, 1046.5, 987.77, 880.00, 783.99, 659.25
+        ];
+
+        // In-Game Ocean Theme: 32-step bouncy tropical steel-pan / marimba MIDI groove
+        // 0 = rest
+        this.gameLead = [
+          783.99, 0, 659.25, 783.99, 880.00, 0, 783.99, 659.25,
+          587.33, 659.25, 698.46, 0, 659.25, 0, 523.25, 0,
+          783.99, 0, 880.00, 1046.5, 987.77, 0, 880.00, 783.99,
+          698.46, 0, 659.25, 587.33, 523.25, 0, 659.25, 0
+        ];
+        // Bassline (C - G - Am - F - C - G - F - G)
+        this.gameBass = [
+          130.81, 0, 196.00, 0, 130.81, 0, 196.00, 0,
+          146.83, 0, 196.00, 0, 130.81, 0, 130.81, 0,
+          130.81, 0, 164.81, 0, 110.00, 0, 164.81, 0,
+          174.61, 0, 196.00, 0, 130.81, 0, 196.00, 0
+        ];
+        // Pad chords every 8 steps
+        this.chords = [
+          [261.63, 329.63, 392.00], // C
+          [293.66, 349.23, 440.00], // Dm
+          [220.00, 261.63, 329.63], // Am
+          [174.61, 220.00, 261.63]  // F
+        ];
+      }
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        this.startBGM();
+      }
+      playSteelPan(freq, vol = 0.06, dur = 0.24) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        // Fundamental + 2nd harmonic (classic Sony Ericsson MIDI steel-pan/marimba timbre)
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc1.type = 'triangle';
+        osc2.type = 'sine';
+        osc1.frequency.setValueAtTime(freq, now);
+        osc2.frequency.setValueAtTime(freq * 2, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + dur + 0.01);
+        osc2.stop(now + dur + 0.01);
+      }
+      playPad(freqs, vol = 0.022, dur = 0.95) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        freqs.forEach(f => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        });
+      }
+      playShaker(vol = 0.02) {
+        if (!this.ctx) return;
+        const sr = this.ctx.sampleRate;
+        const buf = this.ctx.createBuffer(1, Math.floor(sr * 0.04), sr);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'highpass';
+        filter.frequency.value = 5000;
+        const gain = this.ctx.createGain();
+        const now = this.ctx.currentTime;
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(now);
+      }
+      startBGM() {
+        if (this.bgmTimer) return;
+        this.bgmTimer = setInterval(() => {
+          if (this.muted || !this.ctx) return;
+          if (state.mode === 'start') {
+            const s = this.step % this.titleLead.length;
+            this.playSteelPan(this.titleLead[s], 0.04, 0.38);
+            if (s % 8 === 0) this.playPad(this.chords[(s / 8) % this.chords.length], 0.018, 1.4);
+            this.step++;
+          } else if (state.mode === 'playing' || state.mode === 'resolving') {
+            const s = this.step % 32;
+            const leadF = this.gameLead[s];
+            const bassF = this.gameBass[s];
+            if (leadF > 0) this.playSteelPan(leadF, 0.055, 0.22);
+            if (bassF > 0) this.tone(bassF, bassF, 0.18, 'triangle', 0.05);
+            if (s % 8 === 0) this.playPad(this.chords[(s / 8) % 4], 0.02, 1.1);
+            if (s % 2 === 1) this.playShaker(0.016);
+            this.step++;
+          }
+        }, 165);
+      }
+      tone(f1, f2, dur, type = 'sine', vol = 0.14, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f1, now);
+        if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(30, f2), now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+      move()   { this.tone(320, 360, 0.035, 'sine', 0.05); }
+      rotate() { this.tone(480, 660, 0.055, 'sine', 0.08); }
+      land()   { this.tone(210, 120, 0.075, 'sine', 0.11); }
+      pop(combo = 1) {
+        const base = 520 + Math.min(combo, 7) * 95;
+        this.tone(base, base * 1.6, 0.11, 'sine', 0.16);
+        this.tone(base * 1.25, base * 1.85, 0.09, 'triangle', 0.1, 0.035);
+      }
+      gameOver() {
+        [392, 349, 311, 261].forEach((f, i) => this.tone(f, f * 0.9, 0.22, 'triangle', 0.14, i * 0.12));
+      }
+    }
+    const audio = new OceanAudio();
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const stageContainer = document.getElementById('stage-container');
+
+    let scale = 1, offsetX = 0, offsetY = 0;
+
+    const state = {
+      mode: 'start',
+      grid: [],
+      active: null, // { x, y, rot: 0..3, a, b }
+      next: null,   // { a, b }
+      score: 0,
+      bestScore: 0,
+      level: 1,
+      pops: 0,
+      numTypes: 4,
+      dropTimer: 0,
+      dropInterval: 0.68,
+      softDrop: false,
+      combo: 0,
+      resolveTimer: 0,
+      poppingCells: [],
+      particles: [],
+      texts: [],
+      time: 0,
+      lastTime: 0
+    };
+
+    try {
+      state.bestScore = parseInt(localStorage.getItem('quadrapop_ocean_best') || '0', 10) || 0;
+    } catch (_) {}
+
+    function saveBest() {
+      if (state.score > state.bestScore) state.bestScore = state.score;
+      try { localStorage.setItem('quadrapop_ocean_best', String(state.bestScore)); } catch (_) {}
+    }
+
+    // =========================================================================
+    // RESIZE
+    // =========================================================================
+    function resizeCanvas() {
+      const rect = stageContainer.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      canvas.style.width = rect.width + 'px';
+      canvas.style.height = rect.height + 'px';
+
+      scale = Math.min(rect.width / VW, rect.height / VH);
+      offsetX = (rect.width - VW * scale) / 2;
+      offsetY = (rect.height - VH * scale) / 2;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // =========================================================================
+    // PAIR PIECE HELPERS (1x2 Falling Pair like Original QuadraPop)
+    // =========================================================================
+    function getPairCoords(x, y, rot) {
+      // rot: 0=right, 1=down, 2=left, 3=up
+      const offsets = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+      const [dx, dy] = offsets[rot % 4];
+      return [[x, y], [x + dx, y + dy]];
+    }
+
+    function canPlacePair(x, y, rot) {
+      const coords = getPairCoords(x, y, rot);
+      for (const [cx, cy] of coords) {
+        if (cx < 0 || cx >= COLS || cy >= ROWS) return false;
+        if (cy >= 0 && state.grid[cy][cx] !== null) return false;
+      }
+      return true;
+    }
+
+    function makeRandomPair() {
+      return {
+        a: Math.floor(Math.random() * state.numTypes),
+        b: Math.floor(Math.random() * state.numTypes)
+      };
+    }
+
+    function startNewGame() {
+      state.grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+      state.score = 0;
+      state.level = 1;
+      state.pops = 0;
+      state.numTypes = 4;
+      state.dropInterval = 0.68;
+      state.combo = 0;
+      state.particles = [];
+      state.texts = [];
+      state.poppingCells = [];
+      state.next = makeRandomPair();
+      spawnNextPair();
+      state.mode = 'playing';
+      hideAllOverlays();
+      updateHUD();
+      audio.startBGM();
+    }
+
+    function spawnNextPair() {
+      const pair = state.next || makeRandomPair();
+      state.active = {
+        x: 2,
+        y: 0,
+        rot: 0,
+        a: pair.a,
+        b: pair.b
+      };
+      state.next = makeRandomPair();
+      state.dropTimer = 0;
+
+      if (!canPlacePair(state.active.x, state.active.y, state.active.rot)) {
+        state.mode = 'gameover';
+        audio.gameOver();
+        showGameOver();
+      }
+    }
+
+    function moveActive(dx) {
+      if (state.mode !== 'playing' || !state.active) return false;
+      if (canPlacePair(state.active.x + dx, state.active.y, state.active.rot)) {
+        state.active.x += dx;
+        audio.move();
+        return true;
+      }
+      return false;
+    }
+
+    function rotateActive() {
+      if (state.mode !== 'playing' || !state.active) return;
+      const nextRot = (state.active.rot + 1) % 4;
+      // Try normal, then wall-kick left/right/up
+      const kicks = [0, -1, 1];
+      for (const kx of kicks) {
+        if (canPlacePair(state.active.x + kx, state.active.y, nextRot)) {
+          state.active.x += kx;
+          state.active.rot = nextRot;
+          audio.rotate();
+          return;
+        }
+      }
+    }
+
+    function hardDrop() {
+      if (state.mode !== 'playing' || !state.active) return;
+      while (canPlacePair(state.active.x, state.active.y + 1, state.active.rot)) {
+        state.active.y++;
+      }
+      lockActive();
+    }
+
+    function lockActive() {
+      const a = state.active;
+      const [[x1, y1], [x2, y2]] = getPairCoords(a.x, a.y, a.rot);
+      if (y1 >= 0 && y1 < ROWS) state.grid[y1][x1] = { type: a.a };
+      if (y2 >= 0 && y2 < ROWS) state.grid[y2][x2] = { type: a.b };
+      state.active = null;
+      audio.land();
+      applyColumnGravity();
+      state.combo = 0;
+      checkMatches();
+    }
+
+    function applyColumnGravity() {
+      for (let x = 0; x < COLS; x++) {
+        let writeY = ROWS - 1;
+        for (let y = ROWS - 1; y >= 0; y--) {
+          if (state.grid[y][x] !== null) {
+            const cell = state.grid[y][x];
+            state.grid[y][x] = null;
+            state.grid[writeY][x] = cell;
+            writeY--;
+          }
+        }
+      }
+    }
+
+    function checkMatches() {
+      const toPop = new Set();
+      const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const cell = state.grid[y][x];
+          if (!cell || visited[y][x]) continue;
+
+          const target = cell.type;
+          const queue = [[y, x]];
+          const group = [];
+          visited[y][x] = true;
+
+          while (queue.length > 0) {
+            const [cy, cx] = queue.shift();
+            group.push([cy, cx]);
+            const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+            for (const [dy, dx] of dirs) {
+              const ny = cy + dy, nx = cx + dx;
+              if (ny >= 0 && ny < ROWS && nx >= 0 && nx < COLS && !visited[ny][nx]) {
+                const nCell = state.grid[ny][nx];
+                if (nCell && nCell.type === target) {
+                  visited[ny][nx] = true;
+                  queue.push([ny, nx]);
+                }
+              }
+            }
+          }
+
+          if (group.length >= 4) {
+            for (const [gy, gx] of group) toPop.add(`${gy},${gx}`);
+          }
+        }
+      }
+
+      if (toPop.size > 0) {
+        state.combo++;
+        state.poppingCells = Array.from(toPop).map(s => s.split(',').map(Number));
+        state.mode = 'resolving';
+        state.resolveTimer = 0.25;
+        audio.pop(state.combo);
+
+        const pts = toPop.size * 25 * state.combo;
+        state.score += pts;
+        state.pops += toPop.size;
+        saveBest();
+
+        const newLevel = 1 + Math.floor(state.pops / 20);
+        if (newLevel > state.level) {
+          state.level = newLevel;
+          state.numTypes = state.level >= 2 ? 5 : 4;
+          state.dropInterval = Math.max(0.2, 0.68 - (state.level - 1) * 0.06);
+          state.texts.push({ x: BOARD_X + BOARD_W / 2, y: BOARD_Y + 180, text: `LEVEL ${state.level}!`, color: '#fef08a', life: 1.2, maxLife: 1.2 });
+        }
+
+        const [fy, fx] = state.poppingCells[0];
+        const label = state.combo > 1 ? `COMBO x${state.combo}! +${pts}` : `+${pts}`;
+        state.texts.push({
+          x: BOARD_X + fx * CELL + CELL / 2,
+          y: BOARD_Y + fy * CELL,
+          text: label,
+          color: '#ffffff',
+          life: 0.9,
+          maxLife: 0.9
+        });
+        updateHUD();
+      } else {
+        spawnNextPair();
+      }
+    }
+
+    function finishPop() {
+      for (const [y, x] of state.poppingCells) {
+        if (state.grid[y][x]) {
+          const px = BOARD_X + x * CELL + CELL / 2;
+          const py = BOARD_Y + y * CELL + CELL / 2;
+          for (let k = 0; k < 8; k++) {
+            const a = Math.random() * Math.PI * 2;
+            const sp = 45 + Math.random() * 95;
+            state.particles.push({
+              x: px, y: py,
+              vx: Math.cos(a) * sp,
+              vy: Math.sin(a) * sp - 25,
+              r: 3 + Math.random() * 4,
+              life: 0.42,
+              maxLife: 0.42
+            });
+          }
+          state.grid[y][x] = null;
+        }
+      }
+      state.poppingCells = [];
+      applyColumnGravity();
+      state.mode = 'playing';
+      checkMatches();
+    }
+
+    // =========================================================================
+    // UPDATE
+    // =========================================================================
+    function update(dt) {
+      state.time += dt;
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+      for (let i = state.texts.length - 1; i >= 0; i--) {
+        const t = state.texts[i];
+        t.y -= 28 * dt;
+        t.life -= dt;
+        if (t.life <= 0) state.texts.splice(i, 1);
+      }
+
+      if (state.mode === 'resolving') {
+        state.resolveTimer -= dt;
+        if (state.resolveTimer <= 0) finishPop();
+        return;
+      }
+
+      if (state.mode !== 'playing' || !state.active) return;
+
+      const interval = state.softDrop ? 0.06 : state.dropInterval;
+      state.dropTimer += dt;
+      if (state.dropTimer >= interval) {
+        state.dropTimer = 0;
+        if (canPlacePair(state.active.x, state.active.y + 1, state.active.rot)) {
+          state.active.y++;
+        } else {
+          lockActive();
+        }
+      }
+    }
+
+    // =========================================================================
+    // AUTHENTIC SONY ERICSSON QUADRAPOP OCEAN ARTWORK
+    // =========================================================================
+    function drawOriginalOceanBackground() {
+      // Bright tranquil turquoise/aqua underwater gradient matching screenshot
+      const grad = ctx.createLinearGradient(0, 0, 0, VH);
+      grad.addColorStop(0, '#72cbd9');
+      grad.addColorStop(0.45, '#5bbad0');
+      grad.addColorStop(1, '#79cedd');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, VW, VH);
+
+      // Gentle surface water ripples at top
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        const ry = 36 + i * 18;
+        for (let x = BOARD_X; x <= BOARD_X + BOARD_W; x += 12) {
+          const y = ry + Math.sin(x * 0.04 + state.time * 1.4 + i) * 5;
+          if (x === BOARD_X) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      // Faint misty silhouette of sunken pirate ship in background!
+      ctx.save();
+      ctx.translate(BOARD_X + BOARD_W * 0.48, BOARD_Y + BOARD_H * 0.42);
+      ctx.rotate(-0.18);
+      ctx.fillStyle = 'rgba(24, 92, 112, 0.24)';
+      // Hull
+      ctx.beginPath();
+      ctx.moveTo(-65, 10);
+      ctx.quadraticCurveTo(0, 40, 75, 5);
+      ctx.lineTo(55, 32);
+      ctx.quadraticCurveTo(0, 52, -52, 32);
+      ctx.closePath();
+      ctx.fill();
+      // Masts
+      ctx.fillRect(-28, -55, 4, 70);
+      ctx.fillRect(4, -68, 4, 82);
+      ctx.fillRect(36, -45, 4, 58);
+      // Tattered sails
+      ctx.beginPath(); ctx.moveTo(-24, -48); ctx.quadraticCurveTo(-5, -35, -24, -15); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(8, -60); ctx.quadraticCurveTo(30, -40, 8, -18); ctx.fill();
+      ctx.restore();
+
+      // Soft bottom water ripples
+      ctx.strokeStyle = 'rgba(42, 128, 148, 0.22)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        const ry = BOARD_Y + BOARD_H * 0.62 + i * 26;
+        for (let x = BOARD_X; x <= BOARD_X + BOARD_W; x += 14) {
+          const y = ry + Math.cos(x * 0.035 + state.time + i) * 4;
+          if (x === BOARD_X) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+
+    function drawSeaweedSidebar() {
+      const sx = BOARD_X + BOARD_W + 4;
+      const sw = VW - sx;
+
+      // Wavy green seaweed border curving along right side and bottom!
+      ctx.save();
+      const grad = ctx.createLinearGradient(sx, 0, VW, 0);
+      grad.addColorStop(0, '#a6cf42');
+      grad.addColorStop(0.35, '#7eb22d');
+      grad.addColorStop(1, '#5d911c');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(sx + 6, 0);
+      for (let y = 0; y <= VH; y += 20) {
+        const wave = Math.sin(y * 0.035) * 6;
+        ctx.lineTo(sx + wave, y);
+      }
+      ctx.lineTo(VW, VH);
+      ctx.lineTo(VW, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bottom curved seaweed lip
+      ctx.beginPath();
+      ctx.moveTo(0, BOARD_Y + BOARD_H - 2);
+      for (let x = 0; x <= sx + 12; x += 20) {
+        const wave = Math.sin(x * 0.04) * 5;
+        ctx.lineTo(x, BOARD_Y + BOARD_H + wave);
+      }
+      ctx.lineTo(sx + 12, VH);
+      ctx.lineTo(0, VH);
+      ctx.closePath();
+      ctx.fillStyle = '#8bbd34';
+      ctx.fill();
+
+      // Glossy highlight line along seaweed inner edge
+      ctx.strokeStyle = '#d7ee86';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let y = 0; y <= BOARD_Y + BOARD_H; y += 16) {
+        const wave = Math.sin(y * 0.035) * 6;
+        if (y === 0) ctx.moveTo(sx + wave + 2, y);
+        else ctx.lineTo(sx + wave + 2, y);
+      }
+      ctx.stroke();
+
+      // Sidebar Labels & Glossy Blue-Aqua Ovals (Next, Score, Level)
+      const cx = sx + sw / 2 + 2;
+
+      const drawOvalPanel = (title, cy, w, h) => {
+        ctx.fillStyle = '#1b470c';
+        ctx.font = '700 13px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(title, cx, cy - h / 2 - 6);
+
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, w / 2, h / 2, 0, 0, Math.PI * 2);
+        const og = ctx.createLinearGradient(cx, cy - h / 2, cx, cy + h / 2);
+        og.addColorStop(0, '#72cfe0');
+        og.addColorStop(1, '#3b9eb3');
+        ctx.fillStyle = og;
+        ctx.fill();
+        ctx.strokeStyle = '#d9f27e';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      };
+
+      // NEXT oval
+      drawOvalPanel('Next', 88, 76, 46);
+      if (state.next) {
+        drawCreature(cx - 15, 88, 28, state.next.a);
+        drawCreature(cx + 15, 88, 28, state.next.b);
+      }
+
+      // SCORE oval
+      drawOvalPanel('Score', 185, 76, 42);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 16px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(state.score), cx, 186);
+
+      // LEVEL oval
+      drawOvalPanel('Level', 280, 68, 42);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 17px Fredoka, sans-serif';
+      ctx.fillText(String(state.level), cx, 281);
+
+      ctx.restore();
+    }
+
+    // Crisp Animated Cartoon Sea Creatures (matching 1000673671.jpg & 1000673673.jpg)
+    function drawCreature(cx, cy, size, typeIdx, isPopping = false, phase = 0) {
+      const kind = CREATURE_TYPES[typeIdx] || 'crab';
+      const r = size * 0.44;
+      const t = state.time + phase;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (isPopping) {
+        const s = 1 + Math.sin(state.time * 42) * 0.22;
+        ctx.scale(s, s);
+        ctx.globalAlpha = 0.78;
+      }
+
+      if (isPopping) {
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.fill();
+      }
+
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      if (kind === 'crab') {
+        const legWiggle = Math.sin(t * 5) * 0.08;
+        const clawSnap = Math.sin(t * 4) * 0.12;
+        ctx.strokeStyle = '#5c1409';
+        ctx.lineWidth = Math.max(2, size * 0.08);
+        [-1, 1].forEach(dir => {
+          [-0.2, 0.15, 0.5].forEach((ang, idx) => {
+            ctx.beginPath();
+            ctx.moveTo(dir * r * 0.6, r * ang);
+            ctx.lineTo(dir * r * 1.1, r * (ang + 0.25 + (idx % 2 === 0 ? legWiggle : -legWiggle)));
+            ctx.stroke();
+          });
+        });
+        [-1, 1].forEach(dir => {
+          ctx.save();
+          ctx.translate(dir * r * 0.62, -r * 0.72);
+          ctx.rotate(dir * clawSnap);
+          ctx.fillStyle = '#d9481e';
+          ctx.strokeStyle = '#5c1409';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.28, 0.2, Math.PI * 1.8);
+          ctx.lineTo(0, 0);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        });
+        const g = ctx.createRadialGradient(-r * 0.25, -r * 0.25, 2, 0, 0, r * 0.85);
+        g.addColorStop(0, '#ff8d5c');
+        g.addColorStop(0.6, '#d9481e');
+        g.addColorStop(1, '#8c220a');
+        ctx.beginPath();
+        ctx.ellipse(0, r * 0.08, r * 0.82, r * 0.65, 0, 0, Math.PI * 2);
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.strokeStyle = '#4a0e05';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Blinking / lively eyes
+        const blink = Math.sin(t * 1.7) > 0.96 ? 0.25 : 1;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.ellipse(-r * 0.26, -r * 0.22, r * 0.17, r * 0.17 * blink, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(r * 0.26, -r * 0.22, r * 0.17, r * 0.17 * blink, 0, 0, Math.PI * 2); ctx.fill();
+        if (blink > 0.5) {
+          ctx.fillStyle = '#111';
+          ctx.beginPath(); ctx.arc(-r * 0.24, -r * 0.22, r * 0.08, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(r * 0.24, -r * 0.22, r * 0.08, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      else if (kind === 'starfish') {
+        const pulse = 1 + Math.sin(t * 3.2) * 0.05;
+        ctx.save();
+        ctx.scale(pulse, pulse);
+        ctx.rotate(Math.sin(t * 1.8) * 0.06);
+        ctx.beginPath();
+        const spikes = 5;
+        for (let i = 0; i < spikes * 2; i++) {
+          const rad = i % 2 === 0 ? r * 1.05 : r * 0.52;
+          const a = (i * Math.PI) / spikes - Math.PI / 2;
+          const px = Math.cos(a) * rad;
+          const py = Math.sin(a) * rad;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        const g = ctx.createRadialGradient(0, -r * 0.2, 2, 0, 0, r);
+        g.addColorStop(0, '#fef08a');
+        g.addColorStop(0.55, '#f59e0b');
+        g.addColorStop(1, '#b45309');
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.strokeStyle = '#6b2907';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const glowA = 0.45 + 0.35 * Math.sin(t * 4);
+        ctx.fillStyle = `rgba(255, 250, 210, ${glowA})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      else if (kind === 'jelly') {
+        // Rhythmic jellyfish swim pulse
+        const squish = Math.sin(t * 3.8);
+        const sx = 1 + squish * 0.08;
+        const sy = 1 - squish * 0.08;
+        ctx.save();
+        ctx.scale(sx, sy);
+        ctx.fillStyle = '#bae6fd';
+        ctx.strokeStyle = '#1e3a8a';
+        ctx.lineWidth = 1.8;
+        [-0.52, -0.18, 0.18, 0.52].forEach((tx, idx) => {
+          const sway = Math.sin(t * 5 + idx * 1.1) * r * 0.1;
+          ctx.beginPath();
+          ctx.ellipse(tx * r + sway, r * 0.55, r * 0.17, r * 0.34, sway * 0.03, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+        });
+        const g = ctx.createRadialGradient(-r * 0.2, -r * 0.3, 2, 0, 0, r);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.55, '#7dd3fc');
+        g.addColorStop(1, '#0284c7');
+        ctx.beginPath();
+        ctx.ellipse(0, -r * 0.05, r * 0.92, r * 0.68, 0, 0, Math.PI * 2);
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.strokeStyle = '#1e3a8a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+      else if (kind === 'shell') {
+        const tilt = Math.sin(t * 2.2) * 0.06;
+        ctx.save();
+        ctx.rotate(tilt);
+        const g = ctx.createRadialGradient(-r * 0.2, -r * 0.2, 2, 0, 0, r);
+        g.addColorStop(0, '#fbcfe8');
+        g.addColorStop(0.55, '#ec4899');
+        g.addColorStop(1, '#9d174d');
+        ctx.beginPath();
+        ctx.moveTo(0, r * 0.85);
+        ctx.quadraticCurveTo(-r * 1.05, r * 0.2, -r * 0.85, -r * 0.45);
+        ctx.quadraticCurveTo(0, -r * 1.05, r * 0.85, -r * 0.45);
+        ctx.quadraticCurveTo(r * 1.05, r * 0.2, 0, r * 0.85);
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.strokeStyle = '#6b0f37';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.lineWidth = 1.5;
+        [-0.35, 0, 0.35].forEach(rx => {
+          ctx.beginPath();
+          ctx.moveTo(0, r * 0.7);
+          ctx.lineTo(rx * r, -r * 0.55);
+          ctx.stroke();
+        });
+        // Pearl shimmer glint
+        if (Math.sin(t * 2.8) > 0.7) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.beginPath();
+          ctx.arc(-r * 0.28, -r * 0.28, r * 0.14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      else if (kind === 'fish') {
+        const bob = Math.sin(t * 3.5) * r * 0.06;
+        const tailWag = Math.sin(t * 8) * 0.22;
+        ctx.save();
+        ctx.translate(0, bob);
+        ctx.fillStyle = '#ec4899';
+        ctx.strokeStyle = '#134e4a';
+        ctx.lineWidth = 1.8;
+        ctx.save();
+        ctx.translate(r * 0.45, 0);
+        ctx.rotate(tailWag);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(r * 0.6, -r * 0.48);
+        ctx.lineTo(r * 0.6, r * 0.48);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+
+        const g = ctx.createLinearGradient(-r, -r * 0.5, r, r * 0.5);
+        g.addColorStop(0, '#fde047');
+        g.addColorStop(0.5, '#22c55e');
+        g.addColorStop(1, '#3b82f6');
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.1, 0, r * 0.78, r * 0.56, 0, 0, Math.PI * 2);
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(-r * 0.42, -r * 0.1, r * 0.18, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#111';
+        ctx.beginPath(); ctx.arc(-r * 0.44, -r * 0.1, r * 0.09, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function render() {
+      const rect = stageContainer.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(scale, scale);
+
+      drawOriginalOceanBackground();
+
+      // Locked Grid Creatures
+      const popSet = new Set(state.poppingCells.map(([y, x]) => `${y},${x}`));
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const cell = state.grid[y] && state.grid[y][x];
+          if (cell) {
+            drawCreature(
+              BOARD_X + x * CELL + CELL / 2,
+              BOARD_Y + y * CELL + CELL / 2,
+              CELL,
+              cell.type,
+              popSet.has(`${y},${x}`),
+              x * 1.1 + y * 0.7
+            );
+          }
+        }
+      }
+
+      // Active 1x2 Falling Pair
+      if (state.active && state.mode === 'playing') {
+        const a = state.active;
+        const [[x1, y1], [x2, y2]] = getPairCoords(a.x, a.y, a.rot);
+        if (y1 >= 0) drawCreature(BOARD_X + x1 * CELL + CELL / 2, BOARD_Y + y1 * CELL + CELL / 2, CELL, a.a);
+        if (y2 >= 0) drawCreature(BOARD_X + x2 * CELL + CELL / 2, BOARD_Y + y2 * CELL + CELL / 2, CELL, a.b);
+      }
+
+      // Green Seaweed Sidebar & Frame (drawn over edge cleanly)
+      drawSeaweedSidebar();
+
+      // Pop Bubble Particles
+      for (const p of state.particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // Floating Texts
+      for (const t of state.texts) {
+        ctx.globalAlpha = Math.max(0, t.life / t.maxLife);
+        ctx.font = '800 18px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#093240';
+        ctx.fillText(t.text, t.x + 1.5, t.y + 1.5);
+        ctx.fillStyle = t.color;
+        ctx.fillText(t.text, t.x, t.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - state.lastTime) / 1000 || 0.016);
+      state.lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // HUD & OVERLAYS
+    // =========================================================================
+    function updateHUD() {
+      document.getElementById('hud-best').textContent = state.bestScore.toLocaleString('id-ID');
+    }
+
+    function hideAllOverlays() {
+      ['overlay-start', 'overlay-pause', 'overlay-gameover'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+
+    function showGameOver() {
+      saveBest();
+      document.getElementById('over-level').textContent = state.level;
+      document.getElementById('over-score').textContent = state.score.toLocaleString('id-ID');
+      document.getElementById('over-best').textContent = state.bestScore.toLocaleString('id-ID');
+      document.getElementById('overlay-gameover').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // TOUCHSCREEN GESTURES + TACTILE KEYPAD + KEYBOARD
+    // =========================================================================
+    let touchStartX = 0, touchStartY = 0, touchMoved = false, lastSwipeX = 0;
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      audio.unlock();
+      const t = e.touches[0];
+      touchStartX = t.clientX;
+      touchStartY = t.clientY;
+      lastSwipeX = t.clientX;
+      touchMoved = false;
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      const t = e.touches[0];
+      const dxStep = t.clientX - lastSwipeX;
+      const dyTotal = t.clientY - touchStartY;
+
+      if (Math.abs(dxStep) > 26) {
+        moveActive(dxStep > 0 ? 1 : -1);
+        lastSwipeX = t.clientX;
+        touchMoved = true;
+      }
+      if (dyTotal > 48 && !touchMoved) {
+        hardDrop();
+        touchMoved = true;
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      if (!touchMoved) rotateActive();
+    }, { passive: false });
+
+    document.getElementById('ctrl-left').addEventListener('pointerdown', (e) => {
+      e.preventDefault(); audio.unlock(); moveActive(-1);
+    });
+    document.getElementById('ctrl-right').addEventListener('pointerdown', (e) => {
+      e.preventDefault(); audio.unlock(); moveActive(1);
+    });
+    document.getElementById('ctrl-rotate').addEventListener('pointerdown', (e) => {
+      e.preventDefault(); audio.unlock(); rotateActive();
+    });
+    document.getElementById('ctrl-drop').addEventListener('pointerdown', (e) => {
+      e.preventDefault(); audio.unlock(); hardDrop();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (state.mode === 'playing') {
+        if (e.code === 'ArrowLeft') { e.preventDefault(); moveActive(-1); }
+        else if (e.code === 'ArrowRight') { e.preventDefault(); moveActive(1); }
+        else if (e.code === 'ArrowUp' || e.code === 'KeyZ' || e.code === 'KeyX') { e.preventDefault(); rotateActive(); }
+        else if (e.code === 'ArrowDown') { e.preventDefault(); state.softDrop = true; }
+        else if (e.code === 'Space') { e.preventDefault(); hardDrop(); }
+      }
+      if (e.code === 'KeyP' || e.code === 'Escape') {
+        if (state.mode === 'playing') {
+          state.mode = 'paused';
+          document.getElementById('pause-best').textContent = state.bestScore.toLocaleString('id-ID');
+          document.getElementById('overlay-pause').classList.remove('hidden');
+        } else if (state.mode === 'paused') {
+          state.mode = 'playing';
+          document.getElementById('overlay-pause').classList.add('hidden');
+        }
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowDown') state.softDrop = false;
+    });
+
+    document.getElementById('btn-start').addEventListener('click', () => {
+      audio.unlock();
+      startNewGame();
+    });
+    document.getElementById('btn-retry').addEventListener('click', () => {
+      audio.unlock();
+      startNewGame();
+    });
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      if (state.mode === 'playing') {
+        state.mode = 'paused';
+        document.getElementById('pause-best').textContent = state.bestScore.toLocaleString('id-ID');
+        document.getElementById('overlay-pause').classList.remove('hidden');
+      } else if (state.mode === 'paused') {
+        state.mode = 'playing';
+        document.getElementById('overlay-pause').classList.add('hidden');
+      }
+    });
+    document.getElementById('btn-resume').addEventListener('click', () => {
+      state.mode = 'playing';
+      document.getElementById('overlay-pause').classList.add('hidden');
+    });
+    document.getElementById('btn-restart-pause').addEventListener('click', () => {
+      startNewGame();
+    });
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+      audio.muted = !audio.muted;
+      e.currentTarget.textContent = audio.muted ? '🔇' : '🔊';
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = () => {
+      state.grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+      resizeCanvas();
+      updateHUD();
+      requestAnimationFrame(loop);
+    };
+  })();
+  </script>
+</body>
+</html>
