@@ -537,8 +537,9 @@
     transition: transform 0.3s ease;
   }
 
-  /* ==================== COMPACT VINTAGE POSTMARK STAMP (DRAGGABLE & POSITIONABLE) ==================== */
+  /* ==================== VINTAGE POSTMARK STAMP (DRAGGABLE & SCALABLE) ==================== */
   .vintage-postmark {
+    --stamp-scale: 1;
     position: absolute;
     width: 64px;
     height: 64px;
@@ -552,7 +553,8 @@
     justify-content: center;
     text-align: center;
     padding: 3px;
-    transform: rotate(-13deg);
+    transform: scale(var(--stamp-scale)) rotate(-13deg);
+    transform-origin: center center;
     background: rgba(252, 246, 234, 0.86);
     box-shadow:
       inset 0 0 0 1.5px rgba(252, 246, 234, 0.65),
@@ -955,7 +957,7 @@
     background: var(--parchment);
     color: var(--ink-brown);
     width: 100%;
-    max-width: 450px;
+    max-width: 455px;
     border-radius: 14px;
     border: 3px solid var(--leather-dark);
     box-shadow: 0 20px 45px rgba(0,0,0,0.85);
@@ -1069,6 +1071,34 @@
     color: var(--ink-brown);
   }
 
+  /* Stamp Size Slider Row */
+  .stamp-size-row {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px dashed #cbb28b;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .stamp-size-row input[type="range"] {
+    flex: 1;
+    accent-color: var(--spine-red);
+    cursor: pointer;
+  }
+
+  .stamp-scale-badge {
+    background: #3b261d;
+    color: var(--gold-accent);
+    padding: 2px 7px;
+    border-radius: 10px;
+    font-size: 0.74rem;
+    min-width: 44px;
+    text-align: center;
+  }
+
   .preview-box {
     margin-top: 10px;
     border: 1px dashed #bfa582;
@@ -1077,6 +1107,14 @@
     text-align: center;
     background: #efe3cb;
     display: none;
+  }
+
+  .preview-img-container {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 6px;
   }
 
   .preview-box img {
@@ -1307,13 +1345,25 @@
           <label id="label-foto">Pilih Foto:</label>
           <input type="file" id="input-file" class="form-control" accept="image/*" onchange="previewAndCompress(this)">
           <div class="preview-box" id="preview-box">
-            <img id="preview-img" src="" alt="Preview">
+            <div class="preview-img-container" id="preview-img-container">
+              <img id="preview-img" src="" alt="Preview">
+              <div class="vintage-postmark stamp-pos-br" id="modal-live-stamp" style="pointer-events: none; display: none;">
+                <svg class="postmark-waves" viewBox="0 0 30 36">
+                  <path d="M2,6 Q8,2 14,6 T26,6" fill="none" stroke="rgba(138,36,30,0.75)" stroke-width="1.8"/>
+                  <path d="M2,14 Q8,10 14,14 T26,14" fill="none" stroke="rgba(138,36,30,0.75)" stroke-width="1.8"/>
+                  <path d="M2,22 Q8,18 14,22 T26,22" fill="none" stroke="rgba(138,36,30,0.75)" stroke-width="1.8"/>
+                </svg>
+                <div class="postmark-top">ADVENTURE</div>
+                <div class="postmark-loc" id="modal-stamp-loc">KARAWANG</div>
+                <div class="postmark-date" id="modal-stamp-date">07 DES 2026</div>
+              </div>
+            </div>
           </div>
         </div>
 
         <div class="form-group">
           <label>Tanggal / Judul Singkat:</label>
-          <input type="text" id="input-tanggal" class="form-control" placeholder="Contoh: 05 Desember 2026" required>
+          <input type="text" id="input-tanggal" class="form-control" placeholder="Contoh: 05 Desember 2026" oninput="updateModalStampPreview()" required>
         </div>
 
         <!-- Vintage Postmark Stamp & Location Suggestion -->
@@ -1321,23 +1371,30 @@
           <label>Cap Stempel Lokasi (Vintage Postmark):</label>
           <div class="location-stamp-panel">
             <div class="loc-input-row">
-              <input type="text" id="input-lokasi" class="form-control" placeholder="Contoh: AEON Mall, BXSea, Karawang...">
+              <input type="text" id="input-lokasi" class="form-control" placeholder="Contoh: AEON Mall, BXSea, Karawang..." oninput="updateModalStampPreview()">
               <button type="button" class="btn-gps" id="btn-detect-loc" onclick="suggestCurrentLocation()" title="Ambil saran lokasi otomatis dari GPS">
                 📍 Saran GPS
               </button>
             </div>
             <div class="stamp-options-grid">
               <label class="stamp-checkbox-label">
-                <input type="checkbox" id="input-stamp-active" checked>
+                <input type="checkbox" id="input-stamp-active" onchange="updateModalStampPreview()" checked>
                 <span>Tempelkan Cap Stempel</span>
               </label>
 
-              <select id="input-stamp-pos" class="stamp-pos-select" title="Posisi Awal Stempel">
+              <select id="input-stamp-pos" class="stamp-pos-select" onchange="updateModalStampPreview()" title="Posisi Awal Stempel">
                 <option value="br">Pojok Kanan Bawah</option>
                 <option value="bl">Pojok Kiri Bawah</option>
                 <option value="tr">Pojok Kanan Atas</option>
                 <option value="tl">Pojok Kiri Atas</option>
               </select>
+            </div>
+
+            <!-- Stamp Size Slider -->
+            <div class="stamp-size-row">
+              <span>Ukuran Cap:</span>
+              <input type="range" id="input-stamp-scale" min="0.55" max="1.25" step="0.05" value="0.90" oninput="updateModalStampPreview()">
+              <span class="stamp-scale-badge" id="stamp-scale-label">90%</span>
             </div>
           </div>
         </div>
@@ -1367,7 +1424,7 @@
   const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzwX00EvSvmBVjOcwSMzUkiDV8oMeN1GwuAAYozUVhVZRyJFMNzuAqSta7LargXPApo/exec';
   const MENU_URL = 'https://bbckarawang.github.io/virsagi/index.html';
   const BOOKMARK_STORAGE_KEY = 'virsagi_adventure_bookmark_page';
-  const STAMP_POS_STORAGE_KEY = 'virsagi_stamp_custom_positions';
+  const STAMP_STYLE_STORAGE_KEY = 'virsagi_stamp_custom_styles';
 
   let allMemories = [];
   let bookMemories = [];
@@ -1427,6 +1484,15 @@
     else loader.classList.add('hidden');
   }
 
+  // ==================== HELPER: EXTRACT NUMERIC ORDER FOR NEWEST-FIRST SORT ====================
+  function getMemorySortOrder(item) {
+    const numUrutan = Number(item.urutan);
+    if (!isNaN(numUrutan) && numUrutan > 0) return numUrutan;
+    // Fallback jika kolom urutan tidak terisi: ekstrak timestamp dari ID (misal: MEM_1733500000000)
+    const idDigits = String(item.id || '').replace(/\D/g, '');
+    return idDigits ? Number(idDigits) : 0;
+  }
+
   // ==================== FETCH DATA FROM GOOGLE SHEETS ====================
   async function fetchMemories() {
     setLoader(true, 'Memuat kenangan dari Adventure Book...');
@@ -1436,7 +1502,13 @@
 
       if (result.status === 'success') {
         allMemories = result.data || [];
-        allMemories.sort((a, b) => Number(a.urutan) - Number(b.urutan));
+
+        // URUTKAN TERBARU PALING DEPAN (DESCENDING)
+        allMemories.sort((a, b) => {
+          const diff = getMemorySortOrder(b) - getMemorySortOrder(a);
+          if (diff !== 0) return diff;
+          return String(b.id || '').localeCompare(String(a.id || ''));
+        });
 
         bookMemories = allMemories.filter(item => String(item.tipe).toLowerCase() !== 'twine');
         twineMemories = allMemories.filter(item => String(item.tipe).toLowerCase() === 'twine');
@@ -1540,19 +1612,20 @@
     }
   }
 
-  // ==================== STAMP POSITION STORAGE & DRAGGING ====================
-  function getAllSavedStampPositions() {
+  // ==================== STAMP POSITION & SIZE STORAGE + DRAGGING ====================
+  function getAllSavedStampStyles() {
     try {
-      return JSON.parse(localStorage.getItem(STAMP_POS_STORAGE_KEY) || '{}');
+      return JSON.parse(localStorage.getItem(STAMP_STYLE_STORAGE_KEY) || '{}');
     } catch {
       return {};
     }
   }
 
-  function saveCustomStampPosition(memoryId, posData) {
-    const map = getAllSavedStampPositions();
-    map[String(memoryId)] = posData;
-    localStorage.setItem(STAMP_POS_STORAGE_KEY, JSON.stringify(map));
+  function saveCustomStampStyle(memoryId, partialData) {
+    const map = getAllSavedStampStyles();
+    const key = String(memoryId);
+    map[key] = Object.assign({}, map[key] || {}, partialData);
+    localStorage.setItem(STAMP_STYLE_STORAGE_KEY, JSON.stringify(map));
   }
 
   function buildPostmarkHtml(item) {
@@ -1561,20 +1634,21 @@
 
     const safeLoc = escapeHtml(item.lokasi);
     const safeDate = escapeHtml(item.tanggal || '');
-    const savedMap = getAllSavedStampPositions();
-    const customPos = savedMap[String(item.id)];
+    const savedMap = getAllSavedStampStyles();
+    const customStyle = savedMap[String(item.id)] || {};
 
     let posClass = 'stamp-pos-br';
-    let inlineStyle = '';
+    let inlinePos = '';
 
-    if (customPos) {
-      if (customPos.preset) {
-        posClass = `stamp-pos-${customPos.preset}`;
-      } else if (typeof customPos.leftPct === 'number' && typeof customPos.topPct === 'number') {
-        posClass = '';
-        inlineStyle = `left: ${customPos.leftPct}%; top: ${customPos.topPct}%; right: auto; bottom: auto;`;
-      }
+    if (typeof customStyle.leftPct === 'number' && typeof customStyle.topPct === 'number') {
+      posClass = '';
+      inlinePos = `left: ${customStyle.leftPct}%; top: ${customStyle.topPct}%; right: auto; bottom: auto;`;
+    } else if (customStyle.preset) {
+      posClass = `stamp-pos-${customStyle.preset}`;
     }
+
+    const scaleVal = (typeof customStyle.scale === 'number') ? customStyle.scale : 0.90;
+    const inlineStyle = `${inlinePos} --stamp-scale: ${scaleVal};`;
 
     return `
       <div class="vintage-postmark ${posClass}"
@@ -1609,10 +1683,9 @@
 
         isDragging = true;
         parentRect = parent.getBoundingClientRect();
-        const stampRect = stamp.getBoundingClientRect();
 
-        origLeft = stampRect.left - parentRect.left;
-        origTop = stampRect.top - parentRect.top;
+        origLeft = stamp.offsetLeft;
+        origTop = stamp.offsetTop;
 
         const clientX = e.touches ? e.touches[0].clientX : e.clientX;
         const clientY = e.touches ? e.touches[0].clientY : e.clientY;
@@ -1654,7 +1727,7 @@
         const topPct = Math.round((parseFloat(stamp.style.top) / parentRect.height) * 1000) / 10;
         const memId = stamp.getAttribute('data-memory-id');
         if (memId) {
-          saveCustomStampPosition(memId, { leftPct, topPct });
+          saveCustomStampStyle(memId, { leftPct, topPct, preset: null });
         }
       };
 
@@ -1666,6 +1739,31 @@
       window.addEventListener('touchmove', onPointerMove, { passive: false });
       window.addEventListener('touchend', onPointerUp);
     });
+  }
+
+  // ==================== LIVE STAMP PREVIEW IN MODAL ====================
+  function updateModalStampPreview() {
+    const locVal = document.getElementById('input-lokasi').value.trim();
+    const dateVal = document.getElementById('input-tanggal').value.trim();
+    const isChecked = document.getElementById('input-stamp-active').checked;
+    const posVal = document.getElementById('input-stamp-pos').value;
+    const scaleVal = parseFloat(document.getElementById('input-stamp-scale').value) || 0.9;
+
+    document.getElementById('stamp-scale-label').textContent = Math.round(scaleVal * 100) + '%';
+
+    const liveStamp = document.getElementById('modal-live-stamp');
+    if (!locVal || !isChecked) {
+      liveStamp.style.display = 'none';
+      return;
+    }
+
+    liveStamp.style.display = 'flex';
+    liveStamp.classList.remove('stamp-pos-br', 'stamp-pos-bl', 'stamp-pos-tr', 'stamp-pos-tl');
+    liveStamp.classList.add(`stamp-pos-${posVal}`);
+    liveStamp.style.setProperty('--stamp-scale', scaleVal);
+
+    document.getElementById('modal-stamp-loc').textContent = locVal;
+    document.getElementById('modal-stamp-date').textContent = dateVal;
   }
 
   // ==================== RENDER MODE 1: OUR ADVENTURE BOOK ====================
@@ -1708,7 +1806,7 @@
     `;
     flipbookEl.appendChild(frontCover);
 
-    // 2. Halaman Isi
+    // 2. Halaman Isi (Terbaru ada di Halaman 1)
     if (bookMemories.length === 0) {
       const emptyPage = document.createElement('div');
       emptyPage.className = 'page';
@@ -1873,6 +1971,7 @@
       return;
     }
 
+    // Terbaru tampil paling depan (kiri)
     twineMemories.forEach((item) => {
       const safeCaption = escapeHtml(item.keterangan || '');
       const safeDate = escapeHtml(item.tanggal || '');
@@ -1899,6 +1998,7 @@
     });
 
     attachDraggableStamps(track);
+    track.scrollLeft = 0;
   }
 
   function scrollTwine(direction) {
@@ -1934,6 +2034,7 @@
             const specificPlace = data.name || a.mall || a.shop || a.amenity || a.tourism || a.leisure || a.suburb || a.village || a.town || a.city;
             inputLoc.value = specificPlace || 'Karawang';
             document.getElementById('input-stamp-active').checked = true;
+            updateModalStampPreview();
             showToast(`Saran lokasi: ${inputLoc.value}`);
           } else {
             showToast('Lokasi tidak ditemukan, silakan ketik manual.');
@@ -1994,6 +2095,7 @@
 
         document.getElementById('preview-img').src = compressedBase64;
         document.getElementById('preview-box').style.display = 'block';
+        updateModalStampPreview();
       };
       img.src = event.target.result;
     };
@@ -2016,9 +2118,11 @@
     document.getElementById('input-lokasi').value = '';
     document.getElementById('input-stamp-active').checked = true;
     document.getElementById('input-stamp-pos').value = 'br';
+    document.getElementById('input-stamp-scale').value = '0.90';
     document.getElementById('input-keterangan').value = '';
     document.getElementById('btn-submit-memory').textContent = 'Simpan ke Adventure Book';
 
+    updateModalStampPreview();
     document.getElementById('memory-modal').classList.add('open');
   }
 
@@ -2042,12 +2146,14 @@
     const isStamped = String(item.stamp).toUpperCase() === 'TRUE' || item.stamp === true || String(item.stamp) === '1';
     document.getElementById('input-stamp-active').checked = item.lokasi ? isStamped : true;
 
-    const savedPos = getAllSavedStampPositions()[String(item.id)];
-    document.getElementById('input-stamp-pos').value = (savedPos && savedPos.preset) ? savedPos.preset : 'br';
+    const savedStyle = getAllSavedStampStyles()[String(item.id)] || {};
+    document.getElementById('input-stamp-pos').value = savedStyle.preset || 'br';
+    document.getElementById('input-stamp-scale').value = (typeof savedStyle.scale === 'number') ? savedStyle.scale : 0.90;
 
     document.getElementById('input-keterangan').value = item.keterangan || '';
     document.getElementById('btn-submit-memory').textContent = 'Simpan Perubahan';
 
+    updateModalStampPreview();
     document.getElementById('memory-modal').classList.add('open');
   }
 
@@ -2074,6 +2180,7 @@
     const lokasiVal = document.getElementById('input-lokasi').value.trim();
     const stampChecked = document.getElementById('input-stamp-active').checked;
     const selectedPos = document.getElementById('input-stamp-pos').value;
+    const selectedScale = parseFloat(document.getElementById('input-stamp-scale').value) || 0.9;
 
     const payload = {
       action: isEdit ? 'edit' : 'create',
@@ -2097,8 +2204,19 @@
 
       if (result.status === 'success') {
         const targetId = isEdit ? editId : result.id;
-        if (targetId && selectedPos) {
-          saveCustomStampPosition(targetId, { preset: selectedPos });
+        if (targetId) {
+          const styleUpdate = { scale: selectedScale };
+          if (!isEdit) {
+            styleUpdate.preset = selectedPos;
+          } else {
+            const prevStyle = getAllSavedStampStyles()[String(targetId)] || {};
+            if (prevStyle.preset !== selectedPos) {
+              styleUpdate.preset = selectedPos;
+              styleUpdate.leftPct = null;
+              styleUpdate.topPct = null;
+            }
+          }
+          saveCustomStampStyle(targetId, styleUpdate);
         }
 
         showToast(isEdit ? 'Perubahan berhasil disimpan!' : 'Kenangan berhasil ditambahkan!');
@@ -2111,12 +2229,13 @@
         await fetchMemories();
         switchMode(payload.tipe);
 
+        // Karena foto terbaru diurutkan di paling depan, langsung buka Halaman 1 saat upload baru!
         if (payload.tipe === 'book' && pageFlipInstance && bookMemories.length > 0) {
           setTimeout(() => {
             if (isEdit && prevPage >= 1 && prevPage <= bookMemories.length) {
               pageFlipInstance.flip(prevPage);
             } else {
-              pageFlipInstance.flip(bookMemories.length);
+              pageFlipInstance.flip(1);
             }
           }, 300);
         }
