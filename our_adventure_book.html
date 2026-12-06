@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Our Adventure Book — VirSagi</title>
+
+<!-- Google Fonts Vintage & Handwriting -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cinzel+Decorative:wght@700;900&family=Lora:ital,wght@0,400;0,600;1,400&family=Patrick+Hand&display=swap" rel="stylesheet">
+
+<!-- StPageFlip Library for realistic 3D smooth page turning -->
+<script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.min.js"></script>
+
+<style>
+  :root {
+    --bg-wood: #231712;
+    --bg-wood-light: #36241c;
+    --leather-dark: #3b261d;
+    --leather-border: #251610;
+    --spine-red: #9e2a25;
+    --spine-red-dark: #6e1a16;
+    --parchment: #f5ebd6;
+    --parchment-shadow: #e2d1b3;
+    --ink-brown: #3e2723;
+    --gold-accent: #d4a359;
+    --twine-color: #a67c52;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: 'Lora', serif;
+    background-color: var(--bg-wood);
+    background-image: 
+      radial-gradient(circle at 50% 35%, rgba(74, 48, 36, 0.55) 0%, rgba(22, 14, 10, 0.95) 100%),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 2px, transparent 2px, transparent 14px);
+    color: var(--parchment);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* ==================== TOP NAVBAR ==================== */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    background: rgba(20, 12, 9, 0.85);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(212, 163, 89, 0.25);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .btn-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    color: var(--parchment);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(212, 163, 89, 0.35);
+    padding: 7px 13px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+  }
+
+  .btn-back:hover {
+    background: rgba(212, 163, 89, 0.2);
+    border-color: var(--gold-accent);
+  }
+
+  .mode-switcher {
+    display: flex;
+    background: #140c09;
+    padding: 4px;
+    border-radius: 24px;
+    border: 1px solid rgba(212, 163, 89, 0.3);
+  }
+
+  .mode-btn {
+    background: transparent;
+    border: none;
+    color: #b8a68e;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-family: 'Lora', serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .mode-btn.active {
+    background: var(--spine-red);
+    color: #fff8eb;
+    box-shadow: 0 2px 8px rgba(158, 42, 37, 0.5);
+  }
+
+  .btn-add {
+    background: linear-gradient(135deg, #d4a359, #b58238);
+    color: #1f120b;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 20px;
+    font-family: 'Lora', serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+    transition: transform 0.2s ease;
+  }
+
+  .btn-add:active {
+    transform: scale(0.96);
+  }
+
+  /* ==================== LOADER ==================== */
+  .loader-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(22, 14, 10, 0.92);
+    z-index: 999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    transition: opacity 0.35s ease;
+  }
+
+  .loader-overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .spinner {
+    width: 44px;
+    height: 44px;
+    border: 4px solid rgba(212, 163, 89, 0.25);
+    border-top-color: var(--gold-accent);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* ==================== VIEW 1: ADVENTURE BOOK ==================== */
+  #book-view {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 12px 24px;
+    width: 100%;
+  }
+
+  .book-stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+    filter: drop-shadow(0 22px 35px rgba(0, 0, 0, 0.75));
+  }
+
+  /* Page Styling inside StPageFlip */
+  .page {
+    background-color: var(--parchment);
+    background-image: 
+      radial-gradient(circle at 50% 50%, rgba(255,255,255,0.35) 0%, rgba(214, 193, 156, 0.35) 100%),
+      repeating-linear-gradient(0deg, rgba(139, 109, 76, 0.04) 0px, rgba(139, 109, 76, 0.04) 1px, transparent 1px, transparent 24px);
+    color: var(--ink-brown);
+    border: 1px solid #cbb58e;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* Inner page shadow near spine */
+  .page.--left {
+    box-shadow: inset -18px 0 28px -12px rgba(62, 39, 35, 0.28);
+  }
+  .page.--right {
+    box-shadow: inset 18px 0 28px -12px rgba(62, 39, 35, 0.28);
+  }
+
+  /* Hard Cover Styling (Inspired by Up's Our Adventure Book) */
+  .page.hard-cover {
+    background-color: var(--leather-dark);
+    background-image: 
+      radial-gradient(rgba(0,0,0,0.22) 1px, transparent 0),
+      radial-gradient(rgba(255,255,255,0.04) 1px, transparent 0);
+    background-size: 6px 6px;
+    background-position: 0 0, 3px 3px;
+    border: 3px solid var(--leather-border);
+    position: relative;
+  }
+
+  .cover-layout {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    position: relative;
+  }
+
+  /* Red Spine Band & Braided Cord */
+  .cover-spine {
+    width: 18%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--spine-red-dark), var(--spine-red) 35%, #b5342e 70%, var(--spine-red-dark));
+    border-right: 3px solid #24120e;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-items: center;
+    padding: 18% 0;
+  }
+
+  .eyelet {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #1a0f0a;
+    border: 2.5px solid #c99e57;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.6);
+    z-index: 2;
+  }
+
+  .braided-cord {
+    position: absolute;
+    left: 48%;
+    top: 22%;
+    bottom: 22%;
+    width: 7px;
+    background: repeating-linear-gradient(45deg, #6e472b, #6e472b 4px, #3b2313 4px, #3b2313 8px);
+    border-radius: 4px;
+    box-shadow: 2px 2px 5px rgba(0,0,0,0.7);
+  }
+
+  .cord-bow {
+    position: absolute;
+    top: 48%;
+    left: 38%;
+    width: 26px;
+    height: 26px;
+    border: 4px solid #5c3a21;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    box-shadow: 2px 3px 6px rgba(0,0,0,0.65);
+  }
+
+  .cover-main {
+    flex: 1;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  .cover-frame {
+    width: 100%;
+    height: 100%;
+    border: 2px solid #b86b35;
+    outline: 1px solid #b86b35;
+    outline-offset: -6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    position: relative;
+    text-align: center;
+  }
+
+  /* Leather Corner Protectors */
+  .corner-guard {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    background: #1f130e;
+    z-index: 3;
+  }
+  .corner-tr { top: -2px; right: -2px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+  .corner-br { bottom: -2px; right: -2px; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+
+  .cover-oval {
+    border: 1.5px solid #b86b35;
+    border-radius: 50%;
+    padding: 22px 14px;
+    width: 94%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .cover-title {
+    font-family: 'Cinzel Decorative', cursive;
+    font-weight: 900;
+    line-height: 1.08;
+    letter-spacing: 1px;
+    text-shadow: 2px 3px 0px #1a0e09;
+  }
+
+  .title-our {
+    font-size: clamp(1.5rem, 3.6vw, 2.3rem);
+    color: #e89b3c;
+  }
+  .title-adv {
+    font-size: clamp(1.3rem, 3.1vw, 2.05rem);
+    color: #e5b869;
+  }
+  .title-adv span:nth-child(4) { color: #9eb88d; }
+  .title-adv span:nth-child(6) { color: #c94a38; }
+  .title-book {
+    font-size: clamp(1.6rem, 3.8vw, 2.4rem);
+    color: #d94e3b;
+  }
+  .title-book span:nth-child(2) { color: #9eb88d; }
+
+  .cover-globe {
+    margin-top: 12px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #f2e2c4, #bfa06a);
+    border: 2px solid #8a6432;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.45rem;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.6);
+  }
+
+  .cover-hint {
+    margin-top: 10px;
+    font-family: 'Caveat', cursive;
+    color: #e5cfa8;
+    font-size: 1.05rem;
+    opacity: 0.85;
+  }
+
+  /* Inside Memory Page Layout (1 Full Photo + 1 Caption Below) */
+  .memory-page {
+    width: 100%;
+    height: 100%;
+    padding: 18px 18px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .page-header-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'Caveat', cursive;
+    font-size: 1.15rem;
+    color: #7a583c;
+    border-bottom: 1px dashed rgba(122, 88, 60, 0.35);
+    padding-bottom: 4px;
+    margin-bottom: 10px;
+  }
+
+  .photo-frame-vintage {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    background: #fffdf9;
+    padding: 9px 9px 12px;
+    box-shadow: 0 4px 12px rgba(46, 28, 18, 0.22);
+    border: 1px solid #dfd1b8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  /* Decorative Washi Tape on Photo Corners */
+  .washi-tape {
+    position: absolute;
+    width: 58px;
+    height: 16px;
+    background: rgba(212, 163, 89, 0.55);
+    border-left: 1px dashed rgba(255,255,255,0.5);
+    border-right: 1px dashed rgba(255,255,255,0.5);
+    z-index: 5;
+    pointer-events: none;
+  }
+  .tape-tl { top: 4px; left: -12px; transform: rotate(-32deg); }
+  .tape-tr { top: 4px; right: -12px; transform: rotate(32deg); }
+
+  .photo-frame-vintage img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 2px;
+    cursor: zoom-in;
+    transition: transform 0.3s ease;
+  }
+
+  .caption-box {
+    margin-top: 10px;
+    min-height: 54px;
+    max-height: 82px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    padding: 4px 6px;
+  }
+
+  .caption-text {
+    font-family: 'Patrick Hand', 'Caveat', cursive;
+    font-size: clamp(1.05rem, 2.2vw, 1.28rem);
+    line-height: 1.25;
+    color: #2e1b12;
+    word-break: break-word;
+  }
+
+  .page-footer-num {
+    text-align: center;
+    font-size: 0.75rem;
+    color: #8c6d4f;
+    margin-top: 4px;
+    font-style: italic;
+  }
+
+  /* Book Bottom Controls (Go to Page + Prev/Next) */
+  .book-controls {
+    margin-top: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: rgba(20, 12, 9, 0.85);
+    padding: 10px 16px;
+    border-radius: 30px;
+    border: 1px solid rgba(212, 163, 89, 0.3);
+  }
+
+  .nav-circle-btn {
+    background: #3b261d;
+    color: var(--parchment);
+    border: 1px solid rgba(212, 163, 89, 0.4);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+
+  .nav-circle-btn:hover {
+    background: var(--spine-red);
+    border-color: var(--gold-accent);
+  }
+
+  .goto-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: #d8c7ae;
+  }
+
+  .goto-input {
+    width: 58px;
+    padding: 5px 8px;
+    border-radius: 12px;
+    border: 1px solid rgba(212, 163, 89, 0.45);
+    background: #140c09;
+    color: var(--gold-accent);
+    font-family: 'Lora', serif;
+    font-weight: 700;
+    text-align: center;
+    font-size: 0.88rem;
+  }
+
+  .goto-btn {
+    background: rgba(212, 163, 89, 0.2);
+    color: var(--gold-accent);
+    border: 1px solid rgba(212, 163, 89, 0.45);
+    padding: 5px 11px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .goto-btn:hover {
+    background: var(--gold-accent);
+    color: #1f120b;
+  }
+
+  /* ==================== VIEW 2: HANGING PHOTO TWINE ==================== */
+  #twine-view {
+    display: none;
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px 16px 60px;
+  }
+
+  .twine-header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+
+  .twine-header h2 {
+    font-family: 'Cinzel Decorative', cursive;
+    color: var(--gold-accent);
+    font-size: clamp(1.3rem, 3vw, 1.9rem);
+    margin-bottom: 6px;
+  }
+
+  .twine-header p {
+    font-family: 'Caveat', cursive;
+    font-size: 1.25rem;
+    color: #d8c7ae;
+  }
+
+  .twine-row {
+    position: relative;
+    margin-bottom: 48px;
+    padding-top: 24px;
+  }
+
+  /* Rope / Twine SVG Curve */
+  .twine-rope {
+    position: absolute;
+    top: 14px;
+    left: -16px;
+    right: -16px;
+    height: 28px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .twine-photos-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 28px 22px;
+    position: relative;
+    z-index: 2;
+    padding: 0 8px;
+  }
+
+  .polaroid-hang-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform-origin: top center;
+    animation: gentleSway 5s ease-in-out infinite alternate;
+    cursor: pointer;
+  }
+
+  .polaroid-hang-item:nth-child(even) {
+    animation-duration: 6.2s;
+    animation-direction: alternate-reverse;
+  }
+
+  @keyframes gentleSway {
+    0% { transform: rotate(-1.8deg); }
+    100% { transform: rotate(1.8deg); }
+  }
+
+  .polaroid-hang-item:hover {
+    animation-play-state: paused;
+    transform: scale(1.04) rotate(0deg) !important;
+    z-index: 10;
+  }
+
+  /* Wooden Clothespin */
+  .clothespin {
+    width: 14px;
+    height: 34px;
+    background: linear-gradient(90deg, #b8844c, #d9a468 45%, #9c6b36);
+    border-radius: 3px;
+    box-shadow: 2px 4px 6px rgba(0,0,0,0.6);
+    position: relative;
+    z-index: 4;
+    margin-bottom: -10px;
+    border: 1px solid #6e4820;
+  }
+
+  .clothespin::after {
+    content: '';
+    position: absolute;
+    top: 14px;
+    left: -1px;
+    right: -1px;
+    height: 4px;
+    background: #5c5c5c;
+  }
+
+  .studio-card {
+    background: #fcf8f0;
+    padding: 10px 10px 14px;
+    border-radius: 3px;
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.65);
+    border: 1px solid #e0d3bc;
+    width: 100%;
+    color: var(--ink-brown);
+    transition: box-shadow 0.25s ease;
+  }
+
+  .studio-card img {
+    width: 100%;
+    height: auto;
+    max-height: 360px;
+    object-fit: contain;
+    background: #1c1613;
+    border-radius: 2px;
+    display: block;
+  }
+
+  .studio-meta {
+    margin-top: 10px;
+    text-align: center;
+  }
+
+  .studio-date {
+    font-size: 0.75rem;
+    color: #8c6239;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+
+  .studio-caption {
+    font-family: 'Patrick Hand', cursive;
+    font-size: 1.08rem;
+    color: #2e1b12;
+    margin-top: 3px;
+    line-height: 1.25;
+  }
+
+  /* ==================== MODAL UPLOAD & COMPRESSION ==================== */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 9, 6, 0.85);
+    backdrop-filter: blur(5px);
+    z-index: 500;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal-card {
+    background: var(--parchment);
+    color: var(--ink-brown);
+    width: 100%;
+    max-width: 440px;
+    border-radius: 14px;
+    border: 3px solid var(--leather-dark);
+    box-shadow: 0 20px 45px rgba(0,0,0,0.85);
+    padding: 22px;
+    position: relative;
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px dashed #bfa582;
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+  }
+
+  .modal-header h3 {
+    font-family: 'Cinzel Decorative', cursive;
+    color: var(--spine-red);
+    font-size: 1.2rem;
+  }
+
+  .close-modal {
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    color: var(--ink-brown);
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  .form-group {
+    margin-bottom: 14px;
+  }
+
+  .form-group label {
+    display: block;
+    font-weight: 700;
+    font-size: 0.88rem;
+    margin-bottom: 5px;
+  }
+
+  .form-control {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid #bfa582;
+    background: #fffdf8;
+    font-family: 'Lora', serif;
+    font-size: 0.92rem;
+    color: var(--ink-brown);
+  }
+
+  .preview-box {
+    margin-top: 10px;
+    border: 1px dashed #bfa582;
+    border-radius: 8px;
+    padding: 8px;
+    text-align: center;
+    background: #efe3cb;
+    display: none;
+  }
+
+  .preview-box img {
+    max-height: 180px;
+    max-width: 100%;
+    border-radius: 6px;
+  }
+
+  .compress-badge {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 0.78rem;
+    background: #2e6f40;
+    color: #fff;
+    padding: 3px 9px;
+    border-radius: 12px;
+  }
+
+  .btn-submit {
+    width: 100%;
+    padding: 11px;
+    background: var(--spine-red);
+    color: #fff8eb;
+    border: none;
+    border-radius: 10px;
+    font-family: 'Lora', serif;
+    font-weight: 700;
+    font-size: 0.98rem;
+    cursor: pointer;
+    margin-top: 6px;
+    transition: background 0.2s;
+  }
+
+  .btn-submit:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  /* ==================== LIGHTBOX ZOOM ==================== */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 6, 4, 0.94);
+    z-index: 800;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .lightbox.open {
+    display: flex;
+  }
+
+  .lightbox img {
+    max-width: 94vw;
+    max-height: 76vh;
+    border: 6px solid #fcf8f0;
+    border-radius: 4px;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.9);
+  }
+
+  .lightbox-caption {
+    margin-top: 14px;
+    text-align: center;
+    max-width: 600px;
+    font-family: 'Patrick Hand', cursive;
+    font-size: 1.35rem;
+    color: var(--parchment);
+  }
+
+  /* Custom Toast Notification */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: #22140e;
+    color: var(--parchment);
+    border: 1px solid var(--gold-accent);
+    padding: 10px 20px;
+    border-radius: 24px;
+    font-size: 0.9rem;
+    z-index: 1000;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.7);
+    transition: transform 0.3s ease;
+  }
+
+  .toast.show {
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Empty State */
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: #d8c7ae;
+    font-family: 'Caveat', cursive;
+    font-size: 1.45rem;
+  }
+
+  @media (max-width: 600px) {
+    .top-bar {
+      padding: 10px 12px;
+      justify-content: center;
+    }
+    .mode-btn {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+    .twine-photos-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 22px 14px;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <!-- Loading Overlay -->
+  <div class="loader-overlay" id="loader">
+    <div class="spinner"></div>
+    <div id="loader-text" style="font-family: 'Caveat', cursive; font-size: 1.4rem; color: #e5cfa8;">
+      Membuka lembaran kenangan...
+    </div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="top-bar">
+    <a href="https://bbckarawang.github.io/virsagi/index.html" class="btn-back">
+      ← Back to Menu
+    </a>
+
+    <div class="mode-switcher">
+      <button class="mode-btn active" id="btn-mode-book" onclick="switchMode('book')">
+        📖 Adventure Book
+      </button>
+      <button class="mode-btn" id="btn-mode-twine" onclick="switchMode('twine')">
+        🎞️ Photo Twine
+      </button>
+    </div>
+
+    <button class="btn-add" onclick="openUploadModal()">
+      + Tambah Kenangan
+    </button>
+  </header>
+
+  <!-- ==================== MODE 1: OUR ADVENTURE BOOK ==================== -->
+  <main id="book-view">
+    <div class="book-stage" id="book-stage">
+      <div id="flipbook"></div>
+    </div>
+
+    <div class="book-controls">
+      <button class="nav-circle-btn" onclick="flipPrev()" title="Halaman Sebelumnya">❮</button>
+      <span id="page-indicator" style="font-size: 0.88rem; min-width: 95px; text-align: center;">
+        Sampul Depan
+      </span>
+      <button class="nav-circle-btn" onclick="flipNext()" title="Halaman Berikutnya">❯</button>
+
+      <div class="goto-group">
+        <span>Go to:</span>
+        <input type="number" id="goto-page-input" class="goto-input" min="1" placeholder="Hal">
+        <button class="goto-btn" onclick="goToSpecificPage()">Buka</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== MODE 2: HANGING PHOTO TWINE ==================== -->
+  <section id="twine-view">
+    <div class="twine-header">
+      <h2>Hanging Photo Twine</h2>
+      <p>Koleksi photobox & foto studio kita yang tergantung rapi</p>
+    </div>
+    <div id="twine-container"></div>
+  </section>
+
+  <!-- ==================== MODAL TAMBAH FOTO / HALAMAN ==================== -->
+  <div class="modal-backdrop" id="upload-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Tambah Kenangan Baru</h3>
+        <button class="close-modal" onclick="closeUploadModal()">×</button>
+      </div>
+
+      <form id="upload-form" onsubmit="handleUploadSubmit(event)">
+        <div class="form-group">
+          <label>Simpan ke Tampilan:</label>
+          <select id="input-tipe" class="form-control" required>
+            <option value="book">📖 Adventure Book (Halaman Buku)</option>
+            <option value="twine">🎞️ Hanging Photo Twine (Foto Studio/Grid)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Pilih Foto (Otomatis Kompres Tanpa Turun Kualitas):</label>
+          <input type="file" id="input-file" class="form-control" accept="image/*" required onchange="previewAndCompress(this)">
+          <div class="preview-box" id="preview-box">
+            <img id="preview-img" src="" alt="Preview">
+            <div id="compress-info" class="compress-badge"></div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Tanggal / Judul Singkat:</label>
+          <input type="text" id="input-tanggal" class="form-control" placeholder="Contoh: 05 Desember 2026" required>
+        </div>
+
+        <div class="form-group">
+          <label>Keterangan di Bawah Foto:</label>
+          <textarea id="input-keterangan" class="form-control" rows="3" placeholder="Tuliskan cerita singkat di balik foto ini..." required></textarea>
+        </div>
+
+        <button type="submit" class="btn-submit" id="btn-submit-upload">
+          Simpan ke Adventure Book
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Lightbox Zoom -->
+  <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+    <img id="lightbox-img" src="" alt="Zoom">
+    <div class="lightbox-caption" id="lightbox-caption"></div>
+  </div>
+
+  <!-- Custom Toast -->
+  <div class="toast" id="toast"></div>
+
+<script>
+  // URL Web App Google Apps Script
+  const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzwX00EvSvmBVjOcwSMzUkiDV8oMeN1GwuAAYozUVhVZRyJFMNzuAqSta7LargXPApo/exec';
+
+  let allMemories = [];
+  let bookMemories = [];
+  let twineMemories = [];
+  let pageFlipInstance = null;
+  let compressedBase64 = '';
+  let compressedMime = 'image/jpeg';
+  let compressedFileName = '';
+
+  // ==================== INITIALIZATION ====================
+  window.addEventListener('DOMContentLoaded', () => {
+    // Set default tanggal hari ini
+    const today = new Date();
+    const options = { day: '2-digit', month: 'long', year: 'numeric' };
+    document.getElementById('input-tanggal').value = today.toLocaleDateString('id-ID', options);
+
+    fetchMemories();
+  });
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  function setLoader(show, text = 'Membuka lembaran kenangan...') {
+    const loader = document.getElementById('loader');
+    document.getElementById('loader-text').textContent = text;
+    if (show) loader.classList.remove('hidden');
+    else loader.classList.add('hidden');
+  }
+
+  // ==================== FETCH DATA FROM GOOGLE SHEETS ====================
+  async function fetchMemories() {
+    setLoader(true, 'Memuat kenangan dari Adventure Book...');
+    try {
+      const response = await fetch(WEB_APP_URL);
+      const result = await response.json();
+
+      if (result.status === 'success') {
+        allMemories = result.data || [];
+        // Urutkan berdasarkan kolom urutan
+        allMemories.sort((a, b) => Number(a.urutan) - Number(b.urutan));
+
+        bookMemories = allMemories.filter(item => String(item.tipe).toLowerCase() !== 'twine');
+        twineMemories = allMemories.filter(item => String(item.tipe).toLowerCase() === 'twine');
+
+        renderBook();
+        renderTwine();
+      } else {
+        showToast('Gagal memuat data: ' + result.message);
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('Koneksi bermasalah saat memuat data.');
+    } finally {
+      setLoader(false);
+    }
+  }
+
+  // ==================== MODE SWITCHER ====================
+  function switchMode(mode) {
+    const bookView = document.getElementById('book-view');
+    const twineView = document.getElementById('twine-view');
+    const btnBook = document.getElementById('btn-mode-book');
+    const btnTwine = document.getElementById('btn-mode-twine');
+
+    if (mode === 'book') {
+      bookView.style.display = 'flex';
+      twineView.style.display = 'none';
+      btnBook.classList.add('active');
+      btnTwine.classList.remove('active');
+      document.getElementById('input-tipe').value = 'book';
+      if (pageFlipInstance) {
+        setTimeout(() => pageFlipInstance.update(), 100);
+      }
+    } else {
+      bookView.style.display = 'none';
+      twineView.style.display = 'block';
+      btnTwine.classList.add('active');
+      btnBook.classList.remove('active');
+      document.getElementById('input-tipe').value = 'twine';
+    }
+  }
+
+  // ==================== RENDER MODE 1: OUR ADVENTURE BOOK ====================
+  function renderBook() {
+    const stage = document.getElementById('book-stage');
+    stage.innerHTML = '<div id="flipbook"></div>';
+    const flipbookEl = document.getElementById('flipbook');
+
+    // 1. Sampul Depan (Hard Cover)
+    const frontCover = document.createElement('div');
+    frontCover.className = 'page hard-cover';
+    frontCover.setAttribute('data-density', 'hard');
+    frontCover.innerHTML = `
+      <div class="cover-layout">
+        <div class="cover-spine">
+          <div class="eyelet"></div>
+          <div class="braided-cord"></div>
+          <div class="cord-bow"></div>
+          <div class="eyelet"></div>
+        </div>
+        <div class="cover-main">
+          <div class="cover-frame">
+            <div class="corner-guard corner-tr"></div>
+            <div class="corner-guard corner-br"></div>
+            <div class="cover-oval">
+              <div class="cover-title title-our">OUR</div>
+              <div class="cover-title title-adv">
+                <span>A</span><span>D</span><span>V</span><span>E</span><span>N</span><span>T</span><span>U</span><span>R</span><span>E</span>
+              </div>
+              <div class="cover-title title-book">
+                <span>B</span><span>O</span><span>O</span><span>K</span>
+              </div>
+              <div class="cover-globe">🌍</div>
+            </div>
+            <div class="cover-hint">Ketuk atau geser untuk membuka →</div>
+          </div>
+        </div>
+      </div>
+    `;
+    flipbookEl.appendChild(frontCover);
+
+    // 2. Halaman Isi (1 Halaman = 1 Foto Penuh + 1 Keterangan di Bawahnya)
+    if (bookMemories.length === 0) {
+      const emptyPage = document.createElement('div');
+      emptyPage.className = 'page';
+      emptyPage.innerHTML = `
+        <div class="memory-page" style="justify-content:center; align-items:center; text-align:center;">
+          <div style="font-family:'Caveat', cursive; font-size:1.7rem; color:#6e472b;">
+            Belum ada halaman kenangan.<br>Klik "+ Tambah Kenangan" untuk mulai mengisi buku ini!
+          </div>
+        </div>
+      `;
+      flipbookEl.appendChild(emptyPage);
+    } else {
+      bookMemories.forEach((item, idx) => {
+        const pageNum = idx + 1;
+        const pageDiv = document.createElement('div');
+        pageDiv.className = 'page';
+        const safeCaption = escapeHtml(item.keterangan || '');
+        const safeDate = escapeHtml(item.tanggal || '');
+        pageDiv.innerHTML = `
+          <div class="memory-page">
+            <div class="page-header-meta">
+              <span>✦ ${safeDate}</span>
+              <span>#${pageNum}</span>
+            </div>
+            <div class="photo-frame-vintage">
+              <div class="washi-tape tape-tl"></div>
+              <div class="washi-tape tape-tr"></div>
+              <img src="${item.url}" alt="Kenangan ${pageNum}" loading="lazy" onclick="openLightbox('${item.url}', '${safeDate} — ${safeCaption.replace(/'/g, "\'")}')">
+            </div>
+            <div class="caption-box">
+              <div class="caption-text">${safeCaption}</div>
+            </div>
+            <div class="page-footer-num">— Halaman ${pageNum} dari ${bookMemories.length} —</div>
+          </div>
+        `;
+        flipbookEl.appendChild(pageDiv);
+      });
+    }
+
+    // Jika jumlah halaman ganjil, tambah 1 halaman penutup dalam agar sampul belakang pas
+    if (bookMemories.length > 0 && bookMemories.length % 2 === 1) {
+      const endNotePage = document.createElement('div');
+      endNotePage.className = 'page';
+      endNotePage.innerHTML = `
+        <div class="memory-page" style="justify-content:center; align-items:center; text-align:center;">
+          <div style="font-family:'Caveat', cursive; font-size:1.8rem; color:#7a583c;">
+            "Adventure is out there..."<br>
+            <span style="font-size:1.25rem;">Masih banyak halaman kosong menunggu cerita kita berikutnya ✨</span>
+          </div>
+        </div>
+      `;
+      flipbookEl.appendChild(endNotePage);
+    }
+
+    // 3. Sampul Belakang (Hard Cover)
+    const backCover = document.createElement('div');
+    backCover.className = 'page hard-cover';
+    backCover.setAttribute('data-density', 'hard');
+    backCover.innerHTML = `
+      <div class="cover-layout">
+        <div class="cover-main">
+          <div class="cover-frame" style="justify-content:center;">
+            <div style="font-family:'Cinzel Decorative', cursive; color:#d4a359; font-size:1.3rem;">
+              VirSagi Edition
+            </div>
+            <div style="font-family:'Caveat', cursive; color:#e5cfa8; font-size:1.2rem; margin-top:8px;">
+              Every page is a memory with you.
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    flipbookEl.appendChild(backCover);
+
+    // Hitung ukuran responsif buku
+    const isMobile = window.innerWidth < 768;
+    const bookWidth = isMobile ? Math.min(window.innerWidth - 28, 390) : 440;
+    const bookHeight = isMobile ? Math.min(window.innerHeight - 190, 540) : 580;
+
+    pageFlipInstance = new St.PageFlip(flipbookEl, {
+      width: bookWidth,
+      height: bookHeight,
+      size: 'fixed',
+      minWidth: 280,
+      maxWidth: 500,
+      minHeight: 380,
+      maxHeight: 650,
+      maxShadowOpacity: 0.55,
+      showCover: true,
+      mobileScrollSupport: false,
+      flippingTime: 950, // Animasi membalik halaman perlahan & smooth (950ms)
+      usePortrait: isMobile,
+      startPage: 0
+    });
+
+    pageFlipInstance.loadFromHTML(document.querySelectorAll('#flipbook .page'));
+
+    pageFlipInstance.on('flip', (e) => {
+      updatePageIndicator(e.data);
+    });
+
+    updatePageIndicator(0);
+    document.getElementById('goto-page-input').max = Math.max(1, bookMemories.length);
+  }
+
+  function updatePageIndicator(pageIndex) {
+    const indicator = document.getElementById('page-indicator');
+    const totalPages = pageFlipInstance ? pageFlipInstance.getPageCount() : 0;
+
+    if (pageIndex === 0) {
+      indicator.textContent = 'Sampul Depan';
+    } else if (pageIndex >= totalPages - 1) {
+      indicator.textContent = 'Sampul Belakang';
+    } else {
+      indicator.textContent = `Hal ${pageIndex} / ${bookMemories.length || 1}`;
+    }
+  }
+
+  function flipNext() {
+    if (pageFlipInstance) pageFlipInstance.flipNext();
+  }
+
+  function flipPrev() {
+    if (pageFlipInstance) pageFlipInstance.flipPrev();
+  }
+
+  function goToSpecificPage() {
+    const inputVal = parseInt(document.getElementById('goto-page-input').value, 10);
+    if (!pageFlipInstance || isNaN(inputVal)) {
+      showToast('Masukkan nomor halaman yang valid');
+      return;
+    }
+    const maxPage = bookMemories.length;
+    if (inputVal < 1 || inputVal > maxPage) {
+      showToast(`Halaman tersedia antara 1 sampai ${maxPage}`);
+      return;
+    }
+    // Index 0 adalah sampul depan, jadi halaman 1 = index 1
+    pageFlipInstance.flip(inputVal);
+  }
+
+  // ==================== RENDER MODE 2: HANGING PHOTO TWINE ====================
+  function renderTwine() {
+    const container = document.getElementById('twine-container');
+    container.innerHTML = '';
+
+    if (twineMemories.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          Belum ada foto studio di jemuran tali rami.<br>
+          Klik tombol <b>"+ Tambah Kenangan"</b> dan pilih kategori <b>Hanging Photo Twine</b>!
+        </div>
+      `;
+      return;
+    }
+
+    // Bagi foto menjadi baris-baris tali jemuran (4 foto per baris di desktop, 2 di mobile)
+    const perRow = window.innerWidth < 600 ? 2 : 4;
+    for (let i = 0; i < twineMemories.length; i += perRow) {
+      const chunk = twineMemories.slice(i, i + perRow);
+      const rowDiv = document.createElement('div');
+      rowDiv.className = 'twine-row';
+
+      // SVG tali rami melengkung alami
+      rowDiv.innerHTML = `
+        <svg class="twine-rope" viewBox="0 0 1000 30" preserveAspectRatio="none">
+          <path d="M0,4 Q500,28 1000,4" fill="none" stroke="#a67c52" stroke-width="3.5" stroke-dasharray="6,2"/>
+          <path d="M0,6 Q500,30 1000,6" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="2"/>
+        </svg>
+        <div class="twine-photos-grid"></div>
+      `;
+
+      const grid = rowDiv.querySelector('.twine-photos-grid');
+      chunk.forEach((item) => {
+        const safeCaption = escapeHtml(item.keterangan || '');
+        const safeDate = escapeHtml(item.tanggal || '');
+        const card = document.createElement('div');
+        card.className = 'polaroid-hang-item';
+        card.onclick = () => openLightbox(item.url, `${safeDate} — ${safeCaption}`);
+
+        card.innerHTML = `
+          <div class="clothespin"></div>
+          <div class="studio-card">
+            <img src="${item.url}" alt="${safeDate}" loading="lazy">
+            <div class="studio-meta">
+              <div class="studio-date">${safeDate}</div>
+              <div class="studio-caption">${safeCaption}</div>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      container.appendChild(rowDiv);
+    }
+  }
+
+  // ==================== SMART VISUALLY-LOSSLESS IMAGE COMPRESSION ====================
+  function previewAndCompress(input) {
+    const file = input.files[0];
+    if (!file) return;
+
+    const originalSizeKB = (file.size / 1024).toFixed(0);
+    const reader = new FileReader();
+
+    reader.onload = function(event) {
+      const img = new Image();
+      img.onload = function() {
+        // Pertahankan resolusi tinggi (max sisi terpanjang 1800px) agar tajam di layar Retina/HP
+        const MAX_DIMENSION = 1800;
+        let width = img.width;
+        let height = img.height;
+
+        if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
+          if (width > height) {
+            height = Math.round((height * MAX_DIMENSION) / width);
+            width = MAX_DIMENSION;
+          } else {
+            width = Math.round((width * MAX_DIMENSION) / height);
+            height = MAX_DIMENSION;
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+
+        // Aktifkan imageSmoothingQuality tinggi agar detail tetap tajam
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, width, height);
+
+        // Kualitas 0.86 (86%) secara visual identik dengan asli (visually lossless) namun ukuran file turun 70-85%
+        compressedMime = 'image/jpeg';
+        compressedBase64 = canvas.toDataURL(compressedMime, 0.86);
+        compressedFileName = file.name.replace(/\.[^/.]+$/, '') + '.jpg';
+
+        // Hitung estimasi ukuran hasil kompresi
+        const compressedBytes = Math.round((compressedBase64.length * 3) / 4);
+        const compressedSizeKB = (compressedBytes / 1024).toFixed(0);
+
+        document.getElementById('preview-img').src = compressedBase64;
+        document.getElementById('compress-info').textContent =
+          `Siap diunggah: ${compressedSizeKB} KB (dari ${originalSizeKB} KB • Tajam HD)`;
+        document.getElementById('preview-box').style.display = 'block';
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // ==================== UPLOAD TO GOOGLE APPS SCRIPT ====================
+  async function handleUploadSubmit(e) {
+    e.preventDefault();
+    if (!compressedBase64) {
+      showToast('Pilih foto terlebih dahulu.');
+      return;
+    }
+
+    const btnSubmit = document.getElementById('btn-submit-upload');
+    btnSubmit.disabled = true;
+    btnSubmit.textContent = 'Mengunggah ke Google Drive...';
+    setLoader(true, 'Menyimpan foto kenangan ke Adventure Book...');
+
+    const payload = {
+      tipe: document.getElementById('input-tipe').value,
+      tanggal: document.getElementById('input-tanggal').value.trim(),
+      keterangan: document.getElementById('input-keterangan').value.trim(),
+      fileName: compressedFileName,
+      mimeType: compressedMime,
+      imageBase64: compressedBase64
+    };
+
+    try {
+      const response = await fetch(WEB_APP_URL, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json();
+
+      if (result.status === 'success') {
+        showToast('Kenangan berhasil ditambahkan!');
+        closeUploadModal();
+        document.getElementById('upload-form').reset();
+        document.getElementById('preview-box').style.display = 'none';
+        compressedBase64 = '';
+
+        // Muat ulang data & langsung arahkan ke mode yang baru diisi
+        await fetchMemories();
+        switchMode(payload.tipe);
+        if (payload.tipe === 'book' && pageFlipInstance && bookMemories.length > 0) {
+          setTimeout(() => {
+            pageFlipInstance.flip(bookMemories.length);
+          }, 300);
+        }
+      } else {
+        showToast('Gagal menyimpan: ' + result.message);
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('Terjadi kesalahan saat mengunggah foto.');
+    } finally {
+      btnSubmit.disabled = false;
+      btnSubmit.textContent = 'Simpan ke Adventure Book';
+      setLoader(false);
+    }
+  }
+
+  // ==================== MODAL & LIGHTBOX HELPERS ====================
+  function openUploadModal() {
+    document.getElementById('upload-modal').classList.add('open');
+  }
+
+  function closeUploadModal() {
+    document.getElementById('upload-modal').classList.remove('open');
+  }
+
+  function openLightbox(url, caption) {
+    document.getElementById('lightbox-img').src = url;
+    document.getElementById('lightbox-caption').textContent = caption;
+    document.getElementById('lightbox').classList.add('open');
+  }
+
+  function closeLightbox() {
+    document.getElementById('lightbox').classList.remove('open');
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+</script>
+</body>
+</html>
