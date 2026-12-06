@@ -575,7 +575,6 @@
       0 5px 12px rgba(0, 0, 0, 0.38);
   }
 
-  /* Preset positions */
   .stamp-pos-br { bottom: 8px; right: 8px; }
   .stamp-pos-bl { bottom: 8px; left: 8px; }
   .stamp-pos-tr { top: 8px; right: 8px; }
@@ -745,7 +744,7 @@
   #twine-view {
     display: none;
     width: 100%;
-    padding: 20px 0 40px;
+    padding: 18px 0 36px;
     flex: 1;
     flex-direction: column;
     justify-content: center;
@@ -754,7 +753,7 @@
   .twine-header {
     text-align: center;
     padding: 0 16px;
-    margin-bottom: 18px;
+    margin-bottom: 14px;
   }
 
   .twine-header h2 {
@@ -768,6 +767,63 @@
     font-family: 'Caveat', cursive;
     font-size: 1.25rem;
     color: #d8c7ae;
+  }
+
+  /* Reorder Action Bar for Photo Twine */
+  .twine-reorder-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+    padding: 0 16px;
+  }
+
+  .btn-reorder-toggle {
+    background: rgba(212, 163, 89, 0.16);
+    border: 1px solid rgba(212, 163, 89, 0.45);
+    color: var(--gold-accent);
+    padding: 7px 14px;
+    border-radius: 20px;
+    font-family: 'Lora', serif;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .btn-reorder-toggle:hover {
+    background: rgba(212, 163, 89, 0.28);
+  }
+
+  .btn-reorder-save {
+    background: linear-gradient(135deg, #2e7d32, #1b5e20);
+    border: 1px solid #81c784;
+    color: #ffffff;
+    padding: 7px 16px;
+    border-radius: 20px;
+    font-family: 'Lora', serif;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.45);
+    transition: transform 0.2s ease;
+  }
+
+  .btn-reorder-save:active {
+    transform: scale(0.96);
+  }
+
+  .btn-reorder-cancel {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #e5cfa8;
+    padding: 7px 13px;
+    border-radius: 20px;
+    font-family: 'Lora', serif;
+    font-size: 0.8rem;
+    cursor: pointer;
   }
 
   .single-twine-wrapper {
@@ -804,6 +860,10 @@
     display: none;
   }
 
+  .twine-track.reorder-active {
+    scroll-snap-type: none;
+  }
+
   .polaroid-hang-item {
     flex: 0 0 238px;
     scroll-snap-align: center;
@@ -814,7 +874,7 @@
     transform-origin: top center;
     animation: gentleSway 4.8s ease-in-out infinite alternate;
     cursor: pointer;
-    transition: transform 0.25s ease;
+    transition: transform 0.25s ease, opacity 0.2s ease;
   }
 
   .polaroid-hang-item:nth-child(even) {
@@ -831,6 +891,62 @@
     animation-play-state: paused;
     transform: scale(1.04) rotate(0deg) !important;
     z-index: 10;
+  }
+
+  /* State saat mode atur urutan aktif */
+  .twine-track.reorder-active .polaroid-hang-item {
+    animation: none !important;
+    transform: rotate(0deg) !important;
+    cursor: grab;
+  }
+
+  .twine-track.reorder-active .polaroid-hang-item.dragging {
+    opacity: 0.45;
+    transform: scale(0.96) !important;
+  }
+
+  .twine-track.reorder-active .polaroid-hang-item.drag-over .studio-card {
+    outline: 3px dashed var(--gold-accent);
+    outline-offset: 4px;
+  }
+
+  .reorder-controls-overlay {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    background: #2a1912;
+    color: var(--gold-accent);
+    border-radius: 6px;
+    padding: 6px 8px;
+    margin-bottom: 8px;
+    border: 1px solid rgba(212, 163, 89, 0.4);
+  }
+
+  .twine-track.reorder-active .reorder-controls-overlay {
+    display: flex;
+  }
+
+  .btn-move-order {
+    background: var(--spine-red);
+    color: #fff;
+    border: 1px solid rgba(212, 163, 89, 0.5);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .btn-move-order:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .order-badge-num {
+    font-family: 'Courier Prime', monospace;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #fff8eb;
   }
 
   .clothespin {
@@ -1306,6 +1422,19 @@
       <p>Koleksi photobox & foto studio kita yang tergantung rapi</p>
     </div>
 
+    <!-- Toolbar Atur & Simpan Urutan Permanen -->
+    <div class="twine-reorder-toolbar" id="twine-reorder-toolbar">
+      <button type="button" class="btn-reorder-toggle" id="btn-start-reorder" onclick="enterTwineReorderMode()">
+        ⇄ Atur Urutan Foto
+      </button>
+      <button type="button" class="btn-reorder-save" id="btn-save-reorder" onclick="saveTwineOrderPermanent()" style="display: none;">
+        💾 Save Urutan Permanen
+      </button>
+      <button type="button" class="btn-reorder-cancel" id="btn-cancel-reorder" onclick="cancelTwineReorderMode()" style="display: none;">
+        Batal
+      </button>
+    </div>
+
     <div class="single-twine-wrapper">
       <svg class="continuous-rope" viewBox="0 0 1000 16" preserveAspectRatio="none">
         <line x1="0" y1="6" x2="1000" y2="6" stroke="#a67c52" stroke-width="3.5" stroke-dasharray="7,3"/>
@@ -1317,7 +1446,7 @@
 
     <div class="twine-controls">
       <button type="button" class="nav-circle-btn" onclick="scrollTwine(-1)" title="Geser Kiri">❮</button>
-      <span class="twine-hint">Geser ke samping, geser stempel, atau klik foto</span>
+      <span class="twine-hint" id="twine-hint-text">Geser ke samping, geser stempel, atau klik foto</span>
       <button type="button" class="nav-circle-btn" onclick="scrollTwine(1)" title="Geser Kanan">❯</button>
     </div>
   </section>
@@ -1429,6 +1558,10 @@
   let allMemories = [];
   let bookMemories = [];
   let twineMemories = [];
+  let twineBackupBeforeReorder = [];
+  let isTwineReorderMode = false;
+  let draggedTwineIdx = null;
+
   let pageFlipInstance = null;
   let currentFlipIndex = 0;
 
@@ -1488,7 +1621,6 @@
   function getMemorySortOrder(item) {
     const numUrutan = Number(item.urutan);
     if (!isNaN(numUrutan) && numUrutan > 0) return numUrutan;
-    // Fallback jika kolom urutan tidak terisi: ekstrak timestamp dari ID (misal: MEM_1733500000000)
     const idDigits = String(item.id || '').replace(/\D/g, '');
     return idDigits ? Number(idDigits) : 0;
   }
@@ -1503,7 +1635,7 @@
       if (result.status === 'success') {
         allMemories = result.data || [];
 
-        // URUTKAN TERBARU PALING DEPAN (DESCENDING)
+        // URUTKAN TERBARU / NILAI URUTAN TERBESAR PALING DEPAN (DESCENDING)
         allMemories.sort((a, b) => {
           const diff = getMemorySortOrder(b) - getMemorySortOrder(a);
           if (diff !== 0) return diff;
@@ -1595,6 +1727,7 @@
     const btnTwine = document.getElementById('btn-mode-twine');
 
     if (mode === 'book') {
+      if (isTwineReorderMode) cancelTwineReorderMode();
       bookView.style.display = 'flex';
       twineView.style.display = 'none';
       btnBook.classList.add('active');
@@ -1676,6 +1809,7 @@
       let parentRect = null;
 
       const onPointerDown = (e) => {
+        if (isTwineReorderMode) return;
         e.stopPropagation();
         e.preventDefault();
         const parent = stamp.parentElement;
@@ -1841,7 +1975,7 @@
             <div class="photo-frame-vintage">
               <div class="washi-tape tape-tl"></div>
               <div class="washi-tape tape-tr"></div>
-              <img src="${item.url}" alt="Kenangan ${pageNum}" loading="lazy" onclick="openLightbox('${item.url}', '${safeDate} — ${safeCaption.replace(/'/g, "\'")}')">
+              <img src="${item.url}" alt="Kenangan ${pageNum}" loading="lazy" onclick="openLightbox('${item.url}', '${safeDate} — ${safeCaption.replace(/'/g, "\\'")}')">
               ${stampHtml}
             </div>
             <div class="caption-box">
@@ -1956,10 +2090,117 @@
     pageFlipInstance.flip(inputVal);
   }
 
-  // ==================== RENDER MODE 2: SINGLE-LINE HORIZONTAL PHOTO TWINE ====================
-  function renderTwine() {
+  // ==================== RENDER & REORDER MODE 2: PHOTO TWINE ====================
+  function enterTwineReorderMode() {
+    if (twineMemories.length < 2) {
+      showToast('Minimal ada 2 foto di Photo Twine untuk mengatur urutan.');
+      return;
+    }
+    isTwineReorderMode = true;
+    twineBackupBeforeReorder = [...twineMemories];
+
+    document.getElementById('btn-start-reorder').style.display = 'none';
+    document.getElementById('btn-save-reorder').style.display = 'inline-block';
+    document.getElementById('btn-cancel-reorder').style.display = 'inline-block';
+    document.getElementById('twine-hint-text').textContent = 'Geser kartu atau klik ◀ / ▶ lalu tekan Save';
+
+    renderTwine(true);
+  }
+
+  function cancelTwineReorderMode() {
+    isTwineReorderMode = false;
+    if (twineBackupBeforeReorder.length > 0) {
+      twineMemories = [...twineBackupBeforeReorder];
+      twineBackupBeforeReorder = [];
+    }
+
+    document.getElementById('btn-start-reorder').style.display = 'inline-block';
+    document.getElementById('btn-save-reorder').style.display = 'none';
+    document.getElementById('btn-cancel-reorder').style.display = 'none';
+    document.getElementById('twine-hint-text').textContent = 'Geser ke samping, geser stempel, atau klik foto';
+
+    renderTwine(true);
+  }
+
+  function moveTwineItem(index, delta) {
+    const targetIdx = index + delta;
+    if (targetIdx < 0 || targetIdx >= twineMemories.length) return;
+
+    const temp = twineMemories[index];
+    twineMemories[index] = twineMemories[targetIdx];
+    twineMemories[targetIdx] = temp;
+
+    renderTwine(true);
+  }
+
+  async function saveTwineOrderPermanent() {
+    if (twineMemories.length === 0) return;
+
+    const btnSave = document.getElementById('btn-save-reorder');
+    btnSave.disabled = true;
+    btnSave.textContent = 'Menyimpan...';
+    setLoader(true, 'Menyimpan urutan Photo Twine secara permanen...');
+
+    // Karena tampilan diurutkan DESCENDING (nilai urutan terbesar di paling kiri / depan),
+    // kita berikan bobot urutan menurun mulai dari yang terdepan.
+    const baseScore = Date.now();
+    const total = twineMemories.length;
+    const ordersPayload = twineMemories.map((item, idx) => {
+      const assignedOrder = baseScore + ((total - idx) * 1000);
+      item.urutan = assignedOrder;
+      return {
+        id: item.id,
+        urutan: assignedOrder
+      };
+    });
+
+    try {
+      const response = await fetch(WEB_APP_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'reorder',
+          orders: ordersPayload
+        })
+      });
+      const result = await response.json();
+
+      if (result.status === 'success') {
+        isTwineReorderMode = false;
+        twineBackupBeforeReorder = [];
+        document.getElementById('btn-start-reorder').style.display = 'inline-block';
+        document.getElementById('btn-save-reorder').style.display = 'none';
+        document.getElementById('btn-cancel-reorder').style.display = 'none';
+        document.getElementById('twine-hint-text').textContent = 'Geser ke samping, geser stempel, atau klik foto';
+
+        renderTwine(true);
+        showToast('Urutan Photo Twine berhasil disimpan permanen!');
+      } else {
+        showToast('Gagal menyimpan urutan: ' + result.message);
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('Koneksi bermasalah saat menyimpan urutan.');
+    } finally {
+      btnSave.disabled = false;
+      btnSave.textContent = '💾 Save Urutan Permanen';
+      setLoader(false);
+    }
+  }
+
+  function renderTwine(preserveScroll = false) {
     const track = document.getElementById('twine-track');
+    const prevScroll = track.scrollLeft;
+
+    if (isTwineReorderMode) {
+      track.classList.add('reorder-active');
+    } else {
+      track.classList.remove('reorder-active');
+    }
+
     track.innerHTML = '';
+
+    const toolbar = document.getElementById('twine-reorder-toolbar');
+    toolbar.style.display = twineMemories.length > 0 ? 'flex' : 'none';
 
     if (twineMemories.length === 0) {
       track.innerHTML = `
@@ -1971,20 +2212,64 @@
       return;
     }
 
-    // Terbaru tampil paling depan (kiri)
-    twineMemories.forEach((item) => {
+    twineMemories.forEach((item, idx) => {
       const safeCaption = escapeHtml(item.keterangan || '');
       const safeDate = escapeHtml(item.tanggal || '');
       const stampHtml = buildPostmarkHtml(item);
       const card = document.createElement('div');
       card.className = 'polaroid-hang-item';
-      card.onclick = () => openLightbox(item.url, `${safeDate} — ${safeCaption}`);
+      card.dataset.index = idx;
+
+      if (isTwineReorderMode) {
+        card.setAttribute('draggable', 'true');
+
+        card.addEventListener('dragstart', (e) => {
+          draggedTwineIdx = idx;
+          card.classList.add('dragging');
+          e.dataTransfer.effectAllowed = 'move';
+        });
+
+        card.addEventListener('dragend', () => {
+          draggedTwineIdx = null;
+          card.classList.remove('dragging');
+          track.querySelectorAll('.polaroid-hang-item').forEach(el => el.classList.remove('drag-over'));
+        });
+
+        card.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          if (draggedTwineIdx !== null && draggedTwineIdx !== idx) {
+            card.classList.add('drag-over');
+          }
+        });
+
+        card.addEventListener('dragleave', () => {
+          card.classList.remove('drag-over');
+        });
+
+        card.addEventListener('drop', (e) => {
+          e.preventDefault();
+          card.classList.remove('drag-over');
+          if (draggedTwineIdx === null || draggedTwineIdx === idx) return;
+
+          const movedItem = twineMemories.splice(draggedTwineIdx, 1)[0];
+          twineMemories.splice(idx, 0, movedItem);
+          draggedTwineIdx = null;
+          renderTwine(true);
+        });
+      } else {
+        card.onclick = () => openLightbox(item.url, `${safeDate} — ${safeCaption}`);
+      }
 
       card.innerHTML = `
         <div class="clothespin"></div>
         <div class="studio-card">
+          <div class="reorder-controls-overlay">
+            <button type="button" class="btn-move-order" onclick="event.stopPropagation(); moveTwineItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Geser ke Kiri">◀</button>
+            <span class="order-badge-num">#${idx + 1}</span>
+            <button type="button" class="btn-move-order" onclick="event.stopPropagation(); moveTwineItem(${idx}, 1)" ${idx === twineMemories.length - 1 ? 'disabled' : ''} title="Geser ke Kanan">▶</button>
+          </div>
           <div class="studio-img-wrap">
-            <button type="button" class="studio-edit-btn" onclick="event.stopPropagation(); openEditModal('${item.id}')">✏️ Edit</button>
+            ${!isTwineReorderMode ? `<button type="button" class="studio-edit-btn" onclick="event.stopPropagation(); openEditModal('${item.id}')">✏️ Edit</button>` : ''}
             <img src="${item.url}" alt="${safeDate}" loading="lazy">
             ${stampHtml}
           </div>
@@ -1997,8 +2282,11 @@
       track.appendChild(card);
     });
 
-    attachDraggableStamps(track);
-    track.scrollLeft = 0;
+    if (!isTwineReorderMode) {
+      attachDraggableStamps(track);
+    }
+
+    track.scrollLeft = preserveScroll ? prevScroll : 0;
   }
 
   function scrollTwine(direction) {
@@ -2229,7 +2517,6 @@
         await fetchMemories();
         switchMode(payload.tipe);
 
-        // Karena foto terbaru diurutkan di paling depan, langsung buka Halaman 1 saat upload baru!
         if (payload.tipe === 'book' && pageFlipInstance && bookMemories.length > 0) {
           setTimeout(() => {
             if (isEdit && prevPage >= 1 && prevPage <= bookMemories.length) {
@@ -2254,6 +2541,7 @@
 
   // ==================== LIGHTBOX HELPERS ====================
   function openLightbox(url, caption) {
+    if (isTwineReorderMode) return;
     document.getElementById('lightbox-img').src = url;
     document.getElementById('lightbox-caption').textContent = caption;
     document.getElementById('lightbox').classList.add('open');
