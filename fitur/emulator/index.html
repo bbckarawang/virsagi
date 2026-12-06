@@ -2,27 +2,37 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VIRSAGI // EMULATOR .JAR &amp; FLASH PLAYER</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VIRSAGI // J2ME PIXEL ARCADE</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://unpkg.com/@ruffle-rs/ruffle"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg-space: #070514;
+      --panel-bg: #110d29;
+      --border-neon: #38bdf8;
+      --accent-pink: #f472b6;
+      --accent-gold: #facc15;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
     }
     body {
       font-family: 'Silkscreen', monospace;
       background-color: var(--bg-space);
       color: #f8fafc;
-      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0;
       image-rendering: pixelated;
     }
     .font-pixel-title {
       font-family: 'Press Start 2P', monospace;
     }
+    /* Pixel starfield */
     .pixel-stars {
       background-color: #070514;
       background-image:
@@ -42,8 +52,8 @@
     .crt-scanlines {
       background: repeating-linear-gradient(
         0deg,
-        rgba(0, 0, 0, 0.2) 0px,
-        rgba(0, 0, 0, 0.2) 1px,
+        rgba(0, 0, 0, 0.22) 0px,
+        rgba(0, 0, 0, 0.22) 1px,
         transparent 1px,
         transparent 3px
       );
@@ -56,14 +66,6 @@
         0 0 0 4px #070514,
         8px 8px 0 0 #1e1b4b,
         0 0 28px rgba(56, 189, 248, 0.22);
-    }
-    .pixel-box-pink {
-      background: linear-gradient(180deg, #1e1035 0%, #0d0a21 100%);
-      border: 4px solid #f472b6;
-      box-shadow:
-        0 0 0 4px #070514,
-        8px 8px 0 0 #3b0764,
-        0 0 24px rgba(244, 114, 182, 0.18);
     }
     .pixel-btn-primary {
       background: linear-gradient(180deg, #facc15 0%, #eab308 100%);
@@ -90,40 +92,223 @@
       transform: translate(2px, 2px);
       box-shadow: 2px 2px 0 #000000;
     }
-    .pixel-btn-pink {
-      background: #831843;
-      color: #fbcfe8;
+    .pixel-item {
+      background: #0b081c;
       border: 3px solid #f472b6;
       box-shadow: 4px 4px 0 #000000;
-      transition: transform 0.08s steps(2), box-shadow 0.08s steps(2);
+      cursor: pointer;
     }
-    .pixel-btn-pink:active {
+    .pixel-item:active {
       transform: translate(2px, 2px);
       box-shadow: 2px 2px 0 #000000;
     }
-    .pixel-item {
-      background: #0b081c;
-      border: 3px solid #38bdf8;
-      box-shadow: 4px 4px 0 #000000;
+
+    /* Emulator Screen & Phoneky-Style Ergonomic Gamepad */
+    #emulatorView {
+      background-color: #0b0c10;
+      font-family: system-ui, -apple-system, sans-serif;
     }
-    .pixel-item-pink {
-      background: #0b081c;
-      border: 3px solid #f472b6;
-      box-shadow: 4px 4px 0 #000000;
+    .j2me-screen-wrap {
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
     }
-    ruffle-player {
+    /* Crisp 240x320 aspect ratio container */
+    #j2meCanvasFrame {
+      aspect-ratio: 3 / 4;
+      height: 100%;
+      max-width: 100%;
+      background: #ffffff;
+      position: relative;
+      box-shadow: 0 0 24px rgba(0,0,0,0.9);
+    }
+    #j2meCanvas, #j2meEngineFrame {
       width: 100%;
       height: 100%;
+      border: 0;
       display: block;
+      image-rendering: pixelated;
+    }
+
+    /* Utility Bar Buttons (6 Icons like Phoneky) */
+    .util-btn {
+      width: 34px;
+      height: 28px;
+      border-radius: 999px;
+      background: #232529;
+      color: #e5e7eb;
+      border: 1px solid #374151;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      transition: background 0.1s, transform 0.08s;
+    }
+    .util-btn:active, .util-btn.active {
+      background: #38bdf8;
+      color: #090d16;
+      transform: scale(0.94);
+    }
+
+    /* D-Pad Ring */
+    .dpad-circle {
+      width: 158px;
+      height: 158px;
+      border-radius: 50%;
+      background: radial-gradient(circle at center, #2d3036 0%, #222428 70%, #1b1d20 100%);
+      border: 2px solid #373a40;
+      position: relative;
+      box-shadow: inset 0 2px 6px rgba(255,255,255,0.06), 0 6px 14px rgba(0,0,0,0.6);
+    }
+    .dpad-center {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: #3b3e45;
+      border: 1px solid #4b5563;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+    }
+    .dpad-center:active {
+      background: #525660;
+      transform: translate(-50%, -50%) scale(0.94);
+    }
+    .dpad-dir {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #d1d5db;
+      font-size: 13px;
+    }
+    .dpad-dir:active {
+      color: #38bdf8;
+      transform: scale(0.9);
+    }
+    .dpad-up { top: 4px; left: 50%; transform: translateX(-50%); }
+    .dpad-down { bottom: 4px; left: 50%; transform: translateX(-50%); }
+    .dpad-left { left: 4px; top: 50%; transform: translateY(-50%); }
+    .dpad-right { right: 4px; top: 50%; transform: translateY(-50%); }
+
+    /* Diagonal corner indicators */
+    .dpad-diag {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      color: #9ca3af;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dpad-diag:active { color: #38bdf8; }
+
+    /* Corner * and # buttons */
+    .corner-key {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #232529;
+      border: 1.5px solid #4b5563;
+      color: #f3f4f6;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: absolute;
+      bottom: -4px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.5);
+    }
+    .corner-key:active {
+      background: #374151;
+      transform: scale(0.92);
+    }
+
+    /* Softkeys (—) */
+    .soft-btn {
+      width: 68px;
+      height: 36px;
+      border-radius: 999px;
+      background: #26292e;
+      border: 1.5px solid #4b5563;
+      color: #f3f4f6;
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+    }
+    .soft-btn:active {
+      background: #374151;
+      transform: translateY(2px);
+    }
+
+    /* Large Green OK Button */
+    .ok-btn {
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #236b43 0%, #174d30 85%);
+      border: 2px solid #2e8b57;
+      color: #ffffff;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.6), inset 0 2px 4px rgba(255,255,255,0.15);
+    }
+    .ok-btn:active {
+      background: #2e8b57;
+      transform: scale(0.95);
+    }
+
+    /* Numpad Overlay */
+    .numpad-key {
+      background: #1f2227;
+      border: 1px solid #374151;
+      border-radius: 10px;
+      color: #f9fafb;
+      padding: 8px 4px;
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+    }
+    .numpad-key span {
+      font-size: 9px;
+      color: #9ca3af;
+      font-weight: 400;
+      margin-top: 2px;
+    }
+    .numpad-key:active {
+      background: #38bdf8;
+      color: #090d16;
     }
   </style>
 </head>
-<body class="pixel-stars flex flex-col items-center justify-start px-4 py-6 sm:py-8 relative overflow-x-hidden">
+<body class="pixel-stars flex items-center justify-center relative overflow-x-hidden">
   <div class="crt-scanlines fixed inset-0 z-10"></div>
 
-  <div class="relative z-20 w-full max-w-lg space-y-6">
-    <!-- Top Header Bar -->
-    <header class="pixel-box p-4 sm:p-5 flex items-center justify-between gap-2">
+  <!-- ================= VIEW 1: GAME LAUNCHER LOBBY ================= -->
+  <main id="lobbyView" class="relative z-20 w-full max-w-md mx-4 my-8 pixel-box p-6 sm:p-7 space-y-6">
+    <!-- Top Bar -->
+    <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-3">
         <svg width="36" height="36" viewBox="0 0 12 12" shape-rendering="crispEdges" class="shrink-0">
           <rect x="4" y="2" width="4" height="1" fill="#f472b6"/>
@@ -137,176 +322,384 @@
         </svg>
         <div>
           <div class="font-pixel-title text-xs sm:text-sm text-amber-300 tracking-wide">VIRSAGI</div>
-          <div class="text-[11px] text-cyan-300">COSMIC RETRO ARCADE</div>
+          <div class="text-[11px] text-cyan-300">COSMIC J2ME ARCADE</div>
         </div>
       </div>
 
-      <a href="https://bbckarawang.github.io/class/virsagi/" class="pixel-btn-secondary px-3 py-2 text-[11px] font-bold uppercase">
+      <a href="https://bbckarawang.github.io/virsagi/" class="pixel-btn-secondary px-3 py-2 text-[11px] font-bold uppercase">
         ← MENU
       </a>
-    </header>
+    </div>
 
-    <!-- SECTION 1: EMULATOR .JAR (J2ME) -->
-    <section class="pixel-box p-5 sm:p-6 space-y-4">
-      <div class="flex items-center justify-between gap-2">
-        <h1 class="font-pixel-title text-sm sm:text-base text-white">
-          EMULATOR <span class="text-cyan-400">.JAR</span>
-        </h1>
-        <span class="px-2 py-1 bg-[#1e1b4b] border-2 border-cyan-400 text-[10px] text-cyan-300">J2ME</span>
+    <!-- Pixel Hero Banner -->
+    <div class="bg-[#080618] border-4 border-[#312e81] p-5 text-center space-y-3">
+      <div class="inline-block px-2.5 py-1 bg-[#1e1b4b] border-2 border-[#f472b6] text-[10px] text-pink-300 tracking-widest uppercase">
+        240×320 POCKET EDITION
       </div>
-
-      <!-- Auto-loaded .JAR list from bbckarawang/class/virsagi/fitur/emulator -->
-      <div id="githubJarSection" class="hidden space-y-2">
-        <div class="text-[11px] text-cyan-300 font-bold tracking-wider uppercase">KOLEKSI .JAR</div>
-        <div id="githubJarList" class="space-y-2 max-h-40 overflow-y-auto pr-1"></div>
+      <h1 class="font-pixel-title text-base sm:text-lg leading-relaxed text-white">
+        EMULATOR <span class="text-cyan-400">.JAR</span>
+      </h1>
+      <div class="flex justify-center gap-2 pt-1">
+        <span class="w-3 h-3 bg-cyan-400 inline-block"></span>
+        <span class="w-3 h-3 bg-pink-400 inline-block"></span>
+        <span class="w-3 h-3 bg-amber-300 inline-block"></span>
+        <span class="w-3 h-3 bg-emerald-400 inline-block"></span>
       </div>
+    </div>
 
-      <a href="https://zb3.github.io/freej2me-web/" target="_blank" rel="noopener noreferrer" class="pixel-btn-primary w-full flex items-center justify-center gap-3 py-4 px-5 font-pixel-title text-xs sm:text-sm uppercase text-center">
-        <span>▶ JALANKAN EMULATOR</span>
-      </a>
+    <!-- Auto-loaded .JAR games from bbckarawang/virsagi/fitur/emulator -->
+    <section id="githubJarSection" class="space-y-2.5">
+      <div class="flex items-center justify-between text-[11px] text-pink-300 font-bold tracking-wider uppercase">
+        <span>KOLEKSI GAME (.JAR)</span>
+        <span id="jarCountBadge" class="text-cyan-300">MEMUAT...</span>
+      </div>
+      <div id="githubJarList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
     </section>
 
-    <!-- SECTION 2: VIRSAGI FLASH PLAYER (.SWF) -->
-    <section class="pixel-box-pink p-5 sm:p-6 space-y-4">
-      <div class="flex items-center justify-between gap-2 flex-wrap">
-        <h2 class="font-pixel-title text-xs sm:text-sm text-white">
-          VIRSAGI <span class="text-pink-400">FLASH PLAYER</span>
-        </h2>
-        <div class="flex items-center gap-2">
-          <label class="cursor-pointer pixel-btn-pink px-2.5 py-1.5 text-[10px] font-bold uppercase">
-            <span>BUKA .SWF</span>
-            <input id="swfFileInput" type="file" accept=".swf" class="hidden" />
-          </label>
-          <button id="swfFullscreenBtn" type="button" class="pixel-btn-secondary px-2.5 py-1.5 text-[10px] font-bold uppercase">
-            FULL
-          </button>
+    <!-- Upload / Pick local .JAR file from phone storage -->
+    <div class="space-y-2.5">
+      <label for="localJarInput" class="pixel-btn-primary w-full flex items-center justify-center gap-3 py-4 px-5 font-pixel-title text-xs sm:text-sm uppercase text-center cursor-pointer">
+        <span>▶ PILIH FILE .JAR HP</span>
+      </label>
+      <input id="localJarInput" type="file" accept=".jar" class="hidden" />
+    </div>
+  </main>
+
+  <!-- ================= VIEW 2: PHONEKY-STYLE EMULATOR & CONTROLLER ================= -->
+  <section id="emulatorView" class="hidden fixed inset-0 z-30 flex flex-col justify-between bg-[#0e1013]">
+    <!-- Top Half: 240x320 J2ME Display -->
+    <div id="screenArea" class="j2me-screen-wrap flex-1 min-h-0 w-full">
+      <div id="j2meCanvasFrame">
+        <!-- Self-hosted FreeJ2ME engine iframe or canvas mount -->
+        <iframe id="j2meEngineFrame" title="FreeJ2ME Runtime"></iframe>
+
+        <!-- Fallback visual preview / status overlay when runtime files aren't uploaded yet -->
+        <div id="runtimeNotice" class="hidden absolute inset-0 bg-white text-black flex flex-col justify-between p-3 font-mono text-xs">
+          <div class="text-center font-bold border-b border-black pb-1 truncate" id="previewGameTitle">Bounce</div>
+          <div class="my-auto text-center space-y-2 px-2">
+            <div class="bg-black text-white py-1 font-bold">Ready to Boot .JAR</div>
+            <p class="text-[11px] text-gray-700 leading-snug">
+              Taruh file engine <b>freej2me</b> di folder <code class="bg-gray-200 px-1">fitur/emulator/</code> untuk menjalankan <span id="previewJarFile" class="font-bold">game.jar</span> secara langsung.
+            </p>
+          </div>
+          <div class="flex justify-between border-t border-black pt-1 font-bold">
+            <span>Exit</span>
+            <span>240×320</span>
+          </div>
         </div>
       </div>
+    </div>
 
-      <!-- Auto-loaded .SWF list from bbckarawang/class/virsagi/fitur/emulator -->
-      <div id="githubSwfSection" class="hidden space-y-2">
-        <div class="text-[11px] text-pink-300 font-bold tracking-wider uppercase">KOLEKSI .SWF</div>
-        <div id="githubSwfList" class="space-y-2 max-h-40 overflow-y-auto pr-1"></div>
+    <!-- Bottom Half: Ergonomic Touch Gamepad -->
+    <div id="gamepadArea" class="w-full max-w-md mx-auto px-4 pt-2.5 pb-6 flex flex-col gap-3 bg-[#0e1013] transition-all">
+      <!-- 6 Utility Icons Row (Settings, 123 Numpad, Swap, Eye Hide UI, Fullscreen, Exit) -->
+      <div class="flex items-center justify-center gap-2.5">
+        <button id="btnSettings" class="util-btn" title="Pengaturan">⚙</button>
+        <button id="btnNumpad" class="util-btn" title="Tombol Angka 123">123</button>
+        <button id="btnSwap" class="util-btn" title="Tukar Posisi Kiri/Kanan">⇄</button>
+        <button id="btnHidePad" class="util-btn" title="Sembunyikan Tombol">👁</button>
+        <button id="btnFullscreen" class="util-btn" title="Layar Penuh">⛶</button>
+        <button id="btnExitGame" class="util-btn" title="Keluar ke Daftar Game">✕</button>
       </div>
 
-      <!-- Ruffle Player Stage -->
-      <div id="ruffleStage" class="w-full aspect-[4/3] bg-[#060411] border-4 border-[#4c1d95] flex flex-col items-center justify-center relative overflow-hidden">
-        <div id="ruffleEmptyState" class="text-center p-4 space-y-2">
-          <div class="text-2xl">👾</div>
-          <div id="swfStatusText" class="font-pixel-title text-[10px] text-pink-300 leading-relaxed">PILIH GAME .SWF</div>
+      <!-- Optional Numpad Drawer (1-9, 0) -->
+      <div id="numpadDrawer" class="hidden grid grid-cols-5 gap-1.5 px-2">
+        <button class="numpad-key" data-key="Digit1">1<span>.,!</span></button>
+        <button class="numpad-key" data-key="Digit2">2<span>ABC</span></button>
+        <button class="numpad-key" data-key="Digit3">3<span>DEF</span></button>
+        <button class="numpad-key" data-key="Digit4">4<span>GHI</span></button>
+        <button class="numpad-key" data-key="Digit5">5<span>JKL</span></button>
+        <button class="numpad-key" data-key="Digit6">6<span>MNO</span></button>
+        <button class="numpad-key" data-key="Digit7">7<span>PQRS</span></button>
+        <button class="numpad-key" data-key="Digit8">8<span>TUV</span></button>
+        <button class="numpad-key" data-key="Digit9">9<span>WXYZ</span></button>
+        <button class="numpad-key" data-key="Digit0">0<span>␣</span></button>
+      </div>
+
+      <!-- Main Controls Row: Left D-Pad Cluster & Right Softkeys + OK -->
+      <div id="mainPadRow" class="flex items-center justify-between px-1 pt-1">
+        <!-- Left Cluster: D-Pad + * & # -->
+        <div class="relative flex items-center justify-center" style="width: 168px; height: 166px;">
+          <div class="dpad-circle">
+            <!-- Cardinal Directions -->
+            <button class="dpad-dir dpad-up" data-key="ArrowUp">▲</button>
+            <button class="dpad-dir dpad-down" data-key="ArrowDown">▼</button>
+            <button class="dpad-dir dpad-left" data-key="ArrowLeft">◀</button>
+            <button class="dpad-dir dpad-right" data-key="ArrowRight">▶</button>
+
+            <!-- Diagonal Corner Markers -->
+            <button class="dpad-diag" style="top: 22px; left: 24px;" data-combo="ArrowUp,ArrowLeft">⌜</button>
+            <button class="dpad-diag" style="top: 22px; right: 24px;" data-combo="ArrowUp,ArrowRight">⌝</button>
+            <button class="dpad-diag" style="bottom: 22px; left: 24px;" data-combo="ArrowDown,ArrowLeft">⌞</button>
+            <button class="dpad-diag" style="bottom: 22px; right: 24px;" data-combo="ArrowDown,ArrowRight">⌟</button>
+
+            <!-- Center Fire / D-Pad Center -->
+            <button class="dpad-center" data-key="Enter" aria-label="Center"></button>
+          </div>
+
+          <!-- Star (*) and Pound (#) Corner Buttons -->
+          <button class="corner-key" style="left: 0;" data-key="NumpadMultiply">*</button>
+          <button class="corner-key" style="right: 0;" data-key="NumpadDivide">#</button>
+        </div>
+
+        <!-- Right Cluster: Two Softkeys (—) + Big Green OK Button -->
+        <div class="flex flex-col items-center justify-center gap-4 pr-1">
+          <div class="flex items-center gap-3">
+            <button class="soft-btn" data-key="F1" aria-label="Left Softkey">—</button>
+            <button class="soft-btn" data-key="F2" aria-label="Right Softkey">—</button>
+          </div>
+          <button class="ok-btn" data-key="Enter">OK</button>
         </div>
       </div>
-    </section>
-  </div>
+    </div>
+
+    <!-- Floating Restore Button when Pad is Hidden via Eye Icon -->
+    <button id="btnRestorePad" class="hidden fixed bottom-3 right-3 z-40 util-btn opacity-75 hover:opacity-100">👁</button>
+
+    <!-- Settings Modal (Resolution, Opacity, Vibration) -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+      <div class="bg-[#181b20] border border-gray-700 rounded-2xl w-full max-w-xs p-5 space-y-4 text-gray-100">
+        <div class="flex items-center justify-between border-b border-gray-700 pb-2">
+          <span class="font-bold text-sm">Pengaturan Emulator</span>
+          <button id="closeSettings" class="text-gray-400 hover:text-white text-lg">✕</button>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <span>Resolusi Layar</span>
+            <select id="resSelect" class="bg-[#23272e] border border-gray-600 rounded px-2 py-1 text-white">
+              <option value="240x320" selected>240 × 320 (Standar)</option>
+              <option value="176x208">176 × 208 (Klasik)</option>
+              <option value="320x240">320 × 240 (Lanskap)</option>
+            </select>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <span>Getar Tombol (Haptic)</span>
+            <input id="hapticToggle" type="checkbox" checked class="accent-cyan-400 w-4 h-4" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between">
+              <span>Transparansi Tombol</span>
+              <span id="opacityVal">100%</span>
+            </div>
+            <input id="opacitySlider" type="range" min="40" max="100" value="100" class="w-full accent-cyan-400" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <script>
     (() => {
-      const REPO_API = 'https://api.github.com/repos/bbckarawang/class/contents/virsagi/fitur/emulator';
-      const jarSection = document.getElementById('githubJarSection');
-      const jarList = document.getElementById('githubJarList');
-      const swfSection = document.getElementById('githubSwfSection');
-      const swfList = document.getElementById('githubSwfList');
-      const ruffleStage = document.getElementById('ruffleStage');
-      const swfFileInput = document.getElementById('swfFileInput');
-      const swfFullscreenBtn = document.getElementById('swfFullscreenBtn');
+      const REPO_OWNER = 'bbckarawang';
+      const REPO_NAME = 'virsagi';
+      const FOLDER_PATH = 'fitur/emulator';
 
-      let activePlayer = null;
-      let activeBlobUrl = null;
+      const lobbyView = document.getElementById('lobbyView');
+      const emulatorView = document.getElementById('emulatorView');
+      const listEl = document.getElementById('githubJarList');
+      const countBadge = document.getElementById('jarCountBadge');
+      const localJarInput = document.getElementById('localJarInput');
 
-      function getSameFolderUrl(fileName, fallbackUrl) {
-        if (window.location.hostname === 'bbckarawang.github.io') {
-          return './' + encodeURIComponent(fileName);
-        }
-        return fallbackUrl;
-      }
+      const engineFrame = document.getElementById('j2meEngineFrame');
+      const runtimeNotice = document.getElementById('runtimeNotice');
+      const previewGameTitle = document.getElementById('previewGameTitle');
+      const previewJarFile = document.getElementById('previewJarFile');
+      const canvasFrame = document.getElementById('j2meCanvasFrame');
 
-      function playSwf(sourceUrl, label) {
-        if (typeof window.RufflePlayer === 'undefined') {
-          const statusEl = document.getElementById('swfStatusText');
-          if (statusEl) statusEl.textContent = 'RUFFLE BELUM TERMUAT';
-          return;
-        }
+      let hapticEnabled = true;
 
-        const ruffle = window.RufflePlayer.newest();
-        ruffleStage.innerHTML = '';
-        const player = ruffle.createPlayer();
-        player.style.width = '100%';
-        player.style.height = '100%';
-        ruffleStage.appendChild(player);
-        activePlayer = player;
-
-        player.load({
-          url: sourceUrl,
-          allowScriptAccess: false,
-          autoplay: 'on',
-          unmuteOverlay: 'visible',
-          backgroundColor: '#060411'
-        }).catch(() => {
-          ruffleStage.innerHTML = `<div class="p-4 text-center font-pixel-title text-[10px] text-rose-400">GAGAL MEMUAT ${label}</div>`;
-        });
-      }
-
-      async function loadRepoGames() {
+      // 1. Auto-scan .jar files inside the same folder (fitur/emulator/)
+      async function loadRepoJars() {
         try {
-          const res = await fetch(REPO_API);
-          if (!res.ok) return;
+          const apiUrl = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/${FOLDER_PATH}`;
+          const res = await fetch(apiUrl);
+          if (!res.ok) throw new Error('API limit or empty');
           const files = await res.json();
-          if (!Array.isArray(files)) return;
+          const jars = Array.isArray(files)
+            ? files.filter(f => f.type === 'file' && f.name.toLowerCase().endsWith('.jar'))
+            : [];
 
-          const jars = files.filter(f => f.type === 'file' && f.name.toLowerCase().endsWith('.jar'));
-          const swfs = files.filter(f => f.type === 'file' && f.name.toLowerCase().endsWith('.swf'));
+          countBadge.textContent = `${jars.length} GAME`;
 
-          if (jars.length > 0) {
-            jars.forEach(jar => {
-              const link = document.createElement('a');
-              link.href = getSameFolderUrl(jar.name, jar.download_url);
-              link.download = jar.name;
-              link.className = 'pixel-item flex items-center justify-between px-3 py-2 text-xs text-white hover:bg-[#171236] transition';
-              link.innerHTML = `
-                <span class="truncate pr-2">${jar.name.replace(/\.jar$/i, '')}</span>
-                <span class="text-amber-300 font-bold shrink-0">UNDUH ↓</span>
-              `;
-              jarList.appendChild(link);
-            });
-            jarSection.classList.remove('hidden');
+          if (jars.length === 0) {
+            listEl.innerHTML = `
+              <div class="text-[11px] text-slate-400 text-center py-3 border-2 border-dashed border-slate-700">
+                Belum ada file .jar di folder ini.
+              </div>`;
+            return;
           }
 
-          if (swfs.length > 0) {
-            swfs.forEach(swf => {
-              const btn = document.createElement('button');
-              btn.type = 'button';
-              btn.className = 'pixel-item-pink w-full flex items-center justify-between px-3 py-2 text-xs text-white hover:bg-[#2a123d] transition text-left';
-              btn.innerHTML = `
-                <span class="truncate pr-2">${swf.name.replace(/\.swf$/i, '')}</span>
-                <span class="text-pink-300 font-bold shrink-0">MAIN ▶</span>
-              `;
-              btn.addEventListener('click', () => {
-                playSwf(getSameFolderUrl(swf.name, swf.download_url), swf.name);
-              });
-              swfList.appendChild(btn);
+          jars.forEach(jar => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'pixel-item w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-white hover:bg-[#1a133d] transition text-left';
+            btn.innerHTML = `
+              <span class="truncate pr-2">${jar.name.replace(/\.jar$/i, '')}</span>
+              <span class="text-emerald-300 font-bold shrink-0">MAIN ▶</span>
+            `;
+            btn.addEventListener('click', () => {
+              // Relative path in the same folder: ./namafile.jar
+              launchJarGame(jar.name, `./${encodeURIComponent(jar.name)}`);
             });
-            swfSection.classList.remove('hidden');
+            listEl.appendChild(btn);
+          });
+        } catch (_) {
+          countBadge.textContent = 'OFFLINE';
+        }
+      }
+
+      // 2. Launch .JAR directly into the embedded emulator view
+      async function launchJarGame(fileName, jarUrl) {
+        const cleanTitle = fileName.replace(/\.jar$/i, '');
+        previewGameTitle.textContent = cleanTitle;
+        previewJarFile.textContent = fileName;
+
+        lobbyView.classList.add('hidden');
+        emulatorView.classList.remove('hidden');
+
+        // Check if self-hosted freej2me runtime (e.g., runtime.html) exists in the same folder
+        try {
+          const probe = await fetch('./runtime.html', { method: 'HEAD' });
+          if (probe.ok) {
+            runtimeNotice.classList.add('hidden');
+            engineFrame.classList.remove('hidden');
+            // Pass jar URL & resolution to self-hosted FreeJ2ME runtime
+            const resVal = document.getElementById('resSelect').value.split('x');
+            engineFrame.src = `./runtime.html?jar=${encodeURIComponent(jarUrl)}&w=${resVal[0]}&h=${resVal[1]}`;
+            return;
           }
+        } catch (_) {}
+
+        // If runtime.html is not yet placed in fitur/emulator/, show clean 240x320 ready screen
+        engineFrame.classList.add('hidden');
+        runtimeNotice.classList.remove('hidden');
+      }
+
+      // Local phone .JAR picker
+      localJarInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const blobUrl = URL.createObjectURL(file);
+        launchJarGame(file.name, blobUrl);
+      });
+
+      // 3. Bridge Virtual Buttons to Keyboard Events inside Emulator Frame
+      function sendKeyEvent(type, code) {
+        const keyMap = {
+          ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39,
+          Enter: 13, F1: 112, F2: 113,
+          NumpadMultiply: 106, NumpadDivide: 111,
+          Digit0: 48, Digit1: 49, Digit2: 50, Digit3: 51, Digit4: 52,
+          Digit5: 53, Digit6: 54, Digit7: 55, Digit8: 56, Digit9: 57
+        };
+        const keyCode = keyMap[code] || 0;
+        const targetWin = engineFrame.contentWindow || window;
+        try {
+          const evt = new KeyboardEvent(type, {
+            key: code,
+            code: code,
+            keyCode: keyCode,
+            which: keyCode,
+            bubbles: true
+          });
+          targetWin.document.dispatchEvent(evt);
         } catch (_) {}
       }
 
-      swfFileInput.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
-        activeBlobUrl = URL.createObjectURL(file);
-        playSwf(activeBlobUrl, file.name);
+      function bindTouchButton(el, codes) {
+        const press = (e) => {
+          e.preventDefault();
+          if (hapticEnabled && navigator.vibrate) navigator.vibrate(14);
+          codes.forEach(c => sendKeyEvent('keydown', c));
+        };
+        const release = (e) => {
+          e.preventDefault();
+          codes.forEach(c => sendKeyEvent('keyup', c));
+        };
+        el.addEventListener('touchstart', press, { passive: false });
+        el.addEventListener('touchend', release, { passive: false });
+        el.addEventListener('touchcancel', release, { passive: false });
+        el.addEventListener('mousedown', press);
+        el.addEventListener('mouseup', release);
+      }
+
+      document.querySelectorAll('[data-key]').forEach(btn => {
+        bindTouchButton(btn, [btn.dataset.key]);
+      });
+      document.querySelectorAll('[data-combo]').forEach(btn => {
+        bindTouchButton(btn, btn.dataset.combo.split(','));
       });
 
-      swfFullscreenBtn.addEventListener('click', () => {
-        if (activePlayer && activePlayer.enterFullscreen) {
-          activePlayer.enterFullscreen();
-        } else if (ruffleStage.requestFullscreen) {
-          ruffleStage.requestFullscreen().catch(() => {});
+      // 4. Utility Bar Controls (Phoneky Style)
+      const btnNumpad = document.getElementById('btnNumpad');
+      const numpadDrawer = document.getElementById('numpadDrawer');
+      btnNumpad.addEventListener('click', () => {
+        numpadDrawer.classList.toggle('hidden');
+        btnNumpad.classList.toggle('active');
+      });
+
+      const btnSwap = document.getElementById('btnSwap');
+      const mainPadRow = document.getElementById('mainPadRow');
+      btnSwap.addEventListener('click', () => {
+        mainPadRow.classList.toggle('flex-row-reverse');
+        btnSwap.classList.toggle('active');
+      });
+
+      const btnHidePad = document.getElementById('btnHidePad');
+      const btnRestorePad = document.getElementById('btnRestorePad');
+      const gamepadArea = document.getElementById('gamepadArea');
+      btnHidePad.addEventListener('click', () => {
+        gamepadArea.classList.add('hidden');
+        btnRestorePad.classList.remove('hidden');
+      });
+      btnRestorePad.addEventListener('click', () => {
+        gamepadArea.classList.remove('hidden');
+        btnRestorePad.classList.add('hidden');
+      });
+
+      const btnFullscreen = document.getElementById('btnFullscreen');
+      btnFullscreen.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+          btnFullscreen.classList.add('active');
+        } else {
+          document.exitFullscreen().catch(() => {});
+          btnFullscreen.classList.remove('active');
         }
       });
 
-      loadRepoGames();
+      const btnExitGame = document.getElementById('btnExitGame');
+      btnExitGame.addEventListener('click', () => {
+        engineFrame.src = 'about:blank';
+        emulatorView.classList.add('hidden');
+        lobbyView.classList.remove('hidden');
+      });
+
+      // Settings Modal Logic
+      const settingsModal = document.getElementById('settingsModal');
+      document.getElementById('btnSettings').addEventListener('click', () => {
+        settingsModal.classList.remove('hidden');
+      });
+      document.getElementById('closeSettings').addEventListener('click', () => {
+        settingsModal.classList.add('hidden');
+      });
+      document.getElementById('hapticToggle').addEventListener('change', (e) => {
+        hapticEnabled = e.target.checked;
+      });
+      document.getElementById('opacitySlider').addEventListener('input', (e) => {
+        const val = e.target.value;
+        document.getElementById('opacityVal').textContent = `${val}%`;
+        gamepadArea.style.opacity = val / 100;
+      });
+      document.getElementById('resSelect').addEventListener('change', (e) => {
+        const [w, h] = e.target.value.split('x');
+        canvasFrame.style.aspectRatio = `${w} / ${h}`;
+      });
+
+      loadRepoJars();
     })();
   </script>
 </body>
