@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Puzzle Asimetris 2 HP - Co-op Dual Screen</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --soil-dark: #251509;
+      --wood-dark: #3e1f0d;
+      --wood-mid: #6f3b18;
+      --wood-light: #99582a;
+      --wood-highlight: #bb7744;
+      --bamboo: #d4a373;
+      --bamboo-light: #faedcd;
+      --leaf-green: #386641;
+      --leaf-bright: #6a994e;
+      --coral-red: #bc4749;
+      --gold: #facc15;
+      --sky-blue: #38bdf8;
+      --text: #fefae0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      max-width: 100vw;
+      overflow: hidden;
+      height: 100dvh;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background-color: var(--soil-dark);
+      background-image:
+        radial-gradient(circle at 20% 25%, rgba(111, 59, 24, 0.28) 0%, transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(28, 15, 7, 0.65) 0%, transparent 50%),
+        linear-gradient(180deg, #3b2313 0%, #2a180c 60%, #1d1007 100%);
+      color: var(--text);
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      position: relative;
+    }
+
+    /* =========================================
+       PORTRAIT LOCK OVERLAY (FORCE LANDSCAPE)
+       ========================================= */
+    .rotate-overlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, #2c1a0e 0%, #160c05 100%);
+      z-index: 99999;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 14px;
+    }
+
+    @media screen and (orientation: portrait) {
+      .rotate-overlay { display: flex; }
+    }
+
+    @keyframes rotatePhoneHint {
+      0%, 100% { transform: rotate(0deg); }
+      45%, 65% { transform: rotate(-90deg); }
+    }
+
+    .rotate-phone-icon {
+      font-size: 3.6rem;
+      display: inline-block;
+      animation: rotatePhoneHint 2.2s ease-in-out infinite;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.9); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* =========================================
+       CUSTOM TOAST
+       ========================================= */
+    .custom-toast {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-120px);
+      background: #3e1f0d;
+      border: 2px solid var(--bamboo);
+      color: var(--text);
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65);
+      z-index: 999;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      max-width: 92vw;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .custom-toast.show { transform: translateX(-50%) translateY(0); }
+    .custom-toast.error { border-color: var(--coral-red); background: #4a151b; }
+
+    /* =========================================
+       COMPACT HEADER
+       ========================================= */
+    header {
+      width: 100%;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+
+    .title {
+      font-size: 0.96rem;
+      font-weight: 900;
+      color: var(--bamboo-light);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(62, 31, 13, 0.88);
+      border: 1.5px solid var(--wood-light);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--bamboo-light);
+    }
+
+    .wake-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--leaf-bright);
+      box-shadow: 0 0 6px var(--leaf-bright);
+    }
+
+    .btn-mini {
+      background: rgba(106, 153, 78, 0.28);
+      border: 1.5px solid var(--leaf-bright);
+      color: var(--text);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-exit-top {
+      background: rgba(188, 71, 73, 0.28);
+      border: 1.5px solid var(--coral-red);
+      color: #fecdd3;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* =========================================
+       SCREENS
+       ========================================= */
+    .screen {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      z-index: 5;
+      animation: popIn 0.25s ease;
+    }
+
+    .screen.active { display: flex; }
+
+    /* =========================================
+       LOBBY PANEL (COMPACT 2-COLUMN LANDSCAPE)
+       ========================================= */
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 10px;
+      width: 100%;
+      max-width: 780px;
+      max-height: calc(100dvh - 46px);
+    }
+
+    .wood-panel {
+      background: linear-gradient(165deg, #5e3317 0%, #3d1f0d 100%);
+      border: 2px solid var(--wood-highlight);
+      border-radius: 16px;
+      padding: 10px 14px;
+      box-shadow: inset 0 2px 4px rgba(255, 224, 189, 0.18), 0 12px 26px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+      overflow-y: auto;
+    }
+
+    .wood-panel h2 {
+      font-size: 0.98rem;
+      font-weight: 900;
+      color: var(--bamboo-light);
+    }
+
+    .sub-label {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: var(--bamboo);
+      margin-bottom: 3px;
+      display: block;
+    }
+
+    .art-presets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+
+    .art-btn {
+      background: rgba(30, 15, 6, 0.72);
+      border: 1.5px solid var(--wood-light);
+      border-radius: 10px;
+      padding: 5px 4px;
+      color: var(--bamboo);
+      font-size: 0.68rem;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .art-btn span.ico { font-size: 1.15rem; }
+    .art-btn.active {
+      background: rgba(106, 153, 78, 0.35);
+      border-color: var(--leaf-bright);
+      color: var(--text);
+    }
+
+    .upload-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-upload {
+      flex: 1;
+      background: rgba(56, 189, 248, 0.2);
+      border: 1.5px dashed var(--sky-blue);
+      color: #e0f2fe;
+      border-radius: 10px;
+      padding: 6px 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .diff-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .diff-opt {
+      background: rgba(30, 15, 6, 0.68);
+      border: 1.5px solid var(--wood-light);
+      color: var(--bamboo);
+      padding: 5px 4px;
+      border-radius: 9px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .diff-opt.active {
+      background: rgba(106, 153, 78, 0.35);
+      border-color: var(--leaf-bright);
+      color: var(--text);
+    }
+
+    .mystery-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(30, 15, 6, 0.55);
+      border: 1px solid var(--wood-light);
+      border-radius: 9px;
+      padding: 5px 9px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--bamboo-light);
+      cursor: pointer;
+    }
+
+    .room-code-display {
+      background: #231107;
+      border: 2px dashed var(--bamboo);
+      border-radius: 10px;
+      padding: 6px;
+      font-size: 1.45rem;
+      font-weight: 900;
+      letter-spacing: 6px;
+      color: var(--bamboo-light);
+      text-align: center;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: #231107;
+      border: 2px solid var(--wood-light);
+      border-radius: 10px;
+      padding: 8px;
+      color: var(--text);
+      font-size: 1.05rem;
+      font-weight: 900;
+      text-align: center;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      outline: none;
+    }
+
+    .btn {
+      width: 100%;
+      background: linear-gradient(180deg, #e9c46a, #d4a373);
+      color: #2b1507;
+      border: 1.5px solid #faedcd;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform 0.14s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    .btn:active { transform: scale(0.96); }
+    .btn-leaf { background: linear-gradient(180deg, #6a994e, #386641); color: var(--text); border-color: #a7c957; }
+    .btn-danger { background: linear-gradient(180deg, #bc4749, #8c2f39); color: #fff; border-color: #f28482; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    /* =========================================
+       CO-OP PUZZLE ARENA (BOARD + PIECE TRAY)
+       =========================================
+       Host (Left Phone) : Board Half on RIGHT edge (joins Guest!), Piece Tray on LEFT
+       Guest (Right Phone): Board Half on LEFT edge (joins Host!), Piece Tray on RIGHT
+       That way, when both phones are placed side-by-side, the two puzzle board halves
+       touch directly in the center to form 1 continuous picture!
+    */
+    .puzzle-workspace {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    /* Host = Left Half: [Tray on Left] [Board Half on Right touching seam] */
+    .puzzle-workspace.side-left {
+      grid-template-columns: 155px 1fr;
+    }
+
+    /* Guest = Right Half: [Board Half on Left touching seam] [Tray on Right] */
+    .puzzle-workspace.side-right {
+      grid-template-columns: 1fr 155px;
+    }
+
+    .puzzle-workspace.side-right .board-stage { order: 1; }
+    .puzzle-workspace.side-right .piece-tray-panel { order: 2; }
+
+    /* Piece Tray + Throw Portal */
+    .piece-tray-panel {
+      background: linear-gradient(180deg, rgba(62, 31, 13, 0.94), rgba(38, 18, 7, 0.96));
+      border: 2px solid var(--wood-light);
+      border-radius: 14px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 0;
+    }
+
+    .tray-header {
+      font-size: 0.68rem;
+      font-weight: 900;
+      color: var(--bamboo-light);
+      text-align: center;
+      padding-bottom: 3px;
+      border-bottom: 1px solid rgba(212, 163, 115, 0.25);
+    }
+
+    .tray-pieces-grid {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      align-content: start;
+      padding: 2px;
+    }
+
+    .tray-piece-card {
+      aspect-ratio: 1 / 1;
+      background: rgba(24, 12, 5, 0.7);
+      border: 1.5px solid rgba(212, 163, 115, 0.35);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: grab;
+      touch-action: none;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .tray-piece-card:active {
+      cursor: grabbing;
+      transform: scale(0.94);
+    }
+
+    .tray-piece-card img {
+      width: 92%;
+      height: 92%;
+      object-fit: contain;
+      pointer-events: none;
+      filter: drop-shadow(0 3px 5px rgba(0,0,0,0.75));
+    }
+
+    .throw-portal-btn {
+      background: linear-gradient(180deg, #0284c7, #0369a1);
+      border: 1.5px dashed #7dd3fc;
+      color: #f0f9ff;
+      border-radius: 10px;
+      padding: 7px 6px;
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-align: center;
+      line-height: 1.25;
+      transition: transform 0.15s, background 0.15s;
+    }
+
+    .throw-portal-btn.drag-hover {
+      background: linear-gradient(180deg, #38bdf8, #0284c7);
+      transform: scale(1.05);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.85);
+    }
+
+    /* Board Half Frame */
+    .board-stage {
+      background:
+        repeating-linear-gradient(45deg, rgba(0,0,0,0.08) 0px, rgba(0,0,0,0.08) 6px, transparent 6px, transparent 14px),
+        linear-gradient(180deg, #4b2810 0%, #2d1607 100%);
+      border: 3px solid var(--wood-highlight);
+      box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.85), 0 10px 24px rgba(0, 0, 0, 0.7);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .side-left .board-stage {
+      border-radius: 14px 4px 4px 14px;
+      border-right: 2.5px dashed rgba(250, 237, 205, 0.6);
+    }
+
+    .side-right .board-stage {
+      border-radius: 4px 14px 14px 4px;
+      border-left: 2.5px dashed rgba(250, 237, 205, 0.6);
+    }
+
+    .puzzle-board-box {
+      position: relative;
+      background: #1b0d04;
+      box-shadow: 0 0 0 2px rgba(212, 163, 115, 0.35);
+    }
+
+    .ghost-guide-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.22;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+
+    .ghost-guide-canvas.hidden { opacity: 0; }
+
+    .grid-lines-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .locked-piece-img {
+      position: absolute;
+      pointer-events: none;
+      z-index: 3;
+      animation: popIn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .peer-cursor-dot {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.45);
+      border: 2px solid #7dd3fc;
+      box-shadow: 0 0 10px #38bdf8;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 20;
+      display: none;
+    }
+
+    /* Floating Dragged Piece */
+    .dragging-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%) scale(1.12);
+      filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.85));
+    }
+
+    /* =========================================
+       MODALS
+       ========================================= */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 9, 4, 0.86);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 80;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+      animation: popIn 0.25s ease;
+    }
+
+    .modal-box {
+      background: linear-gradient(165deg, #5e3317 0%, #3d1f0d 100%);
+      border: 2.5px solid var(--bamboo);
+      border-radius: 20px;
+      padding: 18px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.75);
+    }
+
+    .modal-emoji { font-size: 2.8rem; margin-bottom: 6px; }
+    .modal-title { font-size: 1.2rem; font-weight: 900; margin-bottom: 6px; color: var(--bamboo-light); }
+    .modal-desc { font-size: 0.84rem; color: var(--bamboo); margin-bottom: 14px; line-height: 1.4; }
+    .modal-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  </style>
+</head>
+<body>
+
+  <!-- PORTRAIT LOCK OVERLAY -->
+  <div class="rotate-overlay" id="rotateOverlay">
+    <div class="rotate-phone-icon">📱</div>
+    <h2 style="color: var(--bamboo-light); font-size: 1.35rem; font-weight: 900;">Putar HP ke Mode Landscape</h2>
+    <p style="color: var(--bamboo); font-size: 0.9rem; max-width: 310px; line-height: 1.45;">
+      Letakkan kedua HP secara mendatar (landscape) dan tempelkan berdampingan agar puzzle tersambung menjadi <b>1 gambar utuh</b>!
+    </p>
+  </div>
+
+  <!-- CUSTOM TOAST -->
+  <div class="custom-toast" id="customToast">Notifikasi</div>
+
+  <!-- HEADER -->
+  <header>
+    <div class="title">🧩 Puzzle Asimetris 2 HP</div>
+    <div class="header-controls">
+      <button class="btn-mini" id="btnToggleHint" onclick="toggleHintGuide()">
+        👁️ Intip Pola
+      </button>
+      <div class="status-pill">
+        <span class="wake-dot" id="wakeDot"></span>
+        <span id="progressBadge">Lobi</span>
+      </div>
+      <button class="btn-exit-top" id="btnExitRoom" onclick="promptExitRoom()">
+        Keluar ✕
+      </button>
+    </div>
+  </header>
+
+  <!-- 1. LOBBY SCREEN -->
+  <section class="screen active" id="lobbyScreen">
+    <div class="lobby-grid">
+      <!-- Left Panel: Picture & Difficulty Setup -->
+      <div class="wood-panel">
+        <div>
+          <h2>1. Pilih Gambar & Jumlah Keping</h2>
+          <span class="sub-label">Ilustrasi Bawaan (Siap Main Offline):</span>
+          <div class="art-presets">
+            <button class="art-btn active" id="art-farm" onclick="selectPresetArt('farm')">
+              <span class="ico">🐄</span><span>Peternakan</span>
+            </button>
+            <button class="art-btn" id="art-starry" onclick="selectPresetArt('starry')">
+              <span class="ico">🌌</span><span>Langit Bintang</span>
+            </button>
+            <button class="art-btn" id="art-sakura" onclick="selectPresetArt('sakura')">
+              <span class="ico">🌸</span><span>Taman Sakura</span>
+            </button>
+            <button class="art-btn" id="art-ocean" onclick="selectPresetArt('ocean')">
+              <span class="ico">🐠</span><span>Terumbu Laut</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <span class="sub-label">Atau Pakai Foto dari Galeri HP:</span>
+          <div class="upload-row">
+            <label class="btn-upload" id="uploadLabel">
+              📷 Pilih Foto Galeri (Otomatis Terkirim ke Pasangan)
+              <input type="file" id="photoInput" accept="image/*" style="display: none;" onchange="handlePhotoUpload(event)" />
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <span class="sub-label">Jumlah Kepingan Puzzle (Total 2 HP):</span>
+          <div class="diff-row">
+            <button class="diff-opt active" id="diff-12" onclick="selectGridConfig(3, 4)">
+              12 Keping (3×4)
+            </button>
+            <button class="diff-opt" id="diff-24" onclick="selectGridConfig(4, 6)">
+              24 Keping (4×6)
+            </button>
+            <button class="diff-opt" id="diff-32" onclick="selectGridConfig(4, 8)">
+              32 Keping (4×8)
+            </button>
+          </div>
+        </div>
+
+        <div class="mystery-toggle" onclick="toggleMysteryMode()">
+          <span>🎁 Mode Gambar Rahasia (Tanpa Bayangan Pola)</span>
+          <span id="mysteryStateText" style="color: var(--bamboo);">OFF</span>
+        </div>
+      </div>
+
+      <!-- Right Panel: Create or Join Room -->
+      <div class="wood-panel">
+        <div>
+          <h2>2. Sambungkan 2 HP</h2>
+          <p style="font-size: 0.74rem; color: var(--bamboo); margin-top: 3px; line-height: 1.35;">
+            Kepingan akan disebar acak di kedua HP. Seret kepingan ke <b>Portal Lempar</b> untuk mengirimkannya ke HP pasangan!
+          </p>
+        </div>
+
+        <div>
+          <button class="btn" id="btnCreateRoom" onclick="createRoom()">
+            Buat Room Baru (HP Kiri) 🏡
+          </button>
+
+          <div id="hostWaitingArea" style="display: none; margin-top: 6px; text-align: center;">
+            <span style="font-size: 0.72rem; color: var(--bamboo);">Kode Room untuk HP Kanan:</span>
+            <div class="room-code-display" id="displayRoomCode">----</div>
+            <button class="btn btn-danger" style="padding: 5px 10px; font-size: 0.75rem;" onclick="exitAndCleanRoom()">
+              Batalkan Room ✕
+            </button>
+          </div>
+        </div>
+
+        <div style="border-top: 1px solid rgba(212,163,115,0.25); padding-top: 7px;">
+          <span class="sub-label">Gabung Room (HP Kanan):</span>
+          <div style="display: flex; gap: 6px;">
+            <input type="text" id="inputRoomCode" maxlength="4" placeholder="KODE" />
+            <button class="btn btn-leaf" id="btnJoinRoom" onclick="joinRoom()" style="width: auto; white-space: nowrap;">
+              Gabung 🧩
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. CO-OP PUZZLE ARENA -->
+  <section class="screen" id="gameScreen" style="justify-content: stretch;">
+    <div class="puzzle-workspace side-left" id="puzzleWorkspace">
+      <!-- Piece Tray + Throw Portal -->
+      <div class="piece-tray-panel" id="trayPanel">
+        <div class="tray-header" id="trayHeader">Kepingan di HP-mu (0)</div>
+        <div class="tray-pieces-grid" id="trayGrid"></div>
+        <div class="throw-portal-btn" id="throwPortal">
+          🌀 Seret Kepingan ke Sini untuk Lempar ke Pasangan!
+        </div>
+      </div>
+
+      <!-- Board Half Stage -->
+      <div class="board-stage" id="boardStage">
+        <div class="puzzle-board-box" id="puzzleBoardBox">
+          <canvas class="ghost-guide-canvas" id="ghostCanvas"></canvas>
+          <svg class="grid-lines-svg" id="gridLinesSvg"></svg>
+          <div class="peer-cursor-dot" id="peerCursor"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VICTORY MODAL -->
+  <div class="modal-overlay" id="victoryModal">
+    <div class="modal-box">
+      <div class="modal-emoji">🎉</div>
+      <div class="modal-title">Puzzle Sempurna!</div>
+      <div class="modal-desc" id="victoryDesc">
+        Tempelkan kedua HP berdampingan sekarang untuk melihat gambar utuhnya menyatu!
+      </div>
+      <div class="modal-btn-row">
+        <button class="btn" onclick="closeVictoryPreview()">Lihat Gambar 🖼️</button>
+        <button class="btn btn-leaf" onclick="requestRematch()">Acak Ulang 🔄</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DISCONNECT MODAL -->
+  <div class="modal-overlay" id="disconnectModal">
+    <div class="modal-box" style="border-color: var(--coral-red);">
+      <div class="modal-emoji">🍂</div>
+      <div class="modal-title" style="color: #fecdd3;">Pasangan Terputus!</div>
+      <div class="modal-desc" id="disconnectDesc">Koneksi dengan HP pasangan terputus.</div>
+      <button class="btn" onclick="exitAndCleanRoom()">Kembali ke Lobi 🏡</button>
+    </div>
+  </div>
+
+  <!-- EXIT CONFIRM MODAL -->
+  <div class="modal-overlay" id="exitConfirmModal">
+    <div class="modal-box" style="border-color: var(--coral-red);">
+      <div class="modal-emoji">🚪</div>
+      <div class="modal-title" style="color: #fecdd3;">Keluar dari Puzzle?</div>
+      <div class="modal-desc">Room akan dibersihkan dan sesi permainan diakhiri.</div>
+      <div class="modal-btn-row">
+        <button class="btn" onclick="closeExitConfirm()">Batal</button>
+        <button class="btn btn-danger" onclick="exitAndCleanRoom()">Ya, Keluar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================
+       0. WAKE LOCK, FULLSCREEN & TOAST
+       ========================================= */
+    let wakeLock = null;
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          document.getElementById('wakeDot').style.background = '#a7c957';
+        }
+      } catch (e) {}
+    }
+
+    async function tryLockLandscape() {
+      try {
+        if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+          await document.documentElement.requestFullscreen().catch(() => {});
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape').catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') requestWakeLock();
+      tryLockLandscape();
+    });
+    document.addEventListener('pointerdown', () => {
+      if (!wakeLock) requestWakeLock();
+      tryLockLandscape();
+    }, { once: true });
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('customToast');
+      el.textContent = msg;
+      el.className = 'custom-toast show' + (isError ? ' error' : '');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    /* =========================================
+       1. TACTILE AUDIO ENGINE
+       ========================================= */
+    const AudioEngine = (() => {
+      let ctx = null;
+      function init() {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+      }
+      function playTone(freq = 440, dur = 0.08, type = 'triangle', vol = 0.22) {
+        init();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.6, ctx.currentTime + dur);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur + 0.01);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + dur + 0.015);
+      }
+      return {
+        click() { playTone(520, 0.06, 'triangle', 0.16); },
+        snap() {
+          playTone(580, 0.06, 'sine', 0.24);
+          setTimeout(() => playTone(880, 0.09, 'sine', 0.26), 45);
+        },
+        whoosh() {
+          playTone(320, 0.14, 'sine', 0.2);
+          setTimeout(() => playTone(640, 0.14, 'sine', 0.2), 70);
+        },
+        wrong() { playTone(190, 0.12, 'sawtooth', 0.16); },
+        win() {
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) =>
+            setTimeout(() => playTone(f, 0.15, 'triangle', 0.26), i * 95)
+          );
+        }
+      };
+    })();
+
+    /* =========================================
+       2. PROCEDURAL HIGH-RES ILLUSTRATION GENERATOR
+       ========================================= */
+    function renderArtToCanvas(artType, customImg = null) {
+      const W = 960;
+      const H = 480; // 2:1 Panoramic Aspect Ratio across 2 side-by-side phones!
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+
+      if (artType === 'custom' && customImg) {
+        // Center-crop cover into 960x480
+        const imgRatio = customImg.width / customImg.height;
+        const targetRatio = W / H;
+        let sx = 0, sy = 0, sw = customImg.width, sh = customImg.height;
+        if (imgRatio > targetRatio) {
+          sw = customImg.height * targetRatio;
+          sx = (customImg.width - sw) / 2;
+        } else {
+          sh = customImg.width / targetRatio;
+          sy = (customImg.height - sh) / 2;
+        }
+        ctx.drawImage(customImg, sx, sy, sw, sh, 0, 0, W, H);
+        return canvas;
+      }
+
+      if (artType === 'farm') {
+        // Sunny pastoral meadow inspired by user's reference image!
+        const sky = ctx.createLinearGradient(0, 0, 0, H * 0.65);
+        sky.addColorStop(0, '#38bdf8');
+        sky.addColorStop(1, '#bae6fd');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // Warm Sun & Rays
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.arc(820, 85, 42, 0, Math.PI * 2); ctx.fill();
+
+        // Fluffy Clouds
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        [[180, 80, 34], [215, 75, 42], [250, 84, 30], [540, 70, 32], [575, 68, 38], [610, 76, 28]].forEach(([cx, cy, r]) => {
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Distant Rolling Hills
+        ctx.fillStyle = '#84cc16';
+        ctx.beginPath(); ctx.moveTo(0, 260);
+        ctx.quadraticCurveTo(240, 170, 480, 240);
+        ctx.quadraticCurveTo(720, 180, 960, 250);
+        ctx.lineTo(960, 480); ctx.lineTo(0, 480); ctx.fill();
+
+        // Wooden Fence
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(0, 245, W, 10);
+        ctx.fillRect(0, 272, W, 10);
+        for (let x = 30; x < W; x += 65) {
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(x, 225, 14, 75);
+        }
+
+        // Foreground Meadow
+        const grass = ctx.createLinearGradient(0, 280, 0, H);
+        grass.addColorStop(0, '#65a30d');
+        grass.addColorStop(1, '#365314');
+        ctx.fillStyle = grass;
+        ctx.fillRect(0, 280, W, 200);
+
+        // Red Barn on Left Half
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(110, 165, 135, 115);
+        ctx.fillStyle = '#7f1d1d';
+        ctx.beginPath(); ctx.moveTo(95, 165); ctx.lineTo(177, 105); ctx.lineTo(260, 165); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
+        ctx.strokeRect(145, 205, 65, 75);
+        ctx.beginPath(); ctx.moveTo(145, 205); ctx.lineTo(210, 280); ctx.moveTo(210, 205); ctx.lineTo(145, 280); ctx.stroke();
+
+        // Pond in Center Bridge (spans across Cols so both screens share it!)
+        ctx.fillStyle = '#0ea5e9';
+        ctx.beginPath(); ctx.ellipse(480, 395, 130, 42, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4; ctx.stroke();
+
+        // Cute Animals (Cow, Sheep, Duck, Trees)
+        // Left Tree
+        ctx.fillStyle = '#5c3a21'; ctx.fillRect(42, 140, 26, 160);
+        ctx.fillStyle = '#15803d';
+        [[55, 120, 52], [28, 145, 42], [85, 145, 42]].forEach(([x, y, r]) => {
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Right Tree
+        ctx.fillStyle = '#5c3a21'; ctx.fillRect(880, 135, 28, 165);
+        ctx.fillStyle = '#16a34a';
+        [[894, 115, 55], [862, 142, 44], [924, 142, 44]].forEach(([x, y, r]) => {
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Cute Cow on Left (x=310, y=315)
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(275, 290, 88, 52, 18); ctx.fill();
+        ctx.fillRect(285, 338, 12, 34); ctx.fillRect(340, 338, 12, 34);
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath(); ctx.arc(305, 310, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(336, 322, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(268, 292, 22, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fda4af'; ctx.beginPath(); ctx.ellipse(262, 300, 14, 10, 0, 0, Math.PI * 2); ctx.fill();
+
+        // Fluffy Sheep on Right (x=660, y=315)
+        ctx.fillStyle = '#fefce8';
+        [[645, 310, 26], [672, 305, 28], [698, 312, 24], [665, 326, 25]].forEach(([x, y, r]) => {
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = '#334155'; ctx.fillRect(648, 342, 10, 30); ctx.fillRect(688, 342, 10, 30);
+        ctx.beginPath(); ctx.arc(625, 306, 17, 0, Math.PI * 2); ctx.fill();
+
+        // Colorful Flowers along Bottom
+        const flowerColors = ['#f43f5e', '#facc15', '#a855f7', '#fb923c', '#38bdf8'];
+        for (let i = 0; i < 24; i++) {
+          const fx = 25 + i * 40;
+          const fy = 435 + (i % 3) * 12;
+          ctx.fillStyle = flowerColors[i % flowerColors.length];
+          ctx.beginPath(); ctx.arc(fx, fy, 8, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath(); ctx.arc(fx, fy, 3.5, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (artType === 'starry') {
+        // Romantic Starry Night & Constellation Bridge
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#090d16');
+        bg.addColorStop(0.55, '#1e1b4b');
+        bg.addColorStop(1, '#312e81');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+        // Glowing Crescent Moon & Nebula
+        const glow = ctx.createRadialGradient(480, 170, 20, 480, 170, 260);
+        glow.addColorStop(0, 'rgba(250, 204, 21, 0.35)');
+        glow.addColorStop(0.5, 'rgba(168, 85, 247, 0.18)');
+        glow.addColorStop(1, 'transparent');
+        ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+
+        // Stars
+        for (let i = 0; i < 140; i++) {
+          const sx = (i * 173) % W;
+          const sy = (i * 97) % (H - 80);
+          const sr = (i % 3) + 1;
+          ctx.fillStyle = i % 5 === 0 ? '#fef08a' : '#e0f2fe';
+          ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Two Constellation Hearts / Bridges meeting at Center (x=480)
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+        const pts = [[180, 180], [260, 120], [360, 160], [480, 110], [600, 160], [700, 120], [780, 180]];
+        ctx.beginPath();
+        pts.forEach(([x, y], idx) => idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+        ctx.stroke();
+        pts.forEach(([x, y]) => {
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Silhouette Hills & Lantern Couple Silhouette
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.moveTo(0, 360);
+        ctx.quadraticCurveTo(480, 270, 960, 360);
+        ctx.lineTo(960, 480); ctx.lineTo(0, 480); ctx.fill();
+
+        // Glowing Lanterns
+        [[430, 315], [530, 315]].forEach(([lx, ly]) => {
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath(); ctx.arc(lx, ly, 14, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath(); ctx.arc(lx, ly, 7, 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (artType === 'sakura') {
+        // Sakura Blossom Bridge
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#fbcfe8');
+        sky.addColorStop(0.6, '#fde68a');
+        sky.addColorStop(1, '#93c5fd');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+        // Mount Fuji Silhouette in Center
+        ctx.fillStyle = '#475569';
+        ctx.beginPath(); ctx.moveTo(260, 330); ctx.lineTo(480, 125); ctx.lineTo(700, 330); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.moveTo(415, 185); ctx.lineTo(480, 125); ctx.lineTo(545, 185);
+        ctx.lineTo(515, 175); ctx.lineTo(480, 192); ctx.lineTo(445, 175); ctx.closePath(); ctx.fill();
+
+        // River & Traditional Red Arched Bridge at Center
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(0, 330, W, 150);
+        ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 16;
+        ctx.beginPath(); ctx.arc(480, 440, 150, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+
+        // Lush Pink Sakura Canopies on Both Sides
+        const pinks = ['#f472b6', '#f9a8d4', '#ec4899', '#fbcfe8'];
+        for (let i = 0; i < 45; i++) {
+          const cx = i < 22 ? (i * 14) : (660 + (i - 22) * 14);
+          const cy = 60 + ((i * 37) % 140);
+          ctx.fillStyle = pinks[i % pinks.length];
+          ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fill();
+        }
+      } else {
+        // Coral Reef Aquarium
+        const sea = ctx.createLinearGradient(0, 0, 0, H);
+        sea.addColorStop(0, '#0284c7');
+        sea.addColorStop(0.5, '#0369a1');
+        sea.addColorStop(1, '#1e3a8a');
+        ctx.fillStyle = sea; ctx.fillRect(0, 0, W, H);
+
+        // Sunbeams
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        for (let i = 0; i < 6; i++) {
+          ctx.beginPath(); ctx.moveTo(120 + i * 150, 0); ctx.lineTo(220 + i * 150, H); ctx.lineTo(60 + i * 150, H); ctx.fill();
+        }
+
+        // Sandy Seabed & Corals
+        ctx.fillStyle = '#fde68a'; ctx.fillRect(0, 415, W, 65);
+        const coralColors = ['#f43f5e', '#fb923c', '#a855f7', '#2dd4bf', '#facc15'];
+        for (let i = 0; i < 16; i++) {
+          ctx.fillStyle = coralColors[i % coralColors.length];
+          ctx.beginPath(); ctx.arc(40 + i * 60, 415, 28 + (i % 3) * 10, Math.PI, 0); ctx.fill();
+        }
+
+        // Colorful Tropical Fish
+        const fishList = [[200, 160, '#fb923c'], [350, 260, '#facc15'], [520, 140, '#f43f5e'], [710, 230, '#34d399'], [820, 130, '#c084fc']];
+        fishList.forEach(([fx, fy, col]) => {
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.ellipse(fx, fy, 34, 20, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(fx - 30, fy); ctx.lineTo(fx - 52, fy - 16); ctx.lineTo(fx - 52, fy + 16); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(fx + 16, fy - 4, 5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(fx + 18, fy - 4, 2.5, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+
+      return canvas;
+    }
+
+    /* =========================================
+       3. JIGSAW INTERLOCKING TAB/BLANK SLICER
+       ========================================= */
+    function drawJigsawPath(ctx, x, y, w, h, topTab, rightTab, bottomTab, leftTab) {
+      const tabW = w * 0.22;
+      const tabH = h * 0.22;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+
+      // Top edge
+      if (topTab === 0) {
+        ctx.lineTo(x + w, y);
+      } else {
+        const s = topTab; // +1 outward, -1 inward
+        ctx.lineTo(x + w * 0.36, y);
+        ctx.bezierCurveTo(x + w * 0.36, y - s * tabH * 0.4, x + w * 0.28, y - s * tabH, x + w * 0.5, y - s * tabH);
+        ctx.bezierCurveTo(x + w * 0.72, y - s * tabH, x + w * 0.64, y - s * tabH * 0.4, x + w * 0.64, y);
+        ctx.lineTo(x + w, y);
+      }
+
+      // Right edge
+      if (rightTab === 0) {
+        ctx.lineTo(x + w, y + h);
+      } else {
+        const s = rightTab;
+        ctx.lineTo(x + w, y + h * 0.36);
+        ctx.bezierCurveTo(x + w + s * tabW * 0.4, y + h * 0.36, x + w + s * tabW, y + h * 0.28, x + w + s * tabW, y + h * 0.5);
+        ctx.bezierCurveTo(x + w + s * tabW, y + h * 0.72, x + w + s * tabW * 0.4, y + h * 0.64, x + w, y + h * 0.64);
+        ctx.lineTo(x + w, y + h);
+      }
+
+      // Bottom edge
+      if (bottomTab === 0) {
+        ctx.lineTo(x, y + h);
+      } else {
+        const s = bottomTab;
+        ctx.lineTo(x + w * 0.64, y + h);
+        ctx.bezierCurveTo(x + w * 0.64, y + h + s * tabH * 0.4, x + w * 0.72, y + h + s * tabH, x + w * 0.5, y + h + s * tabH);
+        ctx.bezierCurveTo(x + w * 0.28, y + h + s * tabH, x + w * 0.36, y + h + s * tabH * 0.4, x + w * 0.36, y + h);
+        ctx.lineTo(x, y + h);
+      }
+
+      // Left edge
+      if (leftTab === 0) {
+        ctx.lineTo(x, y);
+      } else {
+        const s = leftTab;
+        ctx.lineTo(x, y + h * 0.64);
+        ctx.bezierCurveTo(x - s * tabW * 0.4, y + h * 0.64, x - s * tabW, y + h * 0.72, x - s * tabW, y + h * 0.5);
+        ctx.bezierCurveTo(x - s * tabW, y + h * 0.28, x - s * tabW * 0.4, y + h * 0.36, x, y + h * 0.36);
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    }
+
+    function sliceBoardIntoPieces(sourceCanvas, rows, cols) {
+      const pieceW = sourceCanvas.width / cols;
+      const pieceH = sourceCanvas.height / rows;
+      const padX = Math.round(pieceW * 0.28);
+      const padY = Math.round(pieceH * 0.28);
+
+      // Deterministic interlocking tabs so adjacent pieces always match!
+      const hTabs = Array.from({ length: rows - 1 }, (_, r) =>
+        Array.from({ length: cols }, (_, c) => ((r + c) % 2 === 0 ? 1 : -1))
+      );
+      const vTabs = Array.from({ length: rows }, (_, r) =>
+        Array.from({ length: cols - 1 }, (_, c) => ((r * 2 + c) % 2 === 0 ? 1 : -1))
+      );
+
+      const pieces = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const topTab = r === 0 ? 0 : -hTabs[r - 1][c];
+          const bottomTab = r === rows - 1 ? 0 : hTabs[r][c];
+          const leftTab = c === 0 ? 0 : -vTabs[r][c - 1];
+          const rightTab = c === cols - 1 ? 0 : vTabs[r][c];
+
+          const pCanvas = document.createElement('canvas');
+          pCanvas.width = pieceW + padX * 2;
+          pCanvas.height = pieceH + padY * 2;
+          const pCtx = pCanvas.getContext('2d');
+
+          pCtx.save();
+          drawJigsawPath(pCtx, padX, padY, pieceW, pieceH, topTab, rightTab, bottomTab, leftTab);
+          pCtx.clip();
+
+          // Draw slice from full source image with padding overlap for tabs
+          pCtx.drawImage(
+            sourceCanvas,
+            c * pieceW - padX, r * pieceH - padY, pieceW + padX * 2, pieceH + padY * 2,
+            0, 0, pieceW + padX * 2, pieceH + padY * 2
+          );
+          pCtx.restore();
+
+          // Crisp golden-wood bevel outline
+          pCtx.save();
+          drawJigsawPath(pCtx, padX, padY, pieceW, pieceH, topTab, rightTab, bottomTab, leftTab);
+          pCtx.strokeStyle = 'rgba(255, 250, 224, 0.72)';
+          pCtx.lineWidth = 2.5;
+          pCtx.stroke();
+          pCtx.restore();
+
+          pieces.push({
+            id: r * cols + c,
+            r,
+            c,
+            dataUrl: pCanvas.toDataURL('image/png'),
+            padRatioX: padX / pieceW,
+            padRatioY: padY / pieceH,
+            topTab, rightTab, bottomTab, leftTab
+          });
+        }
+      }
+      return pieces;
+    }
+
+    /* =========================================
+       4. PEERJS & ASYMMETRIC CO-OP STATE
+       ========================================= */
+    let peer = null;
+    let conn = null;
+    let playerIdx = 0; // 0 = Host (Left Half), 1 = Guest (Right Half)
+    let heartbeatInterval = null;
+    let lastPongTime = Date.now();
+    let disconnectHandled = false;
+
+    // Lobby config
+    let selectedArt = 'farm';
+    let uploadedCustomImg = null;
+    let gridRows = 3;
+    let gridCols = 4;
+    let mysteryMode = false;
+
+    // Active game state
+    let fullCanvas = null;
+    let allPieces = [];
+    let myTrayPieceIds = [];
+    let lockedPieceIds = new Set();
+    let showHint = true;
+
+    function selectPresetArt(art) {
+      AudioEngine.click();
+      selectedArt = art;
+      uploadedCustomImg = null;
+      document.querySelectorAll('.art-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('art-' + art).classList.add('active');
+      document.getElementById('uploadLabel').innerHTML =
+        '📷 Pilih Foto Galeri (Otomatis Terkirim ke Pasangan)<input type="file" id="photoInput" accept="image/*" style="display: none;" onchange="handlePhotoUpload(event)" />';
+    }
+
+    function handlePhotoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          uploadedCustomImg = img;
+          selectedArt = 'custom';
+          document.querySelectorAll('.art-btn').forEach(b => b.classList.remove('active'));
+          document.getElementById('uploadLabel').innerHTML =
+            `✅ Foto Siap (${file.name.slice(0, 16)}...)<input type="file" id="photoInput" accept="image/*" style="display: none;" onchange="handlePhotoUpload(event)" />`;
+          showToast('Foto pribadi siap dijadikan puzzle! 📷');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function selectGridConfig(r, c) {
+      AudioEngine.click();
+      gridRows = r;
+      gridCols = c;
+      document.querySelectorAll('.diff-opt').forEach(b => b.classList.remove('active'));
+      document.getElementById('diff-' + (r * c)).classList.add('active');
+    }
+
+    function toggleMysteryMode() {
+      AudioEngine.click();
+      mysteryMode = !mysteryMode;
+      document.getElementById('mysteryStateText').textContent = mysteryMode ? 'ON 🎁' : 'OFF';
+      document.getElementById('mysteryStateText').style.color = mysteryMode ? '#facc15' : 'var(--bamboo)';
+    }
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+      return code;
+    }
+
+    function createRoom() {
+      AudioEngine.click();
+      requestWakeLock();
+      tryLockLandscape();
+      const code = generateRoomCode();
+      document.getElementById('btnCreateRoom').disabled = true;
+
+      peer = new Peer('coopuzzle-' + code);
+
+      peer.on('open', () => {
+        playerIdx = 0;
+        document.getElementById('hostWaitingArea').style.display = 'block';
+        document.getElementById('displayRoomCode').textContent = code;
+        document.getElementById('btnExitRoom').style.display = 'inline-flex';
+        showToast('Room siap! Bagikan kode ' + code);
+      });
+
+      peer.on('connection', (connection) => {
+        conn = connection;
+        setupConnection();
+      });
+
+      peer.on('error', (err) => {
+        showToast('Gagal membuat room (' + err.type + ').', true);
+        document.getElementById('btnCreateRoom').disabled = false;
+      });
+    }
+
+    function joinRoom() {
+      AudioEngine.click();
+      requestWakeLock();
+      tryLockLandscape();
+      const code = document.getElementById('inputRoomCode').value.trim().toUpperCase();
+      if (code.length !== 4) {
+        showToast('Masukkan 4 karakter kode room!', true);
+        return;
+      }
+
+      document.getElementById('btnJoinRoom').disabled = true;
+      showToast('Menghubungkan ke HP pasangan...');
+
+      peer = new Peer();
+
+      peer.on('open', () => {
+        playerIdx = 1;
+        conn = peer.connect('coopuzzle-' + code, { reliable: true });
+        setupConnection();
+      });
+
+      peer.on('error', () => {
+        showToast('Room tidak ditemukan. Cek kodenya lagi!', true);
+        document.getElementById('btnJoinRoom').disabled = false;
+      });
+    }
+
+    function setupConnection() {
+      conn.on('open', () => {
+        AudioEngine.snap();
+        startHeartbeat();
+        document.getElementById('btnExitRoom').style.display = 'inline-flex';
+        if (playerIdx === 0) {
+          startNewCoopPuzzle();
+        } else {
+          showToast('Tersambung! Memuat gambar puzzle...');
+        }
+      });
+
+      conn.on('data', (data) => {
+        lastPongTime = Date.now();
+        if (data.type === 'PING') { sendData({ type: 'PONG' }); return; }
+        if (data.type === 'PONG') return;
+        handlePeerMessage(data);
+      });
+
+      conn.on('close', () => triggerDisconnect('Pasangan meninggalkan room.'));
+      conn.on('error', () => triggerDisconnect('Koneksi terputus.'));
+    }
+
+    function startHeartbeat() {
+      lastPongTime = Date.now();
+      clearInterval(heartbeatInterval);
+      heartbeatInterval = setInterval(() => {
+        if (!conn || !conn.open) {
+          triggerDisconnect('Koneksi dengan HP pasangan terputus.');
+          return;
+        }
+        if (Date.now() - lastPongTime > 8000) {
+          triggerDisconnect('Pasangan tidak merespons.');
+          return;
+        }
+        sendData({ type: 'PING' });
+      }, 2500);
+    }
+
+    function triggerDisconnect(reason) {
+      if (disconnectHandled) return;
+      disconnectHandled = true;
+      clearInterval(heartbeatInterval);
+      document.getElementById('disconnectDesc').textContent = reason;
+      document.getElementById('disconnectModal').classList.add('active');
+    }
+
+    window.addEventListener('beforeunload', () => {
+      if (conn && conn.open) conn.send({ type: 'PEER_LEFT' });
+    });
+
+    function sendData(payload) {
+      if (conn && conn.open) conn.send(payload);
+    }
+
+    function promptExitRoom() {
+      AudioEngine.click();
+      document.getElementById('exitConfirmModal').classList.add('active');
+    }
+    function closeExitConfirm() {
+      AudioEngine.click();
+      document.getElementById('exitConfirmModal').classList.remove('active');
+    }
+
+    function exitAndCleanRoom() {
+      AudioEngine.click();
+      disconnectHandled = true;
+      clearInterval(heartbeatInterval);
+      try { if (conn && conn.open) conn.send({ type: 'PEER_LEFT' }); } catch (e) {}
+
+      setTimeout(() => {
+        try {
+          if (conn) { conn.close(); conn = null; }
+          if (peer) { peer.disconnect(); peer.destroy(); peer = null; }
+        } catch (e) {}
+
+        disconnectHandled = false;
+        document.getElementById('exitConfirmModal').classList.remove('active');
+        document.getElementById('disconnectModal').classList.remove('active');
+        document.getElementById('victoryModal').classList.remove('active');
+        document.getElementById('btnExitRoom').style.display = 'none';
+        document.getElementById('btnToggleHint').style.display = 'none';
+        document.getElementById('hostWaitingArea').style.display = 'none';
+        document.getElementById('displayRoomCode').textContent = '----';
+        document.getElementById('inputRoomCode').value = '';
+        document.getElementById('btnCreateRoom').disabled = false;
+        document.getElementById('btnJoinRoom').disabled = false;
+        document.getElementById('progressBadge').textContent = 'Lobi';
+        showScreen('lobbyScreen');
+        showToast('Room dibersihkan & kembali ke Lobi 🏡');
+      }, 120);
+    }
+
+    /* =========================================
+       5. INITIALIZE & DISTRIBUTE ASYMMETRIC PIECES
+       ========================================= */
+    function startNewCoopPuzzle() {
+      fullCanvas = renderArtToCanvas(selectedArt, uploadedCustomImg);
+      const imageDataUrl = fullCanvas.toDataURL('image/jpeg', 0.82);
+
+      // Shuffle all piece IDs randomly between Host (0) and Guest (1)
+      const total = gridRows * gridCols;
+      const ids = Array.from({ length: total }, (_, i) => i);
+      for (let i = ids.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [ids[i], ids[j]] = [ids[j], ids[i]];
+      }
+
+      const half = Math.ceil(total / 2);
+      const hostIds = ids.slice(0, half);
+      const guestIds = ids.slice(half);
+
+      sendData({
+        type: 'INIT_PUZZLE',
+        imageDataUrl,
+        rows: gridRows,
+        cols: gridCols,
+        mystery: mysteryMode,
+        guestIds
+      });
+
+      setupPuzzleSession(fullCanvas, gridRows, gridCols, mysteryMode, hostIds);
+    }
+
+    function setupPuzzleSession(canvas, rows, cols, isMystery, initialMyIds) {
+      fullCanvas = canvas;
+      gridRows = rows;
+      gridCols = cols;
+      mysteryMode = isMystery;
+      showHint = !isMystery;
+
+      allPieces = sliceBoardIntoPieces(fullCanvas, rows, cols);
+      myTrayPieceIds = [...initialMyIds];
+      lockedPieceIds.clear();
+
+      document.getElementById('victoryModal').classList.remove('active');
+      document.getElementById('btnToggleHint').style.display = isMystery ? 'none' : 'inline-flex';
+      showScreen('gameScreen');
+
+      // Layout side: Host = Left Half, Guest = Right Half
+      const ws = document.getElementById('puzzleWorkspace');
+      ws.classList.toggle('side-left', playerIdx === 0);
+      ws.classList.toggle('side-right', playerIdx === 1);
+
+      renderBoardStage();
+      renderTray();
+      updateProgressBadge();
+    }
+
+    function handlePeerMessage(msg) {
+      switch (msg.type) {
+        case 'PEER_LEFT':
+          triggerDisconnect('Pasangan keluar dari room.');
+          break;
+        case 'INIT_PUZZLE': {
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement('canvas');
+            c.width = 960; c.height = 480;
+            c.getContext('2d').drawImage(img, 0, 0, 960, 480);
+            setupPuzzleSession(c, msg.rows, msg.cols, msg.mystery, msg.guestIds);
+            showToast('Puzzle siap! Lempar kepingan bagian pasanganmu!');
+          };
+          img.src = msg.imageDataUrl;
+          break;
+        }
+        case 'THROW_PIECE':
+          if (!myTrayPieceIds.includes(msg.pieceId) && !lockedPieceIds.has(msg.pieceId)) {
+            myTrayPieceIds.unshift(msg.pieceId);
+            AudioEngine.whoosh();
+            if (navigator.vibrate) navigator.vibrate(25);
+            renderTray();
+            showToast('🎁 Kepingan baru dilempar oleh pasanganmu!');
+          }
+          break;
+        case 'PIECE_LOCKED':
+          lockedPieceIds.add(msg.pieceId);
+          myTrayPieceIds = myTrayPieceIds.filter(id => id !== msg.pieceId);
+          AudioEngine.snap();
+          renderBoardStage();
+          renderTray();
+          updateProgressBadge();
+          checkVictory();
+          break;
+        case 'REMATCH_REQUEST':
+          if (playerIdx === 0) startNewCoopPuzzle();
+          break;
+      }
+    }
+
+    function toggleHintGuide() {
+      AudioEngine.click();
+      showHint = !showHint;
+      const ghost = document.getElementById('ghostCanvas');
+      ghost.classList.toggle('hidden', !showHint);
+    }
+
+    function updateProgressBadge() {
+      const total = gridRows * gridCols;
+      document.getElementById('progressBadge').textContent = `Tersusun: ${lockedPieceIds.size}/${total}`;
+    }
+
+    /* =========================================
+       6. RENDER BOARD HALF & PIECE TRAY
+       ========================================= */
+    function renderBoardStage() {
+      const stage = document.getElementById('boardStage');
+      const box = document.getElementById('puzzleBoardBox');
+      const rect = stage.getBoundingClientRect();
+
+      // Each phone displays half of the 2:1 full image -> 1:1 square aspect ratio per half!
+      const size = Math.max(160, Math.floor(Math.min(rect.width - 14, rect.height - 14)));
+      box.style.width = size + 'px';
+      box.style.height = size + 'px';
+
+      // Draw half of the full image onto ghostCanvas
+      const ghost = document.getElementById('ghostCanvas');
+      ghost.width = size;
+      ghost.height = size;
+      ghost.classList.toggle('hidden', !showHint);
+      const gCtx = ghost.getContext('2d');
+      const sx = playerIdx === 0 ? 0 : fullCanvas.width / 2;
+      gCtx.drawImage(fullCanvas, sx, 0, fullCanvas.width / 2, fullCanvas.height, 0, 0, size, size);
+
+      // Draw subtle slot outlines on gridLinesSvg
+      const halfCols = gridCols / 2;
+      const colOffset = playerIdx === 0 ? 0 : halfCols;
+      const slotW = size / halfCols;
+      const slotH = size / gridRows;
+
+      const svg = document.getElementById('gridLinesSvg');
+      svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+      let svgHtml = '';
+
+      for (let r = 0; r < gridRows; r++) {
+        for (let lc = 0; lc < halfCols; lc++) {
+          const gc = colOffset + lc;
+          const p = allPieces[r * gridCols + gc];
+          const x = lc * slotW;
+          const y = r * slotH;
+          svgHtml += `<path d="${buildSvgJigsawD(x, y, slotW, slotH, p.topTab, p.rightTab, p.bottomTab, p.leftTab)}"
+            fill="rgba(255,250,224,0.03)" stroke="rgba(212,163,115,0.34)" stroke-width="1.3"/>`;
+        }
+      }
+      svg.innerHTML = svgHtml;
+
+      // Render already locked pieces on this half
+      box.querySelectorAll('.locked-piece-img').forEach(el => el.remove());
+      lockedPieceIds.forEach(id => {
+        const p = allPieces[id];
+        if (p.c < colOffset || p.c >= colOffset + halfCols) return;
+        const lc = p.c - colOffset;
+        const padPxX = slotW * p.padRatioX;
+        const padPxY = slotH * p.padRatioY;
+
+        const img = document.createElement('img');
+        img.src = p.dataUrl;
+        img.className = 'locked-piece-img';
+        img.style.left = (lc * slotW - padPxX) + 'px';
+        img.style.top = (p.r * slotH - padPxY) + 'px';
+        img.style.width = (slotW + padPxX * 2) + 'px';
+        img.style.height = (slotH + padPxY * 2) + 'px';
+        box.appendChild(img);
+      });
+    }
+
+    function buildSvgJigsawD(x, y, w, h, topTab, rightTab, bottomTab, leftTab) {
+      const tabW = w * 0.22;
+      const tabH = h * 0.22;
+      let d = `M ${x} ${y} `;
+      if (topTab === 0) d += `L ${x + w} ${y} `;
+      else {
+        const s = topTab;
+        d += `L ${x + w * 0.36} ${y} C ${x + w * 0.36} ${y - s * tabH * 0.4}, ${x + w * 0.28} ${y - s * tabH}, ${x + w * 0.5} ${y - s * tabH} C ${x + w * 0.72} ${y - s * tabH}, ${x + w * 0.64} ${y - s * tabH * 0.4}, ${x + w * 0.64} ${y} L ${x + w} ${y} `;
+      }
+      if (rightTab === 0) d += `L ${x + w} ${y + h} `;
+      else {
+        const s = rightTab;
+        d += `L ${x + w} ${y + h * 0.36} C ${x + w + s * tabW * 0.4} ${y + h * 0.36}, ${x + w + s * tabW} ${y + h * 0.28}, ${x + w + s * tabW} ${y + h * 0.5} C ${x + w + s * tabW} ${y + h * 0.72}, ${x + w + s * tabW * 0.4} ${y + h * 0.64}, ${x + w} ${y + h * 0.64} L ${x + w} ${y + h} `;
+      }
+      if (bottomTab === 0) d += `L ${x} ${y + h} `;
+      else {
+        const s = bottomTab;
+        d += `L ${x + w * 0.64} ${y + h} C ${x + w * 0.64} ${y + h + s * tabH * 0.4}, ${x + w * 0.72} ${y + h + s * tabH}, ${x + w * 0.5} ${y + h + s * tabH} C ${x + w * 0.28} ${y + h + s * tabH}, ${x + w * 0.36} ${y + h + s * tabH * 0.4}, ${x + w * 0.36} ${y + h} L ${x} ${y + h} `;
+      }
+      if (leftTab === 0) d += `L ${x} ${y} Z`;
+      else {
+        const s = leftTab;
+        d += `L ${x} ${y + h * 0.64} C ${x - s * tabW * 0.4} ${y + h * 0.64}, ${x - s * tabW} ${y + h * 0.72}, ${x - s * tabW} ${y + h * 0.5} C ${x - s * tabW} ${y + h * 0.28}, ${x - s * tabW * 0.4} ${y + h * 0.36}, ${x} ${y + h * 0.36} L ${x} ${y} Z`;
+      }
+      return d;
+    }
+
+    function renderTray() {
+      const grid = document.getElementById('trayGrid');
+      document.getElementById('trayHeader').textContent = `Kepingan di HP-mu (${myTrayPieceIds.length})`;
+      grid.innerHTML = '';
+
+      myTrayPieceIds.forEach(id => {
+        const p = allPieces[id];
+        const card = document.createElement('div');
+        card.className = 'tray-piece-card';
+        card.innerHTML = `<img src="${p.dataUrl}" alt="piece" />`;
+        card.onpointerdown = (e) => startDragPiece(e, p);
+        grid.appendChild(card);
+      });
+    }
+
+    /* =========================================
+       7. POINTER DRAG-AND-DROP (SNAP OR THROW)
+       ========================================= */
+    let dragState = null;
+
+    function startDragPiece(e, piece) {
+      e.preventDefault();
+      AudioEngine.click();
+
+      const box = document.getElementById('puzzleBoardBox');
+      const boxRect = box.getBoundingClientRect();
+      const halfCols = gridCols / 2;
+      const slotW = boxRect.width / halfCols;
+      const slotH = boxRect.height / gridRows;
+
+      const ghost = document.createElement('img');
+      ghost.src = piece.dataUrl;
+      ghost.className = 'dragging-ghost';
+      ghost.style.width = (slotW * (1 + piece.padRatioX * 2)) + 'px';
+      ghost.style.height = (slotH * (1 + piece.padRatioY * 2)) + 'px';
+      ghost.style.left = e.clientX + 'px';
+      ghost.style.top = e.clientY + 'px';
+      document.body.appendChild(ghost);
+
+      dragState = { piece, ghost };
+
+      window.addEventListener('pointermove', onDragMove);
+      window.addEventListener('pointerup', onDragEnd);
+    }
+
+    function onDragMove(e) {
+      if (!dragState) return;
+      dragState.ghost.style.left = e.clientX + 'px';
+      dragState.ghost.style.top = e.clientY + 'px';
+
+      const portal = document.getElementById('throwPortal');
+      const pRect = portal.getBoundingClientRect();
+      const isOverPortal =
+        e.clientX >= pRect.left && e.clientX <= pRect.right &&
+        e.clientY >= pRect.top && e.clientY <= pRect.bottom;
+      portal.classList.toggle('drag-hover', isOverPortal);
+    }
+
+    function onDragEnd(e) {
+      if (!dragState) return;
+      const { piece, ghost } = dragState;
+      dragState = null;
+
+      window.removeEventListener('pointermove', onDragMove);
+      window.removeEventListener('pointerup', onDragEnd);
+      ghost.remove();
+
+      const portal = document.getElementById('throwPortal');
+      const pRect = portal.getBoundingClientRect();
+      portal.classList.remove('drag-hover');
+
+      // 1. Check if dropped on the Throw Portal (or flicked past the center screen seam!)
+      const isOverPortal =
+        e.clientX >= pRect.left && e.clientX <= pRect.right &&
+        e.clientY >= pRect.top && e.clientY <= pRect.bottom;
+
+      const flickedAcrossSeam =
+        (playerIdx === 0 && e.clientX > window.innerWidth - 18) ||
+        (playerIdx === 1 && e.clientX < 18);
+
+      if (isOverPortal || flickedAcrossSeam) {
+        myTrayPieceIds = myTrayPieceIds.filter(id => id !== piece.id);
+        sendData({ type: 'THROW_PIECE', pieceId: piece.id });
+        AudioEngine.whoosh();
+        renderTray();
+        showToast('🚀 Kepingan dilempar ke HP pasanganmu!');
+        return;
+      }
+
+      // 2. Check if dropped on its matching slot on THIS phone's half-board!
+      const box = document.getElementById('puzzleBoardBox');
+      const boxRect = box.getBoundingClientRect();
+      const halfCols = gridCols / 2;
+      const colOffset = playerIdx === 0 ? 0 : halfCols;
+
+      if (piece.c >= colOffset && piece.c < colOffset + halfCols) {
+        const lc = piece.c - colOffset;
+        const slotW = boxRect.width / halfCols;
+        const slotH = boxRect.height / gridRows;
+        const targetCenterX = boxRect.left + (lc + 0.5) * slotW;
+        const targetCenterY = boxRect.top + (piece.r + 0.5) * slotH;
+
+        const dist = Math.hypot(e.clientX - targetCenterX, e.clientY - targetCenterY);
+        const snapThreshold = Math.min(slotW, slotH) * 0.52;
+
+        if (dist <= snapThreshold) {
+          lockedPieceIds.add(piece.id);
+          myTrayPieceIds = myTrayPieceIds.filter(id => id !== piece.id);
+          sendData({ type: 'PIECE_LOCKED', pieceId: piece.id });
+          AudioEngine.snap();
+          if (navigator.vibrate) navigator.vibrate(25);
+          renderBoardStage();
+          renderTray();
+          updateProgressBadge();
+          checkVictory();
+          return;
+        }
+      }
+
+      // Dropped inside board but wrong slot / belongs to partner's side
+      if (
+        e.clientX >= boxRect.left && e.clientX <= boxRect.right &&
+        e.clientY >= boxRect.top && e.clientY <= boxRect.bottom
+      ) {
+        AudioEngine.wrong();
+        if (piece.c < colOffset || piece.c >= colOffset + halfCols) {
+          showToast('Itu kepingan bagian HP pasanganmu! Lempar ke Portal biru 🌀', true);
+        } else {
+          showToast('Belum pas posisinya—coba geser ke slot yang cocok!', true);
+        }
+      }
+    }
+
+    function checkVictory() {
+      const total = gridRows * gridCols;
+      if (lockedPieceIds.size === total) {
+        AudioEngine.win();
+        if (navigator.vibrate) navigator.vibrate([80, 50, 120]);
+        document.getElementById('victoryModal').classList.add('active');
+      }
+    }
+
+    function closeVictoryPreview() {
+      AudioEngine.click();
+      document.getElementById('victoryModal').classList.remove('active');
+    }
+
+    function requestRematch() {
+      AudioEngine.click();
+      document.getElementById('victoryModal').classList.remove('active');
+      if (playerIdx === 0) {
+        startNewCoopPuzzle();
+      } else {
+        sendData({ type: 'REMATCH_REQUEST' });
+        showToast('Meminta acak ulang puzzle ke HP kiri...');
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (document.getElementById('gameScreen').classList.contains('active') && fullCanvas) {
+        renderBoardStage();
+      }
+    });
+  </script>
+</body>
+</html>
