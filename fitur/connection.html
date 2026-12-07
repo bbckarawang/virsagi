@@ -297,7 +297,7 @@
     }
 
     #history-list {
-      max-height: 132px;
+      max-height: 156px;
       overflow-y: auto;
       padding-right: 4px;
       scrollbar-width: thin;
@@ -305,7 +305,7 @@
     }
 
     #history-list.expanded {
-      max-height: 230px;
+      max-height: 260px;
     }
 
     .history-item {
@@ -313,7 +313,7 @@
       justify-content: space-between;
       align-items: flex-start;
       gap: 8px;
-      padding: 6px 0;
+      padding: 8px 0;
       border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     }
     .history-item:last-child { border-bottom: none; }
@@ -321,13 +321,46 @@
     .history-meta {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 4px;
       min-width: 0;
+      flex: 1;
     }
 
     .history-time {
-      color: #e2e8f0;
+      color: #f8fafc;
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+
+    .history-sub-timeline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      color: #cbd5e1;
+    }
+
+    .duration-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: rgba(110, 231, 183, 0.12);
+      border: 1px solid rgba(110, 231, 183, 0.25);
+      color: #6ee7b7;
+      padding: 1px 7px;
+      border-radius: 99px;
       font-weight: 500;
+    }
+
+    .duration-pill.active-now {
+      background: rgba(251, 191, 36, 0.14);
+      border-color: rgba(251, 191, 36, 0.35);
+      color: #fde68a;
+    }
+
+    .parted-time {
+      color: #94a3b8;
     }
 
     .history-note {
@@ -926,14 +959,21 @@
       return Math.max(0, (Date.now() - past) / (1000 * 60 * 60));
     }
 
+    function getHoursBetween(startIso, endIso) {
+      const start = new Date(startIso).getTime();
+      const end = new Date(endIso).getTime();
+      if (isNaN(start) || isNaN(end)) return 0;
+      return Math.max(0, (end - start) / (1000 * 60 * 60));
+    }
+
     function formatDuration(hours) {
-      const totalMins = Math.floor(hours * 60);
+      const totalMins = Math.max(1, Math.floor(hours * 60));
       const days = Math.floor(totalMins / (60 * 24));
       const remHours = Math.floor((totalMins % (60 * 24)) / 60);
       const mins = totalMins % 60;
 
       if (days > 0) return `${days} hari ${remHours} jam`;
-      if (remHours > 0) return `${remHours} jam ${mins} menit`;
+      if (remHours > 0) return mins > 0 ? `${remHours} jam ${mins} menit` : `${remHours} jam`;
       return `${mins} menit`;
     }
 
@@ -942,7 +982,24 @@
       if (isNaN(d.getTime())) return String(isoString || "");
       const tgl = d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
       const jam = d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-      return `${tgl} • ${jam} WIB`;
+      return `${tgl} • ${jam}`;
+    }
+
+    function formatEndTimeID(startIso, endIso) {
+      const dStart = new Date(startIso);
+      const dEnd = new Date(endIso);
+      if (isNaN(dEnd.getTime())) return "";
+      const jam = dEnd.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+      const isSameDay = !isNaN(dStart.getTime()) &&
+        dStart.getDate() === dEnd.getDate() &&
+        dStart.getMonth() === dEnd.getMonth() &&
+        dStart.getFullYear() === dEnd.getFullYear();
+
+      if (isSameDay) {
+        return jam;
+      }
+      const tgl = dEnd.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+      return `${tgl} • ${jam}`;
     }
 
     function renderVisuals() {
@@ -997,14 +1054,33 @@
         return;
       }
 
-      list.innerHTML = appState.riwayat.map((item) => {
-        const waktuStr = escapeHtml(formatDateTimeID(item.tanggal));
+      list.innerHTML = appState.riwayat.map((item, idx) => {
+        const waktuMulai = escapeHtml(formatDateTimeID(item.tanggal));
         const noteText = item.catatan ? `"${escapeHtml(item.catatan)}"` : "Pertemuan tercatat";
         const lv = Math.min(MAX_WARMTH_LEVEL, Math.max(1, Number(item.skorErat) || 1));
+
+        let timelineBadgeHtml = "";
+        if (item.tanggalPisah) {
+          const durasiStr = escapeHtml(formatDuration(getHoursBetween(item.tanggal, item.tanggalPisah)));
+          const waktuPisahStr = escapeHtml(formatEndTimeID(item.tanggal, item.tanggalPisah));
+          timelineBadgeHtml = `
+            <span class="duration-pill">⏳ ${durasiStr}</span>
+            <span class="parted-time">• 🌙 Pisah ${waktuPisahStr}</span>
+          `;
+        } else if (idx === 0 && appState.status === "BERTEMU") {
+          const durasiLive = escapeHtml(formatDuration(getHoursElapsed(item.tanggal)));
+          timelineBadgeHtml = `
+            <span class="duration-pill active-now">⏳ ${durasiLive} (Sedang bersama)</span>
+          `;
+        } else {
+          timelineBadgeHtml = `<span class="parted-time">• Waktu pisah belum tercatat</span>`;
+        }
+
         return `
           <div class="history-item">
             <div class="history-meta">
-              <span class="history-time">✨ ${waktuStr}</span>
+              <span class="history-time">✨ ${waktuMulai}</span>
+              <div class="history-sub-timeline">${timelineBadgeHtml}</div>
               <span class="history-note">${noteText}</span>
             </div>
             <span style="color:#fbbf24; font-weight:600; flex-shrink:0;">Lv.${lv}</span>
@@ -1033,6 +1109,7 @@
       appState.totalPertemuan += 1;
       appState.riwayat.unshift({
         tanggal: appState.timestamp,
+        tanggalPisah: null,
         skorErat: 1,
         catatan: note
       });
@@ -1107,8 +1184,15 @@
       isSyncing = true;
       setButtonsLocked(true);
 
+      const nowIso = new Date().toISOString();
       appState.status = "TERPISAH";
-      appState.timestamp = new Date().toISOString();
+      appState.timestamp = nowIso;
+
+      // Langsung simpan waktu berpisah ke riwayat pertemuan teratas agar langsung terlihat
+      if (appState.riwayat.length > 0 && !appState.riwayat[0].tanggalPisah) {
+        appState.riwayat[0].tanggalPisah = nowIso;
+      }
+
       renderVisuals();
       showToast("Hati-hati di jalan... Bintang kita tetap terhubung 🌙");
 
