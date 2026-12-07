@@ -113,7 +113,7 @@
     align-items: center;
     justify-content: center;
     cursor: grab;
-    transition: transform 0.75s cubic-bezier(0.34, 1.4, 0.64, 1);
+    transition: transform 0.85s cubic-bezier(0.34, 1.4, 0.64, 1);
     z-index: 4;
   }
 
@@ -278,7 +278,7 @@
   </div>
 
   <div class="caption-box">
-    <div class="caption-text" id="caption-text">Balik bingkai atau miringkan HP—pasir akan mengalir lalu mengendap tenang.</div>
+    <div class="caption-text" id="caption-text">Balik bingkai atau miringkan HP—pasir akan mengalir perlahan lalu mengendap tenang.</div>
   </div>
 </div>
 
@@ -288,7 +288,7 @@
     <button class="btn" id="sensor-btn" onclick="enableGravitySensor()">📱 Sensor Gravitasi</button>
     <button class="btn" onclick="cyclePalette()">🎨 Warna Pasir</button>
   </div>
-  <div class="hint" id="hint-text">Pasir mengalir selama beberapa detik lalu berhenti mengendap</div>
+  <div class="hint" id="hint-text">Pasir mengalir perlahan lalu berhenti mengendap</div>
 </div>
 
 <script>
@@ -330,7 +330,7 @@ function playBubbleSound() {
 }
 
 // ==========================================
-// 2. SAND SIMULATION ENGINE (SETTLES AFTER FLOW)
+// 2. SAND SIMULATION ENGINE (SLOW & CALM)
 // ==========================================
 const canvas = document.getElementById('sand-canvas');
 const ctx = canvas.getContext('2d');
@@ -338,12 +338,8 @@ const ctx = canvas.getContext('2d');
 const GRID = 119;
 const CELL_PX = 2;
 const CENTER = (GRID - 1) / 2;
-const INNER_R = CENTER - 2; // safe margin inside circular rim
+const INNER_R = CENTER - 2;
 
-// Cell types:
-// -1 = wall / outside glass
-//  0 = clear liquid
-//  1..4 = layered sand grains
 const grid = new Int8Array(GRID * GRID);
 const updated = new Uint8Array(GRID * GRID);
 const grainShade = new Float32Array(GRID * GRID);
@@ -424,7 +420,6 @@ function seedInitialSand() {
 }
 seedInitialSand();
 
-// Small floating air bubbles rendered cleanly in liquid (not grid border glitches)
 const BUBBLES = Array.from({ length: 7 }, (_, i) => ({
   angle: (i / 7) * Math.PI * 2,
   dist: 18 + (i % 3) * 20,
@@ -440,10 +435,10 @@ let gy = 1;
 let manualRotationDeg = 0;
 let sensorActive = false;
 let sensorFlipped = false;
+let sensorNeedsSync = false;
 
-// flowEnergy decays from 1.0 to 0.0 over ~7 seconds so sand naturally settles & stops
+// flowEnergy decays slowly over ~16 seconds so sand flows gently & settles
 let flowEnergy = 0.25;
-let lastGravityAngle = 0;
 
 const ringEl = document.getElementById('sand-ring');
 const captionEl = document.getElementById('caption-text');
@@ -469,9 +464,11 @@ function flipFrame180() {
     updateGravityFromAngle(manualRotationDeg);
   } else {
     sensorFlipped = !sensorFlipped;
+    gx = -gx;
+    gy = -gy;
     wakeSandFlow(1.0);
   }
-  captionEl.textContent = 'Pasir mengalir... akan berhenti mengendap setelah beberapa detik.';
+  captionEl.textContent = 'Pasir mengalir perlahan... akan berhenti mengendap tenang.';
 }
 
 function cyclePalette() {
@@ -520,20 +517,27 @@ function handleDeviceMotion(e) {
 
   const mag = Math.hypot(acc.x, acc.y);
   if (mag > 1.5) {
+    // DeviceMotion Y points upward (+9.8 when upright), so +acc.y pulls sand downward (+gy)
     let nx = -acc.x / mag;
-    let ny = -acc.y / mag;
+    let ny = acc.y / mag;
     if (sensorFlipped) {
       nx = -nx;
       ny = -ny;
     }
 
-    const deltaVec = Math.hypot(nx - gx, ny - gy);
-    gx += (nx - gx) * 0.18;
-    gy += (ny - gy) * 0.18;
+    if (sensorNeedsSync) {
+      gx = nx;
+      gy = ny;
+      sensorNeedsSync = false;
+      return;
+    }
 
-    // Wake sand flow if device is tilted or flipped
+    const deltaVec = Math.hypot(nx - gx, ny - gy);
+    gx += (nx - gx) * 0.14;
+    gy += (ny - gy) * 0.14;
+
     if (deltaVec > 0.16) {
-      wakeSandFlow(Math.min(1.0, 0.55 + deltaVec * 0.8));
+      wakeSandFlow(Math.min(1.0, 0.55 + deltaVec * 0.75));
     }
   }
 }
@@ -547,26 +551,30 @@ async function enableGravitySensor() {
     try {
       const res = await DeviceMotionEvent.requestPermission();
       if (res === 'granted' && !sensorActive) {
+        sensorNeedsSync = true;
+        sensorFlipped = false;
         window.addEventListener('devicemotion', handleDeviceMotion);
         sensorActive = true;
         ringEl.style.transform = 'rotate(0deg)';
         btn.textContent = '✓ Sensor Aktif';
-        hint.textContent = 'Miringkan atau balik HP—pasir mengalir lalu mengendap tenang';
+        hint.textContent = 'Miringkan atau balik HP—pasir mengalir perlahan lalu mengendap';
       }
     } catch (_) {
       hint.textContent = 'Izin sensor ditolak; gunakan tombol Balik 180° atau putar bingkai';
     }
   } else if ('DeviceMotionEvent' in window && !sensorActive) {
+    sensorNeedsSync = true;
+    sensorFlipped = false;
     window.addEventListener('devicemotion', handleDeviceMotion);
     sensorActive = true;
     ringEl.style.transform = 'rotate(0deg)';
     btn.textContent = '✓ Sensor Aktif';
-    hint.textContent = 'Miringkan atau balik HP—pasir mengalir lalu mengendap tenang';
+    hint.textContent = 'Miringkan atau balik HP—pasir mengalir perlahan lalu mengendap';
   }
 }
 
 // ==========================================
-// 4. PHYSICS STEP (SETTLES WHEN ENERGY FADES)
+// 4. PHYSICS STEP (SLOW VISCOUS FLOW)
 // ==========================================
 function swapCells(i1, i2) {
   const tmp = grid[i1];
@@ -598,8 +606,8 @@ function stepPhysics(flowStrength) {
   const endX = dirX >= 0 ? -1 : GRID;
   const stepX = dirX >= 0 ? -1 : 1;
 
-  // Probability of grains moving scales down smoothly as flowStrength approaches 0
-  const energyFactor = Math.min(1, flowStrength * 1.4);
+  // Lower movement probability for a slow, soothing viscous liquid feel
+  const energyFactor = Math.min(1, flowStrength * 1.15);
 
   for (let y = startY; y !== endY; y += stepY) {
     for (let x = startX; x !== endX; x += stepX) {
@@ -609,7 +617,7 @@ function stepPhysics(flowStrength) {
       const cell = grid[idx];
       if (cell <= 0) continue;
 
-      const moveProb = (0.42 + cell * 0.11) * energyFactor;
+      const moveProb = (0.14 + cell * 0.045) * energyFactor;
       if (Math.random() > moveProb) continue;
 
       const dx1 = Math.round(dirX);
@@ -691,7 +699,7 @@ function drawBackdrop(time, frameDeg) {
   for (let i = 0; i < 24; i++) {
     const sx = 24 + ((i * 53) % (W - 48));
     const sy = 20 + ((i * 37) % (H - 40));
-    const alpha = 0.2 + 0.45 * Math.sin(time * 0.0025 + i * 1.7);
+    const alpha = 0.2 + 0.45 * Math.sin(time * 0.002 + i * 1.7);
     ctx.fillStyle = `rgba(255, 248, 220, ${alpha})`;
     ctx.beginPath();
     ctx.arc(sx, sy, (i % 3 === 0) ? 1.3 : 0.85, 0, Math.PI * 2);
@@ -711,7 +719,7 @@ function drawBackdrop(time, frameDeg) {
   SAGITTARIUS_STARS.forEach(([nx, ny], idx) => {
     const x = nx * W;
     const y = ny * H;
-    const pulse = 0.65 + 0.35 * Math.sin(time * 0.004 + idx);
+    const pulse = 0.65 + 0.35 * Math.sin(time * 0.003 + idx);
     ctx.fillStyle = `rgba(255, 238, 175, ${pulse})`;
     ctx.beginPath();
     ctx.arc(x, y, idx === 4 || idx === 6 ? 2.4 : 1.7, 0, Math.PI * 2);
@@ -746,7 +754,7 @@ function renderSand(time) {
     if (cell >= 1 && cell <= 4) {
       const rgb = pal[cell];
       const shade = grainShade[i];
-      const sparkle = (flowEnergy > 0.05 && cell === 1 && ((i + Math.floor(time * 0.02)) % 31 === 0)) ? 24 : 0;
+      const sparkle = (flowEnergy > 0.05 && cell === 1 && ((i + Math.floor(time * 0.015)) % 31 === 0)) ? 24 : 0;
       data[p]     = Math.max(0, Math.min(255, rgb[0] + shade + sparkle));
       data[p + 1] = Math.max(0, Math.min(255, rgb[1] + shade + sparkle));
       data[p + 2] = Math.max(0, Math.min(255, rgb[2] + shade + sparkle));
@@ -760,24 +768,21 @@ function renderSand(time) {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(offCanvas, 0, 0, GRID * CELL_PX, GRID * CELL_PX);
 
-  // Draw clean round bubbles inside the liquid (clamped safely inside dome)
   const W = canvas.width;
   const H = canvas.height;
   const CX = W / 2;
   const CY = H / 2;
   const maxBubbleOrbit = (INNER_R * CELL_PX) - 10;
 
-  // Direction opposite to gravity is upward in liquid
   const upX = -gx;
   const upY = -gy;
 
-  BUBBLES.forEach((b, i) => {
-    const drift = Math.sin(time * 0.002 + b.phase) * 0.15;
+  BUBBLES.forEach((b) => {
+    const drift = Math.sin(time * 0.0014 + b.phase) * 0.15;
     const orbitR = Math.min(maxBubbleOrbit, b.dist + flowEnergy * 24);
     const bx = CX + upX * (orbitR * 0.55) + Math.cos(b.angle + drift) * (orbitR * 0.45);
     const by = CY + upY * (orbitR * 0.55) + Math.sin(b.angle + drift) * (orbitR * 0.45);
 
-    // Clamp inside circular glass
     const dx = bx - CX;
     const dy = by - CY;
     const d = Math.hypot(dx, dy);
@@ -794,7 +799,6 @@ function renderSand(time) {
     ctx.fill();
     ctx.stroke();
 
-    // Tiny bubble highlight
     ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
     ctx.beginPath();
     ctx.arc(fx - b.r * 0.32, fy - b.r * 0.32, b.r * 0.28, 0, Math.PI * 2);
@@ -804,7 +808,7 @@ function renderSand(time) {
 }
 
 // ==========================================
-// 6. MAIN LOOP (~7s FLOW THEN SETTLED)
+// 6. MAIN LOOP (~16s GENTLE FLOW THEN SETTLED)
 // ==========================================
 let lastTime = performance.now();
 
@@ -812,18 +816,16 @@ function animate(time) {
   const dt = Math.min(0.05, (time - lastTime) / 1000);
   lastTime = time;
 
-  // Decay flowEnergy over ~7 seconds so sand stops and settles naturally
+  // Decay flowEnergy slowly over ~16 seconds so sand settles gracefully
   if (flowEnergy > 0) {
-    flowEnergy = Math.max(0, flowEnergy - dt * 0.14);
+    flowEnergy = Math.max(0, flowEnergy - dt * 0.06);
     if (flowEnergy <= 0.01) {
       captionEl.textContent = 'Pasir telah mengendap tenang.';
     }
   }
 
+  // Single slow physics step per frame
   stepPhysics(flowEnergy);
-  if (flowEnergy > 0.35) {
-    stepPhysics(flowEnergy);
-  }
 
   const currentFrameDeg = sensorActive ? Math.atan2(gx, gy) * (180 / Math.PI) : manualRotationDeg;
 
