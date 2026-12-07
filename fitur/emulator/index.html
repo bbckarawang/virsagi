@@ -407,8 +407,10 @@
     </div>
 
     <div id="gamepadArea" class="w-full max-w-md mx-auto px-4 pt-2.5 pb-6 flex flex-col gap-3 bg-[#0e1013] transition-all">
-      <div class="flex items-center justify-center gap-2.5">
+      <!-- Utility Icons Row (Settings, Pause, 123 Numpad, Swap, Hide UI, Fullscreen, Exit) -->
+      <div class="flex items-center justify-center gap-2">
         <button id="btnSettings" class="util-btn" title="Pengaturan">⚙</button>
+        <button id="btnPause" class="util-btn" title="Pause / Menu Emulator">⏸</button>
         <button id="btnNumpad" class="util-btn" title="Tombol Angka 123">123</button>
         <button id="btnSwap" class="util-btn" title="Tukar Posisi Kiri/Kanan">⇄</button>
         <button id="btnHidePad" class="util-btn" title="Sembunyikan Tombol">👁</button>
@@ -519,6 +521,7 @@
       const bootStageText = document.getElementById('bootStageText');
 
       let hapticEnabled = true;
+      let isPaused = false;
       let bootTimer = null;
       let displayWatcher = null;
 
@@ -539,7 +542,6 @@
         bootOverlay.style.opacity = '1';
         bootOverlay.classList.remove('hidden');
 
-        // Smooth asymptotic progress up to 94% while CheerpJ JVM initializes
         bootTimer = setInterval(() => {
           if (progress < 30) {
             progress += 4;
@@ -560,7 +562,6 @@
           bootProgressFill.style.width = `${rounded}%`;
         }, 280);
 
-        // Watch inside run.html until <canvas id="display"> becomes visible
         displayWatcher = setInterval(() => {
           try {
             const doc = engineFrame.contentDocument;
@@ -631,6 +632,9 @@
       // 2. Launch packaged game via run.html?app=[appId]&fractionScale=1
       async function launchApp(appId) {
         previewGameTitle.textContent = appId;
+        isPaused = false;
+        btnPause.classList.remove('active');
+        btnPause.textContent = '⏸';
         lobbyView.classList.add('hidden');
         emulatorView.classList.remove('hidden');
 
@@ -654,7 +658,7 @@
       function sendKeyEvent(type, code) {
         const keyMap = {
           ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39,
-          Enter: 13, F1: 112, F2: 113,
+          Enter: 13, Escape: 27, F1: 112, F2: 113,
           NumpadMultiply: 106, NumpadDivide: 111,
           Digit0: 48, Digit1: 49, Digit2: 50, Digit3: 51, Digit4: 52,
           Digit5: 53, Digit6: 54, Digit7: 55, Digit8: 56, Digit9: 57
@@ -701,6 +705,16 @@
       });
 
       // 4. Utility Bar Controls
+      const btnPause = document.getElementById('btnPause');
+      btnPause.addEventListener('click', () => {
+        if (hapticEnabled && navigator.vibrate) navigator.vibrate(16);
+        sendKeyEvent('keydown', 'Escape');
+        setTimeout(() => sendKeyEvent('keyup', 'Escape'), 60);
+        isPaused = !isPaused;
+        btnPause.classList.toggle('active', isPaused);
+        btnPause.textContent = isPaused ? '▶' : '⏸';
+      });
+
       const btnNumpad = document.getElementById('btnNumpad');
       const numpadDrawer = document.getElementById('numpadDrawer');
       btnNumpad.addEventListener('click', () => {
@@ -741,6 +755,9 @@
       const btnExitGame = document.getElementById('btnExitGame');
       btnExitGame.addEventListener('click', () => {
         clearBootTimers();
+        isPaused = false;
+        btnPause.classList.remove('active');
+        btnPause.textContent = '⏸';
         bootOverlay.classList.add('hidden');
         engineFrame.src = 'about:blank';
         emulatorView.classList.add('hidden');
