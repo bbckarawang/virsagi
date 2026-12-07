@@ -105,7 +105,7 @@
       aspect-ratio: 3 / 4;
       height: 100%;
       max-width: 100%;
-      background: #ffffff;
+      background: #070514;
       position: relative;
       box-shadow: 0 0 24px rgba(0,0,0,0.9);
     }
@@ -115,6 +115,33 @@
       border: 0;
       display: block;
       image-rendering: pixelated;
+    }
+
+    /* Custom Pixel Progress Bar Overlay */
+    #bootLoaderOverlay {
+      font-family: 'Silkscreen', monospace;
+      background: radial-gradient(circle at center, #140f30 0%, #070514 100%);
+      transition: opacity 0.35s ease;
+    }
+    .pixel-progress-track {
+      width: 100%;
+      height: 20px;
+      background: #0b081c;
+      border: 3px solid #38bdf8;
+      padding: 2px;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+    }
+    .pixel-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: repeating-linear-gradient(
+        90deg,
+        #facc15 0px,
+        #facc15 8px,
+        #eab308 8px,
+        #eab308 12px
+      );
+      transition: width 0.25s steps(4);
     }
 
     /* Utility Bar Buttons */
@@ -340,6 +367,29 @@
       <div id="j2meCanvasFrame">
         <iframe id="j2meEngineFrame" title="FreeJ2ME Runtime"></iframe>
 
+        <!-- Pixel Progress Overlay (0% - 100%) -->
+        <div id="bootLoaderOverlay" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center p-5 text-center space-y-4">
+          <div class="text-[10px] px-2 py-0.5 bg-[#1e1b4b] border border-[#f472b6] text-pink-300 uppercase tracking-wider">
+            BOOTING J2ME
+          </div>
+          <div id="bootGameTitle" class="font-pixel-title text-xs text-amber-300 leading-relaxed break-words max-w-full">
+            LOADING
+          </div>
+
+          <div class="w-full space-y-2 pt-1">
+            <div class="flex items-center justify-between text-[11px] font-bold">
+              <span id="bootPercentText" class="text-cyan-300">0%</span>
+              <span class="text-slate-400">240×320</span>
+            </div>
+            <div class="pixel-progress-track">
+              <div id="bootProgressFill" class="pixel-progress-fill"></div>
+            </div>
+            <div id="bootStageText" class="text-[10px] text-slate-300 pt-1">
+              Menyiapkan mesin Java...
+            </div>
+          </div>
+        </div>
+
         <div id="runtimeNotice" class="hidden absolute inset-0 bg-white text-black flex flex-col justify-between p-3 font-mono text-xs">
           <div class="text-center font-bold border-b border-black pb-1 truncate" id="previewGameTitle">Game</div>
           <div class="my-auto text-center space-y-2 px-2">
@@ -395,7 +445,7 @@
             <button class="dpad-center" data-key="Enter" aria-label="Center"></button>
           </div>
 
-          <button class="corner-key" style="left: 0;" data-key="NumpadAsterisk">*</button>
+          <button class="corner-key" style="left: 0;" data-key="NumpadMultiply">*</button>
           <button class="corner-key" style="right: 0;" data-key="NumpadDivide">#</button>
         </div>
 
@@ -461,7 +511,82 @@
       const previewGameTitle = document.getElementById('previewGameTitle');
       const canvasFrame = document.getElementById('j2meCanvasFrame');
 
+      // Progress Loader Elements
+      const bootOverlay = document.getElementById('bootLoaderOverlay');
+      const bootGameTitle = document.getElementById('bootGameTitle');
+      const bootPercentText = document.getElementById('bootPercentText');
+      const bootProgressFill = document.getElementById('bootProgressFill');
+      const bootStageText = document.getElementById('bootStageText');
+
       let hapticEnabled = true;
+      let bootTimer = null;
+      let displayWatcher = null;
+
+      function clearBootTimers() {
+        if (bootTimer) clearInterval(bootTimer);
+        if (displayWatcher) clearInterval(displayWatcher);
+        bootTimer = null;
+        displayWatcher = null;
+      }
+
+      function startBootProgress(appId) {
+        clearBootTimers();
+        let progress = 0;
+        bootGameTitle.textContent = appId.toUpperCase();
+        bootPercentText.textContent = '0%';
+        bootProgressFill.style.width = '0%';
+        bootStageText.textContent = 'Menghubungkan ke runtime...';
+        bootOverlay.style.opacity = '1';
+        bootOverlay.classList.remove('hidden');
+
+        // Smooth asymptotic progress up to 94% while CheerpJ JVM initializes
+        bootTimer = setInterval(() => {
+          if (progress < 30) {
+            progress += 4;
+            bootStageText.textContent = 'Mengunduh CheerpJ VM...';
+          } else if (progress < 65) {
+            progress += 2;
+            bootStageText.textContent = 'Memuat paket ' + appId + '.zip...';
+          } else if (progress < 88) {
+            progress += 1;
+            bootStageText.textContent = 'Inisialisasi layar 240×320...';
+          } else if (progress < 95) {
+            progress += 0.3;
+            bootStageText.textContent = 'Hampir siap, sabar ya...';
+          }
+
+          const rounded = Math.min(95, Math.floor(progress));
+          bootPercentText.textContent = `${rounded}%`;
+          bootProgressFill.style.width = `${rounded}%`;
+        }, 280);
+
+        // Watch inside run.html until <canvas id="display"> becomes visible
+        displayWatcher = setInterval(() => {
+          try {
+            const doc = engineFrame.contentDocument;
+            if (!doc) return;
+            const canvas = doc.getElementById('display');
+            const loadingDiv = doc.getElementById('loading');
+            const isReady = canvas && (
+              canvas.style.display !== 'none' ||
+              (loadingDiv && loadingDiv.style.display === 'none')
+            );
+
+            if (isReady) {
+              clearBootTimers();
+              bootPercentText.textContent = '100%';
+              bootProgressFill.style.width = '100%';
+              bootStageText.textContent = 'Siap dimainkan!';
+              canvas.focus();
+
+              setTimeout(() => {
+                bootOverlay.style.opacity = '0';
+                setTimeout(() => bootOverlay.classList.add('hidden'), 350);
+              }, 250);
+            }
+          } catch (_) {}
+        }, 300);
+      }
 
       // 1. Auto-scan .zip game packages inside fitur/emulator/apps/
       async function loadRepoApps() {
@@ -514,17 +639,13 @@
           if (probe.ok) {
             runtimeNotice.classList.add('hidden');
             engineFrame.classList.remove('hidden');
+            startBootProgress(appId);
             engineFrame.src = `./run.html?app=${encodeURIComponent(appId)}&fractionScale=1`;
-            engineFrame.onload = () => {
-              try {
-                const canvas = engineFrame.contentDocument.getElementById('display');
-                if (canvas) canvas.focus();
-              } catch (_) {}
-            };
             return;
           }
         } catch (_) {}
 
+        bootOverlay.classList.add('hidden');
         engineFrame.classList.add('hidden');
         runtimeNotice.classList.remove('hidden');
       }
@@ -619,6 +740,8 @@
 
       const btnExitGame = document.getElementById('btnExitGame');
       btnExitGame.addEventListener('click', () => {
+        clearBootTimers();
+        bootOverlay.classList.add('hidden');
         engineFrame.src = 'about:blank';
         emulatorView.classList.add('hidden');
         lobbyView.classList.remove('hidden');
