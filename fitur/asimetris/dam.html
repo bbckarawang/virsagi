@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dam-Daman & Halma Kampung - Dual Screen 2 HP</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --soil-dark: #251509;
+      --soil-mid: #3a2211;
+      --wood-dark: #3e1f0d;
+      --wood-mid: #6f3b18;
+      --wood-light: #99582a;
+      --wood-highlight: #bb7744;
+      --bamboo: #d4a373;
+      --bamboo-light: #faedcd;
+      --leaf-green: #386641;
+      --leaf-bright: #6a994e;
+      --coral-red: #bc4749;
+      --stone-red: #d62828;
+      --stone-red-hi: #ff6b6b;
+      --stone-blue: #1d4ed8;
+      --stone-blue-hi: #60a5fa;
+      --gold: #facc15;
+      --text: #fefae0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      max-width: 100vw;
+      overflow-x: hidden;
+      min-height: 100dvh;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background-color: var(--soil-dark);
+      background-image:
+        radial-gradient(circle at 20% 25%, rgba(111, 59, 24, 0.28) 0%, transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(28, 15, 7, 0.65) 0%, transparent 50%),
+        repeating-radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.14) 0px, rgba(0, 0, 0, 0.14) 2px, transparent 2px, transparent 7px),
+        linear-gradient(180deg, #3b2313 0%, #2a180c 60%, #1d1007 100%);
+      color: var(--text);
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      position: relative;
+    }
+
+    /* =========================================
+       PORTRAIT LOCK OVERLAY (FORCE LANDSCAPE)
+       ========================================= */
+    .rotate-overlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, #2c1a0e 0%, #160c05 100%);
+      z-index: 99999;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 14px;
+    }
+
+    @media screen and (orientation: portrait) {
+      .rotate-overlay {
+        display: flex;
+      }
+    }
+
+    @keyframes rotatePhoneHint {
+      0%, 100% { transform: rotate(0deg); }
+      45%, 65% { transform: rotate(-90deg); }
+    }
+
+    .rotate-phone-icon {
+      font-size: 3.6rem;
+      display: inline-block;
+      animation: rotatePhoneHint 2.2s ease-in-out infinite;
+    }
+
+    /* =========================================
+       VILLAGE AMBIENCE
+       ========================================= */
+    .village-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .firefly {
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #fef08a;
+      box-shadow: 0 0 10px 3px rgba(250, 204, 21, 0.65);
+      animation: floatFirefly ease-in-out infinite alternate;
+      opacity: 0.7;
+    }
+
+    @keyframes floatFirefly {
+      0% { transform: translate(0, 0) scale(0.8); opacity: 0.25; }
+      50% { opacity: 0.9; }
+      100% { transform: translate(18px, -28px) scale(1.2); opacity: 0.35; }
+    }
+
+    .leaf-corner-tl, .leaf-corner-br {
+      position: fixed;
+      font-size: 2.5rem;
+      opacity: 0.22;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .leaf-corner-tl { top: -6px; left: -6px; transform: rotate(25deg); }
+    .leaf-corner-br { bottom: -6px; right: -6px; transform: rotate(-155deg); }
+
+    @keyframes popIn {
+      0% { transform: scale(0.88); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes pulseValid {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(167, 201, 87, 0.7); }
+      50% { transform: scale(1.18); box-shadow: 0 0 0 7px rgba(167, 201, 87, 0); }
+    }
+
+    @keyframes damBurnFlash {
+      0% { transform: scale(1); filter: brightness(1); }
+      40% { transform: scale(1.35); filter: brightness(2) saturate(2); }
+      100% { transform: scale(0); opacity: 0; }
+    }
+
+    /* =========================================
+       CUSTOM TOAST
+       ========================================= */
+    .custom-toast {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-120px);
+      background: #3e1f0d;
+      border: 2px solid var(--bamboo);
+      color: var(--text);
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65);
+      z-index: 999;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    .custom-toast.show { transform: translateX(-50%) translateY(0); }
+    .custom-toast.error { border-color: var(--coral-red); background: #4a151b; }
+
+    /* =========================================
+       HEADER (COMPACT LANDSCAPE)
+       ========================================= */
+    header {
+      width: 100%;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title {
+      font-size: 1rem;
+      font-weight: 900;
+      color: var(--bamboo-light);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.7);
+      white-space: nowrap;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(62, 31, 13, 0.88);
+      border: 1.5px solid var(--wood-light);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--bamboo-light);
+    }
+
+    .wake-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--leaf-bright);
+      box-shadow: 0 0 6px var(--leaf-bright);
+    }
+
+    .btn-exit-top {
+      background: rgba(188, 71, 73, 0.28);
+      border: 1.5px solid var(--coral-red);
+      color: #fecdd3;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .scoreboard {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(180deg, rgba(84, 46, 20, 0.9), rgba(53, 27, 11, 0.92));
+      border: 1.5px solid var(--wood-light);
+      padding: 3px 10px;
+      border-radius: 12px;
+    }
+
+    .score-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 8px;
+      border: 1.5px solid transparent;
+      transition: all 0.2s;
+    }
+
+    .score-box.active-turn {
+      background: rgba(106, 153, 78, 0.28);
+      border-color: var(--leaf-bright);
+    }
+
+    .score-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .score-label {
+      font-size: 0.72rem;
+      color: var(--bamboo);
+      font-weight: 800;
+    }
+
+    .score-val {
+      font-size: 0.95rem;
+      font-weight: 900;
+      color: var(--text);
+    }
+
+    /* =========================================
+       SCREENS
+       ========================================= */
+    .screen {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      z-index: 5;
+      animation: popIn 0.25s ease;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* =========================================
+       WOODEN PANELS (LOBBY & SUIT)
+       ========================================= */
+    .wood-panel {
+      background: linear-gradient(165deg, #5e3317 0%, #3d1f0d 100%);
+      border: 2.5px solid var(--wood-highlight);
+      border-radius: 18px;
+      padding: 12px 18px;
+      max-width: 600px;
+      width: 100%;
+      text-align: center;
+      box-shadow: inset 0 2px 4px rgba(255, 224, 189, 0.2), 0 14px 30px rgba(0, 0, 0, 0.65);
+    }
+
+    .wood-panel h2 {
+      font-size: 1.1rem;
+      font-weight: 900;
+      margin-bottom: 4px;
+      color: var(--bamboo-light);
+    }
+
+    .wood-panel p {
+      font-size: 0.78rem;
+      color: var(--bamboo);
+      margin-bottom: 8px;
+      line-height: 1.35;
+    }
+
+    .mode-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .mode-opt {
+      background: rgba(30, 15, 6, 0.68);
+      border: 1.5px solid var(--wood-light);
+      color: var(--bamboo);
+      padding: 7px 8px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: left;
+      line-height: 1.25;
+    }
+
+    .mode-opt.active {
+      background: rgba(106, 153, 78, 0.32);
+      border-color: var(--leaf-bright);
+      color: var(--text);
+    }
+
+    .room-code-display {
+      background: #231107;
+      border: 2px dashed var(--bamboo);
+      border-radius: 12px;
+      padding: 6px;
+      margin: 4px 0;
+      font-size: 1.55rem;
+      font-weight: 900;
+      letter-spacing: 6px;
+      color: var(--bamboo-light);
+    }
+
+    .join-box {
+      display: flex;
+      flex-direction: row;
+      gap: 8px;
+      width: 100%;
+    }
+
+    input[type="text"] {
+      width: 135px;
+      background: #231107;
+      border: 2px solid var(--wood-light);
+      border-radius: 12px;
+      padding: 8px;
+      color: var(--text);
+      font-size: 1.05rem;
+      font-weight: 900;
+      text-align: center;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      outline: none;
+    }
+
+    .btn {
+      width: 100%;
+      background: linear-gradient(180deg, #e9c46a, #d4a373);
+      color: #2b1507;
+      border: 1.5px solid #faedcd;
+      border-radius: 12px;
+      padding: 9px 14px;
+      font-size: 0.88rem;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .btn:active { transform: scale(0.96); }
+    .btn-leaf { background: linear-gradient(180deg, #6a994e, #386641); color: var(--text); border-color: #a7c957; }
+    .btn-danger { background: linear-gradient(180deg, #bc4749, #8c2f39); color: #fff; border-color: #f28482; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--bamboo);
+      font-size: 0.7rem;
+      font-weight: 800;
+      margin: 8px 0;
+    }
+    .divider::before, .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: rgba(212, 163, 115, 0.3);
+    }
+
+    /* =========================================
+       SUIT SCREEN
+       ========================================= */
+    .rps-choices {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 8px 0;
+    }
+
+    .rps-btn {
+      background: rgba(35, 17, 7, 0.75);
+      border: 2px solid var(--wood-light);
+      border-radius: 14px;
+      padding: 10px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      color: var(--bamboo-light);
+      font-weight: 800;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .rps-btn span.emoji { font-size: 1.9rem; }
+    .rps-btn.selected {
+      background: rgba(106, 153, 78, 0.35);
+      border-color: #a7c957;
+      transform: scale(1.04);
+    }
+
+    .rps-arena-status {
+      background: rgba(28, 14, 6, 0.8);
+      border-radius: 10px;
+      padding: 8px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--bamboo-light);
+    }
+
+    /* =========================================
+       GAME TOP STRIP & END CHAIN BUTTON
+       ========================================= */
+    .game-top-strip {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .turn-banner {
+      flex: 1;
+      background: rgba(56, 30, 12, 0.92);
+      border: 1.5px solid var(--wood-highlight);
+      border-radius: 10px;
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .turn-title {
+      font-size: 0.82rem;
+      font-weight: 900;
+      color: var(--bamboo-light);
+      white-space: nowrap;
+    }
+
+    .turn-sub {
+      font-size: 0.7rem;
+      color: var(--bamboo);
+      text-align: right;
+    }
+
+    .btn-end-chain {
+      background: linear-gradient(180deg, #facc15, #eab308);
+      color: #2b1507;
+      border: 1.5px solid #fef08a;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.74rem;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+      display: none;
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.6);
+    }
+
+    /* =========================================
+       SEAMLESS 2-PHONE DAM-DAMAN / HALMA BOARD
+       =========================================
+       Full Board: 9 Columns x 5 Rows (45 intersections)
+       - Col 0..1 : Left Gunungan Triangle (Host Base)
+       - Col 2..6 : Center 5x5 Grid (Col 4 is the center bridge)
+       - Col 7..8 : Right Gunungan Triangle (Guest Base)
+
+       Each Phone displays 5 Columns x 5 Rows:
+       - Host Phone (Left Half): Cols 0, 1, 2, 3, 4 (Right edge Col 4 joins Guest's Col 4!)
+       - Guest Phone (Right Half): Cols 4, 5, 6, 7, 8 (Left edge Col 4 joins Host's Col 4!)
+    */
+    .board-half-frame {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      background:
+        repeating-linear-gradient(90deg, rgba(0,0,0,0.05) 0px, rgba(0,0,0,0.05) 4px, transparent 4px, transparent 14px),
+        linear-gradient(180deg, #c68b53 0%, #9c6230 50%, #78461d 100%);
+      border: 3px solid #5c3111;
+      box-shadow:
+        inset 0 2px 8px rgba(255, 237, 213, 0.35),
+        inset 0 -4px 10px rgba(0, 0, 0, 0.55),
+        0 10px 24px rgba(0, 0, 0, 0.7);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .board-half-frame.half-left {
+      border-radius: 18px 4px 4px 18px;
+      border-right: 2.5px dashed rgba(62, 31, 13, 0.65);
+    }
+
+    .board-half-frame.half-right {
+      border-radius: 4px 18px 18px 4px;
+      border-left: 2.5px dashed rgba(62, 31, 13, 0.65);
+    }
+
+    .seam-label {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%) rotate(-90deg);
+      font-size: 0.54rem;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: rgba(43, 21, 7, 0.6);
+      text-transform: uppercase;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .half-left .seam-label { right: -22px; }
+    .half-right .seam-label { left: -22px; }
+
+    .board-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Interactive Nodes & Pieces Layer */
+    .node-hit {
+      cursor: pointer;
+    }
+
+    .valid-ring {
+      fill: rgba(167, 201, 87, 0.25);
+      stroke: #386641;
+      stroke-width: 2.5;
+      animation: pulseValid 1.4s infinite;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    .valid-capture-ring {
+      fill: rgba(250, 204, 21, 0.32);
+      stroke: #b45309;
+      stroke-width: 3;
+      animation: pulseValid 1.2s infinite;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    .piece-group {
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+      cursor: pointer;
+    }
+
+    .piece-selected-halo {
+      fill: none;
+      stroke: #facc15;
+      stroke-width: 3;
+      stroke-dasharray: 4 2;
+    }
+
+    .piece-movable-halo {
+      fill: none;
+      stroke: #fefae0;
+      stroke-width: 1.8;
+      opacity: 0.75;
+    }
+
+    .piece-dam-target {
+      fill: none;
+      stroke: #ef4444;
+      stroke-width: 3;
+      stroke-dasharray: 5 3;
+    }
+
+    /* =========================================
+       MODALS
+       ========================================= */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 9, 4, 0.86);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 80;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+      animation: popIn 0.25s ease;
+    }
+
+    .modal-box {
+      background: linear-gradient(165deg, #5e3317 0%, #3d1f0d 100%);
+      border: 2.5px solid var(--bamboo);
+      border-radius: 22px;
+      padding: 20px 18px;
+      max-width: 360px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.75);
+    }
+
+    .modal-emoji { font-size: 2.8rem; margin-bottom: 6px; }
+    .modal-title { font-size: 1.2rem; font-weight: 900; margin-bottom: 6px; color: var(--bamboo-light); }
+    .modal-desc { font-size: 0.86rem; color: var(--bamboo); margin-bottom: 16px; line-height: 1.4; }
+    .modal-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  </style>
+</head>
+<body>
+
+  <!-- PORTRAIT LOCK OVERLAY -->
+  <div class="rotate-overlay" id="rotateOverlay">
+    <div class="rotate-phone-icon">📱</div>
+    <h2 style="color: var(--bamboo-light); font-size: 1.35rem; font-weight: 900;">Putar HP ke Mode Landscape</h2>
+    <p style="color: var(--bamboo); font-size: 0.9rem; max-width: 310px; line-height: 1.45;">
+      Letakkan kedua HP secara mendatar (landscape) dan tempelkan berdampingan agar papan <b>Dam-Daman / Halma</b> tersambung menjadi 1 arena utuh!
+    </p>
+  </div>
+
+  <!-- AMBIENCE -->
+  <div class="village-bg" id="villageBg"></div>
+  <div class="leaf-corner-tl">🌿</div>
+  <div class="leaf-corner-br">🍃</div>
+
+  <!-- TOAST -->
+  <div class="custom-toast" id="customToast">Notifikasi</div>
+
+  <!-- HEADER -->
+  <header>
+    <div class="top-bar">
+      <div class="title">♟️ Dam-Daman & Halma Kampung</div>
+      <div class="top-actions">
+        <div class="status-pill">
+          <span class="wake-dot" id="wakeDot"></span>
+          <span id="roundBadge">Lobi</span>
+        </div>
+        <button class="btn-exit-top" id="btnExitRoom" onclick="promptExitRoom()">
+          Keluar ✕
+        </button>
+      </div>
+    </div>
+
+    <div class="scoreboard" id="scoreboard" style="display: none;">
+      <div class="score-box" id="scoreBoxMe">
+        <span class="score-dot" id="dotMe" style="background: var(--stone-red);"></span>
+        <span class="score-label" id="labelMe">Batu Kamu</span>
+        <span class="score-val" id="scoreMe">16</span>
+      </div>
+      <div class="score-box" id="scoreBoxPeer">
+        <span class="score-dot" id="dotPeer" style="background: var(--stone-blue);"></span>
+        <span class="score-label" id="labelPeer">Batu Lawan</span>
+        <span class="score-val" id="scorePeer">16</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 1. LOBBY SCREEN -->
+  <section class="screen active" id="lobbyScreen">
+    <div class="wood-panel">
+      <h2>Papan Dam-Daman / Halma 2 HP</h2>
+      <p>Tempelkan 2 HP berdampingan! Pionmu melompat melintasi garis sambungan layar dari markasmu menuju markas lawan.</p>
+
+      <div class="mode-selector">
+        <button class="mode-opt active" id="optModeDam" onclick="selectGameMode('dam')">
+          🔥 <b>Dam-Daman Kampung</b><br>
+          <span style="font-size: 0.68rem; opacity: 0.85;">Lompat makan batu lawan + aturan <b>DAM</b> (hangus jika lupa makan)!</span>
+        </button>
+        <button class="mode-opt" id="optModeHalma" onclick="selectGameMode('halma')">
+          🏁 <b>Halma Seberang</b><br>
+          <span style="font-size: 0.68rem; opacity: 0.85;">Lompat berantai tanpa makan. Pindahkan semua batu ke segitiga lawan!</span>
+        </button>
+      </div>
+
+      <button class="btn" id="btnCreateRoom" onclick="createRoom()">
+        Buat Papan Baru 🏡
+      </button>
+
+      <div id="hostWaitingArea" style="display: none; margin-top: 8px;">
+        <p style="margin-bottom: 3px; font-size: 0.78rem;">Masukkan kode ini di HP kedua (sebelah kanan):</p>
+        <div class="room-code-display" id="displayRoomCode">----</div>
+        <button class="btn btn-danger" style="padding: 7px 12px; font-size: 0.8rem;" onclick="exitAndCleanRoom()">
+          Batalkan Room ✕
+        </button>
+      </div>
+
+      <div class="divider">ATAU GABUNG PAPAN</div>
+
+      <div class="join-box">
+        <input type="text" id="inputRoomCode" maxlength="4" placeholder="KODE" />
+        <button class="btn btn-leaf" id="btnJoinRoom" onclick="joinRoom()">
+          Gabung Sekarang ♟️
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. SUIT PENENTU JALAN PERTAMA -->
+  <section class="screen" id="rpsScreen">
+    <div class="wood-panel">
+      <h2>Suit Penentu Jalan Pertama</h2>
+      <p>Pemenang suit berhak menggerakkan batu pertama kali!</p>
+
+      <div class="rps-choices">
+        <button class="rps-btn" id="rps-rock" onclick="pickRps('rock')">
+          <span class="emoji">✊</span>
+          <span>Batu</span>
+        </button>
+        <button class="rps-btn" id="rps-scissors" onclick="pickRps('scissors')">
+          <span class="emoji">✌️</span>
+          <span>Gunting</span>
+        </button>
+        <button class="rps-btn" id="rps-paper" onclick="pickRps('paper')">
+          <span class="emoji">✋</span>
+          <span>Kertas</span>
+        </button>
+      </div>
+
+      <div class="rps-arena-status" id="rpsStatusText">
+        Pilih suit sekarang!
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. DUAL-SCREEN GAME BOARD -->
+  <section class="screen" id="gameScreen" style="justify-content: stretch;">
+    <div class="game-top-strip">
+      <div class="turn-banner">
+        <div class="turn-title" id="turnTitle">Giliranmu!</div>
+        <div class="turn-sub" id="turnSub">Pilih batu milikmu untuk melangkah</div>
+      </div>
+      <button class="btn-end-chain" id="btnEndChain" onclick="finishChainTurn()">
+        Selesai Lompat ✓
+      </button>
+    </div>
+
+    <div class="board-half-frame half-left" id="boardFrame">
+      <span class="seam-label" id="seamLabel">SAMBUNGAN LAYAR</span>
+      <svg class="board-svg" id="boardSvg" viewBox="0 0 500 320" preserveAspectRatio="none"></svg>
+    </div>
+  </section>
+
+  <!-- GAME OVER MODAL -->
+  <div class="modal-overlay" id="gameOverModal">
+    <div class="modal-box">
+      <div class="modal-emoji" id="endEmoji">🏆</div>
+      <div class="modal-title" id="endTitle">Permainan Selesai!</div>
+      <div class="modal-desc" id="endDesc">Keterangan pemenang.</div>
+      <button class="btn btn-leaf" onclick="requestRematch()">
+        Main Lagi 🔄
+      </button>
+    </div>
+  </div>
+
+  <!-- DISCONNECT MODAL -->
+  <div class="modal-overlay" id="disconnectModal">
+    <div class="modal-box" style="border-color: var(--coral-red);">
+      <div class="modal-emoji">🍂</div>
+      <div class="modal-title" style="color: #fecdd3;">Lawan Keluar!</div>
+      <div class="modal-desc" id="disconnectDesc">Koneksi terputus atau lawan meninggalkan papan permainan.</div>
+      <button class="btn" onclick="exitAndCleanRoom()">
+        Kembali ke Lobi 🏡
+      </button>
+    </div>
+  </div>
+
+  <!-- EXIT CONFIRM MODAL -->
+  <div class="modal-overlay" id="exitConfirmModal">
+    <div class="modal-box" style="border-color: var(--coral-red);">
+      <div class="modal-emoji">🚪</div>
+      <div class="modal-title" style="color: #fecdd3;">Keluar dari Papan?</div>
+      <div class="modal-desc">Room akan dibersihkan dan permainan diakhiri.</div>
+      <div class="modal-btn-row">
+        <button class="btn" onclick="closeExitConfirm()">Batal</button>
+        <button class="btn btn-danger" onclick="exitAndCleanRoom()">Ya, Keluar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================
+       0. VILLAGE AMBIENCE & WAKE LOCK
+       ========================================= */
+    (function initAmbience() {
+      const bg = document.getElementById('villageBg');
+      for (let i = 0; i < 12; i++) {
+        const f = document.createElement('div');
+        f.className = 'firefly';
+        f.style.left = Math.random() * 100 + '%';
+        f.style.top = (Math.random() * 80 + 10) + '%';
+        f.style.animationDuration = (Math.random() * 4 + 3) + 's';
+        f.style.animationDelay = (Math.random() * 4) + 's';
+        bg.appendChild(f);
+      }
+    })();
+
+    let wakeLock = null;
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          document.getElementById('wakeDot').style.background = '#a7c957';
+        }
+      } catch (e) {}
+    }
+
+    async function tryLockLandscape() {
+      try {
+        if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+          await document.documentElement.requestFullscreen().catch(() => {});
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape').catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') requestWakeLock();
+      tryLockLandscape();
+    });
+    document.addEventListener('pointerdown', () => {
+      if (!wakeLock) requestWakeLock();
+      tryLockLandscape();
+    }, { once: true });
+
+    /* =========================================
+       1. TOAST & WOOD/STONE AUDIO ENGINE
+       ========================================= */
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('customToast');
+      el.textContent = msg;
+      el.className = 'custom-toast show' + (isError ? ' error' : '');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+    }
+
+    const AudioEngine = (() => {
+      let ctx = null;
+      function init() {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+      }
+      function playStone(freq = 360, dur = 0.08, vol = 0.24) {
+        init();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.42, ctx.currentTime + dur);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur + 0.01);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + dur + 0.015);
+      }
+      return {
+        click() { playStone(520, 0.06, 0.18); },
+        step() { playStone(340, 0.08, 0.25); },
+        jump() {
+          playStone(420, 0.07, 0.24);
+          setTimeout(() => playStone(620, 0.09, 0.26), 65);
+        },
+        damBurn() {
+          [260, 210, 160].forEach((f, i) => setTimeout(() => playStone(f, 0.14, 0.3), i * 85));
+        },
+        win() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => playStone(f, 0.12, 0.28), i * 100));
+        }
+      };
+    })();
+
+    /* =========================================
+       2. TRADITIONAL DAM-DAMAN / HALMA GRAPH TOPOLOGY
+       =========================================
+       Global Board Coordinates:
+       Columns c = 0..8 (9 columns total across the 2 side-by-side phones!)
+       Rows    r = 0..4 (5 rows: 0 = top, 2 = middle, 4 = bottom)
+
+       Valid Intersections ("r,c"):
+       - Left Gunungan (Host Base Triangle):
+         (2,0) [tip], (1,1),(2,1),(3,1) [mid]
+       - Center 5x5 Square:
+         r in 0..4, c in 2..6 (25 nodes)
+       - Right Gunungan (Guest Base Triangle):
+         (1,7),(2,7),(3,7) [mid], (2,8) [tip]
+
+       Total Nodes = 4 + 25 + 4 = 33 authentic Dam-Daman / Halma nodes!
+       And Col c = 4 is the shared centerline seam between HP Kiri (c=0..4) & HP Kanan (c=4..8)!
+    */
+    const ALL_NODES = new Set();
+    const ADJ = new Map(); // key "r,c" -> Array of neighbor keys
+
+    function nodeKey(r, c) { return `${r},${c}`; }
+    function parseKey(k) { const [r, c] = k.split(',').map(Number); return { r, c }; }
+
+    function addNode(r, c) {
+      const k = nodeKey(r, c);
+      ALL_NODES.add(k);
+      if (!ADJ.has(k)) ADJ.set(k, []);
+    }
+
+    function addEdge(r1, c1, r2, c2) {
+      const k1 = nodeKey(r1, c1);
+      const k2 = nodeKey(r2, c2);
+      if (!ALL_NODES.has(k1) || !ALL_NODES.has(k2)) return;
+      if (!ADJ.get(k1).includes(k2)) ADJ.get(k1).push(k2);
+      if (!ADJ.get(k2).includes(k1)) ADJ.get(k2).push(k1);
+    }
+
+    (function buildBoardGraph() {
+      // 1. Center 5x5 grid (r=0..4, c=2..6)
+      for (let r = 0; r <= 4; r++) {
+        for (let c = 2; c <= 6; c++) {
+          addNode(r, c);
+        }
+      }
+      // Horizontal & vertical lines in center 5x5
+      for (let r = 0; r <= 4; r++) {
+        for (let c = 2; c <= 6; c++) {
+          if (c < 6) addEdge(r, c, r, c + 1);
+          if (r < 4) addEdge(r, c, r + 1, c);
+          // Traditional Dam-Daman diagonal lines on nodes where (r + c) is even!
+          if ((r + c) % 2 === 0) {
+            if (r < 4 && c < 6) addEdge(r, c, r + 1, c + 1);
+            if (r < 4 && c > 2) addEdge(r, c, r + 1, c - 1);
+          }
+        }
+      }
+
+      // 2. Left Gunungan Triangle (c=0, 1)
+      addNode(2, 0);
+      addNode(1, 1); addNode(2, 1); addNode(3, 1);
+
+      addEdge(2, 0, 1, 1);
+      addEdge(2, 0, 2, 1);
+      addEdge(2, 0, 3, 1);
+      addEdge(1, 1, 2, 1);
+      addEdge(2, 1, 3, 1);
+      // Connect Left Gunungan to Col 2 of center square
+      addEdge(1, 1, 0, 2);
+      addEdge(1, 1, 1, 2);
+      addEdge(1, 1, 2, 2);
+      addEdge(2, 1, 2, 2);
+      addEdge(3, 1, 2, 2);
+      addEdge(3, 1, 3, 2);
+      addEdge(3, 1, 4, 2);
+
+      // 3. Right Gunungan Triangle (c=7, 8)
+      addNode(1, 7); addNode(2, 7); addNode(3, 7);
+      addNode(2, 8);
+
+      addEdge(2, 8, 1, 7);
+      addEdge(2, 8, 2, 7);
+      addEdge(2, 8, 3, 7);
+      addEdge(1, 7, 2, 7);
+      addEdge(2, 7, 3, 7);
+      // Connect Right Gunungan to Col 6 of center square
+      addEdge(1, 7, 0, 6);
+      addEdge(1, 7, 1, 6);
+      addEdge(1, 7, 2, 6);
+      addEdge(2, 7, 2, 6);
+      addEdge(3, 7, 2, 6);
+      addEdge(3, 7, 3, 6);
+      addEdge(3, 7, 4, 6);
+    })();
+
+    // Host (0) starting 12 pieces (Left Gunungan + Col 2 + outer Col 3)
+    const P0_HOME_NODES = [
+      '2,0',
+      '1,1', '2,1', '3,1',
+      '0,2', '1,2', '2,2', '3,2', '4,2',
+      '0,3', '2,3', '4,3'
+    ];
+
+    // Guest (1) starting 12 pieces (Right Gunungan + Col 6 + outer Col 5)
+    const P1_HOME_NODES = [
+      '2,8',
+      '1,7', '2,7', '3,7',
+      '0,6', '1,6', '2,6', '3,6', '4,6',
+      '0,5', '2,5', '4,5'
+    ];
+
+    /* =========================================
+       3. PEERJS CONNECTION & GAME STATE
+       ========================================= */
+    let peer = null;
+    let conn = null;
+    let playerIdx = 0; // 0 = Host (Left Half, Red Stones), 1 = Guest (Right Half, Blue Stones)
+    let gameMode = 'dam'; // 'dam' (Dam-Daman Kampung) or 'halma' (Halma Seberang)
+    let heartbeatInterval = null;
+    let lastPongTime = Date.now();
+    let disconnectHandled = false;
+
+    let game = {
+      board: new Map(), // nodeKey -> 0 (Host) or 1 (Guest)
+      currentTurn: 0,
+      selectedNode: null,
+      inChainJump: false, // true when mid-chain jump
+      visitedChain: new Set(),
+      mustCaptureStartNodes: new Set(), // For Dam-Daman "DAM" penalty tracking!
+      myRps: null,
+      peerRps: null
+    };
+
+    function selectGameMode(mode) {
+      AudioEngine.click();
+      gameMode = mode;
+      document.getElementById('optModeDam').classList.toggle('active', mode === 'dam');
+      document.getElementById('optModeHalma').classList.toggle('active', mode === 'halma');
+    }
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+      return code;
+    }
+
+    function createRoom() {
+      AudioEngine.click();
+      requestWakeLock();
+      tryLockLandscape();
+      const code = generateRoomCode();
+      document.getElementById('btnCreateRoom').disabled = true;
+
+      peer = new Peer('damhalma-' + code);
+
+      peer.on('open', () => {
+        playerIdx = 0;
+        document.getElementById('hostWaitingArea').style.display = 'block';
+        document.getElementById('displayRoomCode').textContent = code;
+        document.getElementById('btnExitRoom').style.display = 'inline-flex';
+        showToast('Papan siap! Bagikan kode ' + code);
+      });
+
+      peer.on('connection', (connection) => {
+        conn = connection;
+        setupConnection();
+      });
+
+      peer.on('error', (err) => {
+        showToast('Gagal membuat room (' + err.type + ').', true);
+        document.getElementById('btnCreateRoom').disabled = false;
+      });
+    }
+
+    function joinRoom() {
+      AudioEngine.click();
+      requestWakeLock();
+      tryLockLandscape();
+      const code = document.getElementById('inputRoomCode').value.trim().toUpperCase();
+      if (code.length !== 4) {
+        showToast('Masukkan 4 karakter kode room!', true);
+        return;
+      }
+
+      document.getElementById('btnJoinRoom').disabled = true;
+      showToast('Menghubungkan ke papan...');
+
+      peer = new Peer();
+
+      peer.on('open', () => {
+        playerIdx = 1;
+        conn = peer.connect('damhalma-' + code, { reliable: true });
+        setupConnection();
+      });
+
+      peer.on('error', () => {
+        showToast('Room tidak ditemukan. Cek kodenya lagi!', true);
+        document.getElementById('btnJoinRoom').disabled = false;
+      });
+    }
+
+    function setupConnection() {
+      conn.on('open', () => {
+        AudioEngine.jump();
+        startHeartbeat();
+        document.getElementById('btnExitRoom').style.display = 'inline-flex';
+        if (playerIdx === 0) {
+          sendData({ type: 'CONFIG_MODE', mode: gameMode });
+        }
+        enterRpsPhase();
+      });
+
+      conn.on('data', (data) => {
+        lastPongTime = Date.now();
+        if (data.type === 'PING') { sendData({ type: 'PONG' }); return; }
+        if (data.type === 'PONG') return;
+        handlePeerMessage(data);
+      });
+
+      conn.on('close', () => triggerDisconnect('Lawan meninggalkan papan permainan.'));
+      conn.on('error', () => triggerDisconnect('Koneksi terputus.'));
+    }
+
+    function startHeartbeat() {
+      lastPongTime = Date.now();
+      clearInterval(heartbeatInterval);
+      heartbeatInterval = setInterval(() => {
+        if (!conn || !conn.open) {
+          triggerDisconnect('Koneksi dengan HP lawan terputus.');
+          return;
+        }
+        if (Date.now() - lastPongTime > 8000) {
+          triggerDisconnect('Lawan tidak merespons.');
+          return;
+        }
+        sendData({ type: 'PING' });
+      }, 2500);
+    }
+
+    function triggerDisconnect(reason) {
+      if (disconnectHandled) return;
+      disconnectHandled = true;
+      clearInterval(heartbeatInterval);
+      document.getElementById('disconnectDesc').textContent = reason;
+      document.getElementById('disconnectModal').classList.add('active');
+    }
+
+    window.addEventListener('beforeunload', () => {
+      if (conn && conn.open) conn.send({ type: 'PEER_LEFT' });
+    });
+
+    function sendData(payload) {
+      if (conn && conn.open) conn.send(payload);
+    }
+
+    /* =========================================
+       4. EXIT & CLEAN ROOM
+       ========================================= */
+    function promptExitRoom() {
+      AudioEngine.click();
+      document.getElementById('exitConfirmModal').classList.add('active');
+    }
+
+    function closeExitConfirm() {
+      AudioEngine.click();
+      document.getElementById('exitConfirmModal').classList.remove('active');
+    }
+
+    function exitAndCleanRoom() {
+      AudioEngine.click();
+      disconnectHandled = true;
+      clearInterval(heartbeatInterval);
+      try { if (conn && conn.open) conn.send({ type: 'PEER_LEFT' }); } catch (e) {}
+
+      setTimeout(() => {
+        try {
+          if (conn) { conn.close(); conn = null; }
+          if (peer) { peer.disconnect(); peer.destroy(); peer = null; }
+        } catch (e) {}
+
+        disconnectHandled = false;
+        document.getElementById('exitConfirmModal').classList.remove('active');
+        document.getElementById('disconnectModal').classList.remove('active');
+        document.getElementById('gameOverModal').classList.remove('active');
+        document.getElementById('scoreboard').style.display = 'none';
+        document.getElementById('btnExitRoom').style.display = 'none';
+        document.getElementById('hostWaitingArea').style.display = 'none';
+        document.getElementById('displayRoomCode').textContent = '----';
+        document.getElementById('inputRoomCode').value = '';
+        document.getElementById('btnCreateRoom').disabled = false;
+        document.getElementById('btnJoinRoom').disabled = false;
+        document.getElementById('roundBadge').textContent = 'Lobi';
+        showScreen('lobbyScreen');
+        showToast('Papan dibersihkan & kembali ke Lobi 🏡');
+      }, 120);
+    }
+
+    /* =========================================
+       5. SUIT PENENTU JALAN PERTAMA
+       ========================================= */
+    function enterRpsPhase() {
+      game.myRps = null;
+      game.peerRps = null;
+      document.getElementById('roundBadge').textContent = 'Suit Giliran';
+      document.querySelectorAll('.rps-btn').forEach(b => b.classList.remove('selected'));
+      document.getElementById('rpsStatusText').textContent = 'Pilih suit sekarang!';
+      showScreen('rpsScreen');
+    }
+
+    function pickRps(choice) {
+      if (game.myRps !== null) return;
+      AudioEngine.click();
+      game.myRps = choice;
+      document.querySelectorAll('.rps-btn').forEach(b => b.classList.remove('selected'));
+      document.getElementById('rps-' + choice).classList.add('selected');
+
+      const names = { rock: '✊ Batu', scissors: '✌️ Gunting', paper: '✋ Kertas' };
+      document.getElementById('rpsStatusText').textContent =
+        game.peerRps ? 'Membuka hasil suit...' : `Kamu pilih ${names[choice]}. Menunggu lawan...`;
+
+      sendData({ type: 'RPS_CHOICE', choice });
+      checkRpsWinner();
+    }
+
+    function checkRpsWinner() {
+      if (!game.myRps || !game.peerRps) return;
+      const names = { rock: '✊ Batu', scissors: '✌️ Gunting', paper: '✋ Kertas' };
+      const me = game.myRps, op = game.peerRps;
+
+      if (me === op) {
+        AudioEngine.click();
+        document.getElementById('rpsStatusText').textContent = `Seri (${names[me]})! Pilih ulang!`;
+        setTimeout(() => {
+          game.myRps = null; game.peerRps = null;
+          document.querySelectorAll('.rps-btn').forEach(b => b.classList.remove('selected'));
+          document.getElementById('rpsStatusText').textContent = 'Seri! Pilih lagi!';
+        }, 1000);
+        return;
+      }
+
+      const iWon = (me === 'rock' && op === 'scissors') || (me === 'scissors' && op === 'paper') || (me === 'paper' && op === 'rock');
+      if (iWon) {
+        AudioEngine.win();
+        document.getElementById('rpsStatusText').textContent = 'Menang! Kamu jalan duluan!';
+        game.currentTurn = playerIdx;
+      } else {
+        AudioEngine.step();
+        document.getElementById('rpsStatusText').textContent = 'Lawan menang suit & jalan duluan!';
+        game.currentTurn = 1 - playerIdx;
+      }
+
+      setTimeout(() => {
+        initDamHalmaBoard();
+        document.getElementById('scoreboard').style.display = 'flex';
+        document.getElementById('roundBadge').textContent = gameMode === 'dam' ? 'Dam-Daman' : 'Halma';
+        showScreen('gameScreen');
+        renderBoard();
+      }, 1300);
+    }
+
+    /* =========================================
+       6. DAM-DAMAN & HALMA RULES ENGINE
+       ========================================= */
+    function initDamHalmaBoard() {
+      game.board.clear();
+      P0_HOME_NODES.forEach(k => game.board.set(k, 0));
+      P1_HOME_NODES.forEach(k => game.board.set(k, 1));
+      game.selectedNode = null;
+      game.inChainJump = false;
+      game.visitedChain.clear();
+      computeMandatoryCaptures();
+      document.getElementById('gameOverModal').classList.remove('active');
+    }
+
+    // Find valid moves for a piece at `fromKey`
+    function getValidMovesForNode(fromKey, onlyJumps = false) {
+      const owner = game.board.get(fromKey);
+      if (owner === undefined) return [];
+      const { r, c } = parseKey(fromKey);
+      const neighbors = ADJ.get(fromKey) || [];
+      const moves = [];
+
+      neighbors.forEach(nKey => {
+        const nOcc = game.board.get(nKey);
+        const { r: nr, c: nc } = parseKey(nKey);
+
+        // 1. Simple 1-step slide to empty neighbor (only if not mid-chain jump)
+        if (!onlyJumps && nOcc === undefined) {
+          moves.push({ to: nKey, isJump: false, captured: null });
+        }
+
+        // 2. Jump over an adjacent piece along the exact same line vector (dr, dc)
+        if (nOcc !== undefined) {
+          const dr = nr - r;
+          const dc = nc - c;
+          const landKey = nodeKey(nr + dr, nc + dc);
+          // Must exist on graph, be connected to nKey along the same line, and be empty!
+          if (ALL_NODES.has(landKey) && ADJ.get(nKey).includes(landKey) && game.board.get(landKey) === undefined) {
+            if (gameMode === 'dam') {
+              // Dam-Daman: can only jump over OPPONENT's piece
+              if (nOcc !== owner) {
+                moves.push({ to: landKey, isJump: true, captured: nKey });
+              }
+            } else {
+              // Halma: can jump over ANY piece (own or opponent) without capturing
+              if (!game.visitedChain.has(landKey)) {
+                moves.push({ to: landKey, isJump: true, captured: null });
+              }
+            }
+          }
+        }
+      });
+
+      return moves;
+    }
+
+    // Check which pieces of `game.currentTurn` have a capture jump available (for Dam-Daman DAM rule)
+    function computeMandatoryCaptures() {
+      game.mustCaptureStartNodes.clear();
+      if (gameMode !== 'dam') return;
+      for (const [k, owner] of game.board.entries()) {
+        if (owner === game.currentTurn) {
+          const jumps = getValidMovesForNode(k, true);
+          if (jumps.length > 0) game.mustCaptureStartNodes.add(k);
+        }
+      }
+    }
+
+    function handlePeerMessage(msg) {
+      switch (msg.type) {
+        case 'PEER_LEFT':
+          triggerDisconnect('Lawan keluar dari permainan.');
+          break;
+        case 'CONFIG_MODE':
+          gameMode = msg.mode;
+          break;
+        case 'RPS_CHOICE':
+          game.peerRps = msg.choice;
+          if (!game.myRps) document.getElementById('rpsStatusText').textContent = 'Lawan sudah memilih! Giliranmu!';
+          checkRpsWinner();
+          break;
+        case 'MOVE_STEP':
+          applyMoveStep(msg.from, msg.to, msg.captured, false);
+          break;
+        case 'END_TURN':
+          completeTurnSwitch(msg.burnedNode || null, false);
+          break;
+        case 'REMATCH_TRIGGER':
+          game.currentTurn = 1 - game.currentTurn;
+          initDamHalmaBoard();
+          renderBoard();
+          showToast('Permainan baru dimulai! 🔄');
+          break;
+      }
+    }
+
+    function onNodeClick(key) {
+      if (game.currentTurn !== playerIdx) {
+        showToast('Sabar, masih giliran lawan!', true);
+        return;
+      }
+
+      const occ = game.board.get(key);
+
+      // Clicking own piece to select / switch selection (allowed if not mid-chain jump)
+      if (occ === playerIdx) {
+        if (game.inChainJump) {
+          showToast('Sedang lompat berantai! Lanjutkan lompatan atau tekan Selesai.', true);
+          return;
+        }
+        AudioEngine.click();
+        game.selectedNode = (game.selectedNode === key) ? null : key;
+        renderBoard();
+        return;
+      }
+
+      // Clicking an empty destination node while a piece is selected
+      if (occ === undefined && game.selectedNode) {
+        const validMoves = getValidMovesForNode(game.selectedNode, game.inChainJump);
+        const chosen = validMoves.find(m => m.to === key);
+        if (!chosen) {
+          showToast('Langkah tidak valid pada garis papan!', true);
+          return;
+        }
+
+        // Execute move locally & sync to peer
+        sendData({ type: 'MOVE_STEP', from: game.selectedNode, to: chosen.to, captured: chosen.captured });
+        applyMoveStep(game.selectedNode, chosen.to, chosen.captured, true);
+      }
+    }
+
+    function applyMoveStep(fromKey, toKey, capturedKey, isLocal) {
+      const mover = game.board.get(fromKey);
+      game.board.delete(fromKey);
+      game.board.set(toKey, mover);
+
+      if (capturedKey) {
+        game.board.delete(capturedKey);
+        AudioEngine.jump();
+        if (navigator.vibrate) navigator.vibrate(35);
+      } else {
+        AudioEngine.step();
+      }
+
+      game.selectedNode = toKey;
+      game.visitedChain.add(fromKey);
+      game.visitedChain.add(toKey);
+
+      // Check if this was a jump and further chain jumps are available!
+      const wasJump = (capturedKey !== null) || (Math.abs(parseKey(toKey).r - parseKey(fromKey).r) > 1 || Math.abs(parseKey(toKey).c - parseKey(fromKey).c) > 1);
+
+      if (wasJump) {
+        const nextJumps = getValidMovesForNode(toKey, true);
+        if (nextJumps.length > 0) {
+          game.inChainJump = true;
+          if (isLocal) {
+            showToast('🔥 Bisa lompat berantai lagi! Ketuk tujuan berikutnya.');
+          }
+          renderBoard();
+          return;
+        }
+      }
+
+      // Otherwise, turn ends automatically!
+      if (isLocal) {
+        // Traditional Dam-Daman "DAM" Rule:
+        // If player had a mandatory capture at the start of their turn (`mustCaptureStartNodes.size > 0`),
+        // and they did NOT capture any piece (`capturedKey === null`), one of the pieces that failed to capture gets "DI-DAM" (burned/removed)!
+        let burnedNode = null;
+        if (gameMode === 'dam' && game.mustCaptureStartNodes.size > 0 && !capturedKey) {
+          // If the moved piece itself was in mustCaptureStartNodes, burn it at `toKey`; otherwise burn the first piece that ignored the capture!
+          if (game.mustCaptureStartNodes.has(fromKey)) {
+            burnedNode = toKey;
+          } else {
+            burnedNode = Array.from(game.mustCaptureStartNodes)[0];
+          }
+        }
+        sendData({ type: 'END_TURN', burnedNode });
+        completeTurnSwitch(burnedNode, true);
+      }
+    }
+
+    function finishChainTurn() {
+      if (game.currentTurn !== playerIdx || !game.inChainJump) return;
+      AudioEngine.click();
+      sendData({ type: 'END_TURN', burnedNode: null });
+      completeTurnSwitch(null, true);
+    }
+
+    function completeTurnSwitch(burnedNode, isLocal) {
+      if (burnedNode && game.board.has(burnedNode)) {
+        game.board.delete(burnedNode);
+        AudioEngine.damBurn();
+        if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
+        showToast(
+          isLocal
+            ? '🔥 KENA DAM! Batumu hangus karena tidak memakan batu lawan!'
+            : '🔥 Lawan lupa makan! Batunya hangus kena DAM!',
+          true
+        );
+      }
+
+      game.selectedNode = null;
+      game.inChainJump = false;
+      game.visitedChain.clear();
+
+      if (!checkWinner()) {
+        game.currentTurn = 1 - game.currentTurn;
+        computeMandatoryCaptures();
+      }
+      renderBoard();
+    }
+
+    function checkWinner() {
+      let p0Count = 0, p1Count = 0;
+      let p0InGoal = 0, p1InGoal = 0;
+
+      for (const [k, owner] of game.board.entries()) {
+        if (owner === 0) {
+          p0Count++;
+          if (P1_HOME_NODES.includes(k)) p0InGoal++;
+        } else {
+          p1Count++;
+          if (P0_HOME_NODES.includes(k)) p1InGoal++;
+        }
+      }
+
+      if (gameMode === 'dam') {
+        if (p0Count === 0 || p1Count === 0) {
+          const iWon = (playerIdx === 0 && p1Count === 0) || (playerIdx === 1 && p0Count === 0);
+          triggerEndModal(
+            iWon,
+            iWon ? 'Semua batu lawan habis termakan!' : 'Semua batumu telah habis termakan lawan!'
+          );
+          return true;
+        }
+      } else {
+        // Halma Seberang: first to move all 12 stones into opponent's 12-node home camp wins!
+        if (p0InGoal === P1_HOME_NODES.length || p1InGoal === P0_HOME_NODES.length) {
+          const iWon = (playerIdx === 0 && p0InGoal === P1_HOME_NODES.length) || (playerIdx === 1 && p1InGoal === P0_HOME_NODES.length);
+          triggerEndModal(
+            iWon,
+            iWon ? 'Seluruh 12 batumu berhasil menyeberang ke markas lawan!' : 'Lawan lebih dulu memindahkan semua batunya ke markasmu!'
+          );
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function triggerEndModal(iWon, descText) {
+      if (iWon) AudioEngine.win();
+      document.getElementById('endEmoji').textContent = iWon ? '🏆' : '♟️';
+      document.getElementById('endTitle').textContent = iWon ? 'Kamu Menang!' : 'Lawan Menang!';
+      document.getElementById('endDesc').textContent = descText;
+      document.getElementById('gameOverModal').classList.add('active');
+    }
+
+    function requestRematch() {
+      AudioEngine.click();
+      sendData({ type: 'REMATCH_TRIGGER' });
+      game.currentTurn = 1 - game.currentTurn;
+      initDamHalmaBoard();
+      renderBoard();
+    }
+
+    /* =========================================
+       7. RENDER HALF-BOARD SVG (SEAMLESS 2-PHONE)
+       ========================================= */
+    function renderBoard() {
+      // Count stones
+      let myCount = 0, peerCount = 0;
+      let myGoal = 0, peerGoal = 0;
+      for (const [k, owner] of game.board.entries()) {
+        if (owner === playerIdx) {
+          myCount++;
+          if ((playerIdx === 0 && P1_HOME_NODES.includes(k)) || (playerIdx === 1 && P0_HOME_NODES.includes(k))) myGoal++;
+        } else {
+          peerCount++;
+          if ((playerIdx === 0 && P0_HOME_NODES.includes(k)) || (playerIdx === 1 && P1_HOME_NODES.includes(k))) peerGoal++;
+        }
+      }
+
+      document.getElementById('dotMe').style.background = playerIdx === 0 ? 'var(--stone-red)' : 'var(--stone-blue)';
+      document.getElementById('dotPeer').style.background = playerIdx === 0 ? 'var(--stone-blue)' : 'var(--stone-red)';
+      document.getElementById('scoreMe').textContent = gameMode === 'dam' ? `${myCount} Batu` : `${myGoal}/12`;
+      document.getElementById('scorePeer').textContent = gameMode === 'dam' ? `${peerCount} Batu` : `${peerGoal}/12`;
+      document.getElementById('scoreBoxMe').classList.toggle('active-turn', game.currentTurn === playerIdx);
+      document.getElementById('scoreBoxPeer').classList.toggle('active-turn', game.currentTurn !== playerIdx);
+
+      // Frame side styling
+      const frame = document.getElementById('boardFrame');
+      const seamLabel = document.getElementById('seamLabel');
+      if (playerIdx === 0) {
+        frame.classList.remove('half-right');
+        frame.classList.add('half-left');
+        seamLabel.textContent = 'TEMPEL KE HP KANAN ➔';
+      } else {
+        frame.classList.remove('half-left');
+        frame.classList.add('half-right');
+        seamLabel.textContent = '⬅ TEMPEL KE HP KIRI';
+      }
+
+      // Turn Banner & Chain Jump button
+      const turnTitle = document.getElementById('turnTitle');
+      const turnSub = document.getElementById('turnSub');
+      const btnEndChain = document.getElementById('btnEndChain');
+
+      if (game.currentTurn === playerIdx) {
+        if (game.inChainJump) {
+          turnTitle.textContent = '🔥 Lompat Berantai!';
+          turnSub.textContent = 'Lompat lagi atau tekan Selesai';
+          btnEndChain.style.display = 'inline-flex';
+        } else {
+          turnTitle.textContent = '🟢 Giliranmu!';
+          turnSub.textContent = (gameMode === 'dam' && game.mustCaptureStartNodes.size > 0)
+            ? '⚠️ Wajib makan batu lawan (atau kena DAM)!'
+            : 'Ketuk batumu lalu ketuk titik tujuan';
+          btnEndChain.style.display = 'none';
+        }
+      } else {
+        turnTitle.textContent = '⏳ Giliran Lawan';
+        turnSub.textContent = 'Lawan sedang melangkah di papan...';
+        btnEndChain.style.display = 'none';
+      }
+
+      // SVG Coordinate Mapping:
+      // Host (0) shows columns c = 0..4 mapped to SVG x = 42 .. 482
+      // Guest (1) shows columns c = 4..8 mapped to SVG x = 18 .. 458
+      // Notice: At c = 4, Host draws at x = 482 (right edge) and Guest draws at x = 18 (left edge)!
+      // When the two phones sit side-by-side, Column 4 forms the shared centerline seam!
+      const minCol = playerIdx === 0 ? 0 : 4;
+      const maxCol = playerIdx === 0 ? 4 : 8;
+
+      function toSvgXY(r, c) {
+        const localCol = c - minCol; // 0..4
+        const x = playerIdx === 0
+          ? 42 + localCol * 110   // 42, 152, 262, 372, 482
+          : 18 + localCol * 110;  // 18, 128, 238, 348, 458
+        const y = 32 + r * 64;    // 32, 96, 160, 224, 288
+        return { x, y };
+      }
+
+      const svg = document.getElementById('boardSvg');
+      let svgHtml = `
+        <defs>
+          <radialGradient id="redStoneGrad" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#ff8fa3"/>
+            <stop offset="45%" stop-color="#e63946"/>
+            <stop offset="100%" stop-color="#7f1d1d"/>
+          </radialGradient>
+          <radialGradient id="blueStoneGrad" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#93c5fd"/>
+            <stop offset="45%" stop-color="#2563eb"/>
+            <stop offset="100%" stop-color="#1e3a8a"/>
+          </radialGradient>
+          <filter id="pieceShadow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="3" stdDeviation="2.2" flood-color="#000" flood-opacity="0.65"/>
+          </filter>
+        </defs>
+      `;
+
+      // 1. Draw carved wooden board lines (edges where at least one endpoint is in [minCol..maxCol])
+      const drawnEdges = new Set();
+      ALL_NODES.forEach(k1 => {
+        const p1 = parseKey(k1);
+        (ADJ.get(k1) || []).forEach(k2 => {
+          const edgeId = k1 < k2 ? `${k1}|${k2}` : `${k2}|${k1}`;
+          if (drawnEdges.has(edgeId)) return;
+          drawnEdges.add(edgeId);
+
+          const p2 = parseKey(k2);
+          // Draw if both nodes are within [minCol - 1 .. maxCol + 1] so lines extending across the seam continue off the screen edge!
+          if ((p1.c >= minCol && p1.c <= maxCol) || (p2.c >= minCol && p2.c <= maxCol)) {
+            if (p1.c >= minCol - 1 && p1.c <= maxCol + 1 && p2.c >= minCol - 1 && p2.c <= maxCol + 1) {
+              const s1 = toSvgXY(p1.r, p1.c);
+              const s2 = toSvgXY(p2.r, p2.c);
+              svgHtml += `<line x1="${s1.x}" y1="${s1.y}" x2="${s2.x}" y2="${s2.y}" stroke="#3e1f0d" stroke-width="3.5" stroke-linecap="round" opacity="0.85"/>`;
+            }
+          }
+        });
+      });
+
+      // Compute valid destination nodes if a piece is selected
+      const validMovesMap = new Map();
+      if (game.currentTurn === playerIdx && game.selectedNode) {
+        getValidMovesForNode(game.selectedNode, game.inChainJump).forEach(m => {
+          validMovesMap.set(m.to, m);
+        });
+      }
+
+      // 2. Draw visible nodes (c in [minCol..maxCol])
+      ALL_NODES.forEach(k => {
+        const { r, c } = parseKey(k);
+        if (c < minCol || c > maxCol) return;
+        const { x, y } = toSvgXY(r, c);
+
+        // Subtle home territory tint
+        const isP0Home = P0_HOME_NODES.includes(k);
+        const isP1Home = P1_HOME_NODES.includes(k);
+        const nodeFill = isP0Home ? '#7f1d1d' : (isP1Home ? '#1e3a8a' : '#3e1f0d');
+
+        svgHtml += `<circle cx="${x}" cy="${y}" r="6.5" fill="${nodeFill}" stroke="#faedcd" stroke-width="1.2" opacity="0.85"/>`;
+
+        // Valid move target indicator
+        if (validMovesMap.has(k)) {
+          const moveInfo = validMovesMap.get(k);
+          const ringClass = moveInfo.isJump ? 'valid-capture-ring' : 'valid-ring';
+          svgHtml += `<circle cx="${x}" cy="${y}" r="16" class="${ringClass}" onclick="onNodeClick('${k}')"/>`;
+        }
+
+        // Invisible larger tap target for easy touch
+        svgHtml += `<circle cx="${x}" cy="${y}" r="22" fill="transparent" class="node-hit" onclick="onNodeClick('${k}')"/>`;
+      });
+
+      // 3. Draw Pieces (Red = Host 0, Blue = Guest 1)
+      game.board.forEach((owner, k) => {
+        const { r, c } = parseKey(k);
+        if (c < minCol || c > maxCol) return;
+        const { x, y } = toSvgXY(r, c);
+        const grad = owner === 0 ? 'url(#redStoneGrad)' : 'url(#blueStoneGrad)';
+        const isSelected = (game.selectedNode === k);
+        const isMyTurnPiece = (game.currentTurn === playerIdx && owner === playerIdx && !game.inChainJump);
+        const canMove = isMyTurnPiece && getValidMovesForNode(k, false).length > 0;
+
+        svgHtml += `<g class="piece-group" onclick="onNodeClick('${k}')">`;
+        if (isSelected) {
+          svgHtml += `<circle cx="${x}" cy="${y}" r="21" class="piece-selected-halo"/>`;
+        } else if (canMove) {
+          svgHtml += `<circle cx="${x}" cy="${y}" r="19" class="piece-movable-halo"/>`;
+        }
+        svgHtml += `
+          <circle cx="${x}" cy="${y}" r="15.5" fill="${grad}" stroke="#fefae0" stroke-width="1.8" filter="url(#pieceShadow)"/>
+          <circle cx="${x - 4}" cy="${y - 4}" r="4.5" fill="#ffffff" opacity="0.35"/>
+        </g>`;
+      });
+
+      svg.innerHTML = svgHtml;
+    }
+  </script>
+</body>
+</html>
