@@ -1,0 +1,1618 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gosok Rahasia</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --desk-bg: #e7dfd5;
+      --desk-pattern: #dcd2c4;
+      --card-paper: #fdfbf7;
+      --ink-dark: #1f242d;
+      --ink-muted: #5c6475;
+      --foil-silver: #9ea6b2;
+      --foil-dark: #6b7280;
+      --gold-accent: #d97706;
+      --gold-bg: #fef3c7;
+      --mint-accent: #059669;
+      --mint-bg: #d1fae5;
+      --indigo-accent: #4f46e5;
+      --indigo-bg: #e0e7ff;
+      --rose-accent: #e11d48;
+      --rose-bg: #ffe4e6;
+      --shadow-soft: 0 10px 25px -5px rgba(31, 36, 45, 0.14), 0 4px 10px -2px rgba(31, 36, 45, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      max-width: 100vw;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background-color: var(--desk-bg);
+      background-image:
+        radial-gradient(var(--desk-pattern) 1.2px, transparent 1.2px),
+        radial-gradient(circle at 15% 15%, rgba(255, 255, 255, 0.65) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(217, 119, 6, 0.08) 0%, transparent 50%);
+      background-size: 22px 22px, 100% 100%, 100% 100%;
+      color: var(--ink-dark);
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px 18px;
+      gap: 12px;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(217, 119, 6, 0); }
+    }
+
+    /* =========================================
+       TOAST NOTIFICATION
+       ========================================= */
+    .custom-toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-130px);
+      background: var(--ink-dark);
+      color: #ffffff;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
+      z-index: 999;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      max-width: 92vw;
+      text-align: center;
+      pointer-events: none;
+    }
+    .custom-toast.show { transform: translateX(-50%) translateY(0); }
+    .custom-toast.error { background: var(--rose-accent); }
+
+    /* =========================================
+       HEADER (CRAFT TICKET BAR)
+       ========================================= */
+    header {
+      width: 100%;
+      max-width: 780px;
+      background: var(--card-paper);
+      border: 2px solid var(--ink-dark);
+      border-radius: 16px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 3px 3px 0px var(--ink-dark);
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 900;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-tag {
+      background: var(--gold-bg);
+      color: var(--gold-accent);
+      border: 1.5px solid var(--gold-accent);
+      font-size: 0.65rem;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 6px;
+      text-transform: uppercase;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .round-badge {
+      background: #f1f5f9;
+      border: 1.5px solid #cbd5e1;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: var(--ink-dark);
+    }
+
+    .btn-exit {
+      background: var(--rose-bg);
+      border: 1.5px solid var(--rose-accent);
+      color: var(--rose-accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: none;
+    }
+
+    /* =========================================
+       SCREENS
+       ========================================= */
+    .screen {
+      width: 100%;
+      max-width: 780px;
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      animation: popIn 0.25s ease;
+    }
+    .screen.active { display: flex; }
+
+    /* =========================================
+       LOBBY (STAMPED PAPER CARD DESIGN)
+       ========================================= */
+    .lobby-wrap {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 680px) {
+      .lobby-wrap { grid-template-columns: 1.15fr 0.95fr; }
+    }
+
+    .paper-card {
+      background: var(--card-paper);
+      border: 2px solid var(--ink-dark);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 4px 4px 0px var(--ink-dark);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 13px;
+    }
+
+    .paper-card h2 {
+      font-size: 1.05rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .mode-btn {
+      background: #f8fafc;
+      border: 2px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 11px 10px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .mode-btn .m-title {
+      font-size: 0.82rem;
+      font-weight: 900;
+      color: var(--ink-dark);
+    }
+
+    .mode-btn .m-desc {
+      font-size: 0.7rem;
+      color: var(--ink-muted);
+      line-height: 1.3;
+    }
+
+    .mode-btn.active {
+      background: var(--gold-bg);
+      border-color: var(--ink-dark);
+      box-shadow: 2px 2px 0px var(--ink-dark);
+      transform: translateY(-1px);
+    }
+
+    .rules-strip {
+      background: #f8fafc;
+      border: 1.5px dashed #94a3b8;
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+      line-height: 1.45;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .legend-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 2px;
+    }
+
+    .l-pill {
+      font-size: 0.67rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid currentColor;
+    }
+
+    .btn-craft {
+      width: 100%;
+      background: var(--ink-dark);
+      color: #ffffff;
+      border: 2px solid var(--ink-dark);
+      border-radius: 14px;
+      padding: 11px 14px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 3px 3px 0px rgba(31, 36, 45, 0.25);
+      transition: transform 0.12s;
+    }
+    .btn-craft:active { transform: translate(2px, 2px); box-shadow: none; }
+    .btn-craft:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-gold { background: #f59e0b; color: var(--ink-dark); }
+    .btn-mint { background: var(--mint-accent); color: #ffffff; }
+    .btn-rose { background: var(--rose-accent); color: #ffffff; }
+
+    .room-code-box {
+      background: var(--gold-bg);
+      border: 2px dashed var(--ink-dark);
+      border-radius: 14px;
+      padding: 8px;
+      text-align: center;
+      font-size: 1.7rem;
+      font-weight: 900;
+      letter-spacing: 7px;
+      color: var(--ink-dark);
+      margin: 6px 0;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: #ffffff;
+      border: 2px solid var(--ink-dark);
+      border-radius: 14px;
+      padding: 10px;
+      font-size: 1.1rem;
+      font-weight: 900;
+      text-align: center;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      color: var(--ink-dark);
+      outline: none;
+    }
+
+    /* =========================================
+       SCOREBOARD & TURN BANNER
+       ========================================= */
+    .scoreboard-bar {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .score-card {
+      background: var(--card-paper);
+      border: 2px solid var(--ink-dark);
+      border-radius: 14px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 2px 2px 0px var(--ink-dark);
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    .score-card.active-turn {
+      background: var(--gold-bg);
+      animation: pulseBorder 1.8s infinite;
+    }
+
+    .score-label {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--ink-muted);
+    }
+
+    .score-val {
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: var(--ink-dark);
+    }
+
+    .vs-chip {
+      font-size: 0.72rem;
+      font-weight: 900;
+      background: var(--ink-dark);
+      color: #fff;
+      padding: 4px 8px;
+      border-radius: 8px;
+    }
+
+    .turn-banner {
+      width: 100%;
+      background: var(--card-paper);
+      border: 2px solid var(--ink-dark);
+      border-radius: 14px;
+      padding: 9px 14px;
+      text-align: center;
+      font-size: 0.84rem;
+      font-weight: 800;
+      box-shadow: 3px 3px 0px var(--ink-dark);
+    }
+
+    .turn-banner.highlight {
+      background: #fef08a;
+    }
+
+    /* =========================================
+       STICKER GRID (2x3 TICKET STAMPS LIKE PHOTO)
+       ========================================= */
+    .board-owner-label {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--ink-muted);
+      padding: 0 4px;
+    }
+
+    .sticker-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .sticker-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    /* Perforated Stamp / Surprise Sticker Ticket */
+    .sticker-ticket {
+      position: relative;
+      background: var(--card-paper);
+      border: 2px solid var(--ink-dark);
+      border-radius: 16px;
+      padding: 10px 10px 12px;
+      box-shadow: 3px 3px 0px var(--ink-dark);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+      min-height: 146px;
+      transition: transform 0.18s ease, opacity 0.25s ease;
+    }
+
+    /* Decorative side ticket notches */
+    .sticker-ticket::before,
+    .sticker-ticket::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      background: var(--desk-bg);
+      border: 2px solid var(--ink-dark);
+      border-radius: 50%;
+      transform: translateY(-50%);
+      z-index: 4;
+    }
+    .sticker-ticket::before { left: -9px; }
+    .sticker-ticket::after { right: -9px; }
+
+    .sticker-ticket.selectable {
+      cursor: pointer;
+    }
+    .sticker-ticket.selectable:hover {
+      transform: translateY(-3px);
+      background: #fffbeb;
+    }
+
+    .sticker-ticket.dimmed {
+      opacity: 0.58;
+      pointer-events: none;
+    }
+
+    .sticker-ticket.active-scratch {
+      border-color: var(--gold-accent);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.35), 4px 4px 0px var(--ink-dark);
+      transform: scale(1.02);
+      z-index: 6;
+    }
+
+    .ticket-top-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.65rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-dark);
+      border-bottom: 1.5px dashed #cbd5e1;
+      padding-bottom: 4px;
+    }
+
+    /* Inner Foil Window */
+    .foil-window {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 86px;
+      border-radius: 10px;
+      border: 1.5px solid var(--ink-dark);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f8fafc;
+    }
+
+    .secret-underlayer {
+      position: absolute;
+      inset: 0;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 3px;
+    }
+
+    .secret-underlayer.type-coin { background: var(--gold-bg); color: #78350f; }
+    .secret-underlayer.type-dare { background: var(--mint-bg); color: #064e3b; }
+    .secret-underlayer.type-duel { background: var(--indigo-bg); color: #1e1b4b; }
+    .secret-underlayer.type-zonk { background: var(--rose-bg); color: #881337; }
+    .secret-underlayer.type-hidden { background: #e2e8f0; color: #475569; }
+
+    .secret-badge {
+      font-size: 0.64rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid currentColor;
+    }
+
+    .secret-text {
+      font-size: 0.74rem;
+      font-weight: 800;
+      line-height: 1.28;
+    }
+
+    .scratch-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+      z-index: 3;
+      transition: opacity 0.35s ease;
+    }
+    .scratch-canvas.cleared {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .ticket-footer {
+      font-size: 0.62rem;
+      font-weight: 800;
+      color: var(--ink-muted);
+      letter-spacing: 0.04em;
+    }
+
+    /* =========================================
+       MODALS (ACTION VALIDATION & ENDGAME)
+       ========================================= */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(31, 36, 45, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 80;
+    }
+    .modal-overlay.active {
+      display: flex;
+      animation: popIn 0.22s ease;
+    }
+
+    .modal-ticket {
+      background: var(--card-paper);
+      border: 2.5px solid var(--ink-dark);
+      border-radius: 22px;
+      padding: 20px;
+      max-width: 390px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 6px 6px 0px var(--ink-dark);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-tag {
+      align-self: center;
+      font-size: 0.7rem;
+      font-weight: 900;
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1.5px solid var(--ink-dark);
+      text-transform: uppercase;
+    }
+
+    .modal-title {
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: var(--ink-dark);
+    }
+
+    .modal-body-text {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--ink-dark);
+      background: #f8fafc;
+      border: 1.5px dashed #94a3b8;
+      border-radius: 14px;
+      padding: 12px;
+      line-height: 1.45;
+    }
+
+    .modal-btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- CUSTOM TOAST -->
+  <div class="custom-toast" id="customToast">Notifikasi</div>
+
+  <!-- HEADER -->
+  <header>
+    <div class="brand">
+      <span>🎟️ Gosok Rahasia</span>
+      <span class="brand-tag">2 HP</span>
+    </div>
+    <div class="header-right">
+      <div class="round-badge" id="roundBadge">Lobi</div>
+      <button class="btn-exit" id="btnExitRoom" onclick="promptExit()">Keluar ✕</button>
+    </div>
+  </header>
+
+  <!-- 1. LOBBY SCREEN -->
+  <section class="screen active" id="lobbyScreen">
+    <div class="lobby-wrap">
+      <!-- Left Card: Game Mode & Rules -->
+      <div class="paper-card">
+        <div>
+          <h2>1. Pilih Mode Permainan</h2>
+          <div class="mode-grid" style="margin-top: 8px;">
+            <button class="mode-btn active" id="mode-self" onclick="selectGameMode('self')">
+              <span class="m-title">🍀 Pilih Sendiri</span>
+              <span class="m-desc">Bergantian memilih & menggosok stiker keberuntungan di layar sendiri.</span>
+            </button>
+            <button class="mode-btn" id="mode-point" onclick="selectGameMode('point')">
+              <span class="m-title">👉 Saling Tunjuk</span>
+              <span class="m-desc">Bergantian menunjuk stiker di layar pasangan agar wajib digosok!</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="rules-strip">
+          <div><b>Aturan Main (3 Ronde Bergiliran):</b></div>
+          <div>• Tiap HP mendapat <b>6 stiker acak buta</b> & modal awal <b>50 Koin</b>.</div>
+          <div>• Masing-masing membuka 3 stiker. Di akhir, <b>hanya sisa Zonk</b> yang terbuka otomatis!</div>
+          <div class="legend-pills">
+            <span class="l-pill" style="color:#b45309; background:#fef3c7;">🪙 Koin +20/+30</span>
+            <span class="l-pill" style="color:#047857; background:#d1fae5;">🎭 Mini Dare +25</span>
+            <span class="l-pill" style="color:#4338ca; background:#e0e7ff;">⚡ Kilat +20/-15</span>
+            <span class="l-pill" style="color:#be123c; background:#ffe4e6;">💣 Zonk -15/-20</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Card: Create or Join Room -->
+      <div class="paper-card">
+        <div>
+          <h2>2. Sambungkan 2 HP</h2>
+          <p style="font-size: 0.76rem; color: var(--ink-muted); margin-top: 4px; line-height: 1.4;">
+            Tidak ada yang tahu isi di balik lapisan foil perak sebelum digosok!
+          </p>
+        </div>
+
+        <div>
+          <button class="btn-craft btn-gold" id="btnCreateRoom" onclick="createRoom()">
+            Buat Room Baru 🎟️
+          </button>
+
+          <div id="hostWaitBox" style="display: none; margin-top: 8px; text-align: center;">
+            <span style="font-size: 0.72rem; font-weight: 800; color: var(--ink-muted);">Kode Room untuk Pasangan:</span>
+            <div class="room-code-box" id="displayRoomCode">----</div>
+            <button class="btn-craft btn-rose" style="padding: 7px; font-size: 0.76rem;" onclick="exitAndCleanRoom()">
+              Batalkan Room ✕
+            </button>
+          </div>
+        </div>
+
+        <div style="border-top: 1.5px dashed #cbd5e1; padding-top: 10px;">
+          <span style="font-size: 0.74rem; font-weight: 800; color: var(--ink-muted); display: block; margin-bottom: 5px;">
+            Punya Kode Room dari Pasangan?
+          </span>
+          <div style="display: flex; gap: 7px;">
+            <input type="text" id="inputRoomCode" maxlength="4" placeholder="KODE" />
+            <button class="btn-craft" id="btnJoinRoom" onclick="joinRoom()" style="width: auto; white-space: nowrap;">
+              Gabung
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. GAMEPLAY SCREEN -->
+  <section class="screen" id="gameScreen" style="justify-content: flex-start;">
+    <!-- Scoreboard -->
+    <div class="scoreboard-bar">
+      <div class="score-card" id="myScoreCard">
+        <div>
+          <div class="score-label">Koin Kamu</div>
+          <div class="score-val" id="myScoreVal">50 🪙</div>
+        </div>
+        <span style="font-size: 1.25rem;">😎</span>
+      </div>
+      <div class="vs-chip">VS</div>
+      <div class="score-card" id="peerScoreCard">
+        <span style="font-size: 1.25rem;">🥰</span>
+        <div style="text-align: right;">
+          <div class="score-label">Pasangan</div>
+          <div class="score-val" id="peerScoreVal">50 🪙</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dynamic Turn Instruction Banner -->
+    <div class="turn-banner" id="turnBanner">Menyiapkan stiker kejutan...</div>
+
+    <!-- Owner Label -->
+    <div class="board-owner-label">
+      <span id="boardOwnerTitle">Stiker di Layarmu</span>
+      <span id="scratchedCounter">Terbuka: 0/3</span>
+    </div>
+
+    <!-- 6-Sticker Grid -->
+    <div class="sticker-grid" id="stickerGrid"></div>
+
+    <!-- Endgame Action Bar (visible after Zonk reveal) -->
+    <div id="endgameBar" style="display: none; width: 100%; margin-top: 4px;">
+      <button class="btn-craft btn-gold" onclick="requestRematch()">Main Ronde Baru 🔄</button>
+    </div>
+  </section>
+
+  <!-- MODAL: MINI DARE & TANTANGAN KILAT VALIDATION -->
+  <div class="modal-overlay" id="challengeModal">
+    <div class="modal-ticket">
+      <div class="modal-tag" id="challengeTag">MINI DARE</div>
+      <div class="modal-title" id="challengeTitle">Waktunya Aksi!</div>
+      <div class="modal-body-text" id="challengeDesc">Deskripsi tantangan...</div>
+      <p style="font-size: 0.76rem; color: var(--ink-muted); font-weight: 700;" id="challengeSubHint">
+        Menunggu validasi dari pasangan...
+      </p>
+      <div class="modal-btn-grid" id="challengeActions" style="display: none;">
+        <button class="btn-craft btn-rose" id="btnFailChallenge">Gagal (-15)</button>
+        <button class="btn-craft btn-mint" id="btnPassChallenge">Sah! (+25)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FINAL SUMMARY POPUP -->
+  <div class="modal-overlay" id="resultModal">
+    <div class="modal-ticket">
+      <div style="font-size: 2.6rem;" id="resultEmoji">🏆</div>
+      <div class="modal-title" id="resultTitle">Hasil Akhir!</div>
+      <div class="modal-body-text" id="resultSummary">Skor akhir...</div>
+      <div class="modal-btn-grid">
+        <button class="btn-craft" onclick="closeResultModal()">Lihat Sisa Zonk 👀</button>
+        <button class="btn-craft btn-gold" onclick="requestRematch()">Main Lagi 🔄</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EXIT CONFIRM -->
+  <div class="modal-overlay" id="exitModal">
+    <div class="modal-ticket">
+      <div class="modal-title">Keluar dari Permainan?</div>
+      <p style="font-size: 0.82rem; color: var(--ink-muted);">Room akan ditutup dan kembali ke menu awal.</p>
+      <div class="modal-btn-grid">
+        <button class="btn-craft" onclick="closeExitModal()">Batal</button>
+        <button class="btn-craft btn-rose" onclick="exitAndCleanRoom()">Ya, Keluar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DISCONNECT -->
+  <div class="modal-overlay" id="disconnectModal">
+    <div class="modal-ticket">
+      <div style="font-size: 2.4rem;">📡</div>
+      <div class="modal-title">Koneksi Terputus</div>
+      <p style="font-size: 0.82rem; color: var(--ink-muted);" id="disconnectMsg">Pasangan meninggalkan room.</p>
+      <button class="btn-craft" onclick="exitAndCleanRoom()">Kembali ke Lobi</button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================
+       1. BANK KATEGORI STIKER (FINAL REVISED)
+       ========================================= */
+    const BANK_COINS = [
+      { pts: 20, text: "Hoki! Ada +20 Koin emas terselip di balik foil." },
+      { pts: 20, text: "Lumayan banget! +20 Koin masuk ke kantongmu." },
+      { pts: 20, text: "Rezeki gak ke mana—selamat, kamu dapat +20 Koin!" },
+      { pts: 20, text: "Foil terkelupas mulus, +20 Koin resmi jadi milikmu." },
+      { pts: 30, text: "Langkah kanan! +30 Koin mendarat manis di skormu." },
+      { pts: 30, text: "Jackpot mini! +30 Koin langsung menambah saldomu." },
+      { pts: 30, text: "Keberuntungan lagi berpihak—+30 Koin buat kamu!" },
+      { pts: 30, text: "Pas banget gosoknya, +30 Koin terbuka di baliknya." }
+    ];
+
+    const BANK_ZONK = [
+      { pts: -15, text: "Zonk manis! Belum beruntung, coba lagi di pelukan berikutnya." },
+      { pts: -15, text: "Kosong melompong, kayak dompet menjelang akhir bulan." },
+      { pts: -15, text: "Hampir dapat! Tapi isinya cuma angin sepoi-sepoi." },
+      { pts: -15, text: "Belum rezekinya—senyummu tetap mahal, tapi koinnya kepotong." },
+      { pts: -20, text: "Zonk! Anggap saja ini pajak keberuntungan hari ini." },
+      { pts: -20, text: "Foil-nya terbuka, isinya cuma bisikan 'coba lagi ya'." },
+      { pts: -20, text: "Zonk telak! Keberuntunganmu lagi istirahat sebentar." },
+      { pts: -20, text: "Ups, zonk! Tapi ekspresi kagetmu tetap juara." }
+    ];
+
+    const BANK_MINI_DARE = [
+      { pts: 25, text: "Tirukan gaya ketawa pasanganmu sekarang juga." },
+      { pts: 25, text: "Kasih satu pujian jujur untuk penampilan pasangan hari ini." },
+      { pts: 25, text: "Peragakan ekspresi wajah pasangan saat lagi ngantuk berat." },
+      { pts: 25, text: "Sebutkan hal ekstrim apa yang ingin dilakukan berdua." },
+      { pts: 25, text: "Peragakan satu pose atau ekspresi wajah paling konyol ke arah pasangan." },
+      { pts: 25, text: "Tatap mata pasangan tanpa kedip selama 15 detik." },
+      { pts: 25, text: "Ucapkan 'Aku sayang kamu' dengan nada super dramatis ala sinetron." },
+      { pts: 25, text: "Ucapkan 'Aku kangen banget sama kamu' dengan suara paling berat/nge-bass." },
+      { pts: 25, text: "Sebutkan 'Satu sate tujuh tusuk' sebanyak 3 kali dalam 1 tarikan napas tanpa belibet." },
+      { pts: 25, text: "Sebutkan 'Kuku kaki kakak kakekku kaku-kaku' sebanyak 3 kali dalam 1 tarikan napas." },
+      { pts: 25, text: "Buat bentuk hati pakai jari/tangan dengan gaya paling heboh ke arah pasangan." },
+      { pts: 25, text: "Tirukan suara hewan (kucing/ayam/bebek) dengan ekspresi paling serius di depan pasangan." }
+    ];
+
+    const BANK_DUEL = [
+      { winPts: 20, losePts: -15, text: "Tebak Genggaman: Pasangan menyembunyikan koin/benda kecil di salah satu tangan tertutup—tebak tangan mana isinya!" },
+      { winPts: 20, losePts: -15, text: "Suit Sekali Jalan: Suit Batu-Gunting-Kertas sekali jalan (jika seri, ulang sampai ada pemenang)." },
+      { winPts: 20, losePts: -15, text: "Adu Tahan Tawa 10 Detik: Saling menatap selama 10 detik tanpa senyum/ketawa—yang ketawa duluan kalah!" },
+      { winPts: 20, losePts: -15, text: "Tebak Jumlah Jari (1–5): Kedua tangan di belakang punggung, keluarkan 1–5 jari bersamaan—jika jumlahnya sama kamu menang!" },
+      { winPts: 20, losePts: -15, text: "Adu Cepat Jempol: Kaitkan jari kalian dan adu tindih jempol selama 10 detik—yang berhasil menahan menang!" },
+      { winPts: 20, losePts: -15, text: "Tebak Koin Kepala/Ekor: Tutup 1 koin di meja, tebak sisi angka atau gambarnya sebelum dibuka." }
+    ];
+
+    /* =========================================
+       2. SCRATCH & COIN AUDIO ENGINE
+       ========================================= */
+    const SoundFX = (() => {
+      let ctx = null;
+      let lastScratchTime = 0;
+
+      function init() {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+      }
+
+      function tone(freq, dur, type = 'triangle', vol = 0.2) {
+        init();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.7, ctx.currentTime + dur);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur + 0.01);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + dur + 0.02);
+      }
+
+      return {
+        click() { tone(540, 0.06, 'triangle', 0.16); },
+        scratch() {
+          init();
+          const now = ctx.currentTime;
+          if (now - lastScratchTime < 0.055) return;
+          lastScratchTime = now;
+          const bufferSize = ctx.sampleRate * 0.04;
+          const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.4;
+          const noise = ctx.createBufferSource();
+          noise.buffer = buffer;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 2400;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.04);
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          noise.start();
+        },
+        coin() {
+          tone(784, 0.07, 'sine', 0.24);
+          setTimeout(() => tone(1046.5, 0.14, 'sine', 0.25), 65);
+        },
+        zonk() {
+          tone(240, 0.16, 'sawtooth', 0.18);
+          setTimeout(() => tone(165, 0.24, 'sawtooth', 0.2), 120);
+        },
+        pop() {
+          tone(480, 0.07, 'sine', 0.2);
+          setTimeout(() => tone(720, 0.09, 'sine', 0.22), 55);
+        }
+      };
+    })();
+
+    /* =========================================
+       3. TOAST & WAKE LOCK
+       ========================================= */
+    let wakeLock = null;
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+      } catch (e) {}
+    }
+    document.addEventListener('pointerdown', () => { if (!wakeLock) requestWakeLock(); }, { once: true });
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('customToast');
+      el.textContent = msg;
+      el.className = 'custom-toast show' + (isError ? ' error' : '');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    /* =========================================
+       4. PEERJS CONNECTION & GAME STATE
+       ========================================= */
+    let peer = null;
+    let conn = null;
+    let myIdx = 0; // 0 = Host, 1 = Guest
+    let selectedMode = 'self'; // 'self' (Pilih Sendiri) | 'point' (Saling Tunjuk)
+    let heartbeatTimer = null;
+    let lastPong = Date.now();
+    let disconnectHandled = false;
+
+    // Match state
+    let decks = [[], []]; // decks[0] = 6 stickers for P0, decks[1] = 6 stickers for P1
+    let scores = [50, 50];
+    let turnPlayer = 0; // 0 or 1: whose turn it is to gain/lose points
+    let turnPhase = 'IDLE'; // 'SELECT_SELF' | 'SELECT_TARGET' | 'SCRATCHING' | 'VALIDATING' | 'ENDED'
+    let activeCardIndex = -1; // index 0..5 on turnPlayer's board
+    let openedCounts = [0, 0];
+    let endgameRevealed = false;
+
+    function selectGameMode(mode) {
+      SoundFX.click();
+      selectedMode = mode;
+      document.getElementById('mode-self').classList.toggle('active', mode === 'self');
+      document.getElementById('mode-point').classList.toggle('active', mode === 'point');
+    }
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function makeCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let res = '';
+      for (let i = 0; i < 4; i++) res += chars[Math.floor(Math.random() * chars.length)];
+      return res;
+    }
+
+    function createRoom() {
+      SoundFX.click();
+      requestWakeLock();
+      const code = makeCode();
+      document.getElementById('btnCreateRoom').disabled = true;
+
+      peer = new Peer('gosokrahasia-' + code);
+      peer.on('open', () => {
+        myIdx = 0;
+        document.getElementById('hostWaitBox').style.display = 'block';
+        document.getElementById('displayRoomCode').textContent = code;
+        document.getElementById('btnExitRoom').style.display = 'inline-block';
+        showToast('Room siap! Bagikan kode ' + code);
+      });
+      peer.on('connection', c => {
+        conn = c;
+        bindConnection();
+      });
+      peer.on('error', err => {
+        showToast('Gagal membuat room (' + err.type + ')', true);
+        document.getElementById('btnCreateRoom').disabled = false;
+      });
+    }
+
+    function joinRoom() {
+      SoundFX.click();
+      requestWakeLock();
+      const code = document.getElementById('inputRoomCode').value.trim().toUpperCase();
+      if (code.length !== 4) {
+        showToast('Masukkan 4 karakter kode room!', true);
+        return;
+      }
+      document.getElementById('btnJoinRoom').disabled = true;
+      showToast('Menyambungkan ke pasangan...');
+
+      peer = new Peer();
+      peer.on('open', () => {
+        myIdx = 1;
+        conn = peer.connect('gosokrahasia-' + code, { reliable: true });
+        bindConnection();
+      });
+      peer.on('error', () => {
+        showToast('Room tidak ditemukan!', true);
+        document.getElementById('btnJoinRoom').disabled = false;
+      });
+    }
+
+    function bindConnection() {
+      conn.on('open', () => {
+        SoundFX.coin();
+        startHeartbeat();
+        document.getElementById('btnExitRoom').style.display = 'inline-block';
+        if (myIdx === 0) {
+          initNewMatch();
+        } else {
+          showToast('Tersambung! Mengacak stiker...');
+        }
+      });
+
+      conn.on('data', msg => {
+        lastPong = Date.now();
+        if (msg.type === 'PING') { sendMsg({ type: 'PONG' }); return; }
+        if (msg.type === 'PONG') return;
+        onPeerMessage(msg);
+      });
+
+      conn.on('close', () => handleDisconnect('Pasangan keluar dari room.'));
+      conn.on('error', () => handleDisconnect('Koneksi terputus.'));
+    }
+
+    function startHeartbeat() {
+      lastPong = Date.now();
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = setInterval(() => {
+        if (!conn || !conn.open) return handleDisconnect('Koneksi dengan pasangan terputus.');
+        if (Date.now() - lastPong > 8000) return handleDisconnect('Pasangan tidak merespons.');
+        sendMsg({ type: 'PING' });
+      }, 2500);
+    }
+
+    function sendMsg(data) {
+      if (conn && conn.open) conn.send(data);
+    }
+
+    function handleDisconnect(reason) {
+      if (disconnectHandled) return;
+      disconnectHandled = true;
+      clearInterval(heartbeatTimer);
+      document.getElementById('disconnectMsg').textContent = reason;
+      document.getElementById('disconnectModal').classList.add('active');
+    }
+
+    function promptExit() {
+      SoundFX.click();
+      document.getElementById('exitModal').classList.add('active');
+    }
+    function closeExitModal() {
+      SoundFX.click();
+      document.getElementById('exitModal').classList.remove('active');
+    }
+
+    function exitAndCleanRoom() {
+      SoundFX.click();
+      disconnectHandled = true;
+      clearInterval(heartbeatTimer);
+      try { if (conn && conn.open) conn.send({ type: 'PEER_LEFT' }); } catch (e) {}
+      setTimeout(() => {
+        try {
+          if (conn) { conn.close(); conn = null; }
+          if (peer) { peer.disconnect(); peer.destroy(); peer = null; }
+        } catch (e) {}
+        disconnectHandled = false;
+        document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+        document.getElementById('btnExitRoom').style.display = 'none';
+        document.getElementById('hostWaitBox').style.display = 'none';
+        document.getElementById('displayRoomCode').textContent = '----';
+        document.getElementById('inputRoomCode').value = '';
+        document.getElementById('btnCreateRoom').disabled = false;
+        document.getElementById('btnJoinRoom').disabled = false;
+        document.getElementById('roundBadge').textContent = 'Lobi';
+        showScreen('lobbyScreen');
+      }, 100);
+    }
+
+    /* =========================================
+       5. BLIND FISHER-YATES DECK BUILDER (12 STICKERS)
+       ========================================= */
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function buildTwelveBlindStickers() {
+      // Composition: 4 Coins, 3 Mini Dare, 2 Tantangan Kilat, 3 Zonk Kocak
+      const poolCoins = shuffleArray(BANK_COINS).slice(0, 4).map(item => ({
+        category: 'coin',
+        badge: `+${item.pts} Koin`,
+        text: item.text,
+        pts: item.pts,
+        opened: false,
+        revealZonkEnd: false
+      }));
+
+      const poolDare = shuffleArray(BANK_MINI_DARE).slice(0, 3).map(item => ({
+        category: 'dare',
+        badge: `Mini Dare +${item.pts}`,
+        text: item.text,
+        pts: item.pts,
+        opened: false,
+        revealZonkEnd: false
+      }));
+
+      const poolDuel = shuffleArray(BANK_DUEL).slice(0, 2).map(item => ({
+        category: 'duel',
+        badge: `Kilat +${item.winPts} / ${item.losePts}`,
+        text: item.text,
+        winPts: item.winPts,
+        losePts: item.losePts,
+        opened: false,
+        revealZonkEnd: false
+      }));
+
+      const poolZonk = shuffleArray(BANK_ZONK).slice(0, 3).map(item => ({
+        category: 'zonk',
+        badge: `Zonk ${item.pts}`,
+        text: item.text,
+        pts: item.pts,
+        opened: false,
+        revealZonkEnd: false
+      }));
+
+      // Truly blind Fisher-Yates shuffle across all 12 cards
+      const combined = shuffleArray([...poolCoins, ...poolDare, ...poolDuel, ...poolZonk]);
+      return [combined.slice(0, 6), combined.slice(6, 12)];
+    }
+
+    function initNewMatch() {
+      const splitDecks = buildTwelveBlindStickers();
+      const firstPlayer = Math.random() < 0.5 ? 0 : 1;
+
+      const statePayload = {
+        mode: selectedMode,
+        decks: splitDecks,
+        scores: [50, 50],
+        turnPlayer: firstPlayer,
+        turnPhase: selectedMode === 'self' ? 'SELECT_SELF' : 'SELECT_TARGET',
+        activeCardIndex: -1,
+        openedCounts: [0, 0]
+      };
+
+      sendMsg({ type: 'START_MATCH', state: statePayload });
+      applyMatchState(statePayload);
+    }
+
+    function applyMatchState(st) {
+      selectedMode = st.mode;
+      decks = st.decks;
+      scores = st.scores;
+      turnPlayer = st.turnPlayer;
+      turnPhase = st.turnPhase;
+      activeCardIndex = st.activeCardIndex;
+      openedCounts = st.openedCounts;
+      endgameRevealed = false;
+
+      document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+      document.getElementById('endgameBar').style.display = 'none';
+      showScreen('gameScreen');
+      renderGameUI();
+    }
+
+    function onPeerMessage(msg) {
+      switch (msg.type) {
+        case 'PEER_LEFT':
+          handleDisconnect('Pasangan keluar dari room.');
+          break;
+        case 'START_MATCH':
+          applyMatchState(msg.state);
+          showToast('Stiker acak siap! Semoga beruntung 🍀');
+          break;
+        case 'PICK_STICKER':
+          activeCardIndex = msg.cardIdx;
+          turnPhase = 'SCRATCHING';
+          SoundFX.pop();
+          if (navigator.vibrate) navigator.vibrate(30);
+          renderGameUI();
+          break;
+        case 'STICKER_SCRATCHED':
+          handleStickerRevealed(msg.cardIdx, false);
+          break;
+        case 'CHALLENGE_RESOLVED':
+          applyChallengeOutcome(msg.delta, msg.passed, false);
+          break;
+        case 'REMATCH':
+          if (myIdx === 0) initNewMatch();
+          break;
+      }
+    }
+
+    /* =========================================
+       6. RENDER BOARD & SCRATCH INTERACTION
+       ========================================= */
+    function renderGameUI() {
+      const peerIdx = 1 - myIdx;
+      document.getElementById('myScoreVal').textContent = `${scores[myIdx]} 🪙`;
+      document.getElementById('peerScoreVal').textContent = `${scores[peerIdx]} 🪙`;
+
+      document.getElementById('myScoreCard').classList.toggle('active-turn', turnPlayer === myIdx && turnPhase !== 'ENDED');
+      document.getElementById('peerScoreCard').classList.toggle('active-turn', turnPlayer === peerIdx && turnPhase !== 'ENDED');
+
+      const totalTurnsDone = openedCounts[0] + openedCounts[1];
+      const currentRound = Math.min(3, Math.floor(totalTurnsDone / 2) + 1);
+      document.getElementById('roundBadge').textContent =
+        turnPhase === 'ENDED' ? 'Selesai' : `Ronde ${currentRound}/3`;
+
+      // Decide which player's 6 stickers are displayed on THIS phone right now!
+      // - Mode 'self': Always display own 6 stickers, or partner's 6 stickers while watching partner scratch
+      // - Mode 'point': Pointer sees target's 6 stickers to pick; Scratcher sees own 6 stickers to scratch!
+      let viewedOwner = myIdx;
+      if (turnPhase === 'SELECT_TARGET') {
+        viewedOwner = turnPlayer; // The pointer (1 - turnPlayer) views turnPlayer's stickers to point at one!
+      } else if (turnPhase === 'SCRATCHING' || turnPhase === 'VALIDATING') {
+        viewedOwner = turnPlayer; // Both screens watch the active sticker being scratched on turnPlayer's board!
+      } else if (turnPhase === 'SELECT_SELF') {
+        viewedOwner = turnPlayer;
+      } else if (turnPhase === 'ENDED') {
+        viewedOwner = myIdx;
+      }
+
+      const banner = document.getElementById('turnBanner');
+      const ownerLabel = document.getElementById('boardOwnerTitle');
+      const counterLabel = document.getElementById('scratchedCounter');
+
+      ownerLabel.textContent = viewedOwner === myIdx ? '🎟️ Stiker Milikmu' : '🎟️ Stiker Milik Pasangan';
+      counterLabel.textContent = `Terbuka: ${openedCounts[viewedOwner]}/3`;
+
+      banner.classList.remove('highlight');
+      if (turnPhase === 'ENDED') {
+        banner.textContent = '🎉 3 Ronde Selesai! Sisa stiker Zonk dibuka otomatis.';
+        document.getElementById('endgameBar').style.display = 'block';
+      } else if (turnPhase === 'SELECT_SELF') {
+        if (turnPlayer === myIdx) {
+          banner.classList.add('highlight');
+          banner.textContent = '🍀 Giliranmu! Ketuk 1 stiker pilihanmu untuk digosok.';
+        } else {
+          banner.textContent = '⏳ Menunggu pasangan memilih stikernya...';
+        }
+      } else if (turnPhase === 'SELECT_TARGET') {
+        if (turnPlayer !== myIdx) {
+          banner.classList.add('highlight');
+          banner.textContent = '👉 Giliranmu Menunjuk! Pilih 1 stiker pasangan agar digosok!';
+        } else {
+          banner.textContent = '👀 Pasangan sedang memilihkan stiker untukmu...';
+        }
+      } else if (turnPhase === 'SCRATCHING') {
+        if (turnPlayer === myIdx) {
+          banner.classList.add('highlight');
+          banner.textContent = '🪙 Gosok lapisan foil perak pada stiker yang menyala!';
+        } else {
+          banner.textContent = '👀 Pasangan sedang menggosok stikernya...';
+        }
+      } else if (turnPhase === 'VALIDATING') {
+        banner.textContent = '🎭 Selesaikan tantangan dulu sebelum lanjut ronde!';
+      }
+
+      renderStickerGrid(viewedOwner);
+    }
+
+    function renderStickerGrid(ownerIdx) {
+      const grid = document.getElementById('stickerGrid');
+      grid.innerHTML = '';
+
+      const cards = decks[ownerIdx];
+      cards.forEach((card, idx) => {
+        const ticket = document.createElement('div');
+        ticket.className = 'sticker-ticket';
+
+        const isMySelectionTurn =
+          (turnPhase === 'SELECT_SELF' && turnPlayer === myIdx && ownerIdx === myIdx && !card.opened) ||
+          (turnPhase === 'SELECT_TARGET' && turnPlayer !== myIdx && ownerIdx === turnPlayer && !card.opened);
+
+        const isActiveScratchCard =
+          (turnPhase === 'SCRATCHING' || turnPhase === 'VALIDATING') &&
+          ownerIdx === turnPlayer &&
+          idx === activeCardIndex;
+
+        if (isMySelectionTurn) {
+          ticket.classList.add('selectable');
+          ticket.onclick = () => pickStickerCard(idx);
+        } else if ((turnPhase === 'SCRATCHING' || turnPhase === 'VALIDATING') && !isActiveScratchCard && !card.opened) {
+          ticket.classList.add('dimmed');
+        }
+
+        if (isActiveScratchCard) {
+          ticket.classList.add('active-scratch');
+        }
+
+        // Determine underlayer visibility:
+        // Security: Never populate actual secret text into DOM until opened OR endgame Zonk reveal!
+        let underClass = 'type-hidden';
+        let badgeTxt = 'RAHASIA';
+        let bodyTxt = 'Gosok foil untuk melihat isi';
+
+        if (card.opened || (turnPhase === 'ENDED' && card.revealZonkEnd)) {
+          underClass = 'type-' + card.category;
+          badgeTxt = card.opened ? card.badge : `SISA ${card.badge}`;
+          bodyTxt = card.text;
+        } else if (turnPhase === 'ENDED' && !card.opened) {
+          // Non-zonk cards remain mysterious at the end!
+          underClass = 'type-hidden';
+          badgeTxt = 'TERTUTUP';
+          bodyTxt = 'Bukan Zonk! (Isi dirahasiakan)';
+        }
+
+        ticket.innerHTML = `
+          <div class="ticket-top-header">
+            <span>STIKER #0${idx + 1}</span>
+            <span>${card.opened ? 'TERBUKA' : 'SCRATCH'}</span>
+          </div>
+          <div class="foil-window">
+            <div class="secret-underlayer ${underClass}">
+              <span class="secret-badge">${badgeTxt}</span>
+              <span class="secret-text">${bodyTxt}</span>
+            </div>
+            <canvas class="scratch-canvas ${card.opened || (turnPhase === 'ENDED' && card.revealZonkEnd) ? 'cleared' : ''}" id="canvas-${ownerIdx}-${idx}"></canvas>
+          </div>
+          <div class="ticket-footer">GOSOK PAKAI JARI</div>
+        `;
+
+        grid.appendChild(ticket);
+
+        // Paint metallic silver foil onto canvas if still covered
+        if (!card.opened && !(turnPhase === 'ENDED' && card.revealZonkEnd)) {
+          const canvas = document.getElementById(`canvas-${ownerIdx}-${idx}`);
+          const enableScratch =
+            turnPhase === 'SCRATCHING' &&
+            turnPlayer === myIdx &&
+            ownerIdx === myIdx &&
+            idx === activeCardIndex;
+          paintMetallicFoil(canvas, idx, enableScratch);
+        }
+      });
+    }
+
+    function paintMetallicFoil(canvas, idx, canScratch) {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = Math.max(120, Math.floor(rect.width || 150));
+      const h = Math.max(80, Math.floor(rect.height || 90));
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      // Metallic Silver Foil Gradient
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#94a3b8');
+      grad.addColorStop(0.35, '#cbd5e1');
+      grad.addColorStop(0.65, '#94a3b8');
+      grad.addColorStop(1, '#64748b');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle foil shimmer stripes
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+      ctx.lineWidth = 2;
+      for (let x = -h; x < w + h; x += 14) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + h, h);
+        ctx.stroke();
+      }
+
+      // Label text on foil
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '800 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(canScratch ? '✨ GOSOK DI SINI ✨' : '🔒 SEGEL FOIL', w / 2, h / 2);
+
+      if (!canScratch) return;
+
+      let isDrawing = false;
+      let revealedTriggered = false;
+
+      function scratchAt(clientX, clientY) {
+        if (revealedTriggered) return;
+        const b = canvas.getBoundingClientRect();
+        const x = ((clientX - b.left) / b.width) * w;
+        const y = ((clientY - b.top) / b.height) * h;
+
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath();
+        ctx.arc(x, y, 17, 0, Math.PI * 2);
+        ctx.fill();
+
+        SoundFX.scratch();
+        checkScratchPercent();
+      }
+
+      function checkScratchPercent() {
+        if (revealedTriggered) return;
+        const imgData = ctx.getImageData(0, 0, w, h).data;
+        let transparentPixels = 0;
+        const step = 16; // sample every 4th pixel for speed
+        for (let i = 3; i < imgData.length; i += step) {
+          if (imgData[i] === 0) transparentPixels++;
+        }
+        const totalSampled = imgData.length / step;
+        if (transparentPixels / totalSampled >= 0.48) {
+          revealedTriggered = true;
+          canvas.classList.add('cleared');
+          sendMsg({ type: 'STICKER_SCRATCHED', cardIdx: idx });
+          handleStickerRevealed(idx, true);
+        }
+      }
+
+      canvas.onpointerdown = e => {
+        isDrawing = true;
+        canvas.setPointerCapture(e.pointerId);
+        scratchAt(e.clientX, e.clientY);
+      };
+      canvas.onpointermove = e => {
+        if (!isDrawing) return;
+        scratchAt(e.clientX, e.clientY);
+      };
+      canvas.onpointerup = () => { isDrawing = false; };
+      canvas.onpointercancel = () => { isDrawing = false; };
+    }
+
+    function pickStickerCard(cardIdx) {
+      SoundFX.click();
+      activeCardIndex = cardIdx;
+      turnPhase = 'SCRATCHING';
+      sendMsg({ type: 'PICK_STICKER', cardIdx });
+      renderGameUI();
+    }
+
+    /* =========================================
+       7. REVEAL OUTCOME, VALIDATION & ENDGAME ZONK REVEAL
+       ========================================= */
+    function handleStickerRevealed(cardIdx, isLocalAction) {
+      const card = decks[turnPlayer][cardIdx];
+      if (card.opened) return;
+      card.opened = true;
+      openedCounts[turnPlayer]++;
+
+      if (card.category === 'coin') {
+        SoundFX.coin();
+        scores[turnPlayer] += card.pts;
+        renderGameUI();
+        setTimeout(() => advanceToNextTurn(), 1450);
+      } else if (card.category === 'zonk') {
+        SoundFX.zonk();
+        if (navigator.vibrate) navigator.vibrate([70, 40, 90]);
+        scores[turnPlayer] = Math.max(0, scores[turnPlayer] + card.pts);
+        renderGameUI();
+        setTimeout(() => advanceToNextTurn(), 1650);
+      } else if (card.category === 'dare' || card.category === 'duel') {
+        SoundFX.pop();
+        turnPhase = 'VALIDATING';
+        renderGameUI();
+        openChallengeModal(card);
+      }
+    }
+
+    function openChallengeModal(card) {
+      const modal = document.getElementById('challengeModal');
+      const tag = document.getElementById('challengeTag');
+      const title = document.getElementById('challengeTitle');
+      const desc = document.getElementById('challengeDesc');
+      const hint = document.getElementById('challengeSubHint');
+      const actions = document.getElementById('challengeActions');
+
+      const isDare = card.category === 'dare';
+      tag.textContent = isDare ? '🎭 MINI DARE (+25 KOIN)' : '⚡ TANTANGAN KILAT BERDUA';
+      tag.style.background = isDare ? 'var(--mint-bg)' : 'var(--indigo-bg)';
+      title.textContent = turnPlayer === myIdx ? 'Tantangan Untukmu!' : 'Pasangan Dapat Tantangan!';
+      desc.textContent = card.text;
+
+      // The partner (1 - turnPlayer) validates whether the challenge succeeded!
+      if (turnPlayer !== myIdx) {
+        hint.textContent = 'Konfirmasi hasilnya setelah selesai dilakukan:';
+        actions.style.display = 'grid';
+        const btnFail = document.getElementById('btnFailChallenge');
+        const btnPass = document.getElementById('btnPassChallenge');
+
+        if (isDare) {
+          btnFail.textContent = 'Batal (0 Koin)';
+          btnPass.textContent = 'Sah! (+25 Koin)';
+          btnFail.onclick = () => resolveChallenge(0, false);
+          btnPass.onclick = () => resolveChallenge(25, true);
+        } else {
+          btnFail.textContent = 'Gagal (-15 Koin)';
+          btnPass.textContent = 'Berhasil! (+20 Koin)';
+          btnFail.onclick = () => resolveChallenge(-15, false);
+          btnPass.onclick = () => resolveChallenge(20, true);
+        }
+      } else {
+        hint.textContent = 'Lakukan sekarang! Pasangan akan menekan tombol konfirmasi di HP-nya.';
+        actions.style.display = 'none';
+      }
+
+      modal.classList.add('active');
+    }
+
+    function resolveChallenge(delta, passed) {
+      SoundFX.click();
+      sendMsg({ type: 'CHALLENGE_RESOLVED', delta, passed });
+      applyChallengeOutcome(delta, passed, true);
+    }
+
+    function applyChallengeOutcome(delta, passed, isLocal) {
+      document.getElementById('challengeModal').classList.remove('active');
+      scores[turnPlayer] = Math.max(0, scores[turnPlayer] + delta);
+      if (passed) {
+        SoundFX.coin();
+        showToast(`Berhasil! ${delta >= 0 ? '+' + delta : delta} Koin!`);
+      } else {
+        SoundFX.zonk();
+        showToast(delta < 0 ? `Yah gagal! ${delta} Koin.` : 'Tantangan dilewati (0 Koin).', true);
+      }
+      renderGameUI();
+      setTimeout(() => advanceToNextTurn(), 900);
+    }
+
+    function advanceToNextTurn() {
+      // Check if both players have opened 3 stickers (total 6 turns = 3 rounds)
+      if (openedCounts[0] >= 3 && openedCounts[1] >= 3) {
+        triggerEndgameZonkReveal();
+        return;
+      }
+
+      // Switch turn to the other player
+      turnPlayer = 1 - turnPlayer;
+      activeCardIndex = -1;
+      turnPhase = selectedMode === 'self' ? 'SELECT_SELF' : 'SELECT_TARGET';
+      renderGameUI();
+    }
+
+    function triggerEndgameZonkReveal() {
+      turnPhase = 'ENDED';
+      endgameRevealed = true;
+
+      // Reveal ONLY remaining unopened ZONK cards across both boards!
+      [0, 1].forEach(owner => {
+        decks[owner].forEach(c => {
+          if (!c.opened && c.category === 'zonk') {
+            c.revealZonkEnd = true;
+          }
+        });
+      });
+
+      renderGameUI();
+
+      // Show final winner modal
+      const peerIdx = 1 - myIdx;
+      const myFinal = scores[myIdx];
+      const peerFinal = scores[peerIdx];
+      const emoji = document.getElementById('resultEmoji');
+      const title = document.getElementById('resultTitle');
+      const summary = document.getElementById('resultSummary');
+
+      if (myFinal > peerFinal) {
+        SoundFX.coin();
+        emoji.textContent = '🏆';
+        title.textContent = 'Kamu Menang!';
+      } else if (myFinal < peerFinal) {
+        emoji.textContent = '😅';
+        title.textContent = 'Pasangan Menang!';
+      } else {
+        emoji.textContent = '🤝';
+        title.textContent = 'Skor Seri!';
+      }
+
+      summary.innerHTML = `
+        Skor Kamu: <b>${myFinal} Koin</b> vs Pasangan: <b>${peerFinal} Koin</b>.<br/>
+        <span style="font-size:0.78rem; color:#64748b;">Semua sisa kartu <b>Zonk</b> di layarmu sudah terbuka otomatis—sementara tantangan & koin yang belum tergosok tetap menjadi misteri!</span>
+      `;
+      setTimeout(() => {
+        document.getElementById('resultModal').classList.add('active');
+      }, 650);
+    }
+
+    function closeResultModal() {
+      SoundFX.click();
+      document.getElementById('resultModal').classList.remove('active');
+    }
+
+    function requestRematch() {
+      SoundFX.click();
+      document.getElementById('resultModal').classList.remove('active');
+      if (myIdx === 0) {
+        initNewMatch();
+      } else {
+        sendMsg({ type: 'REMATCH' });
+        showToast('Meminta acak ulang ronde baru...');
+      }
+    }
+  </script>
+</body>
+</html>
