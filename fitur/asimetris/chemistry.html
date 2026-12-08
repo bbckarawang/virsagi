@@ -102,7 +102,6 @@
   }
   .opt-card.selected { border-color: var(--accent); background: rgba(56, 189, 248, 0.16); transform: scale(1.02); }
 
-  /* Mobile-safe emoji row (never clips horizontally on narrow phone screens) */
   .emoji-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
   .emoji-btn {
     font-size: 1.65rem; width: 54px; height: 54px; border-radius: 14px;
@@ -161,7 +160,7 @@
     border: 2px solid rgba(255,255,255,0.2);
   }
 
-  /* Custom Toast & Modal (Non-native browser alerts) */
+  /* Custom Toast & Modal */
   #toast {
     position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
     background: #1e293b; border: 1px solid var(--accent); color: white;
@@ -334,78 +333,38 @@ function openCustomModal(title, message, buttons) {
 
 /* ================= QUESTION BANK (20 DISTINCT GAMEPLAY MODES + ANTI-DUPLICATE) ================= */
 const QUESTION_POOL = [
-  // 1. Tebak Emoji
   { id: 'em_1', mode: 'emoji', title: 'Vibe Hari Ini', prompt: 'Pilih 1 emoji yang paling menggambarkan hubungan kita hari ini:', items: ['🍕', '🚀', '🌵', '👻', '💎'] },
-
-  // 2. Blind Timer
   { id: 'bt_1', mode: 'blind_timer', title: 'Blind Timer 8 Detik', prompt: 'Stopwatch hilang di detik ke-3. Tekan STOP tepat di 8.00 detik!', target: 8.0 },
-
-  // 3. Tap the Spot
   { id: 'ts_1', mode: 'tap_spot', title: 'Titik Pertemuan', prompt: 'Tap satu titik di langit malam ini tempat bintang jatuh akan muncul!', theme: 'stars' },
-
-  // 4. Kata Asosiasi
   { id: 'wa_1', mode: 'word_assoc', title: 'Asosiasi: HUJAN', prompt: 'Kata pemicu: "HUJAN". Apa yang pertama terlintas?', options: ['Kopi Hangat', 'Macet Total', 'Tidur Nyenyak', 'Kenangan Lama'] },
-
-  // 5. Potong Kabel (Asimetris)
   { id: 'db_1', mode: 'defuse_bomb', title: 'Potong Kabel!', promptHost: 'Petunjukmu: "Jangan potong warna langit atau matahari!" Bisikkan lewat tatapan, bukan suara.', promptGuest: 'Pasanganmu tahu kabel mana yang aman. Potong 1 kabel sesuai instingmu!', safeIndex: 2, wires: [{name:'Biru Langit', color:'#38bdf8'}, {name:'Kuning Matahari', color:'#eab308'}, {name:'Hijau Daun', color:'#10b981'}, {name:'Merah Menyala', color:'#ef4444'}] },
-
-  // 6. Skala Frekuensi (Wavelength)
   { id: 'wl_1', mode: 'wavelength', title: 'Skala Frekuensi', prompt: 'Seberapa spontan rencana jalan kita biasanya?', left: 'Terencana Rapi (0%)', right: 'Serba Dadakan (100%)' },
-
-  // 7. Gambar Estafet (Asimetris 2 Tahap)
   { id: 'bs_1', mode: 'blind_sketch', title: 'Gambar Estafet', promptHost: 'Gambar SETENGAH objek (misal setengah hati/rumah) di sisi kiri!', promptGuest: 'Lanjutkan garis yang muncul di kanvas menjadi gambar utuh!' },
-
-  // 8. Jembatan Konstelasi (Dual-Screen Sync)
   { id: 'cb_1', mode: 'constellation_bridge', title: 'Jembatan Konstelasi', prompt: 'Tahan tombol CAHAYA saat bintang melintasi area tengah HP-mu agar jembatan tidak putus!' },
-
-  // 9. Tebak Prioritas (Rank the Chaos)
   { id: 'rc_1', mode: 'rank_chaos', title: 'Urutkan Prioritas', prompt: 'Klik berurutan dari #1 (Paling Dibutuhkan) sampai #3:', items: ['Makan Enak', 'Tidur Seharian', 'Jalan Tanpa Tujuan'] },
-
-  // 10. Kompas Hati (Gyroscope / Angle Sync)
   { id: 'gs_1', mode: 'gyro_sync', title: 'Kompas Hati', prompt: 'Miringkan HP-mu (atau geser kompas) ke sudut arah yang sama dengan pasanganmu, lalu kunci!' },
-
-  // 11. Lengkapi Kalimat (Two-Word Story)
   { id: 'tw_1', mode: 'two_word_story', title: 'Sambung 2 Kata', prompt: 'Lengkapi kalimat ini (maksimal 2 kata): "Kalau tiba-tiba libur seminggu, kita bakal..."' },
-
-  // 12. Gembok Frekuensi (Safe Cracker Asimetris)
   { id: 'sc_1', mode: 'safe_cracker', title: 'Gembok Frekuensi', promptHost: 'Putar dial 1–12. Rasakan getaran HP terkuat untuk menemukan angka rahasia!', promptGuest: 'Perhatikan ekspresi pasanganmu saat mencari getaran terkuat, lalu tebak angkanya (1–12)!', secret: 7 },
-
-  // 13. Sudden Death (Tie-Breaker 3 Detik)
   { id: 'sd_1', mode: 'sudden_death', title: '⚡ SUDDEN DEATH (3 Detik!)', prompt: 'Nasi goreng lebih enak DIADUK?', left: 'YA, DIADUK!', right: 'TIDAK, DIPISAH!' },
-
-  // 14. Tarik Tambang / Ritme (Silent Beat Sync)
   { id: 'rt_1', mode: 'rhythm_tug', title: 'Tarik Tambang Ritme', prompt: 'Ikuti denyut ketukan visual (tanpa suara) secara sinkron untuk menarik simpul ke tengah!', beatMs: 650 },
-
-  // 15. Pilih Sudut Pandang (Same Vibe)
   { id: 'sv_1', mode: 'same_vibe', title: 'Pilih Sudut Pandang', prompt: 'Suasana mana yang paling cocok untuk kencan kita berikutnya?', vibes: [
     { label: 'Senja di Tepi Pantai', bg: 'linear-gradient(135deg, #f97316, #db2777)' },
     { label: 'Kafe Lampu Hangat Hujan', bg: 'linear-gradient(135deg, #78350f, #1e293b)' },
     { label: 'Atap Gedung Bintang Malam', bg: 'linear-gradient(135deg, #1d4ed8, #090d1e)' },
     { label: 'Kebun Teduh Pagi Hari', bg: 'linear-gradient(135deg, #059669, #064e3b)' }
   ]},
-
-  // 16. Pilih Warna (Color Sync)
   { id: 'cl_1', mode: 'pick_color', title: 'Pilih Warna', prompt: 'Pilih satu warna yang paling mewakili energi kita malam ini:', colors: [
     { name: 'Cosmic Violet', hex: '#7c3aed' },
     { name: 'Sunset Coral', hex: '#f43f5e' },
     { name: 'Ocean Cyan', hex: '#0284c7' },
     { name: 'Mint Aurora', hex: '#059669' }
   ]},
-
-  // 17. Angka Keberuntungan (Lucky Number 1-9)
   { id: 'ln_1', mode: 'lucky_number', title: 'Angka Keberuntungan', prompt: 'Pilih 1 angka keberuntunganmu (1–9) yang menurutmu akan dipilih pasanganmu juga:' },
-
-  // 18. Tebak Jurang Angka (Number Range Guess)
   { id: 'nr_1', mode: 'number_range', title: 'Tebak Rentang Angka', prompt: 'Kira-kira berapa jam ideal kalian berdua maraton film/drakor tanpa bosan? (1–12 jam)', min: 1, max: 12, unit: ' Jam' },
-
-  // 19. Refleks Cepat (Reaction Tap)
   { id: 'rx_1', mode: 'reaction_tap', title: 'Refleks Cepat', prompt: 'Tunggu sinyal menyala HIJAU, lalu tap secepat mungkin! Skor diukur dari kecepatan & keselarasan.' },
-
-  // 20. Sinyal Hati (Morse / Tap Pattern)
   { id: 'hp_1', mode: 'heart_pulse', title: 'Sinyal Hati', prompt: 'Tap tombol hati sebanyak 3 ketukan beruntun sesuai ritme hatimu sendiri, lalu kunci!' }
 ];
 
-/* Shuffle & Guarantee Zero Duplicate Modes/Questions per Session */
 function buildUniqueSessionPlaylist(totalRounds) {
   const poolCopy = QUESTION_POOL.map(q => ({ ...q }));
   const nonSudden = poolCopy.filter(q => q.mode !== 'sudden_death').sort(() => Math.random() - 0.5);
@@ -431,7 +390,7 @@ function buildUniqueSessionPlaylist(totalRounds) {
   return selected;
 }
 
-/* ================= PEERJS & GAME STATE ================= */
+/* ================= PEERJS & RELIABLE SYNC STATE ================= */
 let peer = null;
 let conn = null;
 let isHost = true;
@@ -439,11 +398,15 @@ let isConnected = false;
 let gameStarted = false;
 let playlist = [];
 let currentIdx = 0;
+let myLocked = false;
 let myAnswer = null;
 let partnerAnswer = null;
+let roundRevealed = false;
 let scores = [];
 let activeTimer = null;
 let activeTimeout = null;
+let syncRetryInterval = null;
+let pendingPartnerInbox = {}; // Buffer packets if partner locked slightly earlier
 
 const urlParams = new URLSearchParams(window.location.search);
 const targetRoom = urlParams.get('room');
@@ -459,6 +422,12 @@ window.addEventListener('DOMContentLoaded', () => {
     initPeerHost();
   }
 });
+
+function safeSend(payload) {
+  if (conn && conn.open) {
+    try { conn.send(payload); } catch (e) {}
+  }
+}
 
 function initPeerHost() {
   const roomId = 'chem-' + Math.floor(1000 + Math.random() * 9000);
@@ -488,9 +457,10 @@ function initPeerHost() {
 document.getElementById('playStartBtn').addEventListener('click', () => {
   if (!isHost || !isConnected || gameStarted) return;
   gameStarted = true;
+  pendingPartnerInbox = {};
   const count = parseInt(document.getElementById('roundCountSelect').value, 10);
   playlist = buildUniqueSessionPlaylist(count);
-  conn.send({ type: 'START_GAME', playlist });
+  safeSend({ type: 'START_GAME', playlist });
   startRound(0);
 });
 
@@ -498,7 +468,7 @@ function initPeerGuest(roomId) {
   peer = new Peer();
   peer.on('open', () => {
     document.getElementById('statusBadge').textContent = 'Menyambung...';
-    conn = peer.connect(roomId);
+    conn = peer.connect(roomId, { reliable: true });
     setupConnectionHandlers();
     conn.on('open', () => {
       isConnected = true;
@@ -512,21 +482,45 @@ function initPeerGuest(roomId) {
 
 function setupConnectionHandlers() {
   conn.on('data', (data) => {
+    if (!data || !data.type) return;
+
     if (data.type === 'START_GAME') {
       gameStarted = true;
+      pendingPartnerInbox = {};
       playlist = data.playlist;
       startRound(0);
-    } else if (data.type === 'ANSWER_LOCKED') {
-      partnerAnswer = data.answer;
-      checkBothReady();
-    } else if (data.type === 'SKETCH_RELAY') {
-      renderGuestRelaySketch(data.dataUrl);
-    } else if (data.type === 'NEXT_ROUND') {
-      startRound(data.index);
-    } else if (data.type === 'PARTNER_EXIT') {
+    }
+    else if (data.type === 'ANSWER_LOCKED') {
+      const rIdx = typeof data.round === 'number' ? data.round : currentIdx;
+      pendingPartnerInbox[rIdx] = data.answer;
+      // Acknowledge receipt immediately so partner stops retrying
+      safeSend({ type: 'ANSWER_ACK', round: rIdx });
+
+      if (rIdx === currentIdx) {
+        partnerAnswer = data.answer;
+        checkBothReady();
+      }
+    }
+    else if (data.type === 'ANSWER_ACK') {
+      if (data.round === currentIdx) {
+        clearInterval(syncRetryInterval);
+      }
+    }
+    else if (data.type === 'SKETCH_RELAY') {
+      if ((data.round ?? currentIdx) === currentIdx) {
+        renderGuestRelaySketch(data.dataUrl);
+      }
+    }
+    else if (data.type === 'NEXT_ROUND') {
+      if (data.index !== currentIdx || roundRevealed) {
+        startRound(data.index);
+      }
+    }
+    else if (data.type === 'PARTNER_EXIT') {
       handlePartnerExited();
     }
   });
+
   conn.on('close', () => {
     if (!gameStarted) return;
     document.getElementById('statusBadge').textContent = 'Terputus';
@@ -544,9 +538,7 @@ function requestExitGame() {
       {
         label: 'Ya, Exit',
         onClick: () => {
-          if (conn && conn.open) {
-            conn.send({ type: 'PARTNER_EXIT' });
-          }
+          safeSend({ type: 'PARTNER_EXIT' });
           resetToLobby('Kamu keluar dari permainan.');
         }
       }
@@ -571,8 +563,11 @@ function handlePartnerExited() {
 function resetToLobby(noticeText) {
   clearTimers();
   gameStarted = false;
+  myLocked = false;
   myAnswer = null;
   partnerAnswer = null;
+  roundRevealed = false;
+  pendingPartnerInbox = {};
   scores = [];
   document.getElementById('gameView').classList.add('hidden');
   document.getElementById('revealView').classList.add('hidden');
@@ -589,6 +584,7 @@ function resetToLobby(noticeText) {
 function clearTimers() {
   clearInterval(activeTimer);
   clearTimeout(activeTimeout);
+  clearInterval(syncRetryInterval);
 }
 
 /* ================= ROUND CONTROLLER ================= */
@@ -597,8 +593,14 @@ function startRound(index) {
   currentIdx = index;
   if (currentIdx >= playlist.length) return showFinalSummary();
 
+  myLocked = false;
   myAnswer = null;
-  partnerAnswer = null;
+  roundRevealed = false;
+
+  // Recover partner answer if it arrived slightly before startRound executed
+  partnerAnswer = Object.prototype.hasOwnProperty.call(pendingPartnerInbox, currentIdx)
+    ? pendingPartnerInbox[currentIdx]
+    : null;
 
   document.getElementById('lobbyView').classList.add('hidden');
   document.getElementById('revealView').classList.add('hidden');
@@ -609,6 +611,7 @@ function startRound(index) {
   submitBtn.classList.remove('hidden');
   submitBtn.disabled = true;
   submitBtn.textContent = 'Kunci Jawaban 🔒';
+  submitBtn.onclick = handleDefaultLockSubmit;
 
   const q = playlist[currentIdx];
   document.getElementById('roundTracker').textContent = `Ronde ${currentIdx + 1} / ${playlist.length}`;
@@ -625,24 +628,44 @@ function startRound(index) {
 }
 
 function selectValue(val, submitBtn) {
+  if (myLocked) return;
   AudioEngine.tap();
   myAnswer = val;
   submitBtn.disabled = false;
 }
 
-document.getElementById('submitBtn').addEventListener('click', () => {
-  if (myAnswer === null || !conn || !conn.open) return;
-  clearTimers();
+function handleDefaultLockSubmit() {
+  if (myAnswer === null || myLocked) return;
+  myLocked = true;
+  clearInterval(activeTimer);
+  clearTimeout(activeTimeout);
   AudioEngine.lock();
   if (navigator.vibrate) navigator.vibrate(40);
-  document.getElementById('submitBtn').disabled = true;
+
+  const submitBtn = document.getElementById('submitBtn');
+  submitBtn.disabled = true;
   document.getElementById('waitPartnerMsg').classList.remove('hidden');
-  conn.send({ type: 'ANSWER_LOCKED', answer: myAnswer });
+
+  const packet = { type: 'ANSWER_LOCKED', round: currentIdx, answer: myAnswer };
+  safeSend(packet);
+
+  // Heartbeat retry every 700ms until partner acknowledges or reveal begins (prevents mobile WebRTC packet drops)
+  clearInterval(syncRetryInterval);
+  syncRetryInterval = setInterval(() => {
+    if (roundRevealed || !myLocked) {
+      clearInterval(syncRetryInterval);
+      return;
+    }
+    safeSend(packet);
+  }, 700);
+
   checkBothReady();
-});
+}
 
 function checkBothReady() {
-  if (myAnswer !== null && partnerAnswer !== null) {
+  if (myLocked && myAnswer !== null && partnerAnswer !== null && !roundRevealed) {
+    roundRevealed = true;
+    clearInterval(syncRetryInterval);
     triggerDramaticReveal();
   }
 }
@@ -658,6 +681,7 @@ function renderModeUI(q, area, submitBtn) {
       b.className = 'emoji-btn';
       b.textContent = em;
       b.onclick = () => {
+        if (myLocked) return;
         row.querySelectorAll('.emoji-btn').forEach(x => x.classList.remove('selected'));
         b.classList.add('selected');
         selectValue(em, submitBtn);
@@ -676,6 +700,7 @@ function renderModeUI(q, area, submitBtn) {
       box.style.backgroundColor = c.hex;
       box.textContent = c.name;
       box.onclick = () => {
+        if (myLocked) return;
         grid.querySelectorAll('.color-swatch').forEach(x => x.classList.remove('selected'));
         box.classList.add('selected');
         selectValue(c.name, submitBtn);
@@ -693,6 +718,7 @@ function renderModeUI(q, area, submitBtn) {
       card.className = 'opt-card';
       card.textContent = n;
       card.onclick = () => {
+        if (myLocked) return;
         grid.querySelectorAll('.opt-card').forEach(x => x.classList.remove('selected'));
         card.classList.add('selected');
         selectValue(n, submitBtn);
@@ -710,6 +736,7 @@ function renderModeUI(q, area, submitBtn) {
     const slider = document.createElement('input');
     slider.type = 'range'; slider.min = q.min; slider.max = q.max; slider.value = mid;
     slider.oninput = () => {
+      if (myLocked) return;
       valEl.textContent = `${slider.value}${q.unit}`;
       selectValue(parseInt(slider.value, 10), submitBtn);
     };
@@ -728,19 +755,19 @@ function renderModeUI(q, area, submitBtn) {
 
     const delayMs = 1100 + ((currentIdx * 370) % 1400);
     activeTimeout = setTimeout(() => {
-      if (tapped) return;
+      if (tapped || myLocked) return;
       greenTime = performance.now();
       pad.style.background = '#059669';
       pad.textContent = 'TAP SEKARANG! ⚡';
     }, delayMs);
 
     pad.onclick = () => {
-      if (tapped) return;
+      if (tapped || myLocked) return;
       tapped = true;
       clearTimeout(activeTimeout);
       if (!greenTime) {
         pad.style.background = '#dc2626';
-        pad.textContent = 'Terlalu cepat! (0 ms)';
+        pad.textContent = 'Terlalu cepat! (999 ms)';
         selectValue(999, submitBtn);
       } else {
         const ms = Math.round(performance.now() - greenTime);
@@ -759,7 +786,7 @@ function renderModeUI(q, area, submitBtn) {
     tapBtn.textContent = '💓 TAP RITME HATI (0/3)';
     let stamps = [];
     tapBtn.onclick = () => {
-      if (stamps.length >= 3) return;
+      if (stamps.length >= 3 || myLocked) return;
       stamps.push(performance.now());
       if (navigator.vibrate) navigator.vibrate(25);
       tapBtn.textContent = `💓 TAP RITME HATI (${stamps.length}/3)`;
@@ -782,6 +809,7 @@ function renderModeUI(q, area, submitBtn) {
       card.style.background = v.bg;
       card.textContent = v.label;
       card.onclick = () => {
+        if (myLocked) return;
         grid.querySelectorAll('.vibe-card').forEach(x => x.classList.remove('selected'));
         card.classList.add('selected');
         selectValue(v.label, submitBtn);
@@ -817,6 +845,7 @@ function renderModeUI(q, area, submitBtn) {
     let beatCount = 0;
 
     pullBtn.onclick = () => {
+      if (myLocked) return;
       if (navigator.vibrate) navigator.vibrate(25);
       if (onBeatWindow) {
         syncedHits++;
@@ -856,6 +885,7 @@ function renderModeUI(q, area, submitBtn) {
       card.className = 'opt-card';
       card.textContent = opt;
       card.onclick = () => {
+        if (myLocked) return;
         grid.querySelectorAll('.opt-card').forEach(x => x.classList.remove('selected'));
         card.classList.add('selected');
         selectValue(opt, submitBtn);
@@ -875,7 +905,7 @@ function renderModeUI(q, area, submitBtn) {
         if (leftSec <= 0) {
           clearInterval(activeTimer);
           if (myAnswer === null) myAnswer = opts[0];
-          document.getElementById('submitBtn').click();
+          handleDefaultLockSubmit();
         }
       }, 100);
     }
@@ -901,7 +931,7 @@ function renderModeUI(q, area, submitBtn) {
     }, 30);
 
     stopBtn.onclick = () => {
-      if (stopped) return;
+      if (stopped || myLocked) return;
       stopped = true;
       clearInterval(activeTimer);
       const finalTime = +((performance.now() - start) / 1000).toFixed(2);
@@ -924,6 +954,7 @@ function renderModeUI(q, area, submitBtn) {
       ctx.fillRect((i * 73) % 320, (i * 41) % 220, 2, 2);
     }
     canvas.onclick = (e) => {
+      if (myLocked) return;
       const rect = canvas.getBoundingClientRect();
       const x = Math.round(((e.clientX - rect.left) / rect.width) * 320);
       const y = Math.round(((e.clientY - rect.top) / rect.height) * 220);
@@ -942,6 +973,7 @@ function renderModeUI(q, area, submitBtn) {
       wireEl.style.background = w.color;
       wireEl.textContent = w.name;
       wireEl.onclick = () => {
+        if (myLocked) return;
         area.querySelectorAll('.wire').forEach(el => el.style.opacity = '0.45');
         wireEl.style.opacity = '1';
         wireEl.style.border = '3px solid white';
@@ -961,6 +993,7 @@ function renderModeUI(q, area, submitBtn) {
     const slider = document.createElement('input');
     slider.type = 'range'; slider.min = 0; slider.max = 100; slider.value = 50;
     slider.oninput = () => {
+      if (myLocked) return;
       valBadge.textContent = `${slider.value}%`;
       selectValue(parseInt(slider.value, 10), submitBtn);
     };
@@ -989,19 +1022,21 @@ function renderModeUI(q, area, submitBtn) {
       const t = e.touches ? e.touches[0] : e;
       return { x: ((t.clientX - r.left) / r.width) * 320, y: ((t.clientY - r.top) / r.height) * 220 };
     };
-    canvas.onpointerdown = (e) => { drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
-    canvas.onpointermove = (e) => { if (!drawing) return; const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+    canvas.onpointerdown = (e) => { if (myLocked) return; drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+    canvas.onpointermove = (e) => { if (!drawing || myLocked) return; const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
     canvas.onpointerup = () => { drawing = false; };
 
     submitBtn.disabled = false;
     submitBtn.textContent = 'Kirim ke Pasangan ➔';
     submitBtn.onclick = () => {
-      if (!conn || !conn.open) return;
+      if (myLocked) return;
+      myLocked = true;
       const dataUrl = canvas.toDataURL();
-      conn.send({ type: 'SKETCH_RELAY', dataUrl });
       myAnswer = dataUrl;
+      safeSend({ type: 'SKETCH_RELAY', round: currentIdx, dataUrl });
       submitBtn.disabled = true;
       document.getElementById('waitPartnerMsg').classList.remove('hidden');
+      checkBothReady();
     };
   }
 
@@ -1050,7 +1085,7 @@ function renderModeUI(q, area, submitBtn) {
       row.style.marginBottom = '8px';
       row.textContent = item;
       row.onclick = () => {
-        if (ranked.includes(item)) return;
+        if (myLocked || ranked.includes(item)) return;
         ranked.push(item);
         row.classList.add('selected');
         row.textContent = `#${ranked.length} — ${item}`;
@@ -1063,7 +1098,9 @@ function renderModeUI(q, area, submitBtn) {
     reset.className = 'btn btn-outline';
     reset.textContent = 'Ulangi Urutan';
     reset.onclick = () => {
+      if (myLocked) return;
       ranked = [];
+      myAnswer = null;
       submitBtn.disabled = true;
       area.innerHTML = '';
       renderModeUI(q, area, submitBtn);
@@ -1078,11 +1115,12 @@ function renderModeUI(q, area, submitBtn) {
     const slider = document.createElement('input');
     slider.type = 'range'; slider.min = -90; slider.max = 90; slider.value = 0;
     slider.oninput = () => {
+      if (myLocked) return;
       angleDisplay.textContent = `${slider.value}°`;
       selectValue(parseInt(slider.value, 10), submitBtn);
     };
     window.addEventListener('deviceorientation', (e) => {
-      if (e.gamma !== null && !submitBtn.disabled) {
+      if (e.gamma !== null && !myLocked && playlist[currentIdx]?.mode === 'gyro_sync') {
         const deg = Math.max(-90, Math.min(90, Math.round(e.gamma)));
         slider.value = deg;
         angleDisplay.textContent = `${deg}°`;
@@ -1098,6 +1136,7 @@ function renderModeUI(q, area, submitBtn) {
     input.type = 'text';
     input.placeholder = 'Ketik maks. 2 kata...';
     input.oninput = () => {
+      if (myLocked) return;
       const words = input.value.trim().split(/\s+/).filter(Boolean);
       if (words.length > 2) input.value = words.slice(0, 2).join(' ');
       if (input.value.trim().length > 0) selectValue(input.value.trim(), submitBtn);
@@ -1113,6 +1152,7 @@ function renderModeUI(q, area, submitBtn) {
       btn.className = 'opt-card';
       btn.textContent = n;
       btn.onclick = () => {
+        if (myLocked) return;
         grid.querySelectorAll('.opt-card').forEach(x => x.classList.remove('selected'));
         btn.classList.add('selected');
         if (isHost && navigator.vibrate) {
@@ -1150,16 +1190,14 @@ function renderGuestRelaySketch(hostDataUrl) {
     const t = e.touches ? e.touches[0] : e;
     return { x: ((t.clientX - r.left) / r.width) * 320, y: ((t.clientY - r.top) / r.height) * 220 };
   };
-  canvas.onpointerdown = (e) => { drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
-  canvas.onpointermove = (e) => { if (!drawing) return; const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+  canvas.onpointerdown = (e) => { if (myLocked) return; drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+  canvas.onpointermove = (e) => { if (!drawing || myLocked) return; const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
   canvas.onpointerup = () => { drawing = false; };
 
   submitBtn.onclick = () => {
-    if (!conn || !conn.open) return;
-    const finalUrl = canvas.toDataURL();
-    myAnswer = finalUrl;
-    conn.send({ type: 'ANSWER_LOCKED', answer: finalUrl });
-    checkBothReady();
+    if (myLocked) return;
+    myAnswer = canvas.toDataURL();
+    handleDefaultLockSubmit();
   };
 }
 
@@ -1268,9 +1306,7 @@ function evaluateRound() {
     nextBtn.disabled = false;
     nextBtn.textContent = currentIdx + 1 >= playlist.length ? 'Lihat Kartu Hasil ✦' : 'Ronde Berikutnya ➔';
     nextBtn.onclick = () => {
-      if (conn && conn.open) {
-        conn.send({ type: 'NEXT_ROUND', index: currentIdx + 1 });
-      }
+      safeSend({ type: 'NEXT_ROUND', index: currentIdx + 1 });
       startRound(currentIdx + 1);
     };
   }
