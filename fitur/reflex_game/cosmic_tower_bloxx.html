@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cosmic Tower Bloxx</title>
+<style>
+  :root {
+    --bg-deep: #050816;
+    --panel-bg: rgba(13, 20, 42, 0.78);
+    --border-glass: rgba(148, 163, 184, 0.2);
+    --accent: #38bdf8;
+    --gold: #fbbf24;
+    --danger: #f43f5e;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text-main);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    height: 100dvh;
+    width: 100vw;
+    touch-action: manipulation;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  /* Sticky Top HUD */
+  .hud {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    padding: 14px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+  }
+
+  .hud-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    pointer-events: auto;
+  }
+
+  .hud-pill {
+    background: var(--panel-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border-glass);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-main);
+  }
+
+  .hearts {
+    letter-spacing: 2px;
+    font-size: 0.9rem;
+  }
+
+  .sound-btn {
+    cursor: pointer;
+    transition: transform 0.14s ease;
+  }
+
+  .sound-btn:active {
+    transform: scale(0.92);
+  }
+
+  /* Score & Population Display */
+  .score-container {
+    position: fixed;
+    top: 62px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    text-align: center;
+    pointer-events: none;
+    width: 90%;
+  }
+
+  .pop-value {
+    font-size: 3.4rem;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -1.5px;
+    background: linear-gradient(180deg, #ffffff 25%, #7dd3fc 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 6px 22px rgba(56, 189, 248, 0.45));
+    transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .pop-value.bump {
+    transform: scale(1.2);
+  }
+
+  .floor-sub {
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    color: #93c5fd;
+    margin-top: 4px;
+  }
+
+  .combo-pill {
+    margin-top: 8px;
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(251, 191, 36, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.55);
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    color: var(--gold);
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+    transition: opacity 0.2s, transform 0.2s;
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.3);
+  }
+
+  .combo-pill.show {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  /* Glassmorphism Overlays */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: radial-gradient(circle at center, rgba(9, 14, 34, 0.62), rgba(4, 6, 17, 0.88));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    transition: opacity 0.3s ease;
+  }
+
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .card {
+    background: linear-gradient(165deg, rgba(20, 30, 62, 0.92), rgba(9, 14, 29, 0.96));
+    border: 1px solid rgba(125, 211, 252, 0.25);
+    border-radius: 28px;
+    padding: 28px 24px;
+    max-width: 360px;
+    width: 100%;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  .badge-top {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #38bdf8;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+  }
+
+  .title {
+    font-size: 1.85rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, #ffffff 10%, #7dd3fc 55%, #c084fc 95%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 10px;
+  }
+
+  .subtitle {
+    color: var(--text-muted);
+    font-size: 0.87rem;
+    line-height: 1.55;
+    margin-bottom: 22px;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+
+  .stat-box {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 16px;
+    padding: 12px 10px;
+  }
+
+  .stat-label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+
+  .stat-num {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: var(--text-main);
+  }
+
+  .btn-primary {
+    width: 100%;
+    padding: 15px 20px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #38bdf8, #818cf8, #c084fc);
+    color: #050816;
+    font-size: 1rem;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    box-shadow: 0 10px 28px rgba(99, 102, 241, 0.4);
+    transition: transform 0.14s ease;
+  }
+
+  .btn-primary:active {
+    transform: scale(0.96);
+  }
+
+  .hint-tap {
+    margin-top: 14px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+</style>
+</head>
+<body>
+
+  <!-- Top HUD -->
+  <div class="hud">
+    <div class="hud-group">
+      <div class="hud-pill">
+        <span>🏆</span>
+        <span id="bestPopHud">0</span>
+      </div>
+      <div class="hud-pill">
+        <span class="hearts" id="livesHud">❤️❤️❤️</span>
+      </div>
+    </div>
+    <div class="hud-group">
+      <div class="hud-pill">
+        <span>🏢</span>
+        <span id="floorHud">0 Lt</span>
+      </div>
+      <button class="hud-pill sound-btn" id="soundToggle" aria-label="Toggle Suara">
+        <span id="soundIcon">🔊</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Live Population & Combo -->
+  <div class="score-container">
+    <div class="pop-value" id="livePop">0</div>
+    <div class="floor-sub" id="floorSub">POPULASI KOTA KOSMIK</div>
+    <div class="combo-pill" id="comboPill">✨ PERFECT DROP x2</div>
+  </div>
+
+  <!-- Game Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Start Screen -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="badge-top">CRANE SWING EDITION</div>
+      <div class="title">TOWER BLOXX</div>
+      <p class="subtitle">Lepaskan modul gedung dari ayunan derek tepat di atas tumpukan. Makin presisi susunannya, makin ramai warga kosmik yang menghuni menaramu!</p>
+      <button class="btn-primary" id="startBtn">MULAI KONSTRUKSI</button>
+      <div class="hint-tap">Ketuk layar atau tekan Spasi saat modul sejajar</div>
+    </div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div class="overlay hidden" id="gameOverOverlay">
+    <div class="card">
+      <div class="badge-top" id="rankBadge">ARSITEK PEMULA</div>
+      <div class="title">KONSTRUKSI SELESAI</div>
+      <p class="subtitle" id="summaryText">Menara mengalami ketidakseimbangan struktural!</p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Total Populasi</div>
+          <div class="stat-num" id="finalPop">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Tinggi Menara</div>
+          <div class="stat-num" id="finalFloors">0 Lt</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Combo Terbaik</div>
+          <div class="stat-num" id="finalCombo">0x</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Rekor Populasi</div>
+          <div class="stat-num" id="finalBest">0</div>
+        </div>
+      </div>
+      <button class="btn-primary" id="restartBtn">BANGUN MENARA BARU</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // UI Elements
+  const livePopEl = document.getElementById('livePop');
+  const floorSubEl = document.getElementById('floorSub');
+  const floorHudEl = document.getElementById('floorHud');
+  const bestPopHudEl = document.getElementById('bestPopHud');
+  const livesHudEl = document.getElementById('livesHud');
+  const comboPillEl = document.getElementById('comboPill');
+  const startOverlay = document.getElementById('startOverlay');
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const rankBadgeEl = document.getElementById('rankBadge');
+  const summaryTextEl = document.getElementById('summaryText');
+  const finalPopEl = document.getElementById('finalPop');
+  const finalFloorsEl = document.getElementById('finalFloors');
+  const finalComboEl = document.getElementById('finalCombo');
+  const finalBestEl = document.getElementById('finalBest');
+  const startBtn = document.getElementById('startBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const soundToggle = document.getElementById('soundToggle');
+  const soundIcon = document.getElementById('soundIcon');
+
+  // Web Audio API Synthesizer
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playReleaseSound() {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(180, now + 0.12);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.14);
+  }
+
+  function playLandSound(isPerfect, combo) {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+
+    // Bass thud pendaratan
+    const thud = audioCtx.createOscillator();
+    const thudGain = audioCtx.createGain();
+    thud.type = 'triangle';
+    thud.frequency.setValueAtTime(140, now);
+    thud.frequency.exponentialRampToValueAtTime(48, now + 0.16);
+    thudGain.gain.setValueAtTime(0.28, now);
+    thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    thud.connect(thudGain);
+    thudGain.connect(audioCtx.destination);
+    thud.start(now);
+    thud.stop(now + 0.19);
+
+    if (isPerfect) {
+      const notes = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+      const freq = notes[Math.min(combo - 1, notes.length - 1)];
+      const chime = audioCtx.createOscillator();
+      const chimeGain = audioCtx.createGain();
+      chime.type = 'sine';
+      chime.frequency.setValueAtTime(freq, now);
+      chime.frequency.exponentialRampToValueAtTime(freq * 1.05, now + 0.25);
+      chimeGain.gain.setValueAtTime(0.2, now);
+      chimeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      chime.connect(chimeGain);
+      chimeGain.connect(audioCtx.destination);
+      chime.start(now);
+      chime.stop(now + 0.36);
+    }
+  }
+
+  function playCrashSound() {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(150, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.32);
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.35);
+  }
+
+  soundToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    soundEnabled = !soundEnabled;
+    soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+    if (soundEnabled) initAudio();
+  });
+
+  // Storage & Canvas Setup
+  const STORAGE_KEY = 'cosmic_tower_bloxx_best_v1';
+  let bestPop = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+  bestPopHudEl.textContent = bestPop.toLocaleString('id-ID');
+
+  let width = 0;
+  let height = 0;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  // Game Constants
+  const BLOCK_W = 86;
+  const BLOCK_H = 54;
+  const MAX_LIVES = 3;
+  const PERFECT_TOLERANCE = 7;
+
+  // Game State
+  let gameState = 'START'; // START, PLAYING, GAMEOVER
+  let tower = [];
+  let activeBlock = null; // { state: 'SWING' | 'FALLING', x, y, vy, angle, theme }
+  let fallingDebris = [];
+  let floatingTexts = [];
+  let particles = [];
+  let stars = [];
+  let clouds = [];
+
+  let population = 0;
+  let lives = MAX_LIVES;
+  let combo = 0;
+  let maxCombo = 0;
+  let swingTime = 0;
+  let cameraY = 0;
+  let targetCameraY = 0;
+  let swayTime = 0;
+  let swayAmplitude = 0;
+  let targetSwayAmplitude = 0;
+  let shakeTime = 0;
+  let shakePower = 0;
+  let lastTime = 0;
+
+  // Palet Warna Gedung Kosmik
+  const BUILDING_THEMES = [
+    { wall: '#1e3a8a', wallDark: '#172554', trim: '#38bdf8', winOn: '#fde047', winOff: '#0f172a', roof: '#60a5fa' },
+    { wall: '#4c1d95', wallDark: '#2e1065', trim: '#c084fc', winOn: '#fef08a', winOff: '#1e1b4b', roof: '#e879f9' },
+    { wall: '#0f766e', wallDark: '#115e59', trim: '#2dd4bf', winOn: '#fde047', winOff: '#042f2e', roof: '#5eead4' },
+    { wall: '#9d174d', wallDark: '#831843', trim: '#f472b6', winOn: '#fef08a', winOff: '#500724', roof: '#f9a8d4' }
+  ];
+
+  function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    initBackground();
+  }
+
+  function initBackground() {
+    stars = [];
+    const starCount = Math.floor((width * height) / 7000);
+    for (let i = 0; i < starCount; i++) {
+      stars.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 1.6 + 0.4,
+        alpha: Math.random() * 0.75 + 0.2,
+        twinkle: Math.random() * 2.5 + 1,
+        phase: Math.random() * Math.PI * 2,
+        parallax: Math.random() * 0.22 + 0.04
+      });
+    }
+
+    clouds = [];
+    for (let i = 0; i < 6; i++) {
+      clouds.push({
+        x: Math.random() * width,
+        y: height * (0.25 + Math.random() * 0.55),
+        w: 110 + Math.random() * 90,
+        h: 26 + Math.random() * 16,
+        speed: (Math.random() * 12 + 6) * (Math.random() < 0.5 ? 1 : -1),
+        alpha: 0.08 + Math.random() * 0.08
+      });
+    }
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+
+  function updateLivesUI() {
+    let str = '';
+    for (let i = 0; i < MAX_LIVES; i++) {
+      str += i < lives ? '❤️' : '🖤';
+    }
+    livesHudEl.textContent = str;
+  }
+
+  function spawnFloatingText(x, y, text, color) {
+    floatingTexts.push({
+      x,
+      y,
+      text,
+      color,
+      vy: -55,
+      alpha: 1,
+      scale: 1
+    });
+  }
+
+  function spawnSparkles(x, y, count, color) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = Math.random() * 140 + 40;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 40,
+        r: Math.random() * 3 + 1.5,
+        color,
+        alpha: 1,
+        life: Math.random() * 0.45 + 0.35
+      });
+    }
+  }
+
+  function resetGame() {
+    tower = [];
+    fallingDebris = [];
+    floatingTexts = [];
+    particles = [];
+    population = 0;
+    lives = MAX_LIVES;
+    combo = 0;
+    maxCombo = 0;
+    swingTime = 0;
+    cameraY = 0;
+    targetCameraY = 0;
+    swayTime = 0;
+    swayAmplitude = 0;
+    targetSwayAmplitude = 0;
+
+    // Lantai Dasar / Lobi Utama
+    const groundY = height - 76;
+    tower.push({
+      offsetX: 0,
+      y: groundY,
+      w: BLOCK_W + 14,
+      h: BLOCK_H + 8,
+      isBase: true,
+      theme: BUILDING_THEMES[0],
+      windows: [true, true, true, true, true, true],
+      squash: 0
+    });
+
+    livePopEl.textContent = '0';
+    floorHudEl.textContent = '0 Lt';
+    floorSubEl.textContent = 'POPULASI KOTA KOSMIK';
+    comboPillEl.classList.remove('show');
+    updateLivesUI();
+
+    spawnCraneBlock();
+  }
+
+  function spawnCraneBlock() {
+    const floorIdx = tower.length;
+    const themeIdx = Math.floor((floorIdx - 1) / 5) % BUILDING_THEMES.length;
+    const theme = BUILDING_THEMES[themeIdx];
+    const isRoof = false;
+
+    // Pola jendela menyala acak
+    const windows = Array.from({ length: 6 }, () => Math.random() > 0.25);
+
+    activeBlock = {
+      state: 'SWING',
+      x: width / 2,
+      y: 120,
+      vy: 0,
+      angle: 0,
+      w: BLOCK_W,
+      h: BLOCK_H,
+      theme,
+      windows,
+      isRoof
+    };
+  }
+
+  function getTowerSwayOffset(floorIndex) {
+    if (floorIndex === 0) return 0;
+    // Lantai makin tinggi berayun makin terasa (realistis seperti Tower Bloxx)
+    const heightFactor = Math.pow(floorIndex / Math.max(10, tower.length), 1.35);
+    return Math.sin(swayTime * 2.2) * swayAmplitude * heightFactor;
+  }
+
+  function getBlockScreenX(floorIndex) {
+    const b = tower[floorIndex];
+    return width / 2 + b.offsetX + getTowerSwayOffset(floorIndex);
+  }
+
+  function releaseBlock() {
+    if (gameState !== 'PLAYING' || !activeBlock || activeBlock.state !== 'SWING') return;
+    activeBlock.state = 'FALLING';
+    activeBlock.vy = 260;
+    playReleaseSound();
+  }
+
+  function handleBlockLanding() {
+    const topIdx = tower.length - 1;
+    const topBlock = tower[topIdx];
+    const topScreenX = getBlockScreenX(topIdx);
+
+    const diff = activeBlock.x - topScreenX;
+    const absDiff = Math.abs(diff);
+    const maxAllowedDiff = (topBlock.w + activeBlock.w) * 0.46;
+
+    // Jika meleset terlalu jauh dari tepi blok di bawahnya -> Jatuh & Nyawa berkurang
+    if (absDiff > maxAllowedDiff) {
+      loseLife(diff > 0 ? 1 : -1);
+      return;
+    }
+
+    // Hitung Presisi & Tambahan Populasi
+    const isPerfect = absDiff <= PERFECT_TOLERANCE;
+    let addedPop = 0;
+
+    if (isPerfect) {
+      combo++;
+      if (combo > maxCombo) maxCombo = combo;
+      addedPop = 25 + combo * 10;
+
+      // Snap tepat sejajar dengan blok di bawahnya
+      const snappedOffsetX = topBlock.offsetX;
+      tower.push({
+        offsetX: snappedOffsetX,
+        y: topBlock.y - BLOCK_H,
+        w: BLOCK_W,
+        h: BLOCK_H,
+        isBase: false,
+        theme: activeBlock.theme,
+        windows: activeBlock.windows.map(() => true), // Semua lampu menyala saat Perfect!
+        squash: 1
+      });
+
+      // Kurangi sedikit goyangan menara saat mendarat sempurna
+      targetSwayAmplitude = Math.max(0, targetSwayAmplitude - 3.5);
+
+      comboPillEl.textContent = `✨ PERFECT DROP x${combo} (+${addedPop})`;
+      comboPillEl.classList.add('show');
+
+      spawnSparkles(topScreenX, topBlock.y - BLOCK_H / 2 + cameraY, 20, '#fbbf24');
+      spawnFloatingText(topScreenX, topBlock.y - BLOCK_H - 12 + cameraY, `PERFECT! +${addedPop} Warga`, '#fbbf24');
+      playLandSound(true, combo);
+    } else {
+      combo = 0;
+      comboPillEl.classList.remove('show');
+
+      const precisionRatio = 1 - absDiff / maxAllowedDiff;
+      addedPop = Math.max(5, Math.round(18 * precisionRatio));
+
+      // Simpan posisi relatif terhadap pusat layar (dikurangi ayunan saat ini)
+      const currentSway = getTowerSwayOffset(topIdx);
+      const newOffsetX = activeBlock.x - width / 2 - currentSway;
+
+      tower.push({
+        offsetX: newOffsetX,
+        y: topBlock.y - BLOCK_H,
+        w: BLOCK_W,
+        h: BLOCK_H,
+        isBase: false,
+        theme: activeBlock.theme,
+        windows: activeBlock.windows,
+        squash: 0.7
+      });
+
+      // Tambah goyangan menara sebanding dengan ketidakseimbangan
+      const imbalance = absDiff / maxAllowedDiff;
+      targetSwayAmplitude = Math.min(34, targetSwayAmplitude + imbalance * 7.5);
+
+      spawnFloatingText(activeBlock.x, topBlock.y - BLOCK_H - 12 + cameraY, `+${addedPop} Warga`, '#7dd3fc');
+      playLandSound(false, 0);
+    }
+
+    // Efek membal pada blok di bawahnya
+    topBlock.squash = 0.6;
+    shakeTime = 0.1;
+    shakePower = isPerfect ? 3.5 : 2;
+
+    population += addedPop;
+    const floorsBuilt = tower.length - 1;
+
+    livePopEl.textContent = population.toLocaleString('id-ID');
+    livePopEl.classList.remove('bump');
+    void livePopEl.offsetWidth;
+    livePopEl.classList.add('bump');
+
+    floorHudEl.textContent = `${floorsBuilt} Lt`;
+    floorSubEl.textContent = `LANTAI ${floorsBuilt} • POPULASI KOTA`;
+
+    // Naikkan kamera agar puncak menara tetap berada di area nyaman layar
+    if (floorsBuilt >= 3) {
+      targetCameraY = (floorsBuilt - 2) * BLOCK_H;
+    }
+
+    activeBlock = null;
+    spawnCraneBlock();
+  }
+
+  function loseLife(fallDir) {
+    combo = 0;
+    comboPillEl.classList.remove('show');
+    lives--;
+    updateLivesUI();
+    playCrashSound();
+
+    shakeTime = 0.28;
+    shakePower = 8;
+
+    // Animasi blok jatuh terguling ke samping
+    fallingDebris.push({
+      x: activeBlock.x,
+      y: activeBlock.y,
+      w: activeBlock.w,
+      h: activeBlock.h,
+      vx: fallDir * 110,
+      vy: 140,
+      rot: 0,
+      vrot: fallDir * 3.8,
+      theme: activeBlock.theme,
+      windows: activeBlock.windows,
+      alpha: 1
+    });
+
+    spawnFloatingText(activeBlock.x, activeBlock.y - 10, 'MELESET! -1 ❤️', '#f43f5e');
+    activeBlock = null;
+
+    if (lives <= 0) {
+      triggerGameOver();
+    } else {
+      setTimeout(() => {
+        if (gameState === 'PLAYING') spawnCraneBlock();
+      }, 380);
+    }
+  }
+
+  function getArchitectRank(pop) {
+    if (pop >= 2500) return 'MASTER ARSITEK GALAKSI';
+    if (pop >= 1200) return 'INSINYUR MEGASTRUKTUR';
+    if (pop >= 500) return 'PEMBANGUN KOTA KOSMIK';
+    if (pop >= 150) return 'ARSITEK MENARA';
+    return 'ARSITEK PEMULA';
+  }
+
+  function triggerGameOver() {
+    gameState = 'GAMEOVER';
+
+    let isNewBest = false;
+    if (population > bestPop) {
+      bestPop = population;
+      localStorage.setItem(STORAGE_KEY, bestPop.toString());
+      bestPopHudEl.textContent = bestPop.toLocaleString('id-ID');
+      isNewBest = true;
+    }
+
+    const floorsBuilt = tower.length - 1;
+    rankBadgeEl.textContent = getArchitectRank(population);
+    finalPopEl.textContent = population.toLocaleString('id-ID');
+    finalFloorsEl.textContent = `${floorsBuilt} Lt`;
+    finalComboEl.textContent = `${maxCombo}x`;
+    finalBestEl.textContent = bestPop.toLocaleString('id-ID');
+
+    summaryTextEl.innerHTML = isNewBest
+      ? '🎉 <b>Rekor Kota Baru!</b> Menara kosmikmu menampung warga terbanyak!'
+      : `Berhasil membangun <b>${floorsBuilt} lantai</b> dengan total <b>${population.toLocaleString('id-ID')} warga</b>.`;
+
+    setTimeout(() => {
+      gameOverOverlay.classList.remove('hidden');
+    }, 520);
+  }
+
+  function startGame() {
+    initAudio();
+    startOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    resetGame();
+    gameState = 'PLAYING';
+  }
+
+  // Input Listeners
+  function handlePointer(e) {
+    if (e.target.closest('button')) return;
+    if (gameState === 'PLAYING') {
+      e.preventDefault();
+      releaseBlock();
+    }
+  }
+
+  window.addEventListener('pointerdown', handlePointer, { passive: false });
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'Enter') {
+      if (gameState === 'PLAYING') {
+        e.preventDefault();
+        releaseBlock();
+      } else if (gameState === 'START') {
+        startGame();
+      } else if (gameState === 'GAMEOVER' && !gameOverOverlay.classList.contains('hidden')) {
+        startGame();
+      }
+    }
+  });
+
+  startBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', startGame);
+
+  // Gambar Satu Modul Gedung Kosmik
+  function drawBuildingModule(cx, cy, w, h, theme, windows, isBase = false, squash = 0, angle = 0) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (angle !== 0) ctx.rotate(angle);
+
+    // Efek membal (squash & stretch)
+    const scaleX = 1 + squash * 0.08;
+    const scaleY = 1 - squash * 0.08;
+    ctx.scale(scaleX, scaleY);
+
+    const left = -w / 2;
+    const top = -h / 2;
+
+    // Badan Utama Gedung
+    const wallGrad = ctx.createLinearGradient(left, top, left + w, top);
+    wallGrad.addColorStop(0, theme.wall);
+    wallGrad.addColorStop(0.7, theme.wall);
+    wallGrad.addColorStop(1, theme.wallDark);
+
+    ctx.fillStyle = wallGrad;
+    ctx.beginPath();
+    ctx.roundRect(left, top, w, h, isBase ? [8, 8, 2, 2] : 5);
+    ctx.fill();
+
+    // Lis Atas & Bawah Neon
+    ctx.fillStyle = theme.trim;
+    ctx.fillRect(left + 2, top, w - 4, 4);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.fillRect(left + 2, top + h - 4, w - 4, 4);
+
+    // Garis Tepi Halus
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(left, top, w, h, isBase ? [8, 8, 2, 2] : 5);
+    ctx.stroke();
+
+    if (isBase) {
+      // Pintu Lobi Utama di Lantai Dasar
+      const doorW = 24;
+      const doorH = 28;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(-doorW / 2, top + h - doorH, doorW, doorH, [6, 6, 0, 0]);
+      ctx.fill();
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Jendela samping lobi
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(left + 12, top + 14, 14, 16);
+      ctx.fillRect(left + w - 26, top + 14, 14, 16);
+    } else {
+      // Grid Jendela 2 baris x 3 kolom
+      const cols = 3;
+      const rows = 2;
+      const padX = 12;
+      const padY = 10;
+      const gapX = (w - padX * 2) / cols;
+      const gapY = (h - padY * 2) / rows;
+      const winW = gapX - 8;
+      const winH = gapY - 6;
+
+      let idx = 0;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const wx = left + padX + c * gapX + 4;
+          const wy = top + padY + r * gapY + 3;
+          const isOn = windows[idx++];
+
+          ctx.fillStyle = isOn ? theme.winOn : theme.winOff;
+          if (isOn) {
+            ctx.shadowColor = 'rgba(253, 224, 71, 0.55)';
+            ctx.shadowBlur = 6;
+          } else {
+            ctx.shadowBlur = 0;
+          }
+          ctx.beginPath();
+          ctx.roundRect(wx, wy, winW, winH, 2);
+          ctx.fill();
+        }
+      }
+      ctx.shadowBlur = 0;
+    }
+
+    ctx.restore();
+  }
+
+  function update(dt) {
+    // Smooth kamera vertikal
+    cameraY += (targetCameraY - cameraY) * Math.min(1, dt * 6.5);
+
+    // Goyangan struktur menara (sway)
+    swayTime += dt;
+    swayAmplitude += (targetSwayAmplitude - swayAmplitude) * Math.min(1, dt * 3);
+
+    // Update screen shake
+    if (shakeTime > 0) {
+      shakeTime = Math.max(0, shakeTime - dt);
+    }
+
+    // Gerakan awan kosmik
+    clouds.forEach(c => {
+      c.x += c.speed * dt;
+      if (c.speed > 0 && c.x - c.w > width) c.x = -c.w;
+      if (c.speed < 0 && c.x + c.w < 0) c.x = width + c.w;
+    });
+
+    // Update squash animation pada blok menara
+    tower.forEach(b => {
+      if (b.squash > 0) {
+        b.squash = Math.max(0, b.squash - dt * 4.5);
+      }
+    });
+
+    // Fisika Derek & Blok Aktif
+    const floorsBuilt = tower.length - 1;
+    const pivotX = width / 2;
+    const pivotY = -40; // Titik gantung tali crane di atas layar
+    const ropeLength = 155;
+
+    if (gameState === 'PLAYING' && activeBlock) {
+      if (activeBlock.state === 'SWING') {
+        // Kecepatan ayun meningkat bertahap seiring tinggi lantai
+        const freq = Math.min(2.1 + floorsBuilt * 0.045, 3.6);
+        const maxAngle = Math.min(0.48 + floorsBuilt * 0.008, 0.72);
+        swingTime += dt * freq;
+
+        activeBlock.angle = Math.sin(swingTime) * maxAngle;
+        activeBlock.x = pivotX + Math.sin(activeBlock.angle) * ropeLength;
+        activeBlock.y = pivotY + Math.cos(activeBlock.angle) * ropeLength;
+      } else if (activeBlock.state === 'FALLING') {
+        activeBlock.vy += 1550 * dt; // Gravitasi jatuh cepat & responsif
+        activeBlock.y += activeBlock.vy * dt;
+        activeBlock.angle *= 0.85; // Luruskan sudut saat jatuh
+
+        const topBlock = tower[tower.length - 1];
+        const targetScreenY = topBlock.y - BLOCK_H + cameraY;
+
+        if (activeBlock.y >= targetScreenY) {
+          activeBlock.y = targetScreenY;
+          handleBlockLanding();
+        }
+      }
+    }
+
+    // Potongan blok gagal jatuh
+    for (let i = fallingDebris.length - 1; i >= 0; i--) {
+      const d = fallingDebris[i];
+      d.x += d.vx * dt;
+      d.vy += 1100 * dt;
+      d.y += d.vy * dt;
+      d.rot += d.vrot * dt;
+      d.alpha -= dt * 1.1;
+      if (d.alpha <= 0 || d.y > height + 100) {
+        fallingDebris.splice(i, 1);
+      }
+    }
+
+    // Partikel kilau
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 260 * dt;
+      p.alpha -= dt / p.life;
+      if (p.alpha <= 0) particles.splice(i, 1);
+    }
+
+    // Floating Score Text
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y += ft.vy * dt;
+      ft.alpha -= dt * 1.15;
+      if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+    }
+  }
+
+  function render(time) {
+    // 1. Gradasi Langit Kosmik Dinamis berdasarkan Ketinggian
+    const floorsBuilt = tower.length - 1;
+    const altRatio = Math.min(floorsBuilt / 45, 1);
+
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+    bgGrad.addColorStop(0, '#040612');
+    bgGrad.addColorStop(0.55, altRatio > 0.5 ? '#0b102b' : '#131d47');
+    bgGrad.addColorStop(1, altRatio > 0.5 ? '#161e45' : '#1e3a6e');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // 2. Bintang Parallax
+    stars.forEach(s => {
+      const py = (s.y + cameraY * s.parallax) % height;
+      const twinkle = 0.65 + 0.35 * Math.sin(time * 0.003 * s.twinkle + s.phase);
+      ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha * twinkle})`;
+      ctx.beginPath();
+      ctx.arc(s.x, py, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 3. Awan Nebula Tipis (memudar saat menara sangat tinggi)
+    const cloudFade = Math.max(0, 1 - altRatio * 1.4);
+    if (cloudFade > 0.01) {
+      clouds.forEach(c => {
+        const cy = c.y + cameraY * 0.45;
+        if (cy < -50 || cy > height + 50) return;
+        ctx.fillStyle = `rgba(148, 197, 255, ${c.alpha * cloudFade})`;
+        ctx.beginPath();
+        ctx.roundRect(c.x - c.w / 2, cy - c.h / 2, c.w, c.h, 999);
+        ctx.fill();
+      });
+    }
+
+    // Apply Camera Shake
+    ctx.save();
+    if (shakeTime > 0) {
+      ctx.translate(
+        (Math.random() - 0.5) * shakePower * 2,
+        (Math.random() - 0.5) * shakePower * 2
+      );
+    }
+
+    // 4. Platform Tanah Kota di Dasar
+    const groundScreenY = height - 45 + cameraY;
+    if (groundScreenY < height + 80) {
+      const groundGrad = ctx.createLinearGradient(0, groundScreenY, 0, groundScreenY + 90);
+      groundGrad.addColorStop(0, '#1e293b');
+      groundGrad.addColorStop(1, '#090d16');
+      ctx.fillStyle = groundGrad;
+      ctx.fillRect(0, groundScreenY, width, 120);
+
+      // Garis lampu landasan
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(width / 2 - 90, groundScreenY, 180, 3);
+    }
+
+    // 5. Gambar Seluruh Tumpukan Menara
+    for (let i = 0; i < tower.length; i++) {
+      const b = tower[i];
+      const screenY = b.y + cameraY;
+      if (screenY - b.h > height + 60) continue;
+
+      const screenX = getBlockScreenX(i);
+      drawBuildingModule(screenX, screenY, b.w, b.h, b.theme, b.windows, b.isBase, b.squash, 0);
+    }
+
+    // 6. Garis Panduan Tipis di Puncak Menara (membantu bidikan)
+    if (gameState === 'PLAYING' && activeBlock && activeBlock.state === 'SWING') {
+      const topIdx = tower.length - 1;
+      const topX = getBlockScreenX(topIdx);
+      const topY = tower[topIdx].y + cameraY - BLOCK_H / 2;
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(topX, topY);
+      ctx.lineTo(topX, topY - 95);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7. Tali Derek (Crane) & Blok yang Sedang Diayunkan/Dijatuhkan
+    if (activeBlock) {
+      if (activeBlock.state === 'SWING') {
+        const pivotX = width / 2;
+        const pivotY = -40;
+
+        // Kabel Baja Derek
+        ctx.save();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(pivotX, pivotY);
+        ctx.lineTo(activeBlock.x, activeBlock.y - activeBlock.h / 2);
+        ctx.stroke();
+
+        // Pengait (Claw) Derek
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(activeBlock.x, activeBlock.y - activeBlock.h / 2, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      drawBuildingModule(
+        activeBlock.x,
+        activeBlock.y,
+        activeBlock.w,
+        activeBlock.h,
+        activeBlock.theme,
+        activeBlock.windows,
+        false,
+        0,
+        activeBlock.angle * 0.35
+      );
+    }
+
+    // 8. Modul Gagal Jatuh
+    fallingDebris.forEach(d => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, d.alpha);
+      drawBuildingModule(d.x, d.y, d.w, d.h, d.theme, d.windows, false, 0, d.rot);
+      ctx.restore();
+    });
+
+    // 9. Partikel Kilau Perfect
+    particles.forEach(p => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.alpha);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // 10. Floating Populasi Text
+    floatingTexts.forEach(ft => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.alpha);
+      ctx.font = '800 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = ft.color;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+      ctx.shadowBlur = 6;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    });
+
+    ctx.restore();
+  }
+
+  function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    update(dt);
+    render(timestamp);
+    requestAnimationFrame(loop);
+  }
+
+  resetGame();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

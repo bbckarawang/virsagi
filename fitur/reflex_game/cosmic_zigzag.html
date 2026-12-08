@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cosmic ZigZag</title>
+<style>
+  :root {
+    --bg-deep: #050816;
+    --panel-bg: rgba(13, 20, 42, 0.82);
+    --border-glass: rgba(148, 163, 184, 0.24);
+    --accent: #38bdf8;
+    --pink: #f472b6;
+    --gold: #fbbf24;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text-main);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    height: 100dvh;
+    width: 100vw;
+    touch-action: none;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  /* Sticky Top HUD */
+  .hud {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    padding: 14px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+  }
+
+  .hud-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    pointer-events: auto;
+  }
+
+  .hud-pill {
+    background: var(--panel-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border-glass);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-main);
+  }
+
+  .hud-btn {
+    cursor: pointer;
+    transition: transform 0.14s ease;
+  }
+
+  .hud-btn:active {
+    transform: scale(0.92);
+  }
+
+  /* Live Score Display */
+  .score-box {
+    position: fixed;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 6;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .score-val {
+    font-size: 3.1rem;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -1px;
+    background: linear-gradient(180deg, #ffffff 20%, #7dd3fc 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 6px 18px rgba(56, 189, 248, 0.45));
+    transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .score-val.bump {
+    transform: scale(1.22);
+  }
+
+  .level-tag {
+    margin-top: 4px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #38bdf8;
+    opacity: 0.92;
+  }
+
+  .combo-tag {
+    margin-top: 3px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #fbbf24;
+    letter-spacing: 0.8px;
+    opacity: 0;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  .combo-tag.show {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+
+  /* Toast Notification */
+  .toast {
+    position: fixed;
+    bottom: 26px;
+    left: 50%;
+    transform: translate(-50%, 16px);
+    z-index: 30;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid rgba(125, 211, 252, 0.35);
+    color: #f8fafc;
+    padding: 9px 18px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  /* Glassmorphism Overlay */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: radial-gradient(circle at center, rgba(9, 14, 34, 0.55), rgba(4, 6, 17, 0.88));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    transition: opacity 0.28s ease;
+  }
+
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .card {
+    background: linear-gradient(165deg, rgba(20, 30, 62, 0.94), rgba(9, 14, 29, 0.97));
+    border: 1px solid rgba(125, 211, 252, 0.25);
+    border-radius: 28px;
+    padding: 26px 22px;
+    max-width: 368px;
+    width: 100%;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  .badge-top {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #38bdf8;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+
+  .title {
+    font-size: 1.85rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, #ffffff 10%, #7dd3fc 55%, #f472b6 95%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+  }
+
+  .subtitle {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    line-height: 1.5;
+    margin-bottom: 18px;
+  }
+
+  .theme-row {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .theme-chip {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1.5px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 8px 11px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    transition: all 0.15s ease;
+  }
+
+  .theme-chip span.ico {
+    font-size: 1.15rem;
+  }
+
+  .theme-chip.active {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: #38bdf8;
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.28);
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .stat-box {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 16px;
+    padding: 12px 10px;
+  }
+
+  .stat-label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+
+  .stat-num {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: var(--text-main);
+  }
+
+  .btn-primary {
+    width: 100%;
+    padding: 14px 20px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #38bdf8, #818cf8, #f472b6);
+    color: #050816;
+    font-size: 0.98rem;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    box-shadow: 0 10px 28px rgba(99, 102, 241, 0.42);
+    transition: transform 0.14s ease;
+  }
+
+  .btn-primary:active {
+    transform: scale(0.96);
+  }
+
+  .hint-tap {
+    margin-top: 12px;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+  }
+</style>
+</head>
+<body>
+
+  <!-- Top HUD -->
+  <div class="hud">
+    <div class="hud-group">
+      <div class="hud-pill">
+        <span>🏆</span>
+        <span id="bestHud">0</span>
+      </div>
+      <div class="hud-pill">
+        <span>💎</span>
+        <span id="gemsHud">0</span>
+      </div>
+    </div>
+    <div class="hud-group">
+      <button class="hud-pill hud-btn" id="themeBtn" aria-label="Ganti Orb">
+        <span id="themeHudIcon">🔮</span>
+        <span>Orb</span>
+      </button>
+      <button class="hud-pill hud-btn" id="soundBtn" aria-label="Toggle Suara">
+        <span id="soundIcon">🔊</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Live Score -->
+  <div class="score-box">
+    <div class="score-val" id="liveScore">0</div>
+    <div class="level-tag" id="speedTag">SPEED 1.0x</div>
+    <div class="combo-tag" id="comboTag">PERFECT TURN +2!</div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toastBox"></div>
+
+  <!-- Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Start Overlay -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="badge-top">COSMIC PATH ARCADE</div>
+      <div class="title">ZIGZAG</div>
+      <p class="subtitle">Ketuk layar untuk membelokkan <b>Orb Kosmik</b> 90° di atas jembatan kristal melayang. Awal perjalanan dimulai dengan ritme santai agar mudah beradaptasi!</p>
+      <div class="theme-row" id="themeSelector">
+        <div class="theme-chip active" data-theme="0"><span class="ico">🔮</span><span>Starlight</span></div>
+        <div class="theme-chip" data-theme="1"><span class="ico">☀️</span><span>Solar</span></div>
+        <div class="theme-chip" data-theme="2"><span class="ico">🌸</span><span>Nebula</span></div>
+        <div class="theme-chip" data-theme="3"><span class="ico">💠</span><span>Emerald</span></div>
+      </div>
+      <button class="btn-primary" id="startBtn">MULAI MELUNCUR</button>
+      <div class="hint-tap">Tap layar / Klik / Spasi untuk berbelok arah</div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div class="overlay hidden" id="gameOverOverlay">
+    <div class="card">
+      <div class="badge-top">KELUAR JALUR</div>
+      <div class="title">TERJATUH KE ANGKASA</div>
+      <p class="subtitle" id="overMsg">Refleks yang luar biasa! Coba pecahkan rekor belokanmu berikutnya.</p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Skor</div>
+          <div class="stat-num" id="finalScore">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Rekor</div>
+          <div class="stat-num" id="finalBest">0</div>
+        </div>
+      </div>
+      <button class="btn-primary" id="restartBtn">MAIN LAGI</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // DOM Elements
+  const liveScoreEl = document.getElementById('liveScore');
+  const speedTagEl = document.getElementById('speedTag');
+  const comboTagEl = document.getElementById('comboTag');
+  const bestHudEl = document.getElementById('bestHud');
+  const gemsHudEl = document.getElementById('gemsHud');
+  const themeHudIconEl = document.getElementById('themeHudIcon');
+  const soundIconEl = document.getElementById('soundIcon');
+  const toastBoxEl = document.getElementById('toastBox');
+
+  const startOverlay = document.getElementById('startOverlay');
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const overMsgEl = document.getElementById('overMsg');
+  const finalScoreEl = document.getElementById('finalScore');
+  const finalBestEl = document.getElementById('finalBest');
+  const startBtn = document.getElementById('startBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const themeBtn = document.getElementById('themeBtn');
+  const soundBtn = document.getElementById('soundBtn');
+  const themeChips = Array.from(document.querySelectorAll('.theme-chip'));
+
+  // Web Audio Synthesizer
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playTurnSound(dirIndex, isPerfect = false) {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = isPerfect ? 'triangle' : 'sine';
+    const baseFreq = dirIndex === 0 ? 440 : 523.25;
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * (isPerfect ? 1.55 : 1.32), now + 0.075);
+    gain.gain.setValueAtTime(isPerfect ? 0.18 : 0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.09);
+  }
+
+  function playGemSound() {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(784, now);
+    osc.frequency.setValueAtTime(1046.5, now + 0.055);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.17);
+  }
+
+  function playFallSound() {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(260, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.38);
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.42);
+  }
+
+  // Toast Alert
+  let toastTimer = null;
+  function showToast(msg) {
+    toastBoxEl.textContent = msg;
+    toastBoxEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastBoxEl.classList.remove('show');
+    }, 1800);
+  }
+
+  let comboTimer = null;
+  function showComboBadge(text) {
+    comboTagEl.textContent = text;
+    comboTagEl.classList.add('show');
+    clearTimeout(comboTimer);
+    comboTimer = setTimeout(() => {
+      comboTagEl.classList.remove('show');
+    }, 950);
+  }
+
+  // Orb & Path Themes
+  const THEMES = [
+    {
+      name: 'Starlight',
+      icon: '🔮',
+      orb1: '#ffffff',
+      orb2: '#38bdf8',
+      orb3: '#0284c7',
+      glow: 'rgba(56, 189, 248, 0.55)',
+      tileTop: '#1e293b',
+      tileBorder: 'rgba(56, 189, 248, 0.35)',
+      tileLeft: '#0f172a',
+      tileRight: '#172554'
+    },
+    {
+      name: 'Solar',
+      icon: '☀️',
+      orb1: '#ffffff',
+      orb2: '#fde047',
+      orb3: '#ea580c',
+      glow: 'rgba(251, 191, 36, 0.55)',
+      tileTop: '#292218',
+      tileBorder: 'rgba(251, 191, 36, 0.35)',
+      tileLeft: '#17120c',
+      tileRight: '#362712'
+    },
+    {
+      name: 'Nebula',
+      icon: '🌸',
+      orb1: '#ffffff',
+      orb2: '#f472b6',
+      orb3: '#be185d',
+      glow: 'rgba(244, 114, 182, 0.58)',
+      tileTop: '#28182b',
+      tileBorder: 'rgba(244, 114, 182, 0.38)',
+      tileLeft: '#160d18',
+      tileRight: '#3b1739'
+    },
+    {
+      name: 'Emerald',
+      icon: '💠',
+      orb1: '#ffffff',
+      orb2: '#34d399',
+      orb3: '#047857',
+      glow: 'rgba(52, 211, 153, 0.55)',
+      tileTop: '#132a27',
+      tileBorder: 'rgba(52, 211, 153, 0.35)',
+      tileLeft: '#0a1917',
+      tileRight: '#113831'
+    }
+  ];
+
+  const BEST_KEY = 'cosmic_zigzag_best_v1';
+  const GEMS_KEY = 'cosmic_zigzag_gems_v1';
+  const THEME_KEY = 'cosmic_zigzag_theme_v1';
+
+  let bestScore = parseInt(localStorage.getItem(BEST_KEY) || '0', 10);
+  let totalGems = parseInt(localStorage.getItem(GEMS_KEY) || '0', 10);
+  let themeIdx = parseInt(localStorage.getItem(THEME_KEY) || '0', 10);
+  if (isNaN(themeIdx) || themeIdx < 0 || themeIdx >= THEMES.length) themeIdx = 0;
+
+  bestHudEl.textContent = bestScore;
+  gemsHudEl.textContent = totalGems;
+
+  function applyTheme(idx) {
+    themeIdx = idx;
+    localStorage.setItem(THEME_KEY, themeIdx.toString());
+    themeHudIconEl.textContent = THEMES[themeIdx].icon;
+    themeChips.forEach((chip, i) => {
+      chip.classList.toggle('active', i === themeIdx);
+    });
+  }
+  applyTheme(themeIdx);
+
+  themeChips.forEach(chip => {
+    chip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const idx = parseInt(chip.dataset.theme, 10);
+      applyTheme(idx);
+      showToast(`Orb dipilih: ${THEMES[idx].name}`);
+    });
+  });
+
+  themeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const next = (themeIdx + 1) % THEMES.length;
+    applyTheme(next);
+    showToast(`Orb: ${THEMES[next].name}`);
+  });
+
+  soundBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    soundEnabled = !soundEnabled;
+    soundIconEl.textContent = soundEnabled ? '🔊' : '🔇';
+    if (soundEnabled) initAudio();
+  });
+
+  // Isometric Grid Projection
+  let width = 0;
+  let height = 0;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let isoW = 48;
+  let isoH = 27;
+  let pillarDepth = 44;
+  let starsBg = [];
+
+  function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    isoW = Math.max(38, Math.min(54, Math.round(width * 0.11)));
+    isoH = Math.round(isoW * 0.56);
+    pillarDepth = Math.round(isoH * 1.7);
+
+    starsBg = [];
+    const cnt = Math.floor((width * height) / 6500);
+    for (let i = 0; i < cnt; i++) {
+      starsBg.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 1.7 + 0.4,
+        a: Math.random() * 0.78 + 0.2,
+        parallax: Math.random() * 0.25 + 0.08
+      });
+    }
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function gridToIso(gx, gy) {
+    return {
+      x: (gx - gy) * isoW,
+      y: -(gx + gy) * isoH
+    };
+  }
+
+  // Game State
+  let gameState = 'START'; // START, PLAYING, FALLING, GAMEOVER
+  let score = 0;
+  let tiles = [];
+  let genGx = 0;
+  let genGy = 0;
+  let genDir = 0;
+  let currentStreak = 0;
+  let tileCounter = 0;
+  let particles = [];
+  let floatingPopups = [];
+
+  // Kecepatan awal yang jauh lebih bersahabat untuk adaptasi
+  const BASE_SPEED = 2.65;
+
+  const ball = {
+    gx: 0,
+    gy: 0,
+    dir: 0, // 0 = +gx (kanan atas), 1 = +gy (kiri atas)
+    speed: BASE_SPEED,
+    fallOffset: 0,
+    fallVel: 0,
+    trail: [],
+    pulseScale: 1
+  };
+
+  let camIsoX = 0;
+  let camIsoY = 0;
+
+  function addNextTile(forceDir = null) {
+    let nextDir = genDir;
+
+    if (forceDir !== null) {
+      nextDir = forceDir;
+    } else {
+      // Pada 22 ubin pertama (fase adaptasi), buat segmen lurus minimal 2-4 ubin
+      // sehingga tidak muncul belokan zig-zag 1 langkah yang mendadak
+      const minStraight = tileCounter < 22 ? 2 : 1;
+      const maxStraight = tileCounter < 22 ? 4 : 3;
+
+      if (currentStreak < minStraight) {
+        nextDir = genDir;
+      } else if (currentStreak >= maxStraight) {
+        nextDir = genDir === 0 ? 1 : 0;
+      } else {
+        const diff = genGx - genGy;
+        let goRightProb = 0.5;
+        if (diff >= 3) goRightProb = 0.2;
+        else if (diff <= -3) goRightProb = 0.8;
+        nextDir = Math.random() < goRightProb ? 0 : 1;
+      }
+    }
+
+    const isCorner = nextDir !== genDir;
+    if (isCorner) {
+      currentStreak = 1;
+    } else {
+      currentStreak += 1;
+    }
+    genDir = nextDir;
+
+    if (genDir === 0) genGx += 1;
+    else genGy += 1;
+
+    tileCounter += 1;
+    const hasGem = tileCounter > 4 && Math.random() < 0.24;
+
+    tiles.push({
+      gx: genGx,
+      gy: genGy,
+      hasGem,
+      gemCollected: false,
+      dropOffset: 0,
+      passed: false,
+      passTime: 0,
+      glowAlpha: 0
+    });
+  }
+
+  function resetGame() {
+    tiles = [];
+    particles = [];
+    floatingPopups = [];
+    tileCounter = 0;
+    score = 0;
+    liveScoreEl.textContent = '0';
+    speedTagEl.textContent = 'SPEED 1.0x • ADAPTASI';
+    comboTagEl.classList.remove('show');
+
+    // Platform awal 3x3 yang luas agar start terasa nyaman
+    for (let x = -1; x <= 1; x++) {
+      for (let y = -1; y <= 1; y++) {
+        tiles.push({
+          gx: x,
+          gy: y,
+          hasGem: false,
+          gemCollected: false,
+          dropOffset: 0,
+          passed: false,
+          passTime: 0,
+          glowAlpha: 0
+        });
+      }
+    }
+
+    // Luruskan jalur awal 4 langkah ke kanan-atas agar pemain punya waktu bersiap sebelum belokan pertama
+    genGx = 1;
+    genGy = 1;
+    genDir = 0;
+    currentStreak = 0;
+
+    for (let i = 0; i < 4; i++) {
+      addNextTile(0);
+    }
+    // Belokan pertama ke kiri-atas (3 langkah lurus)
+    for (let i = 0; i < 3; i++) {
+      addNextTile(1);
+    }
+    // Lanjutkan generasi prosedural
+    for (let i = 0; i < 38; i++) {
+      addNextTile();
+    }
+
+    ball.gx = 0;
+    ball.gy = 0;
+    ball.dir = 0;
+    ball.speed = BASE_SPEED;
+    ball.fallOffset = 0;
+    ball.fallVel = 0;
+    ball.trail = [];
+    ball.pulseScale = 1;
+
+    const startIso = gridToIso(0, 0);
+    camIsoX = startIso.x;
+    camIsoY = startIso.y;
+  }
+
+  function bumpScore(pts) {
+    score += pts;
+    liveScoreEl.textContent = score;
+    liveScoreEl.classList.remove('bump');
+    void liveScoreEl.offsetWidth;
+    liveScoreEl.classList.add('bump');
+
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(BEST_KEY, bestScore.toString());
+      bestHudEl.textContent = bestScore;
+    }
+  }
+
+  function spawnParticles(isoX, isoY, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = Math.random() * 140 + 35;
+      particles.push({
+        x: isoX,
+        y: isoY,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 25,
+        r: Math.random() * 3 + 1.5,
+        color,
+        alpha: 1,
+        life: Math.random() * 0.38 + 0.22
+      });
+    }
+  }
+
+  function spawnPopup(isoX, isoY, text, color) {
+    floatingPopups.push({
+      x: isoX,
+      y: isoY - 16,
+      text,
+      color,
+      alpha: 1,
+      life: 0.75
+    });
+  }
+
+  function handleTurnInput() {
+    if (gameState !== 'PLAYING') return;
+
+    // Cek jarak orb dari titik tengah ubin saat berbelok (untuk bonus Perfect Turn)
+    const distFromCenter = Math.hypot(ball.gx - Math.round(ball.gx), ball.gy - Math.round(ball.gy));
+    const isPerfect = distFromCenter < 0.22;
+
+    ball.dir = ball.dir === 0 ? 1 : 0;
+    ball.pulseScale = isPerfect ? 1.32 : 1.18;
+
+    const bIso = gridToIso(ball.gx, ball.gy);
+
+    if (isPerfect) {
+      playTurnSound(ball.dir, true);
+      bumpScore(2);
+      showComboBadge('PERFECT TURN +2!');
+      spawnPopup(bIso.x, bIso.y, '+2', '#fbbf24');
+      spawnParticles(bIso.x, bIso.y, '#fbbf24', 10);
+    } else {
+      playTurnSound(ball.dir, false);
+      bumpScore(1);
+      spawnParticles(bIso.x, bIso.y, THEMES[themeIdx].orb2, 6);
+    }
+  }
+
+  // Controls: Tap / Click / Space
+  window.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button') || e.target.closest('.overlay')) return;
+    if (gameState === 'PLAYING') {
+      handleTurnInput();
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+      e.preventDefault();
+      if (gameState === 'START') startGame();
+      else if (gameState === 'PLAYING') handleTurnInput();
+      else if (gameState === 'GAMEOVER' && !gameOverOverlay.classList.contains('hidden')) {
+        restartGame();
+      }
+    }
+  });
+
+  function startGame() {
+    initAudio();
+    startOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    resetGame();
+    gameState = 'PLAYING';
+  }
+
+  function restartGame() {
+    initAudio();
+    gameOverOverlay.classList.add('hidden');
+    resetGame();
+    gameState = 'PLAYING';
+  }
+
+  startBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', restartGame);
+
+  function isBallOnTile(gx, gy) {
+    // Toleransi tepi ubin sedikit diperluas (0.64) agar tikungan terasa lebih responsif & adil
+    const halfSpan = 0.64;
+    for (let i = 0; i < tiles.length; i++) {
+      const t = tiles[i];
+      if (Math.abs(gx - t.gx) <= halfSpan && Math.abs(gy - t.gy) <= halfSpan) {
+        return t;
+      }
+    }
+    return null;
+  }
+
+  function update(dt) {
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 220 * dt;
+      p.alpha -= dt / p.life;
+      if (p.alpha <= 0) particles.splice(i, 1);
+    }
+
+    // Update floating score popups
+    for (let i = floatingPopups.length - 1; i >= 0; i--) {
+      const fp = floatingPopups[i];
+      fp.y -= 38 * dt;
+      fp.alpha -= dt / fp.life;
+      if (fp.alpha <= 0) floatingPopups.splice(i, 1);
+    }
+
+    if (ball.pulseScale > 1) {
+      ball.pulseScale = Math.max(1, ball.pulseScale - dt * 2.4);
+    }
+
+    if (gameState === 'PLAYING') {
+      // Kurva kecepatan bertahap: sangat nyaman di skor 0-15, lalu naik halus
+      let speedMult = 1.0;
+      if (score <= 15) {
+        speedMult = 1.0 + (score / 15) * 0.14;
+        speedTagEl.textContent = `SPEED ${speedMult.toFixed(1)}x • SANTAI`;
+      } else {
+        speedMult = Math.min(1.85, 1.14 + (score - 15) * 0.0042);
+        speedTagEl.textContent = `SPEED ${speedMult.toFixed(1)}x`;
+      }
+
+      ball.speed = BASE_SPEED * speedMult;
+
+      if (ball.dir === 0) ball.gx += ball.speed * dt;
+      else ball.gy += ball.speed * dt;
+
+      const bIso = gridToIso(ball.gx, ball.gy);
+      ball.trail.push({ x: bIso.x, y: bIso.y, alpha: 0.75 });
+      if (ball.trail.length > 14) ball.trail.shift();
+      ball.trail.forEach(tr => tr.alpha *= 0.88);
+
+      // Tambah ubin baru di depan
+      while ((genGx + genGy) - (ball.gx + ball.gy) < 38) {
+        addNextTile();
+      }
+
+      // Cek posisi di atas jalur
+      const currentTile = isBallOnTile(ball.gx, ball.gy);
+      if (!currentTile) {
+        gameState = 'FALLING';
+        ball.fallVel = 90;
+        playFallSound();
+        spawnParticles(bIso.x, bIso.y, '#f43f5e', 18);
+      } else {
+        currentTile.glowAlpha = 1;
+
+        // Cek permata
+        if (currentTile.hasGem && !currentTile.gemCollected) {
+          currentTile.gemCollected = true;
+          totalGems += 1;
+          localStorage.setItem(GEMS_KEY, totalGems.toString());
+          gemsHudEl.textContent = totalGems;
+          bumpScore(3);
+          playGemSound();
+          const gIso = gridToIso(currentTile.gx, currentTile.gy);
+          spawnPopup(gIso.x, gIso.y, '+3 💎', '#f472b6');
+          spawnParticles(gIso.x, gIso.y - 10, '#f472b6', 16);
+        }
+      }
+
+      // Update ubin & animasi runtuh di belakang
+      for (let i = tiles.length - 1; i >= 0; i--) {
+        const t = tiles[i];
+        if (t.glowAlpha > 0) {
+          t.glowAlpha = Math.max(0, t.glowAlpha - dt * 2.2);
+        }
+
+        const distBehind = (ball.gx + ball.gy) - (t.gx + t.gy);
+        if (distBehind > 2.6) {
+          t.passed = true;
+        }
+        if (t.passed) {
+          t.passTime += dt;
+          if (t.passTime > 0.22) {
+            t.dropOffset += (t.passTime - 0.22) * 480 * dt;
+          }
+        }
+        if (t.dropOffset > height * 0.9 || distBehind > 24) {
+          tiles.splice(i, 1);
+        }
+      }
+
+      // Kamera mengikuti bola dengan halus
+      const targetIso = gridToIso(ball.gx, ball.gy);
+      camIsoX += (targetIso.x - camIsoX) * Math.min(1, dt * 6.5);
+      camIsoY += (targetIso.y - camIsoY) * Math.min(1, dt * 7.5);
+    } else if (gameState === 'FALLING') {
+      if (ball.dir === 0) ball.gx += ball.speed * 0.42 * dt;
+      else ball.gy += ball.speed * 0.42 * dt;
+
+      ball.fallVel += 1250 * dt;
+      ball.fallOffset += ball.fallVel * dt;
+
+      if (ball.fallOffset > height * 0.65) {
+        gameState = 'GAMEOVER';
+        overMsgEl.textContent = score >= bestScore && score > 0
+          ? 'Rekor baru tercipta! Ritme belokanmu makin tajam.'
+          : 'Refleks yang bagus! Ketuk tepat di tengah ubin untuk bonus Perfect Turn.';
+        finalScoreEl.textContent = score;
+        finalBestEl.textContent = bestScore;
+        gameOverOverlay.classList.remove('hidden');
+      }
+    }
+  }
+
+  function isoToScreen(ix, iy) {
+    return {
+      x: width * 0.5 + (ix - camIsoX),
+      y: height * 0.62 + (iy - camIsoY)
+    };
+  }
+
+  function drawIsoTile(t, theme, time) {
+    const iso = gridToIso(t.gx, t.gy);
+    const scr = isoToScreen(iso.x, iso.y + t.dropOffset);
+    if (scr.y < -120 || scr.y > height + 160 || scr.x < -120 || scr.x > width + 120) return;
+
+    const x = scr.x;
+    const y = scr.y;
+    const w = isoW;
+    const h = isoH;
+    const d = pillarDepth;
+
+    // Sisi Kiri Pilar 3D
+    ctx.fillStyle = theme.tileLeft;
+    ctx.beginPath();
+    ctx.moveTo(x - w, y);
+    ctx.lineTo(x, y + h);
+    ctx.lineTo(x, y + h + d);
+    ctx.lineTo(x - w, y + d);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sisi Kanan Pilar 3D
+    ctx.fillStyle = theme.tileRight;
+    ctx.beginPath();
+    ctx.moveTo(x + w, y);
+    ctx.lineTo(x, y + h);
+    ctx.lineTo(x, y + h + d);
+    ctx.lineTo(x + w, y + d);
+    ctx.closePath();
+    ctx.fill();
+
+    // Permukaan Atas Berlian Isometrik
+    ctx.fillStyle = theme.tileTop;
+    ctx.beginPath();
+    ctx.moveTo(x, y - h);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x, y + h);
+    ctx.lineTo(x - w, y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Efek kilau saat ubin dilewati bola
+    if (t.glowAlpha > 0) {
+      ctx.fillStyle = theme.orb2;
+      ctx.globalAlpha = t.glowAlpha * 0.24;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    // Garis tepi neon halus
+    ctx.strokeStyle = theme.tileBorder;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Permata Kosmik Melayang di atas ubin
+    if (t.hasGem && !t.gemCollected) {
+      const bob = Math.sin(time * 0.006 + t.gx + t.gy) * 4;
+      const gy = y - h * 0.55 - 8 + bob;
+      const gr = Math.max(7, w * 0.19);
+
+      // Bayangan permata di ubin
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, gr * 0.85, gr * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Aura permata
+      const gGlow = ctx.createRadialGradient(x, gy, 1, x, gy, gr * 2.1);
+      gGlow.addColorStop(0, 'rgba(244, 114, 182, 0.55)');
+      gGlow.addColorStop(1, 'rgba(244, 114, 182, 0)');
+      ctx.fillStyle = gGlow;
+      ctx.beginPath();
+      ctx.arc(x, gy, gr * 2.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bentuk Kristal Berlian
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.moveTo(x, gy - gr * 1.2);
+      ctx.lineTo(x + gr * 0.85, gy);
+      ctx.lineTo(x, gy + gr * 1.2);
+      ctx.lineTo(x - gr * 0.85, gy);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#fbcfe8';
+      ctx.beginPath();
+      ctx.moveTo(x, gy - gr * 1.2);
+      ctx.lineTo(x + gr * 0.35, gy);
+      ctx.lineTo(x, gy + gr * 1.2);
+      ctx.lineTo(x - gr * 0.85, gy);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function drawBall(theme) {
+    const bIso = gridToIso(ball.gx, ball.gy);
+    const scr = isoToScreen(bIso.x, bIso.y + ball.fallOffset);
+    const baseR = Math.max(11, isoW * 0.27);
+    const r = baseR * ball.pulseScale;
+    const by = scr.y - baseR * 0.82;
+
+    // Jejak cahaya (Trail)
+    if (gameState === 'PLAYING') {
+      ball.trail.forEach((tr, idx) => {
+        const tScr = isoToScreen(tr.x, tr.y);
+        const ratio = (idx + 1) / ball.trail.length;
+        ctx.fillStyle = theme.orb2;
+        ctx.globalAlpha = tr.alpha * 0.35;
+        ctx.beginPath();
+        ctx.arc(tScr.x, tScr.y - baseR * 0.82, baseR * ratio * 0.78, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    // Indikator arah belokan berikutnya (panah halus di depan orb saat fase adaptasi skor < 12)
+    if (gameState === 'PLAYING' && score < 12) {
+      const nextGx = ball.gx + (ball.dir === 0 ? 0.65 : 0);
+      const nextGy = ball.gy + (ball.dir === 1 ? 0.65 : 0);
+      const nIso = gridToIso(nextGx, nextGy);
+      const nScr = isoToScreen(nIso.x, nIso.y);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.beginPath();
+      ctx.arc(nScr.x, nScr.y, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Bayangan bola jika masih di atas jalur
+    if (gameState === 'PLAYING' || gameState === 'START') {
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.5)';
+      ctx.beginPath();
+      ctx.ellipse(scr.x, scr.y + 2, baseR * 0.9, baseR * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Aura cahaya orb
+    const aura = ctx.createRadialGradient(scr.x, by, r * 0.2, scr.x, by, r * 2.1);
+    aura.addColorStop(0, theme.glow);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(scr.x, by, r * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bola 3D Gradient
+    const grad = ctx.createRadialGradient(scr.x - r * 0.32, by - r * 0.35, r * 0.12, scr.x, by, r);
+    grad.addColorStop(0, theme.orb1);
+    grad.addColorStop(0.45, theme.orb2);
+    grad.addColorStop(1, theme.orb3);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(scr.x, by, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function render(time) {
+    // 1. Background Kosmik
+    const bg = ctx.createLinearGradient(0, 0, 0, height);
+    bg.addColorStop(0, '#03050f');
+    bg.addColorStop(0.55, '#09112b');
+    bg.addColorStop(1, '#121b40');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    // Bintang Parallax
+    starsBg.forEach(s => {
+      const sx = ((s.x - camIsoX * s.parallax) % width + width) % width;
+      const sy = ((s.y - camIsoY * s.parallax) % height + height) % height;
+      const tw = 0.65 + 0.35 * Math.sin(time * 0.003 + s.x);
+      ctx.fillStyle = `rgba(255, 255, 255, ${s.a * tw})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    const theme = THEMES[themeIdx];
+
+    // Urutkan ubin dari belakang ke depan (gx + gy besar ke kecil) untuk Painter's Algorithm
+    const sortedTiles = tiles.slice().sort((a, b) => (b.gx + b.gy) - (a.gx + a.gy));
+
+    const ballDepth = ball.gx + ball.gy;
+    let ballDrawn = false;
+
+    for (let i = 0; i < sortedTiles.length; i++) {
+      const t = sortedTiles[i];
+      if (!ballDrawn && gameState === 'FALLING' && ball.fallOffset > 14 && (t.gx + t.gy) < ballDepth - 0.3) {
+        drawBall(theme);
+        ballDrawn = true;
+      }
+      drawIsoTile(t, theme, time);
+    }
+
+    if (!ballDrawn) {
+      drawBall(theme);
+    }
+
+    // Particles
+    particles.forEach(pt => {
+      const scr = isoToScreen(pt.x, pt.y);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.alpha);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(scr.x, scr.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Floating Score Popups (+2 / +3)
+    floatingPopups.forEach(fp => {
+      const scr = isoToScreen(fp.x, fp.y);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, fp.alpha);
+      ctx.font = '800 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = fp.color;
+      ctx.fillText(fp.text, scr.x, scr.y);
+      ctx.restore();
+    });
+  }
+
+  let lastTime = 0;
+  function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    update(dt);
+    render(timestamp);
+    requestAnimationFrame(loop);
+  }
+
+  resetGame();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

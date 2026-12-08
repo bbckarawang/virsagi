@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cosmic Helix Jump</title>
+<style>
+  :root {
+    --bg-deep: #050816;
+    --panel-bg: rgba(13, 20, 42, 0.78);
+    --border-glass: rgba(148, 163, 184, 0.22);
+    --accent: #38bdf8;
+    --gold: #fbbf24;
+    --danger: #f43f5e;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text-main);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    height: 100dvh;
+    width: 100vw;
+    touch-action: none;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  /* Sticky Top HUD */
+  .hud {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    padding: 14px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+  }
+
+  .hud-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    pointer-events: auto;
+  }
+
+  .hud-pill {
+    background: var(--panel-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border-glass);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-main);
+  }
+
+  .sound-btn {
+    cursor: pointer;
+    transition: transform 0.14s ease;
+  }
+
+  .sound-btn:active {
+    transform: scale(0.92);
+  }
+
+  /* Level Progress Bar */
+  .progress-wrap {
+    position: fixed;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 8;
+    width: min(260px, 68vw);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .lvl-badge {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1.5px solid #38bdf8;
+    font-size: 0.75rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #38bdf8;
+    flex-shrink: 0;
+  }
+
+  .lvl-badge.next {
+    border-color: rgba(148, 163, 184, 0.4);
+    color: var(--text-muted);
+  }
+
+  .progress-track {
+    flex: 1;
+    height: 8px;
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #38bdf8, #818cf8, #f472b6);
+    border-radius: 999px;
+    transition: width 0.15s ease-out;
+  }
+
+  /* Score & Smash Combo Display */
+  .score-container {
+    position: fixed;
+    top: 90px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .score-value {
+    font-size: 3.6rem;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -1.5px;
+    background: linear-gradient(180deg, #ffffff 25%, #7dd3fc 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 6px 22px rgba(56, 189, 248, 0.45));
+    transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .score-value.bump {
+    transform: scale(1.22);
+  }
+
+  .smash-pill {
+    margin-top: 8px;
+    display: inline-block;
+    padding: 4px 14px;
+    border-radius: 999px;
+    background: rgba(244, 63, 94, 0.2);
+    border: 1px solid rgba(251, 146, 60, 0.75);
+    font-size: 0.76rem;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    color: #fdba74;
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+    transition: opacity 0.18s, transform 0.18s;
+    box-shadow: 0 0 22px rgba(249, 115, 22, 0.45);
+  }
+
+  .smash-pill.show {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  /* Glassmorphism Overlays */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: radial-gradient(circle at center, rgba(9, 14, 34, 0.62), rgba(4, 6, 17, 0.88));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    transition: opacity 0.28s ease;
+  }
+
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .card {
+    background: linear-gradient(165deg, rgba(20, 30, 62, 0.92), rgba(9, 14, 29, 0.96));
+    border: 1px solid rgba(125, 211, 252, 0.25);
+    border-radius: 28px;
+    padding: 28px 24px;
+    max-width: 360px;
+    width: 100%;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  .badge-top {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #38bdf8;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+  }
+
+  .title {
+    font-size: 1.85rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, #ffffff 10%, #7dd3fc 55%, #f472b6 95%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 10px;
+  }
+
+  .subtitle {
+    color: var(--text-muted);
+    font-size: 0.87rem;
+    line-height: 1.55;
+    margin-bottom: 22px;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+
+  .stat-box {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 16px;
+    padding: 12px 10px;
+  }
+
+  .stat-label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+
+  .stat-num {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: var(--text-main);
+  }
+
+  .btn-primary {
+    width: 100%;
+    padding: 15px 20px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #38bdf8, #818cf8, #f472b6);
+    color: #050816;
+    font-size: 1rem;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    box-shadow: 0 10px 28px rgba(99, 102, 241, 0.4);
+    transition: transform 0.14s ease;
+  }
+
+  .btn-primary:active {
+    transform: scale(0.96);
+  }
+
+  .hint-tap {
+    margin-top: 14px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+</style>
+</head>
+<body>
+
+  <!-- Top HUD -->
+  <div class="hud">
+    <div class="hud-group">
+      <div class="hud-pill">
+        <span>🏆</span>
+        <span id="bestScoreHud">0</span>
+      </div>
+      <div class="hud-pill">
+        <span>🌀</span>
+        <span id="stageHud">Stage 1</span>
+      </div>
+    </div>
+    <div class="hud-group">
+      <button class="hud-pill sound-btn" id="soundToggle" aria-label="Toggle Suara">
+        <span id="soundIcon">🔊</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Stage Progress Bar -->
+  <div class="progress-wrap">
+    <div class="lvl-badge" id="currLvlBadge">1</div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <div class="lvl-badge next" id="nextLvlBadge">2</div>
+  </div>
+
+  <!-- Live Score & Fireball Status -->
+  <div class="score-container">
+    <div class="score-value" id="liveScore">0</div>
+    <div class="smash-pill" id="smashPill">🔥 METEOR SMASH READY!</div>
+  </div>
+
+  <!-- Game Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Start Screen -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="badge-top">COSMIC SPIRAL TOWER</div>
+      <div class="title">HELIX JUMP</div>
+      <p class="subtitle">Geser menara spiral untuk menjatuhkan bola bintang melewati celah cincin. Hindari zona <b>lava merah</b>, atau tembus 3+ cincin sekaligus untuk memicu <b>Meteor Smash</b>!</p>
+      <button class="btn-primary" id="startBtn">MULAI TERJUN</button>
+      <div class="hint-tap">Geser layar kiri/kanan atau tombol panah ◀ ▶</div>
+    </div>
+  </div>
+
+  <!-- Game Over / Stage Clear Screen -->
+  <div class="overlay hidden" id="endOverlay">
+    <div class="card">
+      <div class="badge-top" id="endBadge">STAGE 1</div>
+      <div class="title" id="endTitle">BOLA HANCUR</div>
+      <p class="subtitle" id="endSubtitle">Bola menyentuh zona lava merah!</p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Skor</div>
+          <div class="stat-num" id="finalScore">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Rekor</div>
+          <div class="stat-num" id="finalBest">0</div>
+        </div>
+      </div>
+      <button class="btn-primary" id="endActionBtn">COBA LAGI</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // UI Elements
+  const liveScoreEl = document.getElementById('liveScore');
+  const smashPillEl = document.getElementById('smashPill');
+  const bestScoreHudEl = document.getElementById('bestScoreHud');
+  const stageHudEl = document.getElementById('stageHud');
+  const currLvlBadgeEl = document.getElementById('currLvlBadge');
+  const nextLvlBadgeEl = document.getElementById('nextLvlBadge');
+  const progressFillEl = document.getElementById('progressFill');
+
+  const startOverlay = document.getElementById('startOverlay');
+  const endOverlay = document.getElementById('endOverlay');
+  const endBadgeEl = document.getElementById('endBadge');
+  const endTitleEl = document.getElementById('endTitle');
+  const endSubtitleEl = document.getElementById('endSubtitle');
+  const finalScoreEl = document.getElementById('finalScore');
+  const finalBestEl = document.getElementById('finalBest');
+  const startBtn = document.getElementById('startBtn');
+  const endActionBtn = document.getElementById('endActionBtn');
+  const soundToggle = document.getElementById('soundToggle');
+  const soundIcon = document.getElementById('soundIcon');
+
+  // Web Audio Synthesizer
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playBounceSound() {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.09);
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.12);
+  }
+
+  function playPassSound(streak) {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const notes = [392.00, 440.00, 493.88, 587.33, 659.25, 783.99, 880.00, 1046.50];
+    const freq = notes[Math.min(streak - 1, notes.length - 1)];
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.12, now + 0.14);
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.24);
+  }
+
+  function playSmashSound() {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(180, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.24);
+    gain.gain.setValueAtTime(0.26, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.26);
+  }
+
+  function playGameOverSound() {
+    if (!soundEnabled) return;
+    initAudio();
+    const notes = [261.63, 233.08, 196.00, 146.83];
+    notes.forEach((f, idx) => {
+      const now = audioCtx.currentTime + idx * 0.09;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f, now);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    });
+  }
+
+  function playVictorySound() {
+    if (!soundEnabled) return;
+    initAudio();
+    const notes = [523.25, 659.25, 783.99, 1046.50];
+    notes.forEach((f, idx) => {
+      const now = audioCtx.currentTime + idx * 0.08;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, now);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.34);
+    });
+  }
+
+  soundToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    soundEnabled = !soundEnabled;
+    soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+    if (soundEnabled) initAudio();
+  });
+
+  // Storage & Responsive Setup
+  const STORAGE_KEY = 'cosmic_helix_jump_best_v1';
+  let bestScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+  bestScoreHudEl.textContent = bestScore;
+
+  let width = 0;
+  let height = 0;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  // Helix Geometry Constants
+  const SEGMENTS = 12; // 12 irisan per cincin (30 derajat tiap segmen)
+  const SEG_ANGLE = (Math.PI * 2) / SEGMENTS;
+  const LEVEL_SPACING = 115;
+  const DISC_THICKNESS = 18;
+  const TILT_RATIO = 0.34; // Perspektif elips 2.5D
+
+  let pillarRadius = 36;
+  let discRadius = 112;
+  let ballRadius = 13;
+
+  // Game State
+  let gameState = 'START'; // START, PLAYING, GAMEOVER, VICTORY
+  let stage = 1;
+  let score = 0;
+  let helixAngle = 0;
+  let angularVelocity = 0;
+  let levels = []; // Array of platform discs
+  let shatteredPieces = [];
+  let paintSplats = [];
+  let particles = [];
+  let floatingTexts = [];
+  let stars = [];
+
+  // Ball Physics
+  let ball = {
+    y: 0,
+    vy: 0,
+    squash: 0,
+    trail: [],
+    passStreak: 0,
+    isSuper: false
+  };
+
+  let cameraY = 0;
+  let targetCameraY = 0;
+  let shakeTime = 0;
+  let shakePower = 0;
+  let isDragging = false;
+  let lastPointerX = 0;
+  let keysDown = { left: false, right: false };
+  let lastTime = 0;
+
+  // Palet Warna Tiap Stage
+  const STAGE_PALETTES = [
+    { safe: '#38bdf8', safeDark: '#0284c7', safeSide: '#0369a1', safeInner: '#075985', danger: '#f43f5e', dangerDark: '#be123c', dangerInner: '#9f1239', pillar: '#1e293b', pillarLight: '#334155', ball: '#fde047' },
+    { safe: '#a855f7', safeDark: '#7e22ce', safeSide: '#6b21a8', safeInner: '#581c87', danger: '#fb7185', dangerDark: '#e11d48', dangerInner: '#be123c', pillar: '#1e1b4b', pillarLight: '#312e81', ball: '#38bdf8' },
+    { safe: '#10b981', safeDark: '#047857', safeSide: '#065f46', safeInner: '#064e3b', danger: '#f97316', dangerDark: '#c2410c', dangerInner: '#9a3412', pillar: '#0f172a', pillarLight: '#1e293b', ball: '#f472b6' },
+    { safe: '#ec4899', safeDark: '#be185d', safeSide: '#9d174d', safeInner: '#831843', danger: '#ef4444', dangerDark: '#b91c1c', dangerInner: '#991b1b', pillar: '#172554', pillarLight: '#1e3a8a', ball: '#fef08a' }
+  ];
+
+  function getPalette() {
+    return STAGE_PALETTES[(stage - 1) % STAGE_PALETTES.length];
+  }
+
+  function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const baseScale = Math.min(width / 390, 1.25);
+    pillarRadius = Math.round(35 * baseScale);
+    discRadius = Math.round(112 * baseScale);
+    ballRadius = Math.round(13 * baseScale);
+
+    generateStars();
+  }
+
+  function generateStars() {
+    stars = [];
+    const count = Math.floor((width * height) / 7500);
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 1.6 + 0.4,
+        alpha: Math.random() * 0.75 + 0.2,
+        twinkle: Math.random() * 2.5 + 1,
+        phase: Math.random() * Math.PI * 2,
+        parallax: Math.random() * 0.15 + 0.03
+      });
+    }
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+
+  function normalizeAngle(a) {
+    const twoPi = Math.PI * 2;
+    return ((a % twoPi) + twoPi) % twoPi;
+  }
+
+  // Hitung lebar sudut fisik bola pada cincin agar tepi bola yang menyentuh zona merah langsung terdeteksi
+  function getBallAngularHalfSpan() {
+    const orbitR = (pillarRadius + discRadius) * 0.52;
+    // Menggunakan radius visual bola (dikali 0.92 agar pas dengan tepi luar cahaya bola)
+    return Math.asin(Math.min(0.95, (ballRadius * 0.92) / orbitR));
+  }
+
+  // Evaluasi jenis segmen yang disentuh oleh badan bola (tengah, tepi kiri, dan tepi kanan bola)
+  function evaluateBallContact(disc) {
+    const totalRot = helixAngle + disc.localAngle;
+    const centerRel = normalizeAngle(Math.PI / 2 - totalRot);
+    const halfSpan = getBallAngularHalfSpan();
+
+    // Periksa 5 titik sampel sepanjang lebar diameter bola (tepi kiri hingga tepi kanan bola)
+    const sampleOffsets = [-halfSpan, -halfSpan * 0.5, 0, halfSpan * 0.5, halfSpan];
+    let hitDanger = false;
+    let hitSafe = false;
+    let hitGoal = false;
+
+    for (let k = 0; k < sampleOffsets.length; k++) {
+      const ang = normalizeAngle(centerRel + sampleOffsets[k]);
+      const segIdx = Math.floor(ang / SEG_ANGLE) % SEGMENTS;
+      const type = disc.segments[segIdx];
+      if (type === 'DANGER') hitDanger = true;
+      else if (type === 'SAFE') hitSafe = true;
+      else if (type === 'GOAL') hitGoal = true;
+    }
+
+    // Jika sedang mode Meteor Smash, tabrakan dengan segmen padat apa pun akan menghancurkan cincin
+    if (ball.isSuper && (hitDanger || hitSafe)) {
+      return { action: 'SMASH', centerRel };
+    }
+    // Menyentuh sedikit saja tepi tanda merah -> langsung mati
+    if (hitDanger) {
+      return { action: 'DANGER', centerRel };
+    }
+    if (hitGoal) {
+      return { action: 'GOAL', centerRel };
+    }
+    if (hitSafe) {
+      return { action: 'SAFE', centerRel };
+    }
+    // Seluruh lebar bola berada di dalam celah kosong (GAP)
+    return { action: 'GAP', centerRel };
+  }
+
+  // Generate Tower Discs untuk Stage saat ini
+  function generateStage(stageNum) {
+    levels = [];
+    shatteredPieces = [];
+    paintSplats = [];
+    particles = [];
+    floatingTexts = [];
+    helixAngle = 0;
+    angularVelocity = 0;
+
+    const totalDiscs = Math.min(24 + stageNum * 4, 48);
+
+    for (let i = 0; i < totalDiscs; i++) {
+      const y = i * LEVEL_SPACING;
+      const isGoal = i === totalDiscs - 1;
+
+      if (isGoal) {
+        levels.push({
+          index: i,
+          y,
+          segments: Array(SEGMENTS).fill('GOAL'),
+          passed: false,
+          broken: false,
+          isGoal: true,
+          rotSpeed: 0,
+          localAngle: 0
+        });
+        continue;
+      }
+
+      const segs = Array(SEGMENTS).fill('SAFE');
+
+      // Tentukan jumlah celah kosong (minimal 2-3 segmen agar bola bisa lolos mulus)
+      const gapCount = i === 0 ? 3 : (Math.random() < 0.65 ? 2 : 3);
+      let gapStart = Math.floor(Math.random() * SEGMENTS);
+
+      if (i === 0) {
+        gapStart = 2;
+      }
+
+      for (let g = 0; g < gapCount; g++) {
+        segs[(gapStart + g) % SEGMENTS] = 'GAP';
+      }
+
+      // Tambahkan segmen bahaya (DANGER) mulai disc ke-2
+      if (i >= 1) {
+        const maxDanger = Math.min(1 + Math.floor(stageNum / 2) + (i > 10 ? 1 : 0), 4);
+        let placed = 0;
+        let attempts = 0;
+        while (placed < maxDanger && attempts < 20) {
+          attempts++;
+          const idx = Math.floor(Math.random() * SEGMENTS);
+          if (segs[idx] === 'SAFE') {
+            segs[idx] = 'DANGER';
+            placed++;
+          }
+        }
+      }
+
+      let rotSpeed = 0;
+      if (stageNum >= 2 && i > 3 && i % 5 === 0) {
+        rotSpeed = (Math.random() < 0.5 ? 1 : -1) * Math.min(0.45 + stageNum * 0.12, 1.3);
+      }
+
+      levels.push({
+        index: i,
+        y,
+        segments: segs,
+        passed: false,
+        broken: false,
+        isGoal: false,
+        rotSpeed,
+        localAngle: 0
+      });
+    }
+
+    ball = {
+      y: -75,
+      vy: 0,
+      squash: 0,
+      trail: [],
+      passStreak: 0,
+      isSuper: false
+    };
+
+    cameraY = ball.y - height * 0.34;
+    targetCameraY = cameraY;
+
+    stageHudEl.textContent = `Stage ${stageNum}`;
+    currLvlBadgeEl.textContent = stageNum;
+    nextLvlBadgeEl.textContent = stageNum + 1;
+    progressFillEl.style.width = '0%';
+    smashPillEl.classList.remove('show');
+  }
+
+  function spawnFloatingText(x, y, text, color) {
+    floatingTexts.push({
+      x,
+      y,
+      text,
+      color,
+      vy: -50,
+      alpha: 1
+    });
+  }
+
+  function spawnParticles(x, y, color, count, speedScale = 1) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (Math.random() * 140 + 40) * speedScale;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 30,
+        r: Math.random() * 3.5 + 1.5,
+        color,
+        alpha: 1,
+        life: Math.random() * 0.4 + 0.3
+      });
+    }
+  }
+
+  function shatterDisc(disc, isSuperSmash) {
+    if (disc.broken) return;
+    disc.broken = true;
+    const pal = getPalette();
+
+    for (let s = 0; s < SEGMENTS; s++) {
+      const type = disc.segments[s];
+      if (type === 'GAP') continue;
+      const midAngle = helixAngle + disc.localAngle + (s + 0.5) * SEG_ANGLE;
+      const pushSpeed = (isSuperSmash ? 240 : 160) + Math.random() * 80;
+
+      shatteredPieces.push({
+        y: disc.y,
+        startAngle: midAngle - SEG_ANGLE * 0.45,
+        endAngle: midAngle + SEG_ANGLE * 0.45,
+        radialOffset: 0,
+        vr: pushSpeed,
+        vy: -60 - Math.random() * 90,
+        rot: 0,
+        vrot: (Math.random() - 0.5) * 6,
+        color: isSuperSmash ? '#fb923c' : (type === 'DANGER' ? pal.danger : pal.safe),
+        sideColor: isSuperSmash ? '#ea580c' : (type === 'DANGER' ? pal.dangerDark : pal.safeSide),
+        alpha: 1
+      });
+    }
+  }
+
+  function addScore(pts) {
+    score += pts;
+    liveScoreEl.textContent = score;
+    liveScoreEl.classList.remove('bump');
+    void liveScoreEl.offsetWidth;
+    liveScoreEl.classList.add('bump');
+
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(STORAGE_KEY, bestScore.toString());
+      bestScoreHudEl.textContent = bestScore;
+    }
+  }
+
+  function triggerGameOver() {
+    gameState = 'GAMEOVER';
+    playGameOverSound();
+    shakeTime = 0.3;
+    shakePower = 10;
+    smashPillEl.classList.remove('show');
+
+    const pal = getPalette();
+    const ballOrbitOffset = (pillarRadius + discRadius) * 0.52 * TILT_RATIO;
+    const ballScreenY = ball.y - cameraY + ballOrbitOffset;
+    spawnParticles(width / 2, ballScreenY, pal.danger, 28, 1.3);
+
+    endBadgeEl.textContent = `STAGE ${stage}`;
+    endTitleEl.textContent = 'BOLA HANCUR';
+    endSubtitleEl.textContent = 'Bola menyentuh zona lava merah!';
+    finalScoreEl.textContent = score;
+    finalBestEl.textContent = bestScore;
+    endActionBtn.textContent = 'COBA LAGI';
+
+    setTimeout(() => {
+      endOverlay.classList.remove('hidden');
+    }, 450);
+  }
+
+  function triggerStageClear() {
+    gameState = 'VICTORY';
+    playVictorySound();
+    smashPillEl.classList.remove('show');
+    progressFillEl.style.width = '100%';
+
+    const ballOrbitOffset = (pillarRadius + discRadius) * 0.52 * TILT_RATIO;
+    const ballScreenY = ball.y - cameraY + ballOrbitOffset;
+    spawnParticles(width / 2, ballScreenY, '#fde047', 36, 1.4);
+    addScore(50 * stage);
+
+    endBadgeEl.textContent = `STAGE ${stage} SELESAI!`;
+    endTitleEl.textContent = 'STAGE CLEAR';
+    endSubtitleEl.innerHTML = `Luar biasa! Bonus penyelesaian <b>+${50 * stage} poin</b>.`;
+    finalScoreEl.textContent = score;
+    finalBestEl.textContent = bestScore;
+    endActionBtn.textContent = `LANJUT STAGE ${stage + 1}`;
+
+    setTimeout(() => {
+      endOverlay.classList.remove('hidden');
+    }, 480);
+  }
+
+  function startNewGame() {
+    initAudio();
+    score = 0;
+    stage = 1;
+    liveScoreEl.textContent = '0';
+    startOverlay.classList.add('hidden');
+    endOverlay.classList.add('hidden');
+    generateStage(stage);
+    gameState = 'PLAYING';
+  }
+
+  endActionBtn.addEventListener('click', () => {
+    initAudio();
+    endOverlay.classList.add('hidden');
+    if (gameState === 'VICTORY') {
+      stage++;
+    } else {
+      score = 0;
+      stage = 1;
+      liveScoreEl.textContent = '0';
+    }
+    generateStage(stage);
+    gameState = 'PLAYING';
+  });
+
+  startBtn.addEventListener('click', startNewGame);
+
+  // Pointer & Keyboard Controls untuk memutar Helix
+  window.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    if (gameState === 'PLAYING') {
+      isDragging = true;
+      lastPointerX = e.clientX;
+      angularVelocity = 0;
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!isDragging || gameState !== 'PLAYING') return;
+    const dx = e.clientX - lastPointerX;
+    lastPointerX = e.clientX;
+    const deltaAngle = dx * 0.0115;
+    helixAngle += deltaAngle;
+    angularVelocity = deltaAngle * 45;
+  });
+
+  window.addEventListener('pointerup', () => {
+    isDragging = false;
+  });
+
+  window.addEventListener('pointercancel', () => {
+    isDragging = false;
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keysDown.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keysDown.right = true;
+    if (e.code === 'Space' || e.code === 'Enter') {
+      if (gameState === 'START') startNewGame();
+      else if ((gameState === 'GAMEOVER' || gameState === 'VICTORY') && !endOverlay.classList.contains('hidden')) {
+        endActionBtn.click();
+      }
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keysDown.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keysDown.right = false;
+  });
+
+  // Update Physics
+  function update(dt) {
+    if (gameState === 'PLAYING') {
+      if (keysDown.left) {
+        helixAngle -= 3.6 * dt;
+        angularVelocity = 0;
+      } else if (keysDown.right) {
+        helixAngle += 3.6 * dt;
+        angularVelocity = 0;
+      } else if (!isDragging) {
+        helixAngle += angularVelocity * dt;
+        angularVelocity *= Math.pow(0.04, dt);
+      }
+    }
+
+    levels.forEach(disc => {
+      if (!disc.broken && disc.rotSpeed !== 0) {
+        disc.localAngle += disc.rotSpeed * dt;
+      }
+    });
+
+    if (shakeTime > 0) {
+      shakeTime = Math.max(0, shakeTime - dt);
+    }
+
+    if (ball.squash > 0) {
+      ball.squash = Math.max(0, ball.squash - dt * 5.5);
+    }
+
+    // Ball Physics
+    if (gameState === 'PLAYING') {
+      const prevY = ball.y;
+      const gravity = 1480;
+      const bounceImpulse = -540;
+
+      ball.vy += gravity * dt;
+      ball.vy = Math.min(ball.vy, 980);
+      ball.y += ball.vy * dt;
+
+      ball.trail.unshift({ y: ball.y, isSuper: ball.isSuper });
+      if (ball.trail.length > 12) ball.trail.pop();
+
+      const totalPlayable = levels.length - 1;
+      let passedCount = 0;
+
+      for (let i = 0; i < levels.length; i++) {
+        const disc = levels[i];
+        if (disc.passed) passedCount++;
+        if (disc.broken) continue;
+
+        // 1. Cek Tumbukan Permukaan Atas Cincin saat bola jatuh
+        const surfaceY = disc.y - ballRadius;
+        if (ball.vy > 0 && prevY <= surfaceY && ball.y >= surfaceY) {
+          const contact = evaluateBallContact(disc);
+
+          if (contact.action === 'GOAL') {
+            ball.y = surfaceY;
+            ball.vy = 0;
+            triggerStageClear();
+            return;
+          }
+
+          if (contact.action === 'SMASH') {
+            disc.passed = true;
+            ball.isSuper = false;
+            ball.passStreak = 0;
+            smashPillEl.classList.remove('show');
+
+            const bonus = 25 * stage;
+            addScore(bonus);
+            shatterDisc(disc, true);
+            playSmashSound();
+            shakeTime = 0.22;
+            shakePower = 7;
+
+            ball.y = surfaceY;
+            ball.vy = bounceImpulse;
+            ball.squash = 1;
+
+            spawnParticles(width / 2, disc.y - cameraY, '#fb923c', 24, 1.2);
+            spawnFloatingText(width / 2, disc.y - cameraY - 20, `SMASH! +${bonus}`, '#fb923c');
+            continue;
+          }
+
+          if (contact.action === 'DANGER') {
+            ball.y = surfaceY;
+            triggerGameOver();
+            return;
+          }
+
+          if (contact.action === 'SAFE') {
+            ball.y = surfaceY;
+            ball.vy = bounceImpulse;
+            ball.squash = 0.85;
+            ball.passStreak = 0;
+            ball.isSuper = false;
+            smashPillEl.classList.remove('show');
+            playBounceSound();
+
+            const pal = getPalette();
+            const ballOrbitOffset = (pillarRadius + discRadius) * 0.52 * TILT_RATIO;
+            spawnParticles(width / 2, surfaceY - cameraY + ballRadius + ballOrbitOffset, pal.ball, 7, 0.55);
+
+            paintSplats.push({
+              disc,
+              localRelAngle: contact.centerRel,
+              radius: ballRadius * 1.12,
+              alpha: 0.9
+            });
+            continue;
+          }
+        }
+
+        // 2. Cek apakah bola melewati bidang cincin ke bawah lewat celah kosong
+        if (!disc.passed && prevY <= disc.y && ball.y > disc.y && !disc.isGoal) {
+          const contact = evaluateBallContact(disc);
+          if (contact.action === 'GAP') {
+            disc.passed = true;
+            ball.passStreak++;
+            const pts = 10 * stage * ball.passStreak;
+            addScore(pts);
+            shatterDisc(disc, false);
+            playPassSound(ball.passStreak);
+
+            if (ball.passStreak >= 3) {
+              ball.isSuper = true;
+              smashPillEl.textContent = `🔥 METEOR SMASH x${ball.passStreak}!`;
+              smashPillEl.classList.add('show');
+            }
+
+            spawnFloatingText(width / 2 + 42, disc.y - cameraY, `+${pts}`, ball.isSuper ? '#fb923c' : '#7dd3fc');
+          } else if (contact.action === 'DANGER' && !ball.isSuper) {
+            // Jika pemain memutar cincin tepat saat bola sedang melintasi ketebalan cincin hingga tepi bola menyentuh zona merah
+            triggerGameOver();
+            return;
+          }
+        }
+      }
+
+      const pct = Math.min(100, Math.round((passedCount / Math.max(1, totalPlayable)) * 100));
+      progressFillEl.style.width = `${pct}%`;
+
+      const desiredCam = ball.y - height * 0.34;
+      if (desiredCam > targetCameraY) {
+        targetCameraY = desiredCam;
+      }
+      cameraY += (targetCameraY - cameraY) * Math.min(1, dt * 12);
+    }
+
+    // Update kepingan cincin hancur
+    for (let i = shatteredPieces.length - 1; i >= 0; i--) {
+      const p = shatteredPieces[i];
+      p.radialOffset += p.vr * dt;
+      p.vy += 880 * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vrot * dt;
+      p.alpha -= dt * 1.45;
+      if (p.alpha <= 0) shatteredPieces.splice(i, 1);
+    }
+
+    // Update partikel
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 320 * dt;
+      pt.alpha -= dt / pt.life;
+      if (pt.alpha <= 0) particles.splice(i, 1);
+    }
+
+    // Update floating texts
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y += ft.vy * dt;
+      ft.alpha -= dt * 1.25;
+      if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+    }
+  }
+
+  // Gambar satu irisan cincin 2.5D utuh dengan dinding luar, dinding dalam, dan dinding potongan samping (cut-wall)
+  function drawRingSegment(cx, cy, rIn, rOut, aStart, aEnd, fillTop, fillSide, fillInner, drawStartCut, drawEndCut) {
+    const steps = 6;
+    const stepA = (aEnd - aStart) / steps;
+
+    const pOutStart = { x: cx + Math.cos(aStart) * rOut, y: cy + Math.sin(aStart) * rOut * TILT_RATIO };
+    const pInStart  = { x: cx + Math.cos(aStart) * rIn,  y: cy + Math.sin(aStart) * rIn * TILT_RATIO };
+    const pOutEnd   = { x: cx + Math.cos(aEnd) * rOut,   y: cy + Math.sin(aEnd) * rOut * TILT_RATIO };
+    const pInEnd    = { x: cx + Math.cos(aEnd) * rIn,    y: cy + Math.sin(aEnd) * rIn * TILT_RATIO };
+
+    // 1. Dinding Lengkungan Dalam (Inner Rim — terlihat di bagian belakang lubang cincin)
+    const midA = normalizeAngle((aStart + aEnd) * 0.5);
+    if (Math.sin(midA) < 0.25) {
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const a = aStart + i * stepA;
+        const x = cx + Math.cos(a) * rIn;
+        const y = cy + Math.sin(a) * rIn * TILT_RATIO;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      for (let i = steps; i >= 0; i--) {
+        const a = aStart + i * stepA;
+        const x = cx + Math.cos(a) * rIn;
+        const y = cy + Math.sin(a) * rIn * TILT_RATIO + DISC_THICKNESS;
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fillInner;
+      ctx.fill();
+    }
+
+    // 2. Dinding Potongan Samping (Radial Cut-Face pada ujung yang berbatasan dengan GAP)
+    if (drawStartCut) {
+      ctx.beginPath();
+      ctx.moveTo(pInStart.x, pInStart.y);
+      ctx.lineTo(pOutStart.x, pOutStart.y);
+      ctx.lineTo(pOutStart.x, pOutStart.y + DISC_THICKNESS);
+      ctx.lineTo(pInStart.x, pInStart.y + DISC_THICKNESS);
+      ctx.closePath();
+      ctx.fillStyle = fillInner;
+      ctx.fill();
+    }
+
+    if (drawEndCut) {
+      ctx.beginPath();
+      ctx.moveTo(pInEnd.x, pInEnd.y);
+      ctx.lineTo(pOutEnd.x, pOutEnd.y);
+      ctx.lineTo(pOutEnd.x, pOutEnd.y + DISC_THICKNESS);
+      ctx.lineTo(pInEnd.x, pInEnd.y + DISC_THICKNESS);
+      ctx.closePath();
+      ctx.fillStyle = fillInner;
+      ctx.fill();
+    }
+
+    // 3. Dinding Lengkungan Luar (Outer Rim — terlihat di bagian depan cincin)
+    if (Math.sin(midA) > -0.25) {
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const a = aStart + i * stepA;
+        const x = cx + Math.cos(a) * rOut;
+        const y = cy + Math.sin(a) * rOut * TILT_RATIO;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      for (let i = steps; i >= 0; i--) {
+        const a = aStart + i * stepA;
+        const x = cx + Math.cos(a) * rOut;
+        const y = cy + Math.sin(a) * rOut * TILT_RATIO + DISC_THICKNESS;
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fillSide;
+      ctx.fill();
+    }
+
+    // 4. Permukaan Atas Irisan
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const a = aStart + i * stepA;
+      const x = cx + Math.cos(a) * rOut;
+      const y = cy + Math.sin(a) * rOut * TILT_RATIO;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    for (let i = steps; i >= 0; i--) {
+      const a = aStart + i * stepA;
+      const x = cx + Math.cos(a) * rIn;
+      const y = cy + Math.sin(a) * rIn * TILT_RATIO;
+      ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fillTop;
+    ctx.fill();
+
+    // Garis pemisah tipis hanya di bagian atas agar bentuk spiral terlihat menyatu mulus
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  }
+
+  function renderDiscHalf(disc, isBackHalf) {
+    if (disc.broken) return;
+    const screenY = disc.y - cameraY;
+    if (screenY < -120 || screenY > height + 120) return;
+
+    const cx = width / 2;
+    const pal = getPalette();
+    const totalRot = helixAngle + disc.localAngle;
+
+    // Kumpulkan segmen yang masuk ke layer ini lalu urutkan berdasarkan kedalaman Z (sin(midA))
+    // agar dinding potongan samping tidak saling menimpa secara terbalik
+    const layerSegments = [];
+    for (let s = 0; s < SEGMENTS; s++) {
+      const type = disc.segments[s];
+      if (type === 'GAP') continue;
+
+      const a0 = totalRot + s * SEG_ANGLE;
+      const a1 = a0 + SEG_ANGLE;
+      const midA = normalizeAngle((a0 + a1) * 0.5);
+      const depth = Math.sin(midA);
+
+      const inBack = depth < 0;
+      if (inBack !== isBackHalf) continue;
+
+      const prevType = disc.segments[(s - 1 + SEGMENTS) % SEGMENTS];
+      const nextType = disc.segments[(s + 1) % SEGMENTS];
+
+      layerSegments.push({
+        s,
+        type,
+        a0,
+        a1,
+        depth,
+        drawStartCut: prevType === 'GAP',
+        drawEndCut: nextType === 'GAP'
+      });
+    }
+
+    // Urutkan dari paling jauh (depth terkecil) ke paling dekat dengan kamera (depth terbesar)
+    layerSegments.sort((a, b) => a.depth - b.depth);
+
+    for (let i = 0; i < layerSegments.length; i++) {
+      const item = layerSegments[i];
+      let topColor = pal.safe;
+      let sideColor = pal.safeSide;
+      let innerColor = pal.safeInner;
+
+      if (disc.isGoal) {
+        topColor = item.s % 2 === 0 ? '#f8fafc' : '#38bdf8';
+        sideColor = item.s % 2 === 0 ? '#94a3b8' : '#0284c7';
+        innerColor = item.s % 2 === 0 ? '#64748b' : '#0369a1';
+      } else if (item.type === 'DANGER') {
+        topColor = pal.danger;
+        sideColor = pal.dangerDark;
+        innerColor = pal.dangerInner;
+      }
+
+      drawRingSegment(
+        cx,
+        screenY,
+        pillarRadius - 1,
+        discRadius,
+        item.a0,
+        item.a1,
+        topColor,
+        sideColor,
+        innerColor,
+        item.drawStartCut,
+        item.drawEndCut
+      );
+    }
+
+    // Gambar bercak cat pantulan di atas cincin ini
+    paintSplats.forEach(sp => {
+      if (sp.disc !== disc) return;
+      const worldA = totalRot + sp.localRelAngle;
+      const inBack = Math.sin(normalizeAngle(worldA)) < 0;
+      if (inBack !== isBackHalf) return;
+
+      const rMid = (pillarRadius + discRadius) * 0.52;
+      const sx = cx + Math.cos(worldA) * rMid;
+      const sy = screenY + Math.sin(worldA) * rMid * TILT_RATIO;
+
+      ctx.save();
+      ctx.fillStyle = pal.ball;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, sp.radius, sp.radius * TILT_RATIO, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  function render(time) {
+    // 1. Background Kosmik
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+    bgGrad.addColorStop(0, '#040612');
+    bgGrad.addColorStop(0.5, '#0b122e');
+    bgGrad.addColorStop(1, '#161e47');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // 2. Bintang Parallax
+    stars.forEach(s => {
+      const py = ((s.y - cameraY * s.parallax) % height + height) % height;
+      const twinkle = 0.65 + 0.35 * Math.sin(time * 0.003 * s.twinkle + s.phase);
+      ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha * twinkle})`;
+      ctx.beginPath();
+      ctx.arc(s.x, py, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.save();
+    if (shakeTime > 0) {
+      ctx.translate(
+        (Math.random() - 0.5) * shakePower * 2,
+        (Math.random() - 0.5) * shakePower * 2
+      );
+    }
+
+    const cx = width / 2;
+    const pal = getPalette();
+
+    // 3. Render Setengah Belakang Cincin (di belakang tiang tengah)
+    for (let i = levels.length - 1; i >= 0; i--) {
+      renderDiscHalf(levels[i], true);
+    }
+
+    // 4. Render Tiang Silinder Pusat (Pillar)
+    const lastDiscY = levels[levels.length - 1].y - cameraY + DISC_THICKNESS;
+    const pillarTop = -100;
+    const pillarBottom = Math.min(height + 100, lastDiscY + 120);
+
+    const pillarGrad = ctx.createLinearGradient(cx - pillarRadius, 0, cx + pillarRadius, 0);
+    pillarGrad.addColorStop(0, '#090d1a');
+    pillarGrad.addColorStop(0.35, pal.pillarLight);
+    pillarGrad.addColorStop(0.7, pal.pillar);
+    pillarGrad.addColorStop(1, '#050811');
+
+    ctx.fillStyle = pillarGrad;
+    ctx.fillRect(cx - pillarRadius, pillarTop, pillarRadius * 2, Math.max(0, pillarBottom - pillarTop));
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(cx - pillarRadius * 0.45, pillarTop, 4, Math.max(0, pillarBottom - pillarTop));
+
+    // 5. Render Setengah Depan Cincin (di depan tiang tengah, dari bawah ke atas agar tumpukan perspektif benar)
+    for (let i = levels.length - 1; i >= 0; i--) {
+      renderDiscHalf(levels[i], false);
+    }
+
+    // 6. Render Kepingan Cincin Hancur
+    shatteredPieces.forEach(p => {
+      const screenY = p.y - cameraY;
+      const midA = (p.startAngle + p.endAngle) * 0.5;
+      const ox = Math.cos(midA) * p.radialOffset;
+      const oy = Math.sin(midA) * p.radialOffset * TILT_RATIO;
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.alpha);
+      drawRingSegment(
+        cx + ox,
+        screenY + oy,
+        pillarRadius,
+        discRadius,
+        p.startAngle,
+        p.endAngle,
+        p.color,
+        p.sideColor,
+        p.sideColor,
+        true,
+        true
+      );
+      ctx.restore();
+    });
+
+    // 7. Render Jejak Ekor & Bola Utama (di depan tiang pada sudut PI/2)
+    const ballOrbitOffset = (pillarRadius + discRadius) * 0.52 * TILT_RATIO;
+    const ballScreenY = ball.y - cameraY + ballOrbitOffset;
+
+    ball.trail.forEach((t, idx) => {
+      const ty = t.y - cameraY + ballOrbitOffset;
+      const ratio = 1 - idx / ball.trail.length;
+      ctx.save();
+      ctx.globalAlpha = ratio * 0.38;
+      ctx.fillStyle = t.isSuper ? '#fb923c' : pal.ball;
+      ctx.beginPath();
+      ctx.arc(cx, ty, ballRadius * ratio * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    if (gameState !== 'GAMEOVER') {
+      ctx.save();
+      ctx.translate(cx, ballScreenY);
+      const sx = 1 + ball.squash * 0.25;
+      const sy = 1 - ball.squash * 0.22;
+      ctx.scale(sx, sy);
+
+      const mainBallColor = ball.isSuper ? '#fb923c' : pal.ball;
+      ctx.shadowColor = mainBallColor;
+      ctx.shadowBlur = ball.isSuper ? 22 : 14;
+
+      const ballGrad = ctx.createRadialGradient(-ballRadius * 0.3, -ballRadius * 0.3, 2, 0, 0, ballRadius);
+      ballGrad.addColorStop(0, '#ffffff');
+      ballGrad.addColorStop(0.45, mainBallColor);
+      ballGrad.addColorStop(1, ball.isSuper ? '#dc2626' : '#d97706');
+
+      ctx.fillStyle = ballGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, ballRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 8. Partikel Percikan
+    particles.forEach(pt => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.alpha);
+      ctx.fillStyle = pt.color;
+      ctx.shadowColor = pt.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // 9. Floating Score Text
+    floatingTexts.forEach(ft => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.alpha);
+      ctx.font = '900 15px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = ft.color;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+      ctx.shadowBlur = 6;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    });
+
+    ctx.restore();
+  }
+
+  function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    update(dt);
+    render(timestamp);
+    requestAnimationFrame(loop);
+  }
+
+  generateStage(1);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

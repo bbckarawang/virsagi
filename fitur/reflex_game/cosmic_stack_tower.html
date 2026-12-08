@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cosmic Stack Tower — Isometric Edition</title>
+<style>
+  :root {
+    --bg-deep: #040611;
+    --bg-nebula: #121836;
+    --accent: #38bdf8;
+    --gold: #fbbf24;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text-main);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    height: 100dvh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  /* Sticky Top HUD */
+  .hud {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    padding: 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+  }
+
+  .hud-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    pointer-events: auto;
+  }
+
+  .hud-pill {
+    background: rgba(12, 18, 38, 0.65);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-main);
+  }
+
+  .sound-btn {
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.2s;
+  }
+
+  .sound-btn:active {
+    transform: scale(0.92);
+  }
+
+  /* Live Score Display */
+  .score-container {
+    position: fixed;
+    top: 68px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .score-value {
+    font-size: 4.4rem;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -2px;
+    background: linear-gradient(180deg, #ffffff 30%, #93c5fd 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 6px 24px rgba(56, 189, 248, 0.45));
+    transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .score-value.bump {
+    transform: scale(1.25);
+  }
+
+  .altitude-tag {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #7dd3fc;
+    opacity: 0.85;
+    margin-top: 4px;
+  }
+
+  .combo-badge {
+    margin-top: 6px;
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(251, 191, 36, 0.18);
+    border: 1px solid rgba(251, 191, 36, 0.5);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--gold);
+    opacity: 0;
+    transform: translateY(8px) scale(0.9);
+    transition: opacity 0.2s, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: 0 0 20px rgba(251, 191, 36, 0.35);
+  }
+
+  .combo-badge.show {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  /* Glassmorphism Overlays */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: radial-gradient(circle at center, rgba(10, 15, 35, 0.55), rgba(4, 6, 17, 0.85));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    transition: opacity 0.3s ease;
+  }
+
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .card {
+    background: linear-gradient(160deg, rgba(22, 32, 64, 0.88), rgba(10, 15, 32, 0.94));
+    border: 1px solid rgba(125, 211, 252, 0.22);
+    border-radius: 28px;
+    padding: 30px 24px;
+    max-width: 350px;
+    width: 100%;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: -60px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 220px;
+    height: 120px;
+    background: radial-gradient(circle, rgba(56, 189, 248, 0.28), transparent 70%);
+    pointer-events: none;
+  }
+
+  .badge-top {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #38bdf8;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+  }
+
+  .title {
+    font-size: 1.9rem;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #ffffff 10%, #7dd3fc 50%, #c084fc 90%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 10px;
+  }
+
+  .subtitle {
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    line-height: 1.55;
+    margin-bottom: 24px;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .stat-box {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 16px;
+    padding: 14px 10px;
+  }
+
+  .stat-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+
+  .stat-num {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: var(--text-main);
+  }
+
+  .btn-primary {
+    width: 100%;
+    padding: 15px 20px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #38bdf8, #818cf8, #c084fc);
+    color: #060913;
+    font-size: 1rem;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    box-shadow: 0 10px 28px rgba(99, 102, 241, 0.4);
+    transition: transform 0.14s ease, filter 0.2s;
+  }
+
+  .btn-primary:active {
+    transform: scale(0.96);
+  }
+
+  .hint-tap {
+    margin-top: 14px;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+  }
+</style>
+</head>
+<body>
+
+  <!-- Top HUD -->
+  <div class="hud">
+    <div class="hud-group">
+      <div class="hud-pill">
+        <span>🏆</span>
+        <span id="bestScoreHud">0</span>
+      </div>
+      <div class="hud-pill" id="zonePill">
+        <span>🌌</span>
+        <span id="zoneName">Troposfer</span>
+      </div>
+    </div>
+    <div class="hud-group">
+      <button class="hud-pill sound-btn" id="soundToggle" aria-label="Toggle Suara">
+        <span id="soundIcon">🔊</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Live Score -->
+  <div class="score-container">
+    <div class="score-value" id="liveScore">0</div>
+    <div class="altitude-tag" id="altitudeTag">0 KM ALTITUDE</div>
+    <div class="combo-badge" id="comboBadge">✨ PERFECT x2</div>
+  </div>
+
+  <!-- Game Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Start Screen -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="badge-top">3D ISOMETRIC EDITION</div>
+      <div class="title">COSMIC STACK</div>
+      <p class="subtitle">Bangun menara kristal menembus atmosfer hingga luar angkasa. Tumpuk presisi untuk memicu <b>Combo Kilau</b> & memperlebar pijakan!</p>
+      <button class="btn-primary" id="startBtn">MULAI BANGUN</button>
+      <div class="hint-tap">Ketuk layar atau tekan Spasi untuk menjatuhkan blok</div>
+    </div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div class="overlay hidden" id="gameOverOverlay">
+    <div class="card">
+      <div class="badge-top" id="finalZoneBadge">LAPISAN ATMOSFER</div>
+      <div class="title">MENARA RUNTUH</div>
+      <p class="subtitle" id="newRecordText">Blok kristal meleset dari pijakan utama!</p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Lantai</div>
+          <div class="stat-num" id="finalScore">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Rekor</div>
+          <div class="stat-num" id="finalBest">0</div>
+        </div>
+      </div>
+      <button class="btn-primary" id="restartBtn">BANGUN LAGI</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // UI Elements
+  const liveScoreEl = document.getElementById('liveScore');
+  const altitudeTagEl = document.getElementById('altitudeTag');
+  const zoneNameEl = document.getElementById('zoneName');
+  const comboBadgeEl = document.getElementById('comboBadge');
+  const bestScoreHudEl = document.getElementById('bestScoreHud');
+  const startOverlay = document.getElementById('startOverlay');
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const finalScoreEl = document.getElementById('finalScore');
+  const finalBestEl = document.getElementById('finalBest');
+  const finalZoneBadgeEl = document.getElementById('finalZoneBadge');
+  const newRecordTextEl = document.getElementById('newRecordText');
+  const startBtn = document.getElementById('startBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const soundToggle = document.getElementById('soundToggle');
+  const soundIcon = document.getElementById('soundIcon');
+
+  // Web Audio Synthesizer
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playPlaceSound(combo) {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    // Tangga nada pentatonik harmonis
+    const scale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+    const freq = scale[Math.min(combo, scale.length - 1)];
+
+    osc.type = combo > 0 ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.06, now + 0.14);
+
+    gain.gain.setValueAtTime(0.24, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.34);
+
+    // Tambahan chime kristal saat combo >= 2
+    if (combo >= 2) {
+      const chime = audioCtx.createOscillator();
+      const chimeGain = audioCtx.createGain();
+      chime.type = 'sine';
+      chime.frequency.setValueAtTime(freq * 1.5, now + 0.04);
+      chimeGain.gain.setValueAtTime(0.12, now + 0.04);
+      chimeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      chime.connect(chimeGain);
+      chimeGain.connect(audioCtx.destination);
+      chime.start(now + 0.04);
+      chime.stop(now + 0.36);
+    }
+  }
+
+  function playSliceSound() {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(210, now);
+    osc.frequency.exponentialRampToValueAtTime(65, now + 0.18);
+
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
+
+  function playGameOverSound() {
+    if (!soundEnabled) return;
+    initAudio();
+    const notes = [246.94, 220.00, 196.00, 146.83];
+    notes.forEach((freq, idx) => {
+      const now = audioCtx.currentTime + idx * 0.1;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    });
+  }
+
+  soundToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    soundEnabled = !soundEnabled;
+    soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+    if (soundEnabled) initAudio();
+  });
+
+  // Storage & Responsive Setup
+  const STORAGE_KEY = 'cosmic_stack_iso_best_v2';
+  let bestScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+  bestScoreHudEl.textContent = bestScore;
+
+  let width = 0;
+  let height = 0;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  // Isometric Projection Parameters
+  // X-axis moves down-right, Z-axis moves down-left
+  const ISO_ANGLE = Math.PI / 6; // 30 derajat
+  const COS_A = Math.cos(ISO_ANGLE);
+  const SIN_A = Math.sin(ISO_ANGLE);
+  const BLOCK_HEIGHT = 24;
+  const BASE_SIZE = 155;
+  const TOLERANCE = 7;
+
+  let gameState = 'START'; // START, PLAYING, GAMEOVER
+  let blocks = [];
+  let debris = [];
+  let particles = [];
+  let ripples = [];
+  let stars = [];
+  let shootingStars = [];
+  let currentBlock = null;
+  let score = 0;
+  let combo = 0;
+  let cameraY = 0;
+  let targetCameraY = 0;
+  let shakeTime = 0;
+  let shakeIntensity = 0;
+  let hueStart = 205;
+  let lastTime = 0;
+
+  function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    generateStars();
+  }
+
+  function generateStars() {
+    stars = [];
+    const count = Math.floor((width * height) / 7500);
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 1.7 + 0.3,
+        alpha: Math.random() * 0.8 + 0.15,
+        twinkleSpeed: Math.random() * 2 + 1,
+        phase: Math.random() * Math.PI * 2,
+        parallax: Math.random() * 0.25 + 0.05
+      });
+    }
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Konversi koordinat 3D (x, y, z) ke layar 2D (sx, sy)
+  function isoProject(x, y, z) {
+    const originX = width * 0.5;
+    const originY = height * 0.72 + cameraY;
+    const sx = originX + (x - z) * COS_A;
+    const sy = originY + (x + z) * SIN_A - y;
+    return { x: sx, y: sy };
+  }
+
+  // Palet Warna Kristal Dinamis sesuai Ketinggian
+  function getCrystalColors(index) {
+    const hue = (hueStart + index * 8) % 360;
+    const sat = 76;
+    return {
+      hue,
+      top: `hsl(${hue}, ${sat}%, 68%)`,
+      topLight: `hsl(${hue}, ${sat + 10}%, 82%)`,
+      left: `hsl(${hue}, ${sat - 6}%, 50%)`,
+      right: `hsl(${hue}, ${sat - 12}%, 36%)`,
+      stroke: `hsla(${hue}, 90%, 88%, 0.45)`,
+      glow: `hsla(${hue}, 85%, 62%, 0.5)`
+    };
+  }
+
+  // Nama Zona Atmosfer berdasarkan Lantai
+  function getAtmosphereZone(floor) {
+    if (floor < 10) return { name: 'Troposfer', bgTop: '#0b1736', bgBot: '#1e3a6e' };
+    if (floor < 22) return { name: 'Stratosfer', bgTop: '#090d26', bgBot: '#2e1d59' };
+    if (floor < 35) return { name: 'Mesosfer', bgTop: '#06071a', bgBot: '#3b185f' };
+    if (floor < 50) return { name: 'Termosfer', bgTop: '#040512', bgBot: '#1d1147' };
+    return { name: 'Deep Cosmos', bgTop: '#020308', bgBot: '#0f172a' };
+  }
+
+  function updateAtmosphereUI() {
+    const zone = getAtmosphereZone(score);
+    zoneNameEl.textContent = zone.name;
+    altitudeTagEl.textContent = `${score * 2} KM • ${zone.name.toUpperCase()}`;
+  }
+
+  function resetGame() {
+    blocks = [];
+    debris = [];
+    particles = [];
+    ripples = [];
+    shootingStars = [];
+    score = 0;
+    combo = 0;
+    hueStart = Math.floor(Math.random() * 360);
+
+    const scaleFactor = Math.min(1, width / 400);
+    const startSize = BASE_SIZE * Math.max(0.82, scaleFactor);
+
+    // Pondasi menara (pedestal tinggi ke bawah)
+    blocks.push({
+      x: -startSize / 2,
+      z: -startSize / 2,
+      w: startSize,
+      d: startSize,
+      y: -BLOCK_HEIGHT * 4,
+      h: BLOCK_HEIGHT * 5,
+      index: 0
+    });
+
+    cameraY = 0;
+    targetCameraY = 0;
+    liveScoreEl.textContent = '0';
+    comboBadgeEl.classList.remove('show');
+    updateAtmosphereUI();
+
+    spawnNextBlock();
+  }
+
+  function spawnNextBlock() {
+    const prev = blocks[blocks.length - 1];
+    const nextIndex = blocks.length;
+    // Bergantian bergerak di sumbu X (kiri-atas <-> kanan-bawah) atau sumbu Z (kanan-atas <-> kiri-bawah)
+    const axis = nextIndex % 2 === 1 ? 'x' : 'z';
+    const travelRange = Math.max(prev.w, prev.d) + 85;
+    const speed = Math.min(165 + score * 5.2, 410);
+
+    currentBlock = {
+      x: axis === 'x' ? prev.x - travelRange : prev.x,
+      z: axis === 'z' ? prev.z - travelRange : prev.z,
+      w: prev.w,
+      d: prev.d,
+      y: prev.y + prev.h,
+      h: BLOCK_HEIGHT,
+      axis: axis,
+      dir: 1,
+      speed: speed,
+      minPos: (axis === 'x' ? prev.x : prev.z) - travelRange,
+      maxPos: (axis === 'x' ? prev.x : prev.z) + travelRange,
+      index: nextIndex
+    };
+  }
+
+  function spawnSparkles(cx, y, cz, w, d, colorHue, count) {
+    for (let i = 0; i < count; i++) {
+      const px = cx + (Math.random() - 0.5) * w;
+      const pz = cz + (Math.random() - 0.5) * d;
+      particles.push({
+        x: px,
+        y: y + Math.random() * 8,
+        z: pz,
+        vx: (Math.random() - 0.5) * 90,
+        vy: Math.random() * 90 + 35,
+        vz: (Math.random() - 0.5) * 90,
+        size: Math.random() * 3.5 + 1.5,
+        hue: colorHue,
+        alpha: 1,
+        life: Math.random() * 0.5 + 0.4
+      });
+    }
+  }
+
+  function placeBlock() {
+    if (gameState !== 'PLAYING' || !currentBlock) return;
+
+    const prev = blocks[blocks.length - 1];
+    const axis = currentBlock.axis;
+    const delta = axis === 'x' ? currentBlock.x - prev.x : currentBlock.z - prev.z;
+    const absDelta = Math.abs(delta);
+    const limit = axis === 'x' ? prev.w : prev.d;
+
+    // Cek Meleset Total
+    if (absDelta >= limit) {
+      debris.push({
+        x: currentBlock.x,
+        z: currentBlock.z,
+        w: currentBlock.w,
+        d: currentBlock.d,
+        y: currentBlock.y,
+        h: currentBlock.h,
+        vx: axis === 'x' ? Math.sign(delta) * 70 : 0,
+        vz: axis === 'z' ? Math.sign(delta) * 70 : 0,
+        vy: 0,
+        index: currentBlock.index,
+        alpha: 1
+      });
+      currentBlock = null;
+      triggerGameOver();
+      return;
+    }
+
+    // Cek Perfect Hit
+    if (absDelta <= TOLERANCE) {
+      combo++;
+      let newW = prev.w;
+      let newD = prev.d;
+      let newX = prev.x;
+      let newZ = prev.z;
+
+      // Bonus pelebaran pijakan tiap 3x Perfect beruntun
+      if (combo >= 3) {
+        const scaleFactor = Math.min(1, width / 400);
+        const maxSize = BASE_SIZE * Math.max(0.82, scaleFactor);
+        const grow = 12;
+        if (axis === 'x') {
+          newW = Math.min(prev.w + grow, maxSize);
+          newX = prev.x - (newW - prev.w) / 2;
+        } else {
+          newD = Math.min(prev.d + grow, maxSize);
+          newZ = prev.z - (newD - prev.z) / 2;
+        }
+      }
+
+      blocks.push({
+        x: newX,
+        z: newZ,
+        w: newW,
+        d: newD,
+        y: currentBlock.y,
+        h: BLOCK_HEIGHT,
+        index: currentBlock.index
+      });
+
+      // Efek Gelombang Cahaya & Partikel Kristal
+      ripples.push({
+        x: newX,
+        z: newZ,
+        w: newW,
+        d: newD,
+        y: currentBlock.y,
+        expand: 0,
+        alpha: 0.95
+      });
+
+      const colors = getCrystalColors(currentBlock.index);
+      spawnSparkles(newX + newW / 2, currentBlock.y + BLOCK_HEIGHT, newZ + newD / 2, newW, newD, colors.hue, combo >= 3 ? 22 : 12);
+
+      // Micro screen shake saat combo tinggi
+      if (combo >= 2) {
+        shakeTime = 0.14;
+        shakeIntensity = Math.min(combo * 1.2, 6);
+      }
+
+      playPlaceSound(combo);
+      showComboBadge(combo);
+    } else {
+      // Iris / Potong kelebihan balok
+      combo = 0;
+      comboBadgeEl.classList.remove('show');
+
+      const overlap = limit - absDelta;
+      const placedX = axis === 'x' ? (delta > 0 ? currentBlock.x : prev.x) : prev.x;
+      const placedZ = axis === 'z' ? (delta > 0 ? currentBlock.z : prev.z) : prev.z;
+      const placedW = axis === 'x' ? overlap : prev.w;
+      const placedD = axis === 'z' ? overlap : prev.d;
+
+      blocks.push({
+        x: placedX,
+        z: placedZ,
+        w: placedW,
+        d: placedD,
+        y: currentBlock.y,
+        h: BLOCK_HEIGHT,
+        index: currentBlock.index
+      });
+
+      // Potongan balok yang terbuang dan jatuh
+      const debrisX = axis === 'x' ? (delta > 0 ? placedX + placedW : currentBlock.x) : prev.x;
+      const debrisZ = axis === 'z' ? (delta > 0 ? placedZ + placedD : currentBlock.z) : prev.z;
+      const debrisW = axis === 'x' ? absDelta : prev.w;
+      const debrisD = axis === 'z' ? absDelta : prev.d;
+      const pushDir = Math.sign(delta);
+
+      debris.push({
+        x: debrisX,
+        z: debrisZ,
+        w: debrisW,
+        d: debrisD,
+        y: currentBlock.y,
+        h: BLOCK_HEIGHT,
+        vx: axis === 'x' ? pushDir * 55 : 0,
+        vz: axis === 'z' ? pushDir * 55 : 0,
+        vy: 15,
+        index: currentBlock.index,
+        alpha: 1
+      });
+
+      playSliceSound();
+      playPlaceSound(0);
+    }
+
+    // Update Skor & Kamera
+    score++;
+    liveScoreEl.textContent = score;
+    liveScoreEl.classList.remove('bump');
+    void liveScoreEl.offsetWidth;
+    liveScoreEl.classList.add('bump');
+    updateAtmosphereUI();
+
+    targetCameraY = score * BLOCK_HEIGHT;
+    spawnNextBlock();
+  }
+
+  function showComboBadge(c) {
+    comboBadgeEl.textContent = c >= 3 ? `✨ PERFECT x${c} • EKSPANSI` : `✨ PERFECT x${c}`;
+    comboBadgeEl.classList.add('show');
+  }
+
+  function triggerGameOver() {
+    gameState = 'GAMEOVER';
+    playGameOverSound();
+    comboBadgeEl.classList.remove('show');
+    shakeTime = 0.25;
+    shakeIntensity = 8;
+
+    let isNewRecord = false;
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(STORAGE_KEY, bestScore.toString());
+      bestScoreHudEl.textContent = bestScore;
+      isNewRecord = true;
+    }
+
+    const zone = getAtmosphereZone(score);
+    finalZoneBadgeEl.textContent = `ZONA: ${zone.name.toUpperCase()}`;
+    finalScoreEl.textContent = score;
+    finalBestEl.textContent = bestScore;
+    newRecordTextEl.innerHTML = isNewRecord
+      ? '🎉 <b>Rekor Baru!</b> Menara kristal tertinggimu sejauh ini!'
+      : `Menara mencapai ketinggian <b>${score * 2} km</b> sebelum runtuh.`;
+
+    setTimeout(() => {
+      gameOverOverlay.classList.remove('hidden');
+    }, 360);
+  }
+
+  function startGame() {
+    initAudio();
+    startOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    resetGame();
+    gameState = 'PLAYING';
+  }
+
+  // Input Controls
+  function handlePointer(e) {
+    if (e.target.closest('button')) return;
+    if (gameState === 'PLAYING') {
+      e.preventDefault();
+      placeBlock();
+    }
+  }
+
+  window.addEventListener('pointerdown', handlePointer, { passive: false });
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'Enter') {
+      if (gameState === 'PLAYING') {
+        e.preventDefault();
+        placeBlock();
+      } else if (gameState === 'START') {
+        startGame();
+      } else if (gameState === 'GAMEOVER' && !gameOverOverlay.classList.contains('hidden')) {
+        startGame();
+      }
+    }
+  });
+
+  startBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', startGame);
+
+  // Gambar Prisma Isometrik 3D dengan Pencahayaan & Kilau Kristal
+  function drawIsoBlock(b, alpha = 1) {
+    const c = getCrystalColors(b.index);
+    const topY = b.y + b.h;
+    const botY = b.y;
+
+    // 4 sudut permukaan atas
+    const pTopBack = isoProject(b.x, topY, b.z);
+    const pTopRight = isoProject(b.x + b.w, topY, b.z);
+    const pTopFront = isoProject(b.x + b.w, topY, b.z + b.d);
+    const pTopLeft = isoProject(b.x, topY, b.z + b.d);
+
+    // 3 sudut permukaan bawah yang terlihat
+    const pBotRight = isoProject(b.x + b.w, botY, b.z);
+    const pBotFront = isoProject(b.x + b.w, botY, b.z + b.d);
+    const pBotLeft = isoProject(b.x, botY, b.z + b.d);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // 1. Sisi Kiri Depan (Terkena cahaya medium)
+    ctx.beginPath();
+    ctx.moveTo(pTopLeft.x, pTopLeft.y);
+    ctx.lineTo(pTopFront.x, pTopFront.y);
+    ctx.lineTo(pBotFront.x, pBotFront.y);
+    ctx.lineTo(pBotLeft.x, pBotLeft.y);
+    ctx.closePath();
+    ctx.fillStyle = c.left;
+    ctx.fill();
+
+    // 2. Sisi Kanan Depan (Area bayangan / lebih gelap)
+    ctx.beginPath();
+    ctx.moveTo(pTopFront.x, pTopFront.y);
+    ctx.lineTo(pTopRight.x, pTopRight.y);
+    ctx.lineTo(pBotRight.x, pBotRight.y);
+    ctx.lineTo(pBotFront.x, pBotFront.y);
+    ctx.closePath();
+    ctx.fillStyle = c.right;
+    ctx.fill();
+
+    // 3. Permukaan Atas (Gradasi kilau kristal)
+    const grad = ctx.createLinearGradient(pTopBack.x, pTopBack.y, pTopFront.x, pTopFront.y);
+    grad.addColorStop(0, c.topLight);
+    grad.addColorStop(1, c.top);
+
+    ctx.beginPath();
+    ctx.moveTo(pTopBack.x, pTopBack.y);
+    ctx.lineTo(pTopRight.x, pTopRight.y);
+    ctx.lineTo(pTopFront.x, pTopFront.y);
+    ctx.lineTo(pTopLeft.x, pTopLeft.y);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // 4. Garis Tepi Halus (Bevel Highlight)
+    ctx.strokeStyle = c.stroke;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(pTopLeft.x, pTopLeft.y);
+    ctx.lineTo(pTopFront.x, pTopFront.y);
+    ctx.lineTo(pTopRight.x, pTopRight.y);
+    ctx.moveTo(pTopFront.x, pTopFront.y);
+    ctx.lineTo(pBotFront.x, pBotFront.y);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function update(dt, time) {
+    // Smooth kamera mengikuti puncak menara
+    cameraY += (targetCameraY - cameraY) * Math.min(1, dt * 7.5);
+
+    // Update screen shake
+    if (shakeTime > 0) {
+      shakeTime = Math.max(0, shakeTime - dt);
+    }
+
+    // Update bintang jatuh sesekali di ketinggian tinggi
+    if (Math.random() < dt * 0.45) {
+      shootingStars.push({
+        x: Math.random() * width * 0.8 + width * 0.2,
+        y: Math.random() * height * 0.35,
+        vx: -380 - Math.random() * 180,
+        vy: 190 + Math.random() * 90,
+        len: 55 + Math.random() * 45,
+        alpha: 0.9
+      });
+    }
+
+    for (let i = shootingStars.length - 1; i >= 0; i--) {
+      const ss = shootingStars[i];
+      ss.x += ss.vx * dt;
+      ss.y += ss.vy * dt;
+      ss.alpha -= dt * 1.3;
+      if (ss.alpha <= 0) shootingStars.splice(i, 1);
+    }
+
+    // Gerakan blok aktif bolak-balik di sumbu X atau Z
+    if (gameState === 'PLAYING' && currentBlock) {
+      if (currentBlock.axis === 'x') {
+        currentBlock.x += currentBlock.dir * currentBlock.speed * dt;
+        if (currentBlock.x >= currentBlock.maxPos) {
+          currentBlock.x = currentBlock.maxPos;
+          currentBlock.dir = -1;
+        } else if (currentBlock.x <= currentBlock.minPos) {
+          currentBlock.x = currentBlock.minPos;
+          currentBlock.dir = 1;
+        }
+      } else {
+        currentBlock.z += currentBlock.dir * currentBlock.speed * dt;
+        if (currentBlock.z >= currentBlock.maxPos) {
+          currentBlock.z = currentBlock.maxPos;
+          currentBlock.dir = -1;
+        } else if (currentBlock.z <= currentBlock.minPos) {
+          currentBlock.z = currentBlock.minPos;
+          currentBlock.dir = 1;
+        }
+      }
+    }
+
+    // Fisika potongan blok jatuh
+    for (let i = debris.length - 1; i >= 0; i--) {
+      const d = debris[i];
+      d.x += d.vx * dt;
+      d.z += d.vz * dt;
+      d.vy -= 620 * dt; // Gravitasi ke bawah (sumbu Y berkurang)
+      d.y += d.vy * dt;
+      d.alpha -= dt * 1.15;
+      if (d.alpha <= 0) debris.splice(i, 1);
+    }
+
+    // Partikel kilau Perfect
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.vy -= 140 * dt;
+      p.alpha -= dt / p.life;
+      if (p.alpha <= 0) particles.splice(i, 1);
+    }
+
+    // Gelombang cahaya Perfect
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const r = ripples[i];
+      r.expand += dt * 36;
+      r.alpha -= dt * 2.1;
+      if (r.alpha <= 0) ripples.splice(i, 1);
+    }
+  }
+
+  function render(time) {
+    // 1. Background Langit Dinamis sesuai Zona Ketinggian
+    const zone = getAtmosphereZone(score);
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+    bgGrad.addColorStop(0, zone.bgTop);
+    bgGrad.addColorStop(1, zone.bgBot);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Nebula glow lembut di belakang menara
+    const activeColors = getCrystalColors(score);
+    const nebGrad = ctx.createRadialGradient(width * 0.5, height * 0.45, 20, width * 0.5, height * 0.45, width * 0.65);
+    nebGrad.addColorStop(0, `hsla(${activeColors.hue}, 80%, 55%, 0.14)`);
+    nebGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = nebGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // 2. Bintang Parallax & Berkelip
+    stars.forEach(s => {
+      const parallaxY = (s.y + cameraY * s.parallax) % height;
+      const twinkle = 0.65 + 0.35 * Math.sin(time * 0.003 * s.twinkleSpeed + s.phase);
+      ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha * twinkle})`;
+      ctx.beginPath();
+      ctx.arc(s.x, parallaxY, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Bintang Jatuh
+    shootingStars.forEach(ss => {
+      ctx.save();
+      const grad = ctx.createLinearGradient(ss.x, ss.y, ss.x - ss.vx * 0.15, ss.y - ss.vy * 0.15);
+      grad.addColorStop(0, `rgba(255, 255, 255, ${ss.alpha})`);
+      grad.addColorStop(1, 'transparent');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ss.x, ss.y);
+      ctx.lineTo(ss.x - ss.vx * 0.15, ss.y - ss.vy * 0.15);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Apply Camera Shake jika aktif
+    ctx.save();
+    if (shakeTime > 0) {
+      const dx = (Math.random() - 0.5) * shakeIntensity * 2;
+      const dy = (Math.random() - 0.5) * shakeIntensity * 2;
+      ctx.translate(dx, dy);
+    }
+
+    // 3. Gambar Seluruh Blok Menara (dari bawah ke atas agar tumpukan 3D akurat)
+    const minVisibleY = cameraY - height * 0.55;
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i];
+      if (b.y + b.h < minVisibleY) continue;
+      drawIsoBlock(b, 1);
+    }
+
+    // 4. Gambar Efek Ripple Perfect Hit
+    ripples.forEach(r => {
+      const e = r.expand * 0.5;
+      const p1 = isoProject(r.x - e, r.y + 1, r.z - e);
+      const p2 = isoProject(r.x + r.w + e, r.y + 1, r.z - e);
+      const p3 = isoProject(r.x + r.w + e, r.y + 1, r.z + r.d + e);
+      const p4 = isoProject(r.x - e, r.y + 1, r.z + r.d + e);
+
+      ctx.save();
+      ctx.strokeStyle = `rgba(251, 191, 36, ${r.alpha})`;
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = 'rgba(251, 191, 36, 0.8)';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.lineTo(p3.x, p3.y);
+      ctx.lineTo(p4.x, p4.y);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // 5. Gambar Blok yang Sedang Bergerak
+    if (currentBlock) {
+      drawIsoBlock(currentBlock, 1);
+    }
+
+    // 6. Gambar Potongan Blok Jatuh
+    debris.forEach(d => {
+      drawIsoBlock(d, Math.max(0, d.alpha));
+    });
+
+    // 7. Gambar Partikel Kilau
+    particles.forEach(p => {
+      const pos = isoProject(p.x, p.y, p.z);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.alpha);
+      ctx.fillStyle = `hsl(${p.hue}, 95%, 78%)`;
+      ctx.shadowColor = `hsl(${p.hue}, 95%, 65%)`;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    ctx.restore();
+  }
+
+  function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    update(dt, timestamp);
+    render(timestamp);
+    requestAnimationFrame(loop);
+  }
+
+  resetGame();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

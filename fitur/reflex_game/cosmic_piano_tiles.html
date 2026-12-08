@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cosmic Piano Tiles</title>
+<style>
+  :root {
+    --bg-deep: #050816;
+    --panel-bg: rgba(13, 20, 42, 0.86);
+    --border-glass: rgba(148, 163, 184, 0.24);
+    --accent: #38bdf8;
+    --pink: #f472b6;
+    --gold: #fbbf24;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text-main);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    height: 100dvh;
+    width: 100vw;
+    touch-action: none;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  /* Sticky Top HUD */
+  .hud {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    padding: 14px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+  }
+
+  .hud-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    pointer-events: auto;
+  }
+
+  .hud-pill {
+    background: var(--panel-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border-glass);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-main);
+  }
+
+  .hud-btn {
+    cursor: pointer;
+    transition: transform 0.14s ease;
+  }
+
+  .hud-btn:active {
+    transform: scale(0.92);
+  }
+
+  /* Score & Tempo Display */
+  .score-box {
+    position: fixed;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 6;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .score-val {
+    font-size: 3rem;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -1px;
+    background: linear-gradient(180deg, #ffffff 20%, #7dd3fc 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 6px 18px rgba(56, 189, 248, 0.45));
+    transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .score-val.bump {
+    transform: scale(1.2);
+  }
+
+  .song-tag {
+    margin-top: 4px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #38bdf8;
+    opacity: 0.92;
+  }
+
+  .song-tag.fast {
+    color: #fbbf24;
+  }
+
+  /* Toast Notification */
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translate(-50%, 16px);
+    z-index: 30;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid rgba(125, 211, 252, 0.35);
+    color: #f8fafc;
+    padding: 9px 18px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  /* Glassmorphism Overlay */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: radial-gradient(circle at center, rgba(9, 14, 34, 0.62), rgba(4, 6, 17, 0.92));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    transition: opacity 0.28s ease;
+  }
+
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .card {
+    background: linear-gradient(165deg, rgba(20, 30, 62, 0.96), rgba(9, 14, 29, 0.98));
+    border: 1px solid rgba(125, 211, 252, 0.25);
+    border-radius: 28px;
+    padding: 26px 22px;
+    max-width: 378px;
+    width: 100%;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  .badge-top {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #38bdf8;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+
+  .title {
+    font-size: 1.78rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, #ffffff 10%, #7dd3fc 55%, #f472b6 95%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+  }
+
+  .subtitle {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    line-height: 1.52;
+    margin-bottom: 16px;
+  }
+
+  .song-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .song-chip {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1.5px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 9px 10px;
+    font-size: 0.73rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    text-align: left;
+    transition: all 0.15s ease;
+  }
+
+  .song-chip span.ico {
+    font-size: 1.15rem;
+  }
+
+  .song-chip.active {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: #38bdf8;
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.26);
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .stat-box {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 16px;
+    padding: 12px 10px;
+  }
+
+  .stat-label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+
+  .stat-num {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: var(--text-main);
+  }
+
+  .btn-primary {
+    width: 100%;
+    padding: 14px 20px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #38bdf8, #818cf8, #f472b6);
+    color: #050816;
+    font-size: 0.98rem;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    box-shadow: 0 10px 28px rgba(99, 102, 241, 0.42);
+    transition: transform 0.14s ease;
+  }
+
+  .btn-primary:active {
+    transform: scale(0.96);
+  }
+
+  .hint-tap {
+    margin-top: 12px;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+  }
+</style>
+</head>
+<body>
+
+  <!-- Top HUD -->
+  <div class="hud">
+    <div class="hud-group">
+      <div class="hud-pill">
+        <span>🏆</span>
+        <span id="bestHud">0</span>
+      </div>
+      <div class="hud-pill">
+        <span>⭐</span>
+        <span id="starsHud">0</span>
+      </div>
+    </div>
+    <div class="hud-group">
+      <button class="hud-pill hud-btn" id="songBtn" aria-label="Ganti Melodi">
+        <span id="songHudIcon">🎹</span>
+        <span id="songHudName">Twinkle</span>
+      </button>
+      <button class="hud-pill hud-btn" id="soundBtn" aria-label="Toggle Suara">
+        <span id="soundIcon">🔊</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Score & Melody Info -->
+  <div class="score-box">
+    <div class="score-val" id="liveScore">0</div>
+    <div class="song-tag" id="songTag">STARLIGHT LULLABY • 1.0x</div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toastBox"></div>
+
+  <!-- Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Start Overlay -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="badge-top">COSMIC MELODY ARCADE</div>
+      <div class="title">PIANO TILES</div>
+      <p class="subtitle">Ketuk setiap <b>Ubin Bintang</b> yang meluncur turun untuk memainkan melodi piano kosmik. Tahan ubin panjang hingga selesai, dan jangan sampai ada ubin terlewat!</p>
+      <div class="song-grid" id="songSelector">
+        <div class="song-chip active" data-song="0"><span class="ico">✨</span><div><div>Starlight</div><div style="font-size:0.62rem;opacity:0.7;">Klasik Lembut</div></div></div>
+        <div class="song-chip" data-song="1"><span class="ico">🌙</span><div><div>Clair de Lune</div><div style="font-size:0.62rem;opacity:0.7;">Romantis</div></div></div>
+        <div class="song-chip" data-song="2"><span class="ico">🚀</span><div><div>Ode to Joy</div><div style="font-size:0.62rem;opacity:0.7;">Semangat</div></div></div>
+        <div class="song-chip" data-song="3"><span class="ico">💫</span><div><div>Canon Star</div><div style="font-size:0.62rem;opacity:0.7;">Harmoni</div></div></div>
+      </div>
+      <button class="btn-primary" id="startBtn">MULAI BERMAIN</button>
+      <div class="hint-tap">Tap ubin pertama bertanda MULAI atau gunakan tombol D F J K</div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div class="overlay hidden" id="gameOverOverlay">
+    <div class="card">
+      <div class="badge-top" id="overBadge">NADA TERPUTUS</div>
+      <div class="title" id="overTitle">SIMFONI BERHENTI</div>
+      <p class="subtitle" id="overMsg">Ketuk ubin sebelum menyentuh bagian bawah layar dan hindari jalur kosong!</p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Skor</div>
+          <div class="stat-num" id="finalScore">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Rekor</div>
+          <div class="stat-num" id="finalBest">0</div>
+        </div>
+      </div>
+      <button class="btn-primary" id="restartBtn">MAIN LAGI</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // DOM Elements
+  const liveScoreEl = document.getElementById('liveScore');
+  const songTagEl = document.getElementById('songTag');
+  const bestHudEl = document.getElementById('bestHud');
+  const starsHudEl = document.getElementById('starsHud');
+  const songHudIconEl = document.getElementById('songHudIcon');
+  const songHudNameEl = document.getElementById('songHudName');
+  const soundIconEl = document.getElementById('soundIcon');
+  const toastBoxEl = document.getElementById('toastBox');
+
+  const startOverlay = document.getElementById('startOverlay');
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const overBadgeEl = document.getElementById('overBadge');
+  const overTitleEl = document.getElementById('overTitle');
+  const overMsgEl = document.getElementById('overMsg');
+  const finalScoreEl = document.getElementById('finalScore');
+  const finalBestEl = document.getElementById('finalBest');
+  const startBtn = document.getElementById('startBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const songBtn = document.getElementById('songBtn');
+  const soundBtn = document.getElementById('soundBtn');
+  const songChips = Array.from(document.querySelectorAll('.song-chip'));
+
+  // Note Frequencies (Hz)
+  const N = {
+    C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+    C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, B5: 987.77,
+    C6: 1046.50
+  };
+
+  // Curated Melodies (each step: [freq, isLongHold])
+  const SONGS = [
+    {
+      name: 'Starlight',
+      fullTitle: 'STARLIGHT LULLABY',
+      icon: '✨',
+      accent1: '#38bdf8',
+      accent2: '#818cf8',
+      notes: [
+        [N.C5, false], [N.C5, false], [N.G5, false], [N.G5, false], [N.A5, false], [N.A5, false], [N.G5, true],
+        [N.F5, false], [N.F5, false], [N.E5, false], [N.E5, false], [N.D5, false], [N.D5, false], [N.C5, true],
+        [N.G5, false], [N.G5, false], [N.F5, false], [N.F5, false], [N.E5, false], [N.E5, false], [N.D5, true],
+        [N.G5, false], [N.G5, false], [N.F5, false], [N.F5, false], [N.E5, false], [N.E5, false], [N.D5, true]
+      ]
+    },
+    {
+      name: 'Moonlight',
+      fullTitle: 'CLAIR DE LUNE',
+      icon: '🌙',
+      accent1: '#f472b6',
+      accent2: '#a855f7',
+      notes: [
+        [N.E5, true], [N.C5, false], [N.D5, false], [N.E5, false], [N.C5, true],
+        [N.A4, false], [N.C5, false], [N.D5, false], [N.B4, true],
+        [N.G4, false], [N.B4, false], [N.C5, false], [N.A4, true],
+        [N.F4, false], [N.A4, false], [N.B4, false], [N.G4, true],
+        [N.C5, false], [N.E5, false], [N.G5, true], [N.E5, false], [N.C5, true]
+      ]
+    },
+    {
+      name: 'Ode to Joy',
+      fullTitle: 'ODE TO JOY',
+      icon: '🚀',
+      accent1: '#fbbf24',
+      accent2: '#f97316',
+      notes: [
+        [N.E5, false], [N.E5, false], [N.F5, false], [N.G5, false],
+        [N.G5, false], [N.F5, false], [N.E5, false], [N.D5, false],
+        [N.C5, false], [N.C5, false], [N.D5, false], [N.E5, false],
+        [N.E5, true], [N.D5, false], [N.D5, true],
+        [N.E5, false], [N.E5, false], [N.F5, false], [N.G5, false],
+        [N.G5, false], [N.F5, false], [N.E5, false], [N.D5, false],
+        [N.C5, false], [N.C5, false], [N.D5, false], [N.E5, false],
+        [N.D5, true], [N.C5, false], [N.C5, true]
+      ]
+    },
+    {
+      name: 'Canon Star',
+      fullTitle: 'CANON IN COSMOS',
+      icon: '💫',
+      accent1: '#34d399',
+      accent2: '#06b6d4',
+      notes: [
+        [N.E5, true], [N.D5, true], [N.C5, true], [N.B4, true],
+        [N.A4, true], [N.G4, true], [N.A4, true], [N.B4, true],
+        [N.C5, false], [N.E5, false], [N.G5, false], [N.E5, false],
+        [N.B4, false], [N.D5, false], [N.G5, false], [N.D5, false],
+        [N.A4, false], [N.C5, false], [N.E5, false], [N.C5, false],
+        [N.G4, false], [N.B4, false], [N.D5, false], [N.B4, false]
+      ]
+    }
+  ];
+
+  // Web Audio Rich Piano Synthesizer
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playPianoNote(freq, isLong = false) {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const duration = isLong ? 0.85 : 0.48;
+
+    // Fundamental + soft harmonic overtone for warm electric/grand piano timbre
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc1.type = 'triangle';
+    osc1.frequency.setValueAtTime(freq, now);
+
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(freq * 2, now);
+
+    const subGain = audioCtx.createGain();
+    subGain.gain.setValueAtTime(0.18, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.24, now + 0.014);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+    osc1.connect(gain);
+    osc2.connect(subGain);
+    subGain.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + duration + 0.02);
+    osc2.stop(now + duration + 0.02);
+  }
+
+  function playErrorSound() {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(145, now);
+    osc.frequency.exponentialRampToValueAtTime(52, now + 0.36);
+    gain.gain.setValueAtTime(0.24, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.4);
+  }
+
+  // Toast Alert
+  let toastTimer = null;
+  function showToast(msg) {
+    toastBoxEl.textContent = msg;
+    toastBoxEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastBoxEl.classList.remove('show');
+    }, 1500);
+  }
+
+  const BEST_KEY = 'cosmic_piano_tiles_best_v1';
+  const STARS_KEY = 'cosmic_piano_tiles_stars_v1';
+  const SONG_KEY = 'cosmic_piano_tiles_song_v1';
+
+  let bestScore = parseInt(localStorage.getItem(BEST_KEY) || '0', 10);
+  let totalStars = parseInt(localStorage.getItem(STARS_KEY) || '0', 10);
+  let songIdx = parseInt(localStorage.getItem(SONG_KEY) || '0', 10);
+  if (isNaN(songIdx) || songIdx < 0 || songIdx >= SONGS.length) songIdx = 0;
+
+  bestHudEl.textContent = bestScore;
+  starsHudEl.textContent = totalStars;
+
+  function applySong(idx) {
+    songIdx = idx;
+    localStorage.setItem(SONG_KEY, songIdx.toString());
+    songHudIconEl.textContent = SONGS[songIdx].icon;
+    songHudNameEl.textContent = SONGS[songIdx].name;
+    songChips.forEach((chip, i) => {
+      chip.classList.toggle('active', i === songIdx);
+    });
+    updateSongTag();
+  }
+
+  function updateSongTag() {
+    const mult = (speed / baseSpeed).toFixed(1);
+    songTagEl.textContent = `${SONGS[songIdx].fullTitle} • ${mult}x`;
+    songTagEl.classList.toggle('fast', speed / baseSpeed >= 1.35);
+  }
+
+  songChips.forEach(chip => {
+    chip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const idx = parseInt(chip.dataset.song, 10);
+      applySong(idx);
+      playPianoNote(SONGS[idx].notes[0][0], false);
+      showToast(`Melodi: ${SONGS[idx].fullTitle}`);
+    });
+  });
+
+  songBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const next = (songIdx + 1) % SONGS.length;
+    applySong(next);
+    playPianoNote(SONGS[next].notes[0][0], false);
+    showToast(`Melodi: ${SONGS[next].fullTitle}`);
+  });
+
+  soundBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    soundEnabled = !soundEnabled;
+    soundIconEl.textContent = soundEnabled ? '🔊' : '🔇';
+    if (soundEnabled) initAudio();
+  });
+
+  // Canvas & Layout Dimensions
+  let width = 0;
+  let height = 0;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let bgStars = [];
+
+  const LANES = 4;
+  let laneAreaX = 0;
+  let laneAreaW = 0;
+  let laneW = 0;
+  let baseTileH = 148;
+
+  function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Center 4-lane track cleanly on desktop and fill full width on mobile
+    laneAreaW = Math.min(width, 460);
+    laneAreaX = (width - laneAreaW) * 0.5;
+    laneW = laneAreaW / LANES;
+    baseTileH = Math.max(136, Math.min(168, height * 0.21));
+
+    bgStars = [];
+    const cnt = Math.floor((width * height) / 6800);
+    for (let i = 0; i < cnt; i++) {
+      bgStars.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 1.6 + 0.4,
+        a: Math.random() * 0.72 + 0.2
+      });
+    }
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Game State
+  let gameState = 'START'; // START, READY, PLAYING, FAILING, GAMEOVER
+  let score = 0;
+  let noteCursor = 0;
+  let baseSpeed = 320;
+  let speed = 320;
+  let lastLane = -1;
+
+  // Tiles array: { id, lane, y, h, freq, isLong, isStart, tapped, holding, holdProgress, bonusStar, missedFlash }
+  let tiles = [];
+  let nextTileId = 1;
+  let laneFlashes = [0, 0, 0, 0];
+  let misclickFlash = null; // { lane, y, alpha }
+  let particles = [];
+  let floatingTexts = [];
+  let activePointers = new Map(); // pointerId -> tileId
+  let failTimer = 0;
+
+  function createTile(yBottom, isFirstStart = false) {
+    const song = SONGS[songIdx];
+    const [freq, isLong] = song.notes[noteCursor % song.notes.length];
+    noteCursor++;
+
+    // Choose a lane (avoid repeating same lane 3 times in a row)
+    let lane = Math.floor(Math.random() * LANES);
+    if (lane === lastLane && Math.random() < 0.65) {
+      lane = (lane + 1 + Math.floor(Math.random() * (LANES - 1))) % LANES;
+    }
+    lastLane = lane;
+
+    const tileH = (!isFirstStart && isLong) ? baseTileH * 1.75 : baseTileH;
+    const hasBonusStar = !isFirstStart && !isLong && (noteCursor % 7 === 0);
+
+    return {
+      id: nextTileId++,
+      lane,
+      y: yBottom - tileH,
+      h: tileH,
+      freq,
+      isLong: !isFirstStart && isLong,
+      isStart: isFirstStart,
+      tapped: false,
+      holding: false,
+      holdProgress: 0,
+      bonusStar: hasBonusStar,
+      missedFlash: 0
+    };
+  }
+
+  function resetGame() {
+    score = 0;
+    noteCursor = 0;
+    baseSpeed = Math.max(300, height * 0.43);
+    speed = baseSpeed;
+    lastLane = -1;
+    tiles = [];
+    particles = [];
+    floatingTexts = [];
+    activePointers.clear();
+    misclickFlash = null;
+    laneFlashes = [0, 0, 0, 0];
+
+    liveScoreEl.textContent = '0';
+    updateSongTag();
+
+    // Build initial stack starting at 74% screen height so player taps "MULAI" tile to launch
+    let cursorY = height * 0.74;
+    const firstTile = createTile(cursorY, true);
+    tiles.push(firstTile);
+    cursorY = firstTile.y;
+
+    for (let i = 0; i < 8; i++) {
+      const t = createTile(cursorY, false);
+      tiles.push(t);
+      cursorY = t.y;
+    }
+  }
+
+  function bumpScore(pts, x, y, label, color) {
+    score += pts;
+    liveScoreEl.textContent = score;
+    liveScoreEl.classList.remove('bump');
+    void liveScoreEl.offsetWidth;
+    liveScoreEl.classList.add('bump');
+
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(BEST_KEY, bestScore.toString());
+      bestHudEl.textContent = bestScore;
+    }
+
+    if (label) {
+      floatingTexts.push({
+        x,
+        y,
+        text: label,
+        color: color || '#38bdf8',
+        alpha: 1,
+        vy: -52
+      });
+    }
+  }
+
+  function spawnParticles(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = Math.random() * 190 + 45;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        r: Math.random() * 3.4 + 1.4,
+        color,
+        alpha: 1,
+        life: Math.random() * 0.38 + 0.2
+      });
+    }
+  }
+
+  function triggerFail(reasonBadge, reasonTitle, reasonMsg) {
+    if (gameState === 'FAILING' || gameState === 'GAMEOVER') return;
+    gameState = 'FAILING';
+    failTimer = 0.55;
+    activePointers.clear();
+    playErrorSound();
+
+    overBadgeEl.textContent = reasonBadge;
+    overTitleEl.textContent = reasonTitle;
+    overMsgEl.textContent = reasonMsg;
+    finalScoreEl.textContent = score;
+    finalBestEl.textContent = bestScore;
+  }
+
+  function handleLanePress(lane, clientY, pointerId = null) {
+    if (gameState !== 'READY' && gameState !== 'PLAYING') return;
+
+    laneFlashes[lane] = 1;
+
+    // Find lowest untapped tile in this lane that overlaps the tap vertically (with generous forgiveness)
+    const hitPadTop = 26;
+    const hitPadBottom = 34;
+
+    // Enforce sequential order: player cannot skip an earlier untapped tile below
+    let lowestUntapped = null;
+    for (let i = 0; i < tiles.length; i++) {
+      if (!tiles[i].tapped) {
+        if (!lowestUntapped || tiles[i].y > lowestUntapped.y) {
+          lowestUntapped = tiles[i];
+        }
+      }
+    }
+
+    let matchedTile = null;
+    for (let i = 0; i < tiles.length; i++) {
+      const t = tiles[i];
+      if (!t.tapped && t.lane === lane) {
+        if (clientY >= t.y - hitPadTop && clientY <= t.y + t.h + hitPadBottom) {
+          if (!matchedTile || t.y > matchedTile.y) {
+            matchedTile = t;
+          }
+        }
+      }
+    }
+
+    if (matchedTile) {
+      // Check if player tapped a tile way above the lowest untapped tile (skipped one)
+      if (lowestUntapped && matchedTile.id !== lowestUntapped.id && lowestUntapped.y - matchedTile.y > baseTileH * 0.5) {
+        lowestUntapped.missedFlash = 1;
+        triggerFail(
+          'NADA TERLEWAT',
+          'UBIN DI BAWAH TERLEWAT',
+          'Ketuk ubin secara berurutan dari bawah ke atas agar melodi tetap selaras!'
+        );
+        return;
+      }
+
+      if (gameState === 'READY') {
+        gameState = 'PLAYING';
+      }
+
+      matchedTile.tapped = true;
+      matchedTile.holding = matchedTile.isLong;
+      if (pointerId !== null && matchedTile.isLong) {
+        activePointers.set(pointerId, matchedTile.id);
+      }
+
+      playPianoNote(matchedTile.freq, matchedTile.isLong);
+
+      const cx = laneAreaX + (lane + 0.5) * laneW;
+      const cy = Math.max(60, Math.min(height - 60, clientY));
+      const song = SONGS[songIdx];
+
+      if (matchedTile.bonusStar) {
+        totalStars += 1;
+        localStorage.setItem(STARS_KEY, totalStars.toString());
+        starsHudEl.textContent = totalStars;
+        bumpScore(3, cx, cy - 18, '+3 ⭐', '#fbbf24');
+        spawnParticles(cx, cy, '#fbbf24', 16);
+      } else {
+        bumpScore(1, cx, cy - 12, matchedTile.isLong ? 'TAHAN ♪' : '+1', song.accent1);
+        spawnParticles(cx, cy, song.accent1, 10);
+      }
+    } else if (gameState === 'PLAYING') {
+      // Tapped empty lane space during active play
+      misclickFlash = { lane, y: clientY, alpha: 1 };
+      triggerFail(
+        'SALAH JALUR',
+        'MENYENTUH RUANG KOSONG',
+        'Fokus pada ubin bintang yang menyala dan hindari mengetuk jalur kosong!'
+      );
+    }
+  }
+
+  function handlePointerRelease(pointerId) {
+    if (!activePointers.has(pointerId)) return;
+    const tileId = activePointers.get(pointerId);
+    activePointers.delete(pointerId);
+    const tile = tiles.find(t => t.id === tileId);
+    if (tile) {
+      tile.holding = false;
+    }
+  }
+
+  // Pointer Events (Multi-touch supported)
+  window.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button') || e.target.closest('.overlay')) return;
+    if (e.clientX < laneAreaX || e.clientX > laneAreaX + laneAreaW) return;
+    const lane = Math.min(LANES - 1, Math.max(0, Math.floor((e.clientX - laneAreaX) / laneW)));
+    handleLanePress(lane, e.clientY, e.pointerId);
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    handlePointerRelease(e.pointerId);
+  });
+
+  window.addEventListener('pointercancel', (e) => {
+    handlePointerRelease(e.pointerId);
+  });
+
+  // Keyboard Support (D, F, J, K)
+  const KEY_LANES = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 };
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (e.code in KEY_LANES) {
+      const lane = KEY_LANES[e.code];
+      // Find lowest untapped tile in that lane to simulate accurate tap height
+      let targetY = height * 0.68;
+      for (let i = 0; i < tiles.length; i++) {
+        if (!tiles[i].tapped && tiles[i].lane === lane) {
+          targetY = tiles[i].y + tiles[i].h * 0.5;
+          break;
+        }
+      }
+      handleLanePress(lane, targetY, 'key_' + e.code);
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code in KEY_LANES) {
+      handlePointerRelease('key_' + e.code);
+    }
+  });
+
+  function startGame() {
+    initAudio();
+    startOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    resetGame();
+    gameState = 'READY';
+  }
+
+  function restartGame() {
+    initAudio();
+    gameOverOverlay.classList.add('hidden');
+    resetGame();
+    gameState = 'READY';
+  }
+
+  startBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', restartGame);
+
+  function update(dt) {
+    // Lane tap glow decay
+    for (let i = 0; i < LANES; i++) {
+      if (laneFlashes[i] > 0) {
+        laneFlashes[i] = Math.max(0, laneFlashes[i] - dt * 4.5);
+      }
+    }
+
+    if (misclickFlash) {
+      misclickFlash.alpha = Math.max(0, misclickFlash.alpha - dt * 1.8);
+    }
+
+    // Particles & floating texts
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.alpha -= dt / p.life;
+      if (p.alpha <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y += ft.vy * dt;
+      ft.alpha -= dt * 1.45;
+      if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+    }
+
+    if (gameState === 'FAILING') {
+      failTimer -= dt;
+      if (failTimer <= 0) {
+        gameState = 'GAMEOVER';
+        gameOverOverlay.classList.remove('hidden');
+      }
+      return;
+    }
+
+    if (gameState !== 'PLAYING') return;
+
+    // Smooth tempo acceleration as score climbs
+    const targetSpeed = Math.min(baseSpeed * 1.75, baseSpeed + score * 2.4);
+    if (Math.abs(targetSpeed - speed) > 0.5) {
+      speed = targetSpeed;
+      updateSongTag();
+    }
+
+    const dy = speed * dt;
+
+    // Move tiles downward
+    for (let i = 0; i < tiles.length; i++) {
+      const t = tiles[i];
+      t.y += dy;
+
+      // Fill long-note progress while held
+      if (t.tapped && t.isLong && t.holding && t.holdProgress < 1) {
+        t.holdProgress = Math.min(1, t.holdProgress + (dy / t.h) * 1.18);
+        if (t.holdProgress >= 1) {
+          t.holding = false;
+          const cx = laneAreaX + (t.lane + 0.5) * laneW;
+          bumpScore(1, cx, t.y + 18, '+1 ♪', '#fbbf24');
+          spawnParticles(cx, t.y + 18, '#fbbf24', 10);
+        }
+      }
+
+      // Check if an untapped tile passed completely off the bottom edge
+      if (!t.tapped && t.y > height - 8) {
+        t.missedFlash = 1;
+        triggerFail(
+          'TERLEWAT',
+          'UBIN LOLOS KE BAWAH',
+          'Jangan biarkan ubin bintang melewati garis bawah layar!'
+        );
+        return;
+      }
+    }
+
+    // Spawn new tiles at top to keep infinite stream
+    let highestY = height;
+    for (let i = 0; i < tiles.length; i++) {
+      if (tiles[i].y < highestY) highestY = tiles[i].y;
+    }
+    while (highestY > -baseTileH * 2) {
+      const newTile = createTile(highestY, false);
+      tiles.push(newTile);
+      highestY = newTile.y;
+    }
+
+    // Remove offscreen tapped tiles
+    tiles = tiles.filter(t => t.y < height + 120);
+  }
+
+  function render(time) {
+    const song = SONGS[songIdx];
+
+    // 1. Deep Space Background
+    const bg = ctx.createLinearGradient(0, 0, 0, height);
+    bg.addColorStop(0, '#03050f');
+    bg.addColorStop(0.55, '#09112b');
+    bg.addColorStop(1, '#11193b');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    // Twinkling Stars
+    bgStars.forEach(s => {
+      const tw = 0.65 + 0.35 * Math.sin(time * 0.003 + s.x);
+      ctx.fillStyle = `rgba(255, 255, 255, ${s.a * tw})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 2. 4-Lane Cosmic Track Container
+    ctx.fillStyle = 'rgba(7, 12, 28, 0.68)';
+    ctx.fillRect(laneAreaX, 0, laneAreaW, height);
+
+    // Lane Dividers & Tap Flash Beams
+    for (let i = 0; i < LANES; i++) {
+      const lx = laneAreaX + i * laneW;
+
+      if (laneFlashes[i] > 0) {
+        const beam = ctx.createLinearGradient(0, height * 0.2, 0, height);
+        beam.addColorStop(0, 'rgba(56, 189, 248, 0)');
+        beam.addColorStop(1, `rgba(56, 189, 248, ${laneFlashes[i] * 0.16})`);
+        ctx.fillStyle = beam;
+        ctx.fillRect(lx, 0, laneW, height);
+      }
+
+      if (i > 0) {
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(lx, 0);
+        ctx.lineTo(lx, height);
+        ctx.stroke();
+      }
+    }
+
+    // Outer Track Borders
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.24)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(laneAreaX, -2, laneAreaW, height + 4);
+
+    // Subtle Hit Zone Line near bottom
+    const hitLineY = height * 0.76;
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.16)';
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(laneAreaX, hitLineY);
+    ctx.lineTo(laneAreaX + laneAreaW, hitLineY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 3. Draw Piano Tiles
+    const padX = 5;
+    const padY = 3;
+
+    tiles.forEach(t => {
+      const tx = laneAreaX + t.lane * laneW + padX;
+      const ty = t.y + padY;
+      const tw = laneW - padX * 2;
+      const th = t.h - padY * 2;
+
+      ctx.save();
+
+      if (t.missedFlash > 0) {
+        // Missed tile error red highlight
+        ctx.fillStyle = '#f43f5e';
+        ctx.shadowColor = '#f43f5e';
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.roundRect(tx, ty, tw, th, 14);
+        ctx.fill();
+        ctx.restore();
+        return;
+      }
+
+      if (!t.tapped) {
+        // Active Untapped Cosmic Tile
+        const grad = ctx.createLinearGradient(tx, ty, tx + tw, ty + th);
+        grad.addColorStop(0, song.accent1);
+        grad.addColorStop(1, song.accent2);
+
+        ctx.shadowColor = song.accent1;
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(tx, ty, tw, th, 14);
+        ctx.fill();
+
+        // Glass top highlight
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Long Hold Tile Indicator Bar
+        if (t.isLong) {
+          const lineX = tx + tw * 0.5;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+          ctx.lineWidth = 4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(lineX, ty + 24);
+          ctx.lineTo(lineX, ty + th - 28);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(lineX, ty + th - 26, 8, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (t.isStart) {
+          ctx.fillStyle = '#050816';
+          ctx.font = '900 14px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('MULAI', tx + tw * 0.5, ty + th * 0.5);
+        } else if (t.bonusStar) {
+          ctx.font = '20px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('⭐', tx + tw * 0.5, ty + th * 0.5);
+        } else {
+          // Subtle musical note ornament
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+          ctx.font = '700 15px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('♪', tx + tw * 0.5, ty + th * 0.5);
+        }
+      } else {
+        // Already Tapped Tile (faded translucent glass)
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.beginPath();
+        ctx.roundRect(tx, ty, tw, th, 14);
+        ctx.fill();
+
+        if (t.isLong && t.holdProgress > 0) {
+          const fillH = th * t.holdProgress;
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.34)';
+          ctx.beginPath();
+          ctx.roundRect(tx, ty + th - fillH, tw, fillH, 14);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    });
+
+    // 4. Misclick Red Tile Flash
+    if (misclickFlash && misclickFlash.alpha > 0) {
+      const mx = laneAreaX + misclickFlash.lane * laneW + padX;
+      const my = misclickFlash.y - baseTileH * 0.45;
+      ctx.save();
+      ctx.globalAlpha = misclickFlash.alpha * 0.85;
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.roundRect(mx, my, laneW - padX * 2, baseTileH * 0.9, 14);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 5. Particles
+    particles.forEach(pt => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.alpha);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // 6. Floating Score Popups
+    floatingTexts.forEach(ft => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.alpha);
+      ctx.font = '900 15px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    });
+  }
+
+  let lastTime = 0;
+  function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    update(dt);
+    render(timestamp);
+    requestAnimationFrame(loop);
+  }
+
+  resetGame();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cosmic Crossy Road</title>
+<style>
+  :root {
+    --bg-deep: #050816;
+    --panel-bg: rgba(13, 20, 42, 0.8);
+    --border-glass: rgba(148, 163, 184, 0.22);
+    --accent: #38bdf8;
+    --gold: #fbbf24;
+    --danger: #f43f5e;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text-main);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    height: 100dvh;
+    width: 100vw;
+    touch-action: none;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  /* Sticky Top HUD */
+  .hud {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    padding: 14px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+  }
+
+  .hud-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    pointer-events: auto;
+  }
+
+  .hud-pill {
+    background: var(--panel-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border-glass);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.42);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-main);
+  }
+
+  .hud-btn {
+    cursor: pointer;
+    transition: transform 0.14s ease;
+  }
+
+  .hud-btn:active {
+    transform: scale(0.92);
+  }
+
+  /* Live Score Display */
+  .score-box {
+    position: fixed;
+    top: 58px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 6;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .score-val {
+    font-size: 3.1rem;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -1px;
+    background: linear-gradient(180deg, #ffffff 25%, #7dd3fc 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 6px 20px rgba(56, 189, 248, 0.45));
+    transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .score-val.bump {
+    transform: scale(1.22);
+  }
+
+  /* Toast Notification */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translate(-50%, 16px);
+    z-index: 30;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(125, 211, 252, 0.35);
+    color: #f8fafc;
+    padding: 9px 18px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  /* Glassmorphism Overlay */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: radial-gradient(circle at center, rgba(9, 14, 34, 0.58), rgba(4, 6, 17, 0.86));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    transition: opacity 0.28s ease;
+  }
+
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .card {
+    background: linear-gradient(165deg, rgba(20, 30, 62, 0.94), rgba(9, 14, 29, 0.97));
+    border: 1px solid rgba(125, 211, 252, 0.25);
+    border-radius: 28px;
+    padding: 26px 22px;
+    max-width: 368px;
+    width: 100%;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  .badge-top {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #38bdf8;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+
+  .title {
+    font-size: 1.8rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, #ffffff 10%, #7dd3fc 55%, #f472b6 95%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+  }
+
+  .subtitle {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    line-height: 1.5;
+    margin-bottom: 18px;
+  }
+
+  .skin-row {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .skin-chip {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1.5px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 8px 10px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    transition: all 0.15s ease;
+  }
+
+  .skin-chip span.ico {
+    font-size: 1.15rem;
+  }
+
+  .skin-chip.active {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: #38bdf8;
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.28);
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .stat-box {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 16px;
+    padding: 12px 10px;
+  }
+
+  .stat-label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+
+  .stat-num {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: var(--text-main);
+  }
+
+  .btn-primary {
+    width: 100%;
+    padding: 14px 20px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #38bdf8, #818cf8, #f472b6);
+    color: #050816;
+    font-size: 0.98rem;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    box-shadow: 0 10px 28px rgba(99, 102, 241, 0.4);
+    transition: transform 0.14s ease;
+  }
+
+  .btn-primary:active {
+    transform: scale(0.96);
+  }
+
+  .hint-tap {
+    margin-top: 12px;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+  }
+</style>
+</head>
+<body>
+
+  <!-- Top HUD -->
+  <div class="hud">
+    <div class="hud-group">
+      <div class="hud-pill">
+        <span>🏆</span>
+        <span id="bestHud">0</span>
+      </div>
+      <div class="hud-pill">
+        <span>⭐</span>
+        <span id="starsHud">0</span>
+      </div>
+    </div>
+    <div class="hud-group">
+      <button class="hud-pill hud-btn" id="skinBtn" aria-label="Ganti Karakter">
+        <span id="skinHudIcon">🐥</span>
+        <span>Karakter</span>
+      </button>
+      <button class="hud-pill hud-btn" id="soundBtn" aria-label="Toggle Suara">
+        <span id="soundIcon">🔊</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Score -->
+  <div class="score-box">
+    <div class="score-val" id="liveScore">0</div>
+  </div>
+
+  <!-- Toast Alert -->
+  <div class="toast" id="toastBox"></div>
+
+  <!-- Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Start Overlay -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="badge-top">COSMIC HOPPING ARCADE</div>
+      <div class="title">CROSSY ROAD</div>
+      <p class="subtitle">Lompat maju melewati jalur meteor, sungai plasma, dan rel kilat. Jangan berdiam diri terlalu lama atau <b>Angin Kosmik</b> akan menyapu!</p>
+      <div class="skin-row" id="skinSelector">
+        <div class="skin-chip active" data-skin="0"><span class="ico">🐥</span><span>Astro</span></div>
+        <div class="skin-chip" data-skin="1"><span class="ico">🦊</span><span>Fox</span></div>
+        <div class="skin-chip" data-skin="2"><span class="ico">🤖</span><span>Bot</span></div>
+        <div class="skin-chip" data-skin="3"><span class="ico">🐸</span><span>Frog</span></div>
+      </div>
+      <button class="btn-primary" id="startBtn">MULAI MELOMPAT</button>
+      <div class="hint-tap">Tap maju atau geser 4 arah • WASD / Panah</div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div class="overlay hidden" id="gameOverOverlay">
+    <div class="card">
+      <div class="badge-top">PERJALANAN BERAKHIR</div>
+      <div class="title" id="overTitle">TERTABRAK!</div>
+      <p class="subtitle" id="overReason">Hati-hati dengan lalu lintas kosmik.</p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Skor</div>
+          <div class="stat-num" id="finalScore">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Rekor</div>
+          <div class="stat-num" id="finalBest">0</div>
+        </div>
+      </div>
+      <button class="btn-primary" id="restartBtn">MAIN LAGI</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // DOM Elements
+  const liveScoreEl = document.getElementById('liveScore');
+  const bestHudEl = document.getElementById('bestHud');
+  const starsHudEl = document.getElementById('starsHud');
+  const skinHudIconEl = document.getElementById('skinHudIcon');
+  const soundIconEl = document.getElementById('soundIcon');
+  const toastBoxEl = document.getElementById('toastBox');
+
+  const startOverlay = document.getElementById('startOverlay');
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const overTitleEl = document.getElementById('overTitle');
+  const overReasonEl = document.getElementById('overReason');
+  const finalScoreEl = document.getElementById('finalScore');
+  const finalBestEl = document.getElementById('finalBest');
+  const startBtn = document.getElementById('startBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const skinBtn = document.getElementById('skinBtn');
+  const soundBtn = document.getElementById('soundBtn');
+  const skinChips = Array.from(document.querySelectorAll('.skin-chip'));
+
+  // Web Audio Synthesizer
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playHopSound(forward) {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    const base = forward ? 330 : 260;
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.45, now + 0.08);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }
+
+  function playStarSound() {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(660, now);
+    osc.frequency.setValueAtTime(990, now + 0.06);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.19);
+  }
+
+  function playCrashSound() {
+    if (!soundEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.28);
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.32);
+  }
+
+  // Toast Alert Helper (no browser alert/confirm)
+  let toastTimer = null;
+  function showToast(msg) {
+    toastBoxEl.textContent = msg;
+    toastBoxEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastBoxEl.classList.remove('show');
+    }, 1800);
+  }
+
+  // Skins dengan palet 3D voxel lengkap
+  const SKINS = [
+    { name: 'Astro', icon: '🐥', top: '#fef08a', front: '#facc15', side: '#eab308', accent: '#f97316', visor: '#38bdf8' },
+    { name: 'Fox', icon: '🦊', top: '#fdba74', front: '#fb923c', side: '#ea580c', accent: '#fffbeb', visor: '#1e293b' },
+    { name: 'Bot', icon: '🤖', top: '#cbd5e1', front: '#94a3b8', side: '#64748b', accent: '#38bdf8', visor: '#22d3ee' },
+    { name: 'Frog', icon: '🐸', top: '#86efac', front: '#4ade80', side: '#16a34a', accent: '#dcfce7', visor: '#f43f5e' }
+  ];
+
+  const BEST_KEY = 'cosmic_crossy_best_v1';
+  const STAR_KEY = 'cosmic_crossy_stars_v1';
+  const SKIN_KEY = 'cosmic_crossy_skin_v1';
+
+  let bestScore = parseInt(localStorage.getItem(BEST_KEY) || '0', 10);
+  let totalStars = parseInt(localStorage.getItem(STAR_KEY) || '0', 10);
+  let skinIdx = parseInt(localStorage.getItem(SKIN_KEY) || '0', 10);
+  if (isNaN(skinIdx) || skinIdx < 0 || skinIdx >= SKINS.length) skinIdx = 0;
+
+  bestHudEl.textContent = bestScore;
+  starsHudEl.textContent = totalStars;
+
+  function applySkin(idx) {
+    skinIdx = idx;
+    localStorage.setItem(SKIN_KEY, skinIdx.toString());
+    skinHudIconEl.textContent = SKINS[skinIdx].icon;
+    skinChips.forEach((chip, i) => {
+      chip.classList.toggle('active', i === skinIdx);
+    });
+  }
+  applySkin(skinIdx);
+
+  skinChips.forEach(chip => {
+    chip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const idx = parseInt(chip.dataset.skin, 10);
+      applySkin(idx);
+      showToast(`Karakter dipilih: ${SKINS[idx].name}`);
+    });
+  });
+
+  skinBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const next = (skinIdx + 1) % SKINS.length;
+    applySkin(next);
+    showToast(`Karakter: ${SKINS[next].name}`);
+  });
+
+  soundBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    soundEnabled = !soundEnabled;
+    soundIconEl.textContent = soundEnabled ? '🔊' : '🔇';
+    if (soundEnabled) initAudio();
+  });
+
+  // Grid & 2.5D Voxel Perspective Constants
+  const COLS = 11; // Kolom -5 .. +5
+  const HALF_COLS = Math.floor(COLS / 2);
+  let width = 0;
+  let height = 0;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let tileSize = 48;
+  let rowDepth = 38;
+
+  let gameState = 'START'; // START, PLAYING, GAMEOVER
+  let score = 0;
+  let maxRowReached = 0;
+  let rows = new Map();
+  let minGeneratedRow = -4;
+  let maxGeneratedRow = 26;
+  let particles = [];
+  let starsBg = [];
+
+  // Player state
+  let player = {
+    col: 0,
+    row: 0,
+    x: 0,
+    y: 0,
+    fromX: 0,
+    fromY: 0,
+    toX: 0,
+    toY: 0,
+    hopProgress: 1,
+    hopDuration: 0.12,
+    facing: 'UP',
+    idleTimer: 0,
+    landSquash: 0
+  };
+
+  let camX = 0;
+  let camY = 0;
+  let windWallRow = -7;
+  let lastTime = 0;
+
+  function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    tileSize = Math.max(34, Math.min(54, Math.floor(width / (COLS + 1.1))));
+    rowDepth = Math.round(tileSize * 0.8);
+
+    starsBg = [];
+    const cnt = Math.floor((width * height) / 7000);
+    for (let i = 0; i < cnt; i++) {
+      starsBg.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 1.6 + 0.4,
+        a: Math.random() * 0.75 + 0.2,
+        speed: Math.random() * 0.08 + 0.02
+      });
+    }
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+
+  function colToWorldX(col) {
+    return col * tileSize;
+  }
+
+  function rowToWorldY(row) {
+    return -row * rowDepth;
+  }
+
+  function createRow(rowIdx) {
+    if (rows.has(rowIdx)) return rows.get(rowIdx);
+
+    if (rowIdx <= 1) {
+      const obstacles = new Set();
+      if (rowIdx === 0) {
+        obstacles.add(-5);
+        obstacles.add(5);
+      }
+      const rObj = {
+        index: rowIdx,
+        type: 'GRASS',
+        obstacles,
+        vehicles: [],
+        logs: [],
+        starCol: null,
+        starCollected: false
+      };
+      rows.set(rowIdx, rObj);
+      return rObj;
+    }
+
+    const difficulty = Math.min(1 + rowIdx / 85, 2.4);
+    const roll = Math.random();
+    let type = 'GRASS';
+    if (roll < 0.34) type = 'GRASS';
+    else if (roll < 0.70) type = 'ROAD';
+    else type = 'RIVER';
+
+    const rObj = {
+      index: rowIdx,
+      type,
+      obstacles: new Set(),
+      vehicles: [],
+      logs: [],
+      starCol: null,
+      starCollected: false
+    };
+
+    if (type === 'GRASS') {
+      const obsCount = Math.floor(Math.random() * 3) + 1;
+      for (let k = 0; k < obsCount; k++) {
+        const c = Math.floor(Math.random() * (COLS - 2)) - (HALF_COLS - 1);
+        if (!(rowIdx === 2 && c === 0)) {
+          rObj.obstacles.add(c);
+        }
+      }
+      if (Math.random() < 0.28) {
+        const sc = Math.floor(Math.random() * COLS) - HALF_COLS;
+        if (!rObj.obstacles.has(sc)) rObj.starCol = sc;
+      }
+    } else if (type === 'ROAD') {
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const speed = (Math.random() * 1.6 + 1.4) * tileSize * difficulty * dir;
+      const laneCount = Math.random() < 0.45 ? 3 : 2;
+      const span = (COLS * tileSize) / laneCount;
+      const startOffset = Math.random() * span;
+      const palette = [
+        { top: '#fb7185', body: '#e11d48', roof: '#ffe4e6' },
+        { top: '#c084fc', body: '#9333ea', roof: '#f3e8ff' },
+        { top: '#38bdf8', body: '#0284c7', roof: '#e0f2fe' },
+        { top: '#fb923c', body: '#ea580c', roof: '#ffedd5' },
+        { top: '#f472b6', body: '#db2777', roof: '#fce7f3' }
+      ];
+
+      for (let v = 0; v < laneCount; v++) {
+        const isTruck = Math.random() < 0.35;
+        const w = tileSize * (isTruck ? 1.58 : 0.96);
+        const rawX = -((COLS + 2) * tileSize) / 2 + startOffset + v * span;
+        rObj.vehicles.push({
+          x: rawX,
+          w,
+          speed,
+          pal: palette[(rowIdx + v) % palette.length],
+          isTruck
+        });
+      }
+
+      if (Math.random() < 0.22) {
+        rObj.starCol = Math.floor(Math.random() * COLS) - HALF_COLS;
+      }
+    } else if (type === 'RIVER') {
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const speed = (Math.random() * 1.2 + 1.0) * tileSize * Math.min(difficulty, 1.8) * dir;
+      const logCount = 3;
+      const span = (COLS * tileSize) / logCount;
+      const startOffset = Math.random() * span;
+
+      for (let l = 0; l < logCount; l++) {
+        const w = tileSize * (Math.random() < 0.45 ? 2.1 : 1.5);
+        const rawX = -((COLS + 2) * tileSize) / 2 + startOffset + l * span;
+        rObj.logs.push({
+          x: rawX,
+          w,
+          speed
+        });
+      }
+
+      if (Math.random() < 0.25) {
+        rObj.starCol = Math.floor(Math.random() * COLS) - HALF_COLS;
+      }
+    }
+
+    rows.set(rowIdx, rObj);
+    return rObj;
+  }
+
+  function ensureRowsAround(centerRow) {
+    const targetMin = centerRow - 8;
+    const targetMax = centerRow + 24;
+
+    for (let r = targetMin; r <= targetMax; r++) {
+      if (r < minGeneratedRow) minGeneratedRow = r;
+      if (r > maxGeneratedRow) maxGeneratedRow = r;
+      createRow(r);
+    }
+
+    for (const key of rows.keys()) {
+      if (key < centerRow - 14) {
+        rows.delete(key);
+      }
+    }
+  }
+
+  function resetGame() {
+    rows.clear();
+    particles = [];
+    minGeneratedRow = -4;
+    maxGeneratedRow = 26;
+    score = 0;
+    maxRowReached = 0;
+    liveScoreEl.textContent = '0';
+
+    const startX = colToWorldX(0);
+    const startY = rowToWorldY(0);
+
+    player = {
+      col: 0,
+      row: 0,
+      x: startX,
+      y: startY,
+      fromX: startX,
+      fromY: startY,
+      toX: startX,
+      toY: startY,
+      hopProgress: 1,
+      hopDuration: 0.12,
+      facing: 'UP',
+      idleTimer: 0,
+      landSquash: 0
+    };
+
+    windWallRow = -6;
+    ensureRowsAround(0);
+    camX = 0;
+    camY = startY - height * 0.24;
+  }
+
+  function spawnParticles(wx, wy, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = Math.random() * 110 + 35;
+      particles.push({
+        x: wx,
+        y: wy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 20,
+        r: Math.random() * 3 + 1.5,
+        color,
+        alpha: 1,
+        life: Math.random() * 0.35 + 0.25
+      });
+    }
+  }
+
+  function addScore(val) {
+    score += val;
+    liveScoreEl.textContent = score;
+    liveScoreEl.classList.remove('bump');
+    void liveScoreEl.offsetWidth;
+    liveScoreEl.classList.add('bump');
+
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(BEST_KEY, bestScore.toString());
+      bestHudEl.textContent = bestScore;
+    }
+  }
+
+  function triggerGameOver(title, reason, wx, wy, color) {
+    if (gameState === 'GAMEOVER') return;
+    gameState = 'GAMEOVER';
+    playCrashSound();
+    spawnParticles(wx, wy, color || '#f43f5e', 26);
+
+    overTitleEl.textContent = title;
+    overReasonEl.textContent = reason;
+    finalScoreEl.textContent = score;
+    finalBestEl.textContent = bestScore;
+
+    setTimeout(() => {
+      gameOverOverlay.classList.remove('hidden');
+    }, 420);
+  }
+
+  function tryMove(dir) {
+    if (gameState !== 'PLAYING') return;
+    if (player.hopProgress < 0.65) return;
+
+    let targetCol = player.col;
+    let targetRow = player.row;
+    player.facing = dir;
+
+    if (dir === 'UP') targetRow += 1;
+    else if (dir === 'DOWN') targetRow -= 1;
+    else if (dir === 'LEFT') targetCol -= 1;
+    else if (dir === 'RIGHT') targetCol += 1;
+
+    if (targetCol < -HALF_COLS || targetCol > HALF_COLS) {
+      playHopSound(false);
+      return;
+    }
+
+    if (targetRow < Math.ceil(windWallRow) + 1) {
+      playHopSound(false);
+      return;
+    }
+
+    const destRowObj = createRow(targetRow);
+    if (destRowObj.obstacles.has(targetCol)) {
+      playHopSound(false);
+      return;
+    }
+
+    player.fromX = player.x;
+    player.fromY = player.y;
+    player.col = targetCol;
+    player.row = targetRow;
+    player.toX = colToWorldX(targetCol);
+    player.toY = rowToWorldY(targetRow);
+    player.hopProgress = 0;
+    player.idleTimer = 0;
+
+    playHopSound(dir === 'UP');
+    ensureRowsAround(targetRow);
+
+    if (targetRow > maxRowReached) {
+      const diffRows = targetRow - maxRowReached;
+      maxRowReached = targetRow;
+      addScore(diffRows);
+    }
+
+    if (destRowObj.starCol === targetCol && !destRowObj.starCollected) {
+      destRowObj.starCollected = true;
+      totalStars += 1;
+      localStorage.setItem(STAR_KEY, totalStars.toString());
+      starsHudEl.textContent = totalStars;
+      addScore(5);
+      playStarSound();
+      spawnParticles(colToWorldX(targetCol), rowToWorldY(targetRow), '#fde047', 16);
+    }
+  }
+
+  // Controls: Swipe / Tap + Keyboard
+  let pointerStart = null;
+  let movedBySwipe = false;
+
+  window.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button') || e.target.closest('.overlay')) return;
+    if (gameState !== 'PLAYING') return;
+    pointerStart = { x: e.clientX, y: e.clientY };
+    movedBySwipe = false;
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!pointerStart || gameState !== 'PLAYING') return;
+    const dx = e.clientX - pointerStart.x;
+    const dy = e.clientY - pointerStart.y;
+    const threshold = 24;
+
+    if (Math.abs(dx) > threshold || Math.abs(dy) > threshold) {
+      movedBySwipe = true;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        tryMove(dx > 0 ? 'RIGHT' : 'LEFT');
+      } else {
+        tryMove(dy < 0 ? 'UP' : 'DOWN');
+      }
+      pointerStart = { x: e.clientX, y: e.clientY };
+    }
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (!pointerStart) return;
+    if (!movedBySwipe && gameState === 'PLAYING') {
+      tryMove('UP');
+    }
+    pointerStart = null;
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      tryMove('UP');
+    } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+      e.preventDefault();
+      tryMove('DOWN');
+    } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      e.preventDefault();
+      tryMove('LEFT');
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      e.preventDefault();
+      tryMove('RIGHT');
+    } else if (e.code === 'Space' || e.code === 'Enter') {
+      if (gameState === 'START') startGame();
+      else if (gameState === 'GAMEOVER' && !gameOverOverlay.classList.contains('hidden')) {
+        restartGame();
+      }
+    }
+  });
+
+  function startGame() {
+    initAudio();
+    startOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    resetGame();
+    gameState = 'PLAYING';
+  }
+
+  function restartGame() {
+    initAudio();
+    gameOverOverlay.classList.add('hidden');
+    resetGame();
+    gameState = 'PLAYING';
+  }
+
+  startBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', restartGame);
+
+  function update(dt) {
+    const arenaHalfSpan = ((COLS + 3) * tileSize) / 2;
+
+    for (const rObj of rows.values()) {
+      if (rObj.type === 'ROAD') {
+        for (const v of rObj.vehicles) {
+          v.x += v.speed * dt;
+          if (v.speed > 0 && v.x > arenaHalfSpan) {
+            v.x = -arenaHalfSpan - v.w;
+          } else if (v.speed < 0 && v.x + v.w < -arenaHalfSpan) {
+            v.x = arenaHalfSpan;
+          }
+        }
+      } else if (rObj.type === 'RIVER') {
+        for (const l of rObj.logs) {
+          l.x += l.speed * dt;
+          if (l.speed > 0 && l.x > arenaHalfSpan) {
+            l.x = -arenaHalfSpan - l.w;
+          } else if (l.speed < 0 && l.x + l.w < -arenaHalfSpan) {
+            l.x = arenaHalfSpan;
+          }
+        }
+      }
+    }
+
+    if (player.landSquash > 0) {
+      player.landSquash = Math.max(0, player.landSquash - dt * 6);
+    }
+
+    if (gameState === 'PLAYING') {
+      player.idleTimer += dt;
+
+      const windSpeed = 0.42 + Math.min(maxRowReached / 140, 0.85);
+      windWallRow += windSpeed * dt;
+
+      if (player.row < windWallRow - 0.35) {
+        triggerGameOver('TERSAPU ANGIN KOSMIK!', 'Terlalu lama tertinggal di belakang.', player.x, player.y, '#818cf8');
+        return;
+      }
+
+      const currRowObj = createRow(player.row);
+      let activeLog = null;
+
+      if (currRowObj.type === 'RIVER') {
+        for (const l of currRowObj.logs) {
+          const center = l.x + l.w * 0.5;
+          if (Math.abs(player.x - center) <= l.w * 0.48) {
+            activeLog = l;
+            break;
+          }
+        }
+        if (activeLog && player.hopProgress >= 0.65) {
+          player.x += activeLog.speed * dt;
+          player.toX += activeLog.speed * dt;
+          player.col = Math.round(player.x / tileSize);
+
+          if (player.x < -HALF_COLS * tileSize - tileSize * 0.4 || player.x > HALF_COLS * tileSize + tileSize * 0.4) {
+            triggerGameOver('TERBAWA ARUS PLASMA!', 'Keluar dari batas arena di atas log.', player.x, player.y, '#38bdf8');
+            return;
+          }
+        }
+      }
+
+      if (player.hopProgress < 1) {
+        player.hopProgress = Math.min(1, player.hopProgress + dt / player.hopDuration);
+        const t = player.hopProgress;
+        player.x = player.fromX + (player.toX - player.fromX) * t;
+        player.y = player.fromY + (player.toY - player.fromY) * t;
+
+        if (player.hopProgress === 1) {
+          player.landSquash = 1;
+          if (currRowObj.type === 'RIVER') {
+            let landedOnLog = false;
+            for (const l of currRowObj.logs) {
+              const center = l.x + l.w * 0.5;
+              if (Math.abs(player.x - center) <= l.w * 0.48) {
+                landedOnLog = true;
+                break;
+              }
+            }
+            if (!landedOnLog) {
+              triggerGameOver('JATUH KE SUNGAI PLASMA!', 'Lompat tepat di atas platform melayang.', player.x, player.y, '#38bdf8');
+              return;
+            }
+            spawnParticles(player.x, player.y, '#7dd3fc', 6);
+          } else {
+            spawnParticles(player.x, player.y, 'rgba(148,163,184,0.65)', 5);
+          }
+        }
+      }
+
+      if (currRowObj.type === 'ROAD') {
+        const hitPad = tileSize * 0.28;
+        for (const v of currRowObj.vehicles) {
+          if (player.x + hitPad > v.x && player.x - hitPad < v.x + v.w) {
+            triggerGameOver('TERTABRAK KENDARAAN!', 'Perhatikan arah dan kecepatan jalur meteor.', player.x, player.y, v.pal.top);
+            return;
+          }
+        }
+      }
+
+      const targetCamX = player.x * 0.45;
+      const targetCamY = player.y - height * 0.25;
+      camX += (targetCamX - camX) * Math.min(1, dt * 8);
+      if (targetCamY < camY) {
+        camY += (targetCamY - camY) * Math.min(1, dt * 7);
+      }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 220 * dt;
+      p.alpha -= dt / p.life;
+      if (p.alpha <= 0) particles.splice(i, 1);
+    }
+  }
+
+  function worldToScreen(wx, wy) {
+    return {
+      x: width / 2 + (wx - camX),
+      y: height * 0.62 + (wy - camY)
+    };
+  }
+
+  // Gambar Kristal/Pohon Kosmik 2.5D Voxel
+  function drawCosmicCrystal(px, py) {
+    const s = tileSize;
+    // Bayangan lembut
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.48)';
+    ctx.beginPath();
+    ctx.ellipse(px, py + rowDepth * 0.22, s * 0.34, s * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Alas batu gelap
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.roundRect(px - s * 0.24, py - s * 0.04, s * 0.48, s * 0.22, 4);
+    ctx.fill();
+
+    // Tingkat Bawah Kristal
+    const h1 = s * 0.44;
+    ctx.fillStyle = '#059669';
+    ctx.beginPath();
+    ctx.moveTo(px, py - h1);
+    ctx.lineTo(px + s * 0.3, py + s * 0.08);
+    ctx.lineTo(px - s * 0.3, py + s * 0.08);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sisi terang kiri bawah
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath();
+    ctx.moveTo(px, py - h1);
+    ctx.lineTo(px - s * 0.02, py + s * 0.08);
+    ctx.lineTo(px - s * 0.3, py + s * 0.08);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tingkat Atas Kristal
+    const h2 = s * 0.68;
+    ctx.fillStyle = '#34d399';
+    ctx.beginPath();
+    ctx.moveTo(px, py - h2);
+    ctx.lineTo(px + s * 0.21, py - s * 0.14);
+    ctx.lineTo(px - s * 0.21, py - s * 0.14);
+    ctx.closePath();
+    ctx.fill();
+
+    // Kilau puncak kristal
+    ctx.fillStyle = '#a7f3d0';
+    ctx.beginPath();
+    ctx.moveTo(px, py - h2);
+    ctx.lineTo(px, py - s * 0.14);
+    ctx.lineTo(px - s * 0.21, py - s * 0.14);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Gambar Platform Log Sungai Plasma 2.5D
+  function drawPlasmaLog(px, py, lw, lh, time, seed) {
+    const x = px - lw * 0.5;
+    const y = py - lh * 0.5;
+    const radius = 8;
+
+    // Riak air di sekeliling log
+    const pulse = Math.sin(time * 0.005 + seed) * 2.5;
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.28)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x - 3 - pulse * 0.4, y - 2, lw + 6 + pulse * 0.8, lh + 7, radius + 3);
+    ctx.stroke();
+
+    // Dinding ketebalan bawah kayu/energi
+    ctx.fillStyle = '#451a03';
+    ctx.beginPath();
+    ctx.roundRect(x, y + 4, lw, lh, radius);
+    ctx.fill();
+
+    // Badan utama log
+    ctx.fillStyle = '#78350f';
+    ctx.beginPath();
+    ctx.roundRect(x, y - 1, lw, lh, radius);
+    ctx.fill();
+
+    // Strip permukaan atas lebih terang
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath();
+    ctx.roundRect(x + 3, y + 1, lw - 6, lh * 0.52, radius - 2);
+    ctx.fill();
+
+    // Alur serat & inti energi biru di tengah log
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.beginPath();
+    ctx.roundRect(x + lw * 0.18, y + lh * 0.28, lw * 0.64, 3, 2);
+    ctx.fill();
+  }
+
+  // Gambar Kendaraan Kosmik 2.5D Voxel
+  function drawCosmicVehicle(px, py, vw, vh, v) {
+    const x = px - vw * 0.5;
+    const y = py - vh * 0.5;
+    const dir = v.speed >= 0 ? 1 : -1;
+
+    // Bayangan bawah kendaraan
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.52)';
+    ctx.beginPath();
+    ctx.roundRect(x + 2, y + 6, vw - 4, vh, 9);
+    ctx.fill();
+
+    // Roda / Thruster samping
+    ctx.fillStyle = '#0f172a';
+    const wheelW = tileSize * 0.22;
+    ctx.fillRect(x + vw * 0.14, y + vh - 2, wheelW, 5);
+    ctx.fillRect(x + vw * 0.86 - wheelW, y + vh - 2, wheelW, 5);
+
+    // Dinding Bodi Bawah (3D Extrusion)
+    ctx.fillStyle = v.pal.body;
+    ctx.beginPath();
+    ctx.roundRect(x, y - 2, vw, vh, 8);
+    ctx.fill();
+
+    // Bagian Atas Bodi
+    ctx.fillStyle = v.pal.top;
+    ctx.beginPath();
+    ctx.roundRect(x, y - 6, vw, vh * 0.78, 8);
+    ctx.fill();
+
+    // Kabin / Kaca Depan & Atap
+    if (v.isTruck) {
+      // Kargo belakang truk
+      ctx.fillStyle = v.pal.roof;
+      const cargoW = vw * 0.56;
+      const cargoX = dir > 0 ? x + 5 : x + vw - cargoW - 5;
+      ctx.beginPath();
+      ctx.roundRect(cargoX, y - 10, cargoW, vh * 0.68, 5);
+      ctx.fill();
+
+      // Kepala truk depan
+      const cabW = vw * 0.28;
+      const cabX = dir > 0 ? x + vw - cabW - 4 : x + 4;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(cabX, y - 7, cabW, vh * 0.54, 4);
+      ctx.fill();
+    } else {
+      // Kabin mobil sport
+      const cabinW = vw * 0.52;
+      const cabinX = x + (vw - cabinW) * 0.5 + dir * 2;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(cabinX, y - 9, cabinW, vh * 0.56, 5);
+      ctx.fill();
+
+      // Kilau kaca
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.fillRect(cabinX + 4, y - 7, cabinW - 8, 3);
+    }
+
+    // Lampu Depan (Headlights) & Lampu Rem Belakang
+    const frontX = dir > 0 ? x + vw - 3 : x;
+    const backX = dir > 0 ? x : x + vw - 3;
+
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(frontX, y - 2, 3, 4);
+    ctx.fillRect(frontX, y + vh * 0.42, 3, 4);
+
+    ctx.fillStyle = '#fb7185';
+    ctx.fillRect(backX, y - 2, 3, 4);
+    ctx.fillRect(backX, y + vh * 0.42, 3, 4);
+  }
+
+  // Gambar Karakter Voxel 2.5D dengan Ekspresi & Arah Hadap
+  function drawVoxelCharacter(pScr, hopArc, skin) {
+    const baseSize = tileSize * 0.56;
+    const squash = player.landSquash * 0.16;
+    const stretch = hopArc > 0 ? 0.1 : -squash;
+
+    const w = baseSize * (1 - stretch * 0.7);
+    const h = baseSize * (1 + stretch);
+    const depthOffset = 5;
+
+    // Bayangan di permukaan jalur
+    const shadowScale = Math.max(0.55, 1 - hopArc / (tileSize * 0.95));
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.5)';
+    ctx.beginPath();
+    ctx.ellipse(pScr.x, pScr.y + 5, w * 0.54 * shadowScale, rowDepth * 0.24 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const x = pScr.x - w * 0.5;
+    const y = pScr.y - h * 0.62 - hopArc;
+
+    // Dinding Samping/Depan Kubus 3D
+    ctx.fillStyle = skin.front;
+    ctx.beginPath();
+    ctx.roundRect(x, y + depthOffset, w, h, 8);
+    ctx.fill();
+
+    // Sisi Gelap Bawah
+    ctx.fillStyle = skin.side;
+    ctx.fillRect(x + 2, y + h + depthOffset - 5, w - 4, 5);
+
+    // Permukaan Atas Kubus 3D
+    ctx.fillStyle = skin.top;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h * 0.86, 8);
+    ctx.fill();
+
+    // Detail Aksesori Tiap Karakter
+    if (skin.name === 'Astro') {
+      // Jambul oranye di atas kepala
+      ctx.fillStyle = skin.accent;
+      ctx.beginPath();
+      ctx.roundRect(pScr.x - 4, y - 5, 8, 7, 3);
+      ctx.fill();
+    } else if (skin.name === 'Fox') {
+      // Telinga rubah runcing
+      ctx.fillStyle = skin.side;
+      ctx.beginPath();
+      ctx.moveTo(x + 3, y + 3);
+      ctx.lineTo(x + 7, y - 7);
+      ctx.lineTo(x + 13, y + 3);
+      ctx.moveTo(x + w - 3, y + 3);
+      ctx.lineTo(x + w - 7, y - 7);
+      ctx.lineTo(x + w - 13, y + 3);
+      ctx.fill();
+    } else if (skin.name === 'Bot') {
+      // Antena antena kosmik
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(pScr.x - 1.5, y - 7, 3, 7);
+      ctx.beginPath();
+      ctx.arc(pScr.x, y - 8, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (skin.name === 'Frog') {
+      // Tonjolan mata katak di atas
+      ctx.fillStyle = skin.top;
+      ctx.beginPath();
+      ctx.arc(x + w * 0.28, y + 1, 5, 0, Math.PI * 2);
+      ctx.arc(x + w * 0.72, y + 1, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Mata / Visor sesuai arah hadap
+    const eyeSize = Math.max(4, w * 0.16);
+    if (player.facing !== 'UP') {
+      let shiftX = 0;
+      if (player.facing === 'LEFT') shiftX = -w * 0.16;
+      else if (player.facing === 'RIGHT') shiftX = w * 0.16;
+
+      const eyeY = y + h * 0.42;
+      ctx.fillStyle = skin.visor;
+      ctx.beginPath();
+      ctx.roundRect(pScr.x - w * 0.28 + shiftX, eyeY, eyeSize, eyeSize, 2);
+      ctx.roundRect(pScr.x + w * 0.12 + shiftX, eyeY, eyeSize, eyeSize, 2);
+      ctx.fill();
+
+      // Paruh / moncong kecil
+      if (skin.name === 'Astro') {
+        ctx.fillStyle = skin.accent;
+        ctx.fillRect(pScr.x - 4 + shiftX, eyeY + eyeSize + 1, 8, 4);
+      }
+    } else {
+      // Jika menghadap atas (UP), tampilkan detail punggung / ransel jetpack
+      ctx.fillStyle = skin.accent;
+      ctx.beginPath();
+      ctx.roundRect(pScr.x - w * 0.26, y + h * 0.34, w * 0.52, h * 0.36, 4);
+      ctx.fill();
+    }
+  }
+
+  function render(time) {
+    // 1. Kosmik Background dengan Nebula Gradient
+    const bg = ctx.createLinearGradient(0, 0, 0, height);
+    bg.addColorStop(0, '#03050f');
+    bg.addColorStop(0.5, '#09112b');
+    bg.addColorStop(1, '#121a3d');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    starsBg.forEach(s => {
+      const tw = 0.65 + 0.35 * Math.sin(time * 0.003 + s.x);
+      ctx.fillStyle = `rgba(255, 255, 255, ${s.a * tw})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    const sortedRows = Array.from(rows.values()).sort((a, b) => b.index - a.index);
+    const playW = COLS * tileSize;
+    const totalW = (COLS + 2) * tileSize;
+
+    // 2. Render Jalur (Rows) dari jauh ke dekat (painter's algorithm)
+    for (const rObj of sortedRows) {
+      const wy = rowToWorldY(rObj.index);
+      const scr = worldToScreen(0, wy);
+      if (scr.y < -tileSize * 3 || scr.y > height + tileSize * 3) continue;
+
+      const leftX = width / 2 - totalW / 2 - camX;
+      const playLeftX = width / 2 - playW / 2 - camX;
+      const topY = scr.y - rowDepth * 0.5;
+
+      if (rObj.type === 'GRASS') {
+        const isEven = rObj.index % 2 === 0;
+        ctx.fillStyle = isEven ? '#0f293a' : '#133146';
+        ctx.fillRect(leftX, topY, totalW, rowDepth + 2);
+
+        // Tekstur petak subtle di area bermain
+        ctx.fillStyle = isEven ? 'rgba(56, 189, 248, 0.04)' : 'rgba(16, 185, 129, 0.04)';
+        for (let c = -HALF_COLS; c <= HALF_COLS; c += 2) {
+          ctx.fillRect(width / 2 + colToWorldX(c) - tileSize * 0.5 - camX, topY, tileSize, rowDepth);
+        }
+
+        // Garis tepi pinggir kiri/kanan arena
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.36)';
+        ctx.fillRect(leftX, topY, tileSize, rowDepth + 2);
+        ctx.fillRect(playLeftX + playW, topY, tileSize, rowDepth + 2);
+
+        // Highlight bibir atas jalur
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.14)';
+        ctx.fillRect(leftX, topY, totalW, 2);
+      } else if (rObj.type === 'ROAD') {
+        ctx.fillStyle = '#141829';
+        ctx.fillRect(leftX, topY, totalW, rowDepth + 2);
+
+        // Trotoar/kerb pembatas atas & bawah jalan
+        ctx.fillStyle = '#252c48';
+        ctx.fillRect(leftX, topY, totalW, 3);
+        ctx.fillRect(leftX, topY + rowDepth - 2, totalW, 3);
+
+        // Marka jalan putus-putus bercahaya
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.42)';
+        ctx.setLineDash([tileSize * 0.38, tileSize * 0.38]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(leftX, scr.y);
+        ctx.lineTo(leftX + totalW, scr.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (rObj.type === 'RIVER') {
+        const riverGrad = ctx.createLinearGradient(0, topY, 0, topY + rowDepth);
+        riverGrad.addColorStop(0, '#041c38');
+        riverGrad.addColorStop(0.5, '#082f5c');
+        riverGrad.addColorStop(1, '#052245');
+        ctx.fillStyle = riverGrad;
+        ctx.fillRect(leftX, topY, totalW, rowDepth + 2);
+
+        // Gelombang plasma animasi
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+        const wave1 = ((time * 0.04 + rObj.index * 37) % (totalW * 0.6));
+        ctx.fillRect(leftX + wave1, topY + rowDepth * 0.28, totalW * 0.24, 2.5);
+        ctx.fillRect(leftX + totalW - wave1 - totalW * 0.2, topY + rowDepth * 0.72, totalW * 0.18, 2);
+      }
+
+      // Obstacles (Kristal Kosmik 2.5D)
+      rObj.obstacles.forEach(col => {
+        const ox = colToWorldX(col);
+        const p = worldToScreen(ox, wy);
+        drawCosmicCrystal(p.x, p.y);
+      });
+
+      // Logs di Sungai
+      rObj.logs.forEach((l, idx) => {
+        const p = worldToScreen(l.x + l.w * 0.5, wy);
+        drawPlasmaLog(p.x, p.y, l.w * 0.92, rowDepth * 0.58, time, rObj.index + idx);
+      });
+
+      // Vehicles di Jalan
+      rObj.vehicles.forEach(v => {
+        const p = worldToScreen(v.x + v.w * 0.5, wy);
+        drawCosmicVehicle(p.x, p.y, v.w * 0.9, rowDepth * 0.64, v);
+      });
+
+      // Collectible Star dengan Aura Cahaya
+      if (rObj.starCol !== null && !rObj.starCollected) {
+        const sp = worldToScreen(colToWorldX(rObj.starCol), wy);
+        const bob = Math.sin(time * 0.006 + rObj.index) * 4;
+        ctx.save();
+        ctx.translate(sp.x, sp.y - 6 + bob);
+
+        const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, tileSize * 0.36);
+        glow.addColorStop(0, 'rgba(253, 224, 71, 0.45)');
+        glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, tileSize * 0.36, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = `${Math.round(tileSize * 0.46)}px system-ui`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('⭐', 0, 0);
+        ctx.restore();
+      }
+    }
+
+    // 3. Render Player 2.5D Voxel
+    const skin = SKINS[skinIdx];
+    const pScr = worldToScreen(player.x, player.y);
+    const hopArc = player.hopProgress < 1 ? Math.sin(player.hopProgress * Math.PI) * (tileSize * 0.42) : 0;
+    drawVoxelCharacter(pScr, hopArc, skin);
+
+    // 4. Wind Wall Indicator di bawah
+    const windY = rowToWorldY(windWallRow);
+    const windScr = worldToScreen(0, windY);
+    if (windScr.y < height + 60) {
+      const grad = ctx.createLinearGradient(0, windScr.y - 12, 0, windScr.y + 50);
+      grad.addColorStop(0, 'rgba(129, 140, 248, 0.65)');
+      grad.addColorStop(0.5, 'rgba(244, 114, 182, 0.25)');
+      grad.addColorStop(1, 'rgba(129, 140, 248, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, windScr.y - 12, width, 62);
+    }
+
+    // 5. Particles
+    particles.forEach(pt => {
+      const scr = worldToScreen(pt.x, pt.y);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.alpha);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(scr.x, scr.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    update(dt);
+    render(timestamp);
+    requestAnimationFrame(loop);
+  }
+
+  resetGame();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
