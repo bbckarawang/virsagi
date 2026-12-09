@@ -1,0 +1,1781 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cat vs Dog: Duel Halaman Belakang</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            font-family: 'Fredoka', cursive, sans-serif;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1e293b;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 540px;
+            background: #5c9e42;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* HUD Overlays for Both Players */
+        .player-hud {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            padding: 10px 14px;
+            pointer-events: none;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        /* Top Player (Cat - Rotated 180deg for face-to-face play) */
+        #hud-cat {
+            top: 0;
+            transform: rotate(180deg);
+        }
+
+        /* Bottom Player (Dog - Normal orientation) */
+        #hud-dog {
+            bottom: 0;
+        }
+
+        .hud-top-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .player-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(15, 23, 42, 0.78);
+            color: #fff;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 3px 6px rgba(0,0,0,0.25);
+        }
+
+        .hp-bar-wrapper {
+            flex: 1;
+            height: 18px;
+            background: #1e293b;
+            border-radius: 999px;
+            padding: 2px;
+            border: 2px solid #fff;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hp-bar-fill {
+            height: 100%;
+            width: 100%;
+            border-radius: 999px;
+            transition: width 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        #hp-fill-cat {
+            background: linear-gradient(90deg, #06b6d4, #38bdf8);
+        }
+
+        #hp-fill-dog {
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+        }
+
+        .hp-text {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 700;
+            color: #fff;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+        }
+
+        .hud-controls-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .powerup-group {
+            display: flex;
+            gap: 6px;
+            pointer-events: auto;
+        }
+
+        .powerup-btn {
+            background: linear-gradient(180deg, #fef08a 0%, #eab308 100%);
+            border: 2px solid #713f12;
+            border-radius: 12px;
+            padding: 5px 9px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #422006;
+            box-shadow: 0 3px 0 #713f12, 0 4px 8px rgba(0,0,0,0.3);
+            cursor: pointer;
+            transition: transform 0.1s, filter 0.15s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .powerup-btn:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #713f12;
+        }
+
+        .powerup-btn.active {
+            background: linear-gradient(180deg, #86efac 0%, #22c55e 100%);
+            border-color: #14532d;
+            color: #052e16;
+            box-shadow: 0 0 12px #4ade80, 0 3px 0 #14532d;
+            transform: scale(1.06);
+        }
+
+        .powerup-btn:disabled {
+            opacity: 0.4;
+            filter: grayscale(1);
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: translateY(2px);
+        }
+
+        .wind-pill {
+            background: rgba(15, 23, 42, 0.8);
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 999px;
+            padding: 4px 10px;
+            color: #f8fafc;
+            font-size: 12px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+        }
+
+        .turn-banner {
+            align-self: center;
+            background: #ef4444;
+            color: #fff;
+            padding: 3px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            border: 2px solid #fff;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+            transition: opacity 0.2s, transform 0.2s;
+        }
+
+        .turn-banner.hidden {
+            opacity: 0;
+            transform: scale(0.8);
+        }
+
+        /* Floating Center Utility Button (Mute / Pause) */
+        #utility-bar {
+            position: absolute;
+            top: 50%;
+            right: 8px;
+            transform: translateY(-50%);
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .util-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: rgba(15, 23, 42, 0.85);
+            border: 2px solid #fbbf24;
+            color: #fff;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+        }
+
+        /* Modals */
+        .modal-backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(5px);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal-backdrop.hidden {
+            display: none;
+        }
+
+        .modal-card {
+            background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+            border: 4px solid #78350f;
+            border-radius: 24px;
+            padding: 22px;
+            width: 100%;
+            max-width: 380px;
+            text-align: center;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+            color: #451a03;
+        }
+
+        .game-title {
+            font-size: 30px;
+            font-weight: 700;
+            line-height: 1.1;
+            color: #b45309;
+            text-shadow: 2px 2px 0 #fde68a;
+            margin-bottom: 4px;
+        }
+
+        .game-subtitle {
+            font-size: 13px;
+            color: #78350f;
+            margin-bottom: 16px;
+            font-weight: 600;
+        }
+
+        .mode-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .mode-btn {
+            padding: 10px 8px;
+            border-radius: 14px;
+            border: 3px solid #d97706;
+            background: #fff;
+            color: #78350f;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .mode-btn.selected {
+            background: #f59e0b;
+            color: #fff;
+            border-color: #78350f;
+            box-shadow: 0 3px 0 #78350f;
+        }
+
+        .name-inputs {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .input-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #fff;
+            padding: 6px 12px;
+            border-radius: 12px;
+            border: 2px solid #d97706;
+        }
+
+        .input-row input {
+            border: none;
+            outline: none;
+            width: 100%;
+            font-size: 14px;
+            font-weight: 600;
+            color: #451a03;
+            background: transparent;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        .how-to-box {
+            background: rgba(217, 119, 6, 0.12);
+            border-radius: 14px;
+            padding: 10px 12px;
+            font-size: 12px;
+            line-height: 1.45;
+            text-align: left;
+            margin-bottom: 16px;
+            color: #78350f;
+        }
+
+        .how-to-box li {
+            margin-left: 16px;
+            margin-bottom: 3px;
+        }
+
+        .primary-btn {
+            width: 100%;
+            padding: 13px;
+            border-radius: 16px;
+            border: 3px solid #14532d;
+            background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+            color: #fff;
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #14532d, 0 8px 15px rgba(0,0,0,0.25);
+            transition: transform 0.1s;
+        }
+
+        .primary-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #14532d;
+        }
+
+        /* Winner Card Dual Orientation */
+        .winner-dual {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .rotated-copy {
+            transform: rotate(180deg);
+            padding-bottom: 10px;
+            border-bottom: 2px dashed #d97706;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Player 2 (TOP - CAT / FLEABAG - Rotated 180deg) -->
+    <div id="hud-cat" class="player-hud">
+        <div class="hud-top-row">
+            <div class="player-badge">
+                <span>🐱</span>
+                <span id="label-name-cat">Fleabag</span>
+            </div>
+            <div class="hp-bar-wrapper">
+                <div id="hp-fill-cat" class="hp-bar-fill"></div>
+                <div id="hp-text-cat" class="hp-text">100 / 100</div>
+            </div>
+        </div>
+        <div class="hud-controls-row">
+            <div class="powerup-group">
+                <button class="powerup-btn" id="btn-cat-double" onclick="activatePowerup('cat', 'double')">🐟 2x</button>
+                <button class="powerup-btn" id="btn-cat-mega" onclick="activatePowerup('cat', 'mega')">💥 MEGA</button>
+                <button class="powerup-btn" id="btn-cat-heal" onclick="activatePowerup('cat', 'heal')">🥛 +25</button>
+            </div>
+            <div class="wind-pill" id="wind-pill-cat">
+                <span>🍃</span>
+                <span id="wind-text-cat">0</span>
+            </div>
+        </div>
+        <div id="turn-banner-cat" class="turn-banner">GILIRAN KAMU!</div>
+    </div>
+
+    <!-- Center Utility Buttons -->
+    <div id="utility-bar">
+        <button class="util-btn" id="btn-mute" onclick="toggleMute()" title="Suara">🔊</button>
+        <button class="util-btn" onclick="openMenu()" title="Menu">🏠</button>
+    </div>
+
+    <!-- Player 1 (BOTTOM - DOG / MUTT - Normal 0deg) -->
+    <div id="hud-dog" class="player-hud">
+        <div id="turn-banner-dog" class="turn-banner">GILIRAN KAMU!</div>
+        <div class="hud-controls-row">
+            <div class="powerup-group">
+                <button class="powerup-btn" id="btn-dog-double" onclick="activatePowerup('dog', 'double')">🦴 2x</button>
+                <button class="powerup-btn" id="btn-dog-mega" onclick="activatePowerup('dog', 'mega')">💥 MEGA</button>
+                <button class="powerup-btn" id="btn-dog-heal" onclick="activatePowerup('dog', 'heal')">🍖 +25</button>
+            </div>
+            <div class="wind-pill" id="wind-pill-dog">
+                <span>🍃</span>
+                <span id="wind-text-dog">0</span>
+            </div>
+        </div>
+        <div class="hud-top-row">
+            <div class="player-badge">
+                <span>🐶</span>
+                <span id="label-name-dog">Mutt</span>
+            </div>
+            <div class="hp-bar-wrapper">
+                <div id="hp-fill-dog" class="hp-bar-fill"></div>
+                <div id="hp-text-dog" class="hp-text">100 / 100</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Start Menu Modal -->
+    <div id="start-modal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="game-title">🐱 CAT vs DOG 🐶</div>
+            <div class="game-subtitle">Duel Lempar Halaman Belakang (2 Pemain)</div>
+
+            <div class="mode-selector">
+                <button class="mode-btn selected" id="mode-turn" onclick="selectMode('turn')">
+                    ⏱️ Giliran Klasik<br><span style="font-size:10px;font-weight:500;">Bergantian & Taktis</span>
+                </button>
+                <button class="mode-btn" id="mode-frenzy" onclick="selectMode('frenzy')">
+                    ⚡ Lempar Bebas<br><span style="font-size:10px;font-weight:500;">Serentak Cepat!</span>
+                </button>
+            </div>
+
+            <div class="name-inputs">
+                <div class="input-row">
+                    <span>🐶</span>
+                    <input type="text" id="input-dog-name" placeholder="Nama Pemain Bawah (Anjing)" value="Mutt" maxlength="12">
+                </div>
+                <div class="input-row">
+                    <span>🐱</span>
+                    <input type="text" id="input-cat-name" placeholder="Nama Pemain Atas (Kucing)" value="Fleabag" maxlength="12">
+                </div>
+            </div>
+
+            <div class="how-to-box">
+                <strong>Cara Main Berdua (1 HP di Meja):</strong>
+                <ul>
+                    <li><strong>Geser Kiri/Kanan</strong> di halamanmu untuk menghindar.</li>
+                    <li><strong>Tarik & Lepas</strong> karaktermu (seperti ketapel) untuk melempar melewati pagar tembok tengah!</li>
+                    <li>Perhatikan <strong>tinggi lemparan</strong> & <strong>arah angin</strong>!</li>
+                </ul>
+            </div>
+
+            <button class="primary-btn" onclick="startGame()">MULAI DUEL! 🎮</button>
+        </div>
+    </div>
+
+    <!-- Victory Modal -->
+    <div id="victory-modal" class="modal-backdrop hidden">
+        <div class="modal-card winner-dual">
+            <div class="rotated-copy">
+                <div style="font-size: 32px;" id="win-emoji-top">🏆</div>
+                <div class="game-title" style="font-size: 22px;" id="win-title-top">Pemenang!</div>
+                <div style="font-size: 13px; font-weight: 600;" id="win-sub-top">Skor Akhir</div>
+            </div>
+            <div>
+                <div style="font-size: 32px;" id="win-emoji-bot">🏆</div>
+                <div class="game-title" style="font-size: 22px;" id="win-title-bot">Pemenang!</div>
+                <div style="font-size: 13px; font-weight: 600; margin-bottom: 12px;" id="win-sub-bot">Skor Akhir</div>
+                <button class="primary-btn" onclick="startGame()">MAIN LAGI 🔄</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * CAT VS DOG: TOP-DOWN FACE-TO-FACE SPLIT SCREEN
+ * Inspired by Fleabag vs Mutt
+ */
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const container = document.getElementById('game-container');
+
+// --- WEB AUDIO SYNTHESIZER (No external files needed) ---
+class SoundFX {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        if (slideFreq) {
+            osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+        }
+
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+    }
+
+    stretch() {
+        this.playTone(220, 'triangle', 0.06, 0.08, 280);
+    }
+
+    throwSound(isMega = false) {
+        this.playTone(isMega ? 180 : 320, 'sine', 0.25, 0.18, isMega ? 480 : 680);
+    }
+
+    bonk() {
+        this.playTone(140, 'square', 0.18, 0.2, 65);
+        setTimeout(() => this.playTone(110, 'triangle', 0.15, 0.15, 50), 50);
+    }
+
+    hit(isCat) {
+        if (isCat) {
+            // Cartoon Meow-ouch
+            this.playTone(620, 'sawtooth', 0.28, 0.16, 340);
+        } else {
+            // Cartoon Woof-yelp
+            this.playTone(260, 'sawtooth', 0.22, 0.18, 130);
+        }
+    }
+
+    miss() {
+        this.playTone(130, 'sine', 0.15, 0.12, 70);
+    }
+
+    heal() {
+        this.playTone(440, 'sine', 0.12, 0.15, 554);
+        setTimeout(() => this.playTone(659, 'sine', 0.22, 0.15, 880), 90);
+    }
+
+    powerup() {
+        this.playTone(350, 'triangle', 0.12, 0.15, 700);
+    }
+
+    win() {
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((n, idx) => {
+            setTimeout(() => this.playTone(n, 'triangle', 0.25, 0.18), idx * 110);
+        });
+    }
+}
+
+const sfx = new SoundFX();
+
+function toggleMute() {
+    sfx.muted = !sfx.muted;
+    document.getElementById('btn-mute').textContent = sfx.muted ? '🔇' : '🔊';
+}
+
+// --- GAME STATE & CONSTANTS ---
+let width = 360;
+let height = 740;
+let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+const WALL_HEIGHT_THRESHOLD = 46; // Minimum Z height to clear the middle fence
+const GRAVITY = 420; // Z-axis gravity in pixels/sec^2
+
+let gameState = {
+    running: false,
+    mode: 'turn', // 'turn' or 'frenzy'
+    turn: 'dog', // 'dog' (bottom) or 'cat' (top)
+    turnTimer: 15,
+    wind: 0, // -100 to +100 (negative = left, positive = right)
+    screenShake: 0,
+    grassDetails: [],
+    leaves: []
+};
+
+const players = {
+    dog: {
+        id: 'dog',
+        name: 'Mutt',
+        x: 180,
+        y: 600,
+        radius: 26,
+        hp: 100,
+        maxHp: 100,
+        animTime: 0,
+        throwAnim: 0,
+        hurtAnim: 0,
+        cooldown: 0,
+        maxCooldown: 1.6,
+        activePower: null, // 'double' | 'mega'
+        usedPowers: { double: false, mega: false, heal: false }
+    },
+    cat: {
+        id: 'cat',
+        name: 'Fleabag',
+        x: 180,
+        y: 140,
+        radius: 26,
+        hp: 100,
+        maxHp: 100,
+        animTime: 0,
+        throwAnim: 0,
+        hurtAnim: 0,
+        cooldown: 0,
+        maxCooldown: 1.6,
+        activePower: null,
+        usedPowers: { double: false, mega: false, heal: false }
+    }
+};
+
+let projectiles = [];
+let particles = [];
+let floatingTexts = [];
+
+// Active touch interactions (supports multi-touch for Frenzy Mode!)
+const touches = {};
+
+// --- RESIZE & ENVIRONMENT SETUP ---
+function resizeCanvas() {
+    const rect = container.getBoundingClientRect();
+    width = rect.width;
+    height = rect.height;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Position players proportionally
+    players.cat.y = Math.max(125, height * 0.19);
+    players.dog.y = Math.min(height - 125, height * 0.81);
+    players.cat.x = Math.min(Math.max(players.cat.x, 45), width - 45);
+    players.dog.x = Math.min(Math.max(players.dog.x, 45), width - 45);
+
+    generateEnvironment();
+}
+
+function generateEnvironment() {
+    gameState.grassDetails = [];
+    for (let i = 0; i < 65; i++) {
+        gameState.grassDetails.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            size: 3 + Math.random() * 5,
+            type: Math.random() > 0.25 ? 'tuft' : 'flower',
+            color: Math.random() > 0.5 ? '#fef08a' : '#ffffff'
+        });
+    }
+
+    gameState.leaves = [];
+    for (let i = 0; i < 14; i++) {
+        gameState.leaves.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            size: 3 + Math.random() * 3,
+            speedOffset: 0.7 + Math.random() * 0.6,
+            wobble: Math.random() * Math.PI * 2
+        });
+    }
+}
+
+window.addEventListener('resize', resizeCanvas);
+
+// --- UI & MENU FUNCTIONS ---
+function selectMode(mode) {
+    gameState.mode = mode;
+    document.getElementById('mode-turn').classList.toggle('selected', mode === 'turn');
+    document.getElementById('mode-frenzy').classList.toggle('selected', mode === 'frenzy');
+    sfx.stretch();
+}
+
+function openMenu() {
+    gameState.running = false;
+    document.getElementById('start-modal').classList.remove('hidden');
+    document.getElementById('victory-modal').classList.add('hidden');
+}
+
+function randomizeWind() {
+    // Wind ranges between -85 and +85
+    const raw = (Math.random() * 170) - 85;
+    gameState.wind = Math.round(raw);
+    updateWindUI();
+}
+
+function updateWindUI() {
+    const w = gameState.wind;
+    const absW = Math.abs(w);
+    const bars = Math.min(5, Math.ceil(absW / 17));
+    const barStr = '▸'.repeat(bars) || '•';
+
+    // Dog perspective (normal 0deg): positive wind blows right (➡️)
+    const dogDir = w > 5 ? `➡️ ${absW}` : (w < -5 ? `⬅️ ${absW}` : 'Tenang 0');
+    document.getElementById('wind-text-dog').textContent = dogDir;
+
+    // Cat perspective (rotated 180deg): screen left is cat's right!
+    const catDir = w > 5 ? `⬅️ ${absW}` : (w < -5 ? `➡️ ${absW}` : 'Tenang 0');
+    document.getElementById('wind-text-cat').textContent = catDir;
+}
+
+function startGame() {
+    sfx.init();
+    sfx.powerup();
+
+    const dogName = document.getElementById('input-dog-name').value.trim() || 'Mutt';
+    const catName = document.getElementById('input-cat-name').value.trim() || 'Fleabag';
+
+    players.dog.name = dogName;
+    players.cat.name = catName;
+    document.getElementById('label-name-dog').textContent = dogName;
+    document.getElementById('label-name-cat').textContent = catName;
+
+    // Reset players
+    ['dog', 'cat'].forEach(id => {
+        const p = players[id];
+        p.hp = 100;
+        p.x = width / 2;
+        p.cooldown = 0;
+        p.throwAnim = 0;
+        p.hurtAnim = 0;
+        p.activePower = null;
+        p.usedPowers = { double: false, mega: false, heal: false };
+    });
+
+    players.cat.y = Math.max(125, height * 0.19);
+    players.dog.y = Math.min(height - 125, height * 0.81);
+
+    projectiles = [];
+    particles = [];
+    floatingTexts = [];
+    gameState.turn = Math.random() > 0.5 ? 'dog' : 'cat';
+    gameState.turnTimer = 15;
+    gameState.running = true;
+
+    randomizeWind();
+    updateHUD();
+
+    document.getElementById('start-modal').classList.add('hidden');
+    document.getElementById('victory-modal').classList.add('hidden');
+}
+
+function updateHUD() {
+    ['dog', 'cat'].forEach(id => {
+        const p = players[id];
+        const pct = Math.max(0, (p.hp / p.maxHp) * 100);
+        document.getElementById(`hp-fill-${id}`).style.width = `${pct}%`;
+        document.getElementById(`hp-text-${id}`).textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
+
+        // Powerup buttons state
+        const isMyTurn = gameState.mode === 'frenzy' || (gameState.turn === id && projectiles.length === 0);
+        ['double', 'mega', 'heal'].forEach(pw => {
+            const btn = document.getElementById(`btn-${id}-${pw}`);
+            btn.disabled = p.usedPowers[pw] || !isMyTurn;
+            btn.classList.toggle('active', p.activePower === pw);
+        });
+
+        // Turn banners
+        const banner = document.getElementById(`turn-banner-${id}`);
+        if (gameState.mode === 'frenzy') {
+            banner.textContent = 'LEMPAR BEBAS! ⚡';
+            banner.style.background = '#8b5cf6';
+            banner.classList.remove('hidden');
+        } else {
+            if (gameState.turn === id && projectiles.length === 0) {
+                banner.textContent = `GILIRANMU (${Math.ceil(gameState.turnTimer)}d)`;
+                banner.style.background = '#ef4444';
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+    });
+}
+
+function activatePowerup(playerId, powerType) {
+    if (!gameState.running) return;
+    const p = players[playerId];
+    if (p.usedPowers[powerType]) return;
+    if (gameState.mode === 'turn' && (gameState.turn !== playerId || projectiles.length > 0)) return;
+
+    sfx.powerup();
+
+    if (powerType === 'heal') {
+        p.usedPowers.heal = true;
+        p.hp = Math.min(p.maxHp, p.hp + 25);
+        sfx.heal();
+        spawnParticles(p.x, p.y, '#4ade80', 18, 'heart');
+        spawnFloatingText(p.x, p.y, '+25 HP!', '#22c55e', playerId === 'cat');
+
+        if (gameState.mode === 'turn') {
+            endTurn();
+        }
+    } else {
+        // Toggle double or mega for the next throw
+        p.activePower = (p.activePower === powerType) ? null : powerType;
+    }
+    updateHUD();
+}
+
+function endTurn() {
+    gameState.turn = gameState.turn === 'dog' ? 'cat' : 'dog';
+    gameState.turnTimer = 15;
+    randomizeWind();
+    updateHUD();
+}
+
+// --- POINTER / TOUCH CONTROLS (SLINGSHOT AIM + HORIZONTAL DODGE) ---
+function getCanvasCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+        x: clientX - rect.left,
+        y: clientY - rect.top
+    };
+}
+
+function handlePointerStart(id, clientX, clientY) {
+    if (!gameState.running) return;
+    sfx.init();
+
+    const pos = getCanvasCoords(clientX, clientY);
+    const halfY = height / 2;
+    const side = pos.y > halfY ? 'dog' : 'cat';
+    const player = players[side];
+
+    // Check if allowed to act
+    if (gameState.mode === 'turn') {
+        if (gameState.turn !== side || projectiles.length > 0) return;
+    } else {
+        if (player.cooldown > 0) return;
+    }
+
+    const distToPlayer = Math.hypot(pos.x - player.x, pos.y - player.y);
+
+    // If touching near the character (within 68px), start Slingshot Aim!
+    // Otherwise, touching empty yard slides character horizontally to dodge/reposition.
+    if (distToPlayer <= 68) {
+        touches[id] = {
+            side,
+            mode: 'aim',
+            startX: player.x,
+            startY: player.y,
+            currX: pos.x,
+            currY: pos.y,
+            lastTickDist: 0
+        };
+        sfx.stretch();
+    } else {
+        touches[id] = {
+            side,
+            mode: 'move',
+            targetX: pos.x
+        };
+    }
+}
+
+function handlePointerMove(id, clientX, clientY) {
+    const t = touches[id];
+    if (!t || !gameState.running) return;
+
+    const pos = getCanvasCoords(clientX, clientY);
+    const player = players[t.side];
+
+    if (t.mode === 'move') {
+        t.targetX = Math.max(42, Math.min(width - 42, pos.x));
+    } else if (t.mode === 'aim') {
+        t.currX = pos.x;
+        t.currY = pos.y;
+
+        const pullDist = Math.hypot(t.currX - player.x, t.currY - player.y);
+        if (Math.abs(pullDist - t.lastTickDist) > 18) {
+            sfx.stretch();
+            t.lastTickDist = pullDist;
+        }
+    }
+}
+
+function handlePointerEnd(id) {
+    const t = touches[id];
+    if (!t) return;
+
+    if (t.mode === 'aim' && gameState.running) {
+        const player = players[t.side];
+        const pullX = player.x - t.currX;
+        const pullY = player.y - t.currY;
+        const pullDist = Math.hypot(pullX, pullY);
+
+        // Minimum drag threshold to fire
+        if (pullDist > 22) {
+            launchProjectile(t.side, pullX, pullY);
+        }
+    }
+
+    delete touches[id];
+}
+
+// Mouse events
+canvas.addEventListener('mousedown', e => handlePointerStart('mouse', e.clientX, e.clientY));
+window.addEventListener('mousemove', e => handlePointerMove('mouse', e.clientX, e.clientY));
+window.addEventListener('mouseup', () => handlePointerEnd('mouse'));
+
+// Multi-touch events
+canvas.addEventListener('touchstart', e => {
+    e.preventDefault();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        const touch = e.changedTouches[i];
+        handlePointerStart(touch.identifier, touch.clientX, touch.clientY);
+    }
+}, { passive: false });
+
+canvas.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        const touch = e.changedTouches[i];
+        handlePointerMove(touch.identifier, touch.clientX, touch.clientY);
+    }
+}, { passive: false });
+
+canvas.addEventListener('touchend', e => {
+    e.preventDefault();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        handlePointerEnd(e.changedTouches[i].identifier);
+    }
+}, { passive: false });
+
+// --- BALLISTICS & TRAJECTORY CALCULATION ---
+function computeLaunchVector(pullX, pullY) {
+    const maxPull = 145;
+    const rawDist = Math.hypot(pullX, pullY);
+    const clampedDist = Math.min(rawDist, maxPull);
+    const ratio = clampedDist / maxPull; // 0 to 1
+
+    const angle = Math.atan2(pullY, pullX);
+
+    // Flight time scales with pull strength (0.65s to 1.45s)
+    const flightTime = 0.65 + ratio * 0.80;
+
+    // Ground velocity (vx, vy)
+    const speed = (160 + ratio * 460);
+    const vx = Math.cos(angle) * speed;
+    const vy = Math.sin(angle) * speed;
+
+    // Vertical Z velocity calculated so z(flightTime) = 0 -> vz = 0.5 * GRAVITY * flightTime
+    const vz = 0.5 * GRAVITY * flightTime;
+
+    return { vx, vy, vz, flightTime, ratio };
+}
+
+function launchProjectile(side, pullX, pullY) {
+    const player = players[side];
+    const vec = computeLaunchVector(pullX, pullY);
+
+    const isMega = player.activePower === 'mega';
+    const isDouble = player.activePower === 'double';
+
+    if (isMega) player.usedPowers.mega = true;
+    if (isDouble) player.usedPowers.double = true;
+    player.activePower = null;
+
+    player.throwAnim = 1.0;
+    if (gameState.mode === 'frenzy') {
+        player.cooldown = player.maxCooldown;
+    }
+
+    sfx.throwSound(isMega);
+
+    const createOne = (angleOffset = 0) => {
+        const cos = Math.cos(angleOffset);
+        const sin = Math.sin(angleOffset);
+        const rvx = vec.vx * cos - vec.vy * sin;
+        const rvy = vec.vx * sin + vec.vy * cos;
+
+        projectiles.push({
+            owner: side,
+            x: player.x,
+            y: player.y,
+            z: 14, // Starts from hand height
+            vx: rvx,
+            vy: rvy,
+            vz: vec.vz,
+            isMega,
+            rotation: 0,
+            rotSpeed: (side === 'dog' ? 10 : -10),
+            bounced: false
+        });
+    };
+
+    if (isDouble) {
+        createOne(-0.08);
+        createOne(0.08);
+    } else {
+        createOne(0);
+    }
+
+    updateHUD();
+}
+
+// --- PARTICLES & FLOATING TEXT ---
+function spawnParticles(x, y, color, count = 12, shape = 'circle') {
+    for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 40 + Math.random() * 140;
+        particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            size: 4 + Math.random() * 5,
+            color,
+            shape,
+            life: 0.5 + Math.random() * 0.35,
+            maxLife: 0.85
+        });
+    }
+}
+
+function spawnFloatingText(x, y, text, color = '#fff', upsideDown = false) {
+    floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        upsideDown,
+        life: 1.1,
+        maxLife: 1.1
+    });
+}
+
+// --- GAME UPDATE LOOP ---
+let lastTime = performance.now();
+
+function update(dt) {
+    // Ambient wind leaves
+    gameState.leaves.forEach(leaf => {
+        leaf.wobble += dt * 3;
+        leaf.x += (gameState.wind * 1.4 * leaf.speedOffset) * dt;
+        leaf.y += Math.sin(leaf.wobble) * 18 * dt;
+        if (leaf.x > width + 10) leaf.x = -10;
+        if (leaf.x < -10) leaf.x = width + 10;
+    });
+
+    if (!gameState.running) return;
+
+    if (gameState.screenShake > 0) {
+        gameState.screenShake = Math.max(0, gameState.screenShake - dt * 28);
+    }
+
+    // Turn timer in Classic Mode
+    if (gameState.mode === 'turn' && projectiles.length === 0) {
+        gameState.turnTimer -= dt;
+        if (gameState.turnTimer <= 0) {
+            spawnFloatingText(width / 2, height / 2, 'WAKTU HABIS!', '#fbbf24', gameState.turn === 'cat');
+            endTurn();
+        } else {
+            const banner = document.getElementById(`turn-banner-${gameState.turn}`);
+            if (banner) banner.textContent = `GILIRANMU (${Math.ceil(gameState.turnTimer)}d)`;
+        }
+    }
+
+    // Update players
+    ['dog', 'cat'].forEach(id => {
+        const p = players[id];
+        p.animTime += dt * 4;
+        if (p.throwAnim > 0) p.throwAnim = Math.max(0, p.throwAnim - dt * 3.5);
+        if (p.hurtAnim > 0) p.hurtAnim = Math.max(0, p.hurtAnim - dt * 2.5);
+        if (p.cooldown > 0) p.cooldown = Math.max(0, p.cooldown - dt);
+
+        // Smooth horizontal movement from touch
+        Object.values(touches).forEach(t => {
+            if (t.side === id && t.mode === 'move') {
+                p.x += (t.targetX - p.x) * Math.min(1, dt * 14);
+            }
+        });
+    });
+
+    const wallY = height / 2;
+    const wallHalfThickness = 14;
+
+    // Update projectiles
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+        const proj = projectiles[i];
+        const prevY = proj.y;
+
+        // Wind affects horizontal velocity
+        proj.vx += (gameState.wind * 2.35) * dt;
+
+        proj.x += proj.vx * dt;
+        proj.y += proj.vy * dt;
+        proj.z += proj.vz * dt;
+        proj.vz -= GRAVITY * dt;
+        proj.rotation += proj.rotSpeed * dt;
+
+        // Check Middle Wall Crossing!
+        const crossedTopToBot = prevY < wallY - wallHalfThickness && proj.y >= wallY - wallHalfThickness;
+        const crossedBotToTop = prevY > wallY + wallHalfThickness && proj.y <= wallY + wallHalfThickness;
+
+        if ((crossedTopToBot || crossedBotToTop) && !proj.bounced) {
+            if (proj.z < WALL_HEIGHT_THRESHOLD) {
+                // HIT THE WALL!
+                proj.bounced = true;
+                proj.vy = -proj.vy * 0.45;
+                proj.vx *= 0.5;
+                proj.vz = Math.max(60, proj.vz * 0.5);
+                proj.y = crossedTopToBot ? (wallY - wallHalfThickness - 2) : (wallY + wallHalfThickness + 2);
+
+                sfx.bonk();
+                gameState.screenShake = 6;
+                spawnParticles(proj.x, wallY, '#d97706', 14, 'circle');
+                spawnFloatingText(proj.x, wallY, 'BONK!', '#fef08a', proj.owner === 'cat');
+            }
+        }
+
+        // Side screen bounce (gentle)
+        if (proj.x < 16 || proj.x > width - 16) {
+            proj.vx = -proj.vx * 0.6;
+            proj.x = Math.max(16, Math.min(width - 16, proj.x));
+        }
+
+        // Ground Landing (z <= 0)
+        if (proj.z <= 0) {
+            const targetSide = proj.owner === 'dog' ? 'cat' : 'dog';
+            const target = players[targetSide];
+            const hitRadius = target.radius + (proj.isMega ? 28 : 16);
+            const dist = Math.hypot(proj.x - target.x, proj.y - target.y);
+
+            if (dist <= hitRadius) {
+                // DIRECT OR SPLASH HIT!
+                const baseDmg = proj.isMega ? 34 : 22;
+                const dmg = dist <= target.radius + 6 ? baseDmg : Math.round(baseDmg * 0.7);
+                target.hp = Math.max(0, target.hp - dmg);
+                target.hurtAnim = 1.0;
+
+                sfx.hit(targetSide === 'cat');
+                gameState.screenShake = proj.isMega ? 14 : 9;
+                spawnParticles(target.x, target.y, '#ef4444', proj.isMega ? 24 : 16, 'star');
+                spawnFloatingText(target.x, target.y, `-${dmg} HP!`, '#ef4444', targetSide === 'cat');
+            } else {
+                // Missed - landed in grass
+                sfx.miss();
+                spawnParticles(proj.x, proj.y, '#84cc16', 10, 'circle');
+                spawnFloatingText(proj.x, proj.y, 'Meleset!', '#ecfccb', proj.owner === 'cat');
+            }
+
+            projectiles.splice(i, 1);
+
+            // Check Victory
+            if (target.hp <= 0) {
+                triggerVictory(proj.owner);
+                return;
+            }
+
+            // If Classic Mode and all projectiles landed, switch turn
+            if (gameState.mode === 'turn' && projectiles.length === 0) {
+                endTurn();
+            } else {
+                updateHUD();
+            }
+        }
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= 0.92;
+        pt.vy *= 0.92;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    // Update floating texts
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += (ft.upsideDown ? 28 : -28) * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+}
+
+function triggerVictory(winnerId) {
+    gameState.running = false;
+    sfx.win();
+
+    const winner = players[winnerId];
+    const loser = players[winnerId === 'dog' ? 'cat' : 'dog'];
+    const emoji = winnerId === 'dog' ? '🐶🏆' : '🐱🏆';
+    const title = `${winner.name.toUpperCase()} MENANG!`;
+    const sub = `${winner.name} (${Math.ceil(winner.hp)} HP) mengalahkan ${loser.name}`;
+
+    document.getElementById('win-emoji-top').textContent = emoji;
+    document.getElementById('win-title-top').textContent = title;
+    document.getElementById('win-sub-top').textContent = sub;
+
+    document.getElementById('win-emoji-bot').textContent = emoji;
+    document.getElementById('win-title-bot').textContent = title;
+    document.getElementById('win-sub-bot').textContent = sub;
+
+    document.getElementById('victory-modal').classList.remove('hidden');
+}
+
+// --- RENDERING ---
+function drawBackground() {
+    // Top Yard (Cat's Blue-Green Lawn)
+    const gradTop = ctx.createLinearGradient(0, 0, 0, height / 2);
+    gradTop.addColorStop(0, '#4d8b3a');
+    gradTop.addColorStop(1, '#65a34e');
+    ctx.fillStyle = gradTop;
+    ctx.fillRect(0, 0, width, height / 2);
+
+    // Bottom Yard (Dog's Warm Sunny Lawn)
+    const gradBot = ctx.createLinearGradient(0, height / 2, 0, height);
+    gradBot.addColorStop(0, '#68a64f');
+    gradBot.addColorStop(1, '#528f3d');
+    ctx.fillStyle = gradBot;
+    ctx.fillRect(0, height / 2, width, height / 2);
+
+    // Subtle Patio / Safe Zone Stripes
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(20, players.cat.y - 32, width - 40, 64);
+    ctx.fillRect(20, players.dog.y - 32, width - 40, 64);
+
+    // Grass tufts & flowers
+    gameState.grassDetails.forEach(g => {
+        if (Math.abs(g.y - height / 2) < 26) return;
+        if (g.type === 'tuft') {
+            ctx.strokeStyle = 'rgba(28, 69, 20, 0.35)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(g.x - g.size, g.y);
+            ctx.lineTo(g.x - g.size - 2, g.y - g.size);
+            ctx.moveTo(g.x, g.y);
+            ctx.lineTo(g.x, g.y - g.size - 2);
+            ctx.moveTo(g.x + g.size, g.y);
+            ctx.lineTo(g.x + g.size + 2, g.y - g.size);
+            ctx.stroke();
+        } else {
+            ctx.fillStyle = g.color;
+            ctx.beginPath();
+            ctx.arc(g.x, g.y, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    });
+}
+
+function drawMiddleWall() {
+    const wallY = height / 2;
+    const wallH = 26;
+
+    // Ground drop shadow on both sides
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.fillRect(0, wallY - wallH / 2 - 6, width, wallH + 12);
+
+    // Wooden / Brick Divider Wall (Top-down 2.5D view)
+    const plankCount = Math.ceil(width / 28);
+    const plankW = width / plankCount;
+
+    for (let i = 0; i < plankCount; i++) {
+        const px = i * plankW;
+        ctx.fillStyle = i % 2 === 0 ? '#b45309' : '#92400e';
+        ctx.fillRect(px, wallY - wallH / 2, plankW, wallH);
+
+        // Top cap highlight
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(px + 1, wallY - wallH / 2 + 3, plankW - 2, wallH - 6);
+
+        // Plank border
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(px, wallY - wallH / 2, plankW, wallH);
+    }
+
+    // Center Stone Pillars for visual flair
+    [14, width / 2, width - 14].forEach(cx => {
+        ctx.fillStyle = '#94a3b8';
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(cx - 12, wallY - 17, 24, 34, 6);
+        ctx.fill();
+        ctx.stroke();
+    });
+}
+
+function drawCharacter(p) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    // Rotate Cat 180deg so both characters face each other across the wall
+    if (p.id === 'cat') {
+        ctx.rotate(Math.PI);
+    }
+
+    // Hurt wobble & breathing scale
+    const breathe = 1 + Math.sin(p.animTime) * 0.04;
+    const hurtShake = p.hurtAnim > 0 ? Math.sin(p.hurtAnim * 35) * 6 : 0;
+    ctx.translate(hurtShake, 0);
+    ctx.scale(breathe, breathe);
+
+    // Cooldown ring in Frenzy mode
+    if (gameState.mode === 'frenzy' && p.cooldown > 0) {
+        const pct = 1 - (p.cooldown / p.maxCooldown);
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
+        ctx.stroke();
+    }
+
+    // Active Turn Ring in Classic mode
+    if (gameState.mode === 'turn' && gameState.turn === p.id && projectiles.length === 0) {
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.75)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius + 11, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+    }
+
+    // Character Ground Shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath();
+    ctx.ellipse(0, 6, p.radius, p.radius * 0.85, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (p.id === 'dog') {
+        // --- CARTOON DOG (MUTT) TOP-DOWN ---
+        // Wagging tail
+        const tailWag = Math.sin(p.animTime * 2.5) * 0.4;
+        ctx.save();
+        ctx.translate(0, 22);
+        ctx.rotate(tailWag);
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath();
+        ctx.roundRect(-4, 0, 8, 14, 4);
+        ctx.fill();
+        ctx.restore();
+
+        // Body
+        ctx.fillStyle = p.hurtAnim > 0 ? '#fca5a5' : '#b45309';
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 22, 20, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Red Collar
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, -4, 16, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+
+        // Floppy Ears
+        ctx.fillStyle = '#78350f';
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(-20, -6, 7, 12, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(20, -6, 7, 12, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Head
+        ctx.fillStyle = p.hurtAnim > 0 ? '#fca5a5' : '#d97706';
+        ctx.beginPath();
+        ctx.arc(0, -8, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Snout pointing up toward wall
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath();
+        ctx.ellipse(0, -19, 9, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Black Nose
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(0, -26, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Expressive Eyes
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(-6, -13, 4, 0, Math.PI * 2);
+        ctx.arc(6, -13, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(-6, -14, 2, 0, Math.PI * 2);
+        ctx.arc(6, -14, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ammo Pile beside Dog (Bones)
+        drawMiniBone(-34, 8, 0.6);
+        drawMiniBone(-30, 14, 0.6);
+
+    } else {
+        // --- CARTOON CAT (FLEABAG) TOP-DOWN ---
+        // Swishing tail
+        const tailSwish = Math.sin(p.animTime * 2) * 0.5;
+        ctx.save();
+        ctx.translate(0, 22);
+        ctx.rotate(tailSwish);
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(8, 10, 0, 18);
+        ctx.stroke();
+        ctx.restore();
+
+        // Body
+        ctx.fillStyle = p.hurtAnim > 0 ? '#fca5a5' : '#0ea5e9';
+        ctx.strokeStyle = '#0c4a6e';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 20, 19, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Pointy Ears
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath();
+        ctx.moveTo(-16, -8);
+        ctx.lineTo(-18, -24);
+        ctx.lineTo(-5, -16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(16, -8);
+        ctx.lineTo(18, -24);
+        ctx.lineTo(5, -16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Head
+        ctx.fillStyle = p.hurtAnim > 0 ? '#fca5a5' : '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(0, -8, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Whiskers
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-12, -16); ctx.lineTo(-24, -18);
+        ctx.moveTo(-12, -13); ctx.lineTo(-24, -12);
+        ctx.moveTo(12, -16); ctx.lineTo(24, -18);
+        ctx.moveTo(12, -13); ctx.lineTo(24, -12);
+        ctx.stroke();
+
+        // Pink Nose
+        ctx.fillStyle = '#f472b6';
+        ctx.beginPath();
+        ctx.arc(0, -21, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Mischievous Cat Eyes
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(-6, -13, 4.2, 0, Math.PI * 2);
+        ctx.arc(6, -13, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.ellipse(-6, -14, 1.5, 3, 0, 0, Math.PI * 2);
+        ctx.ellipse(6, -14, 1.5, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ammo Pile beside Cat (Fishbones)
+        drawMiniFish(-34, 10, 0.65);
+    }
+
+    ctx.restore();
+}
+
+function drawMiniBone(x, y, scale = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2.5;
+
+    ctx.beginPath();
+    ctx.roundRect(-14, -4, 28, 8, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    [[-14, -4], [-14, 4], [14, -4], [14, 4]].forEach(([cx, cy]) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    });
+    ctx.restore();
+}
+
+function drawMiniFish(x, y, scale = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.strokeStyle = '#1e293b';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.lineWidth = 2.5;
+
+    // Spine
+    ctx.beginPath();
+    ctx.moveTo(-14, 0);
+    ctx.lineTo(12, 0);
+    // Ribs
+    ctx.moveTo(-4, -7); ctx.lineTo(-4, 7);
+    ctx.moveTo(2, -7); ctx.lineTo(2, 7);
+    ctx.moveTo(8, -5); ctx.lineTo(8, 5);
+    ctx.stroke();
+
+    // Fish Head
+    ctx.beginPath();
+    ctx.moveTo(-18, 0);
+    ctx.lineTo(-9, -7);
+    ctx.lineTo(-9, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Tail
+    ctx.beginPath();
+    ctx.moveTo(12, 0);
+    ctx.lineTo(18, -6);
+    ctx.lineTo(18, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+function drawAimTrajectory() {
+    Object.values(touches).forEach(t => {
+        if (t.mode !== 'aim') return;
+        const player = players[t.side];
+        const pullX = player.x - t.currX;
+        const pullY = player.y - t.currY;
+        const pullDist = Math.hypot(pullX, pullY);
+
+        if (pullDist < 15) return;
+
+        // Draw elastic slingshot band
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(player.x, player.y);
+        ctx.lineTo(t.currX, t.currY);
+        ctx.stroke();
+
+        // Simulate trajectory preview dots
+        const vec = computeLaunchVector(pullX, pullY);
+        let simX = player.x;
+        let simY = player.y;
+        let simZ = 14;
+        let simVx = vec.vx;
+        let simVy = vec.vy;
+        let simVz = vec.vz;
+
+        const step = 0.045;
+        const wallY = height / 2;
+        let clearsWall = true;
+
+        for (let i = 0; i < 28; i++) {
+            const prevY = simY;
+            simVx += (gameState.wind * 2.35) * step;
+            simX += simVx * step;
+            simY += simVy * step;
+            simZ += simVz * step;
+            simVz -= GRAVITY * step;
+
+            if ((prevY < wallY && simY >= wallY) || (prevY > wallY && simY <= wallY)) {
+                if (simZ < WALL_HEIGHT_THRESHOLD) {
+                    clearsWall = false;
+                }
+            }
+
+            if (simZ <= 0) break;
+
+            const scale = 1 + (simZ / 110);
+            ctx.fillStyle = clearsWall ? 'rgba(255, 255, 255, 0.85)' : 'rgba(239, 68, 68, 0.9)';
+            ctx.beginPath();
+            ctx.arc(simX, simY - simZ * 0.25, 3.5 * scale, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Landing Target Reticle
+        ctx.strokeStyle = clearsWall ? '#fef08a' : '#ef4444';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(simX, simY, 16, 0, Math.PI * 2);
+        ctx.moveTo(simX - 22, simY); ctx.lineTo(simX + 22, simY);
+        ctx.moveTo(simX, simY - 22); ctx.lineTo(simX, simY + 22);
+        ctx.stroke();
+    });
+}
+
+function drawProjectiles() {
+    projectiles.forEach(proj => {
+        // 1. Ground Shadow directly at (x, y)
+        const shadowScale = Math.max(0.45, 1 - (proj.z / 180));
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(
+            proj.x,
+            proj.y,
+            (proj.isMega ? 20 : 12) * shadowScale,
+            (proj.isMega ? 12 : 7) * shadowScale,
+            0, 0, Math.PI * 2
+        );
+        ctx.fill();
+
+        // 2. Projectile elevated by Z-height and scaled up near arc apex!
+        const visualY = proj.y - proj.z * 0.35;
+        const heightScale = (1 + proj.z / 95) * (proj.isMega ? 1.65 : 1.0);
+
+        ctx.save();
+        ctx.translate(proj.x, visualY);
+        ctx.rotate(proj.rotation);
+
+        if (proj.owner === 'dog') {
+            drawMiniBone(0, 0, heightScale);
+        } else {
+            drawMiniFish(0, 0, heightScale);
+        }
+        ctx.restore();
+    });
+}
+
+function drawParticlesAndText() {
+    // Wind leaves
+    ctx.fillStyle = 'rgba(236, 252, 203, 0.65)';
+    gameState.leaves.forEach(leaf => {
+        ctx.beginPath();
+        ctx.ellipse(leaf.x, leaf.y, leaf.size, leaf.size * 0.5, leaf.wobble, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // Particles
+    particles.forEach(pt => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.translate(pt.x, pt.y);
+
+        if (pt.shape === 'heart') {
+            ctx.font = '16px Fredoka';
+            ctx.fillText('💚', -8, 6);
+        } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, pt.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    });
+
+    // Floating Texts
+    floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
+        ctx.translate(ft.x, ft.y);
+        if (ft.upsideDown) ctx.rotate(Math.PI);
+
+        ctx.font = '700 20px Fredoka';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, 0, 0);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, 0, 0);
+        ctx.restore();
+    });
+}
+
+function render() {
+    ctx.save();
+
+    if (gameState.screenShake > 0) {
+        const sx = (Math.random() - 0.5) * gameState.screenShake;
+        const sy = (Math.random() - 0.5) * gameState.screenShake;
+        ctx.translate(sx, sy);
+    }
+
+    drawBackground();
+    drawMiddleWall();
+    drawCharacter(players.cat);
+    drawCharacter(players.dog);
+    drawAimTrajectory();
+    drawProjectiles();
+    drawParticlesAndText();
+
+    ctx.restore();
+}
+
+function gameLoop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    update(dt);
+    render();
+
+    requestAnimationFrame(gameLoop);
+}
+
+// Initialize on load
+window.onload = () => {
+    resizeCanvas();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
