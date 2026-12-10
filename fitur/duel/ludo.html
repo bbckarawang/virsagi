@@ -1,0 +1,1649 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Ludo Duel — Berdua</title>
+  <style>
+    :root {
+      --bg-wood: #d9a066;
+      --surface: #fdfbf7;
+      --ink: #18181b;
+      --text-muted: #52525b;
+      --p1-blue: #2563eb;
+      --p2-red: #e11d48;
+      --yellow: #facc15;
+      --green: #16a34a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #f3ead8;
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    .table-bg {
+      position: fixed;
+      inset: 0;
+      background-color: #efe4cf;
+      background-image:
+        radial-gradient(rgba(140, 90, 43, 0.12) 1.5px, transparent 1.5px),
+        linear-gradient(160deg, #f7f0e2 0%, #e7d7bc 100%);
+      background-size: 20px 20px, 100% 100%;
+      z-index: 0;
+    }
+
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      max-width: 540px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(env(safe-area-inset-top, 10px), 10px) 10px max(env(safe-area-inset-bottom, 10px), 10px);
+      gap: 6px;
+    }
+
+    /* Player Stages (Top rotated 180, Bottom normal) */
+    .player-stage {
+      background: var(--surface);
+      border: 2.5px solid var(--ink);
+      border-radius: 16px;
+      padding: 9px 12px;
+      box-shadow: 0 4px 0 var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+      min-height: 70px;
+      transition: opacity 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+      opacity: 0.74;
+    }
+
+    .player-stage.rotated {
+      transform: rotate(180deg);
+    }
+
+    .player-stage.active-turn {
+      opacity: 1;
+      background: #ffffff;
+      box-shadow: 0 5px 0 var(--ink), 0 0 0 3px #f59e0b;
+    }
+
+    .stage-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .p-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2px solid var(--ink);
+      display: grid;
+      place-items: center;
+      font-size: 19px;
+      flex-shrink: 0;
+    }
+
+    .p-badge.p1 { background: #dbeafe; }
+    .p-badge.p2 { background: #ffe4e6; }
+
+    .p-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      line-height: 1.2;
+      gap: 2px;
+    }
+
+    .p-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .p-name {
+      font-size: 14px;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .p-wins {
+      font-size: 10px;
+      font-weight: 900;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #fef08a;
+      border: 1.5px solid var(--ink);
+      flex-shrink: 0;
+    }
+
+    .p-status {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stage-dice-wrap {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .roll-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 14px 6px 10px;
+      border-radius: 13px;
+      border: 2.5px solid var(--ink);
+      background: #fde047;
+      color: var(--ink);
+      font-weight: 900;
+      font-size: 13px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--ink);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.2s ease;
+    }
+
+    .roll-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
+    .roll-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .wait-pill {
+      padding: 7px 12px;
+      border-radius: 12px;
+      border: 2px dashed #a1a1aa;
+      background: #f4f4f5;
+      color: #71717a;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    /* Compact Floating Mini-Bar */
+    .mini-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      z-index: 15;
+    }
+
+    .mini-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      background: rgba(253, 251, 247, 0.94);
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    .mini-label {
+      font-size: 11px;
+      font-weight: 900;
+      padding-right: 4px;
+      color: var(--ink);
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1.8px solid var(--ink);
+      background: #f4f4f5;
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.9);
+    }
+
+    .icon-btn.active-sound {
+      background: #fef08a;
+    }
+
+    /* 3D Dice Cube */
+    .dice-stage {
+      width: 34px;
+      height: 34px;
+      perspective: 240px;
+      position: relative;
+      display: grid;
+      place-items: center;
+    }
+
+    .dice-shadow {
+      position: absolute;
+      bottom: -3px;
+      width: 26px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(24, 24, 27, 0.24);
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .dice-stage.airborne .dice-shadow {
+      transform: scale(0.6);
+      opacity: 0.14;
+    }
+
+    .dice-cube {
+      width: 30px;
+      height: 30px;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.85s cubic-bezier(0.18, 0.92, 0.28, 1.04);
+    }
+
+    .dice-face {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(145deg, #ffffff, #f1f5f9);
+      border: 2px solid var(--ink);
+      border-radius: 6px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 3.5px;
+      gap: 1px;
+      place-items: center;
+      backface-visibility: hidden;
+    }
+
+    .dice-face.f1 { transform: rotateY(0deg) translateZ(15px); }
+    .dice-face.f2 { transform: rotateX(90deg) translateZ(15px); }
+    .dice-face.f3 { transform: rotateY(90deg) translateZ(15px); }
+    .dice-face.f4 { transform: rotateY(-90deg) translateZ(15px); }
+    .dice-face.f5 { transform: rotateX(-90deg) translateZ(15px); }
+    .dice-face.f6 { transform: rotateY(180deg) translateZ(15px); }
+
+    .pip { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); }
+    .pip.red { background: #dc2626; width: 7px; height: 7px; }
+    .pip.empty { background: transparent; }
+
+    /* Center 15x15 Ludo Board */
+    .board-frame {
+      position: relative;
+      width: 100%;
+      max-width: min(95vw, 58vh);
+      aspect-ratio: 1 / 1;
+      margin: auto;
+      background: linear-gradient(145deg, #e0a96d, #b87b40);
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      padding: 6px;
+      box-shadow: 0 6px 0 var(--ink), 0 14px 28px rgba(0, 0, 0, 0.22);
+      flex-shrink: 0;
+    }
+
+    .board-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border: 2.5px solid var(--ink);
+      border-radius: 11px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    #ludoSvg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .tokens-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+    }
+
+    .ludo-pawn {
+      position: absolute;
+      width: 6.2%;
+      height: 6.2%;
+      border-radius: 50%;
+      border: 2.2px solid var(--ink);
+      display: grid;
+      place-items: center;
+      font-size: clamp(10px, 2.8vw, 15px);
+      box-shadow: 0 2.5px 0 var(--ink), 0 4px 8px rgba(0, 0, 0, 0.28);
+      transform: translate(-50%, -50%);
+      transition: left 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.15s ease;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .ludo-pawn.p0 { background: #60a5fa; z-index: 7; }
+    .ludo-pawn.p1 { background: #fb7185; z-index: 8; }
+
+    .ludo-pawn.selectable {
+      pointer-events: auto;
+      cursor: pointer;
+      z-index: 15;
+      animation: pawnPickPulse 0.75s infinite alternate;
+      box-shadow: 0 0 0 3px #fde047, 0 3px 0 var(--ink);
+    }
+
+    @keyframes pawnPickPulse {
+      from { transform: translate(-50%, -50%) scale(1.06); }
+      to { transform: translate(-50%, -62%) scale(1.24); }
+    }
+
+    .ludo-pawn.hopping {
+      transform: translate(-50%, -82%) scale(1.26);
+      z-index: 16;
+    }
+
+    .ludo-pawn.captured {
+      transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1), top 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s ease;
+      transform: translate(-50%, -50%) scale(0.75) rotate(360deg);
+    }
+
+    .ludo-pawn.finished {
+      opacity: 0.92;
+      transform: translate(-50%, -50%) scale(0.84);
+    }
+
+    /* Floating In-Game Banner */
+    .fx-banner-wrap {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 60;
+      pointer-events: none;
+    }
+
+    .fx-banner {
+      padding: 11px 22px;
+      border-radius: 16px;
+      font-weight: 900;
+      font-size: 17px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--ink);
+      background: var(--surface);
+      border: 3px solid var(--ink);
+      box-shadow: 0 6px 0 var(--ink), 0 14px 28px rgba(0, 0, 0, 0.3);
+      animation: bannerPop 1.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    @keyframes bannerPop {
+      0% { opacity: 0; transform: scale(0.55) translateY(16px); }
+      18% { opacity: 1; transform: scale(1.06) translateY(0); }
+      76% { opacity: 1; transform: scale(1) translateY(0); }
+      100% { opacity: 0; transform: scale(0.92) translateY(-18px); }
+    }
+
+    .shake-hit {
+      animation: screenShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-5px, 3px); }
+      50% { transform: translate(5px, -3px); }
+      75% { transform: translate(-4px, -2px); }
+    }
+
+    /* Modals */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 24, 27, 0.68);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 70;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .overlay-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 390px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 3px solid var(--ink);
+      border-radius: 24px;
+      padding: 20px 18px;
+      box-shadow: 0 8px 0 var(--ink), 0 20px 44px rgba(0, 0, 0, 0.35);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .modal-title { font-size: 20px; font-weight: 900; }
+    .modal-sub { font-size: 12.5px; color: var(--text-muted); line-height: 1.45; font-weight: 500; }
+
+    .name-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field-box {
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      gap: 5px;
+    }
+
+    .field-box label { font-size: 11px; font-weight: 800; color: var(--text-muted); }
+
+    .field-box input {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 11px;
+      border: 2px solid #d4d4d8;
+      background: #fff;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .avatar-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+
+    .av-opt {
+      height: 34px;
+      border-radius: 9px;
+      border: 2px solid #e4e4e7;
+      background: #f4f4f5;
+      font-size: 17px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .av-opt.selected {
+      border-color: var(--ink);
+      background: #fef08a;
+      transform: scale(1.06);
+    }
+
+    .mode-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mode-opt {
+      padding: 9px 8px;
+      border-radius: 12px;
+      border: 2px solid #d4d4d8;
+      background: #f4f4f5;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .mode-opt.selected {
+      border-color: var(--ink);
+      background: #dbeafe;
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    .primary-cta {
+      width: 100%;
+      padding: 13px;
+      border-radius: 14px;
+      border: 2.5px solid var(--ink);
+      background: #22c55e;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--ink);
+    }
+
+    .primary-cta:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+
+    .secondary-cta {
+      width: 100%;
+      padding: 10px;
+      border-radius: 13px;
+      border: 2px solid var(--ink);
+      background: #f4f4f5;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--ink);
+    }
+
+    .rules-list {
+      text-align: left;
+      font-size: 12px;
+      color: #3f3f46;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      line-height: 1.45;
+      background: #f4f4f5;
+      border: 1.5px solid #e4e4e7;
+      padding: 12px 14px;
+      border-radius: 14px;
+    }
+
+    /* Suit Modal */
+    .suit-arena {
+      width: 100%;
+      max-width: 440px;
+      height: 86vh;
+      max-height: 680px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .suit-half {
+      flex: 1;
+      background: var(--surface);
+      border: 3px solid var(--ink);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 6px 0 var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+    }
+
+    .suit-half.rotated { transform: rotate(180deg); }
+
+    .suit-player-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: #fef08a;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .suit-choices {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .suit-btn {
+      padding: 12px 6px;
+      border-radius: 14px;
+      border: 2.5px solid var(--ink);
+      background: #f4f4f5;
+      box-shadow: 0 4px 0 var(--ink);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .suit-btn span.emo { font-size: 28px; }
+
+    .suit-locked {
+      padding: 14px 20px;
+      border-radius: 16px;
+      border: 2.5px dashed var(--ink);
+      background: #dcfce7;
+      font-size: 15px;
+      font-weight: 900;
+      color: #166534;
+    }
+
+    .suit-mid-bar { display: flex; align-items: center; justify-content: center; gap: 10px; }
+    .suit-vs-badge {
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #fde047;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .suit-skip-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    @media (max-height: 670px) {
+      .board-frame { max-width: min(92vw, 52vh); }
+      .player-stage { min-height: 60px; padding: 6px 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="table-bg"></div>
+  <canvas id="fxCanvas"></canvas>
+  <div class="fx-banner-wrap" id="bannerWrap"></div>
+
+  <div class="app-shell" id="appShell">
+    <!-- Top Player Stage (P2, Red Top-Right, rotated 180) -->
+    <section class="player-stage rotated" id="stage1">
+      <div class="stage-left">
+        <div class="p-badge p2" id="badgeP2">&#128060;</div>
+        <div class="p-info">
+          <div class="p-name-row">
+            <span class="p-name" id="nameP2">Pemain 2</span>
+            <span class="p-wins" id="winsP2">0</span>
+          </div>
+          <span class="p-status" id="statusP2">0/2 Selesai &bull; Menunggu</span>
+        </div>
+      </div>
+      <div class="stage-dice-wrap">
+        <button class="roll-btn" id="btnRoll1" style="display:none;">
+          <div class="dice-stage" id="diceStage1">
+            <div class="dice-shadow"></div>
+            <div class="dice-cube" id="diceCube1"></div>
+          </div>
+          <span>Lempar!</span>
+        </button>
+        <span class="wait-pill" id="waitPill1">Menunggu</span>
+      </div>
+    </section>
+
+    <!-- Compact Mini-Bar -->
+    <div class="mini-toolbar">
+      <div class="mini-pill">
+        <span class="mini-label" id="modeBadge">Ludo Express</span>
+        <button class="icon-btn" id="btnRules" title="Aturan Main">&#10067;</button>
+        <button class="icon-btn active-sound" id="btnSound" title="Suara">&#128266;</button>
+        <button class="icon-btn" id="btnRestart" title="Pengaturan / Ulang">&#9881;</button>
+      </div>
+    </div>
+
+    <!-- Center 15x15 Ludo Board -->
+    <main class="board-frame">
+      <div class="board-inner">
+        <svg id="ludoSvg" viewBox="0 0 1500 1500" preserveAspectRatio="none"></svg>
+        <div class="tokens-layer" id="tokensLayer"></div>
+      </div>
+    </main>
+
+    <!-- Bottom Player Stage (P1, Blue Bottom-Left, normal) -->
+    <section class="player-stage active-turn" id="stage0">
+      <div class="stage-left">
+        <div class="p-badge p1" id="badgeP1">&#129418;</div>
+        <div class="p-info">
+          <div class="p-name-row">
+            <span class="p-name" id="nameP1">Pemain 1</span>
+            <span class="p-wins" id="winsP1">0</span>
+          </div>
+          <span class="p-status" id="statusP1">0/2 Selesai &bull; Giliranmu!</span>
+        </div>
+      </div>
+      <div class="stage-dice-wrap">
+        <button class="roll-btn" id="btnRoll0">
+          <div class="dice-stage" id="diceStage0">
+            <div class="dice-shadow"></div>
+            <div class="dice-cube" id="diceCube0"></div>
+          </div>
+          <span>Lempar!</span>
+        </button>
+        <span class="wait-pill" id="waitPill0" style="display:none;">Menunggu</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- Setup Modal -->
+  <div class="overlay-backdrop open" id="setupModal">
+    <div class="modal-card">
+      <div class="modal-title">&#127922; Ludo Duel Berdua</div>
+      <p class="modal-sub">Pilih jumlah pion, nama, dan avatar. Hadap-hadapan di 1 HP dengan dadu 3D di masing-masing stage!</p>
+
+      <div class="field-box">
+        <label>Mode Permainan</label>
+        <div class="mode-row">
+          <button class="mode-opt selected" data-count="2">&#9889; Cepat (2 Pion)</button>
+          <button class="mode-opt" data-count="4">&#127919; Klasik (4 Pion)</button>
+        </div>
+      </div>
+
+      <div class="name-inputs">
+        <div class="field-box">
+          <label for="inputP1">Bawah (Biru)</label>
+          <input id="inputP1" type="text" maxlength="12" value="Pemain 1" />
+          <div class="avatar-grid" id="avGrid0"></div>
+        </div>
+        <div class="field-box">
+          <label for="inputP2">Atas (Merah)</label>
+          <input id="inputP2" type="text" maxlength="12" value="Pemain 2" />
+          <div class="avatar-grid" id="avGrid1"></div>
+        </div>
+      </div>
+
+      <button class="primary-cta" id="btnStart">Lanjut ke Suit Giliran!</button>
+    </div>
+  </div>
+
+  <!-- Suit Modal -->
+  <div class="overlay-backdrop" id="suitModal">
+    <div class="suit-arena">
+      <div class="suit-half rotated" id="suitHalf1">
+        <div class="suit-player-tag" id="suitTag1">&#128060; Pemain 2</div>
+        <div class="modal-sub" id="suitPrompt1">Pilih Suit untuk menentukan siapa jalan duluan!</div>
+        <div class="suit-choices" id="suitChoices1">
+          <button class="suit-btn" data-p="1" data-pick="batu"><span class="emo">&#9994;</span>Batu</button>
+          <button class="suit-btn" data-p="1" data-pick="gunting"><span class="emo">&#9996;&#65039;</span>Gunting</button>
+          <button class="suit-btn" data-p="1" data-pick="kertas"><span class="emo">&#128400;&#65039;</span>Kertas</button>
+        </div>
+        <div class="suit-locked" id="suitLocked1" style="display:none;">Siap! &#128274;</div>
+      </div>
+
+      <div class="suit-mid-bar">
+        <span class="suit-vs-badge" id="suitCenterBadge">SUIT PENENTU GILIRAN</span>
+        <button class="suit-skip-btn" id="btnSkipSuit">Acak Saja</button>
+      </div>
+
+      <div class="suit-half" id="suitHalf0">
+        <div class="suit-player-tag" id="suitTag0">&#129418; Pemain 1</div>
+        <div class="modal-sub" id="suitPrompt0">Pilih Suit untuk menentukan siapa jalan duluan!</div>
+        <div class="suit-choices" id="suitChoices0">
+          <button class="suit-btn" data-p="0" data-pick="batu"><span class="emo">&#9994;</span>Batu</button>
+          <button class="suit-btn" data-p="0" data-pick="gunting"><span class="emo">&#9996;&#65039;</span>Gunting</button>
+          <button class="suit-btn" data-p="0" data-pick="kertas"><span class="emo">&#128400;&#65039;</span>Kertas</button>
+        </div>
+        <div class="suit-locked" id="suitLocked0" style="display:none;">Siap! &#128274;</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules Modal -->
+  <div class="overlay-backdrop" id="rulesModal">
+    <div class="modal-card">
+      <div class="modal-title">&#128214; Aturan Ludo Duel</div>
+      <div class="rules-list">
+        <div>&#127922; <b>Keluar Kandang:</b> Dapatkan angka <b>6</b> untuk mengeluarkan pion ke petak awal dan dapat <b>bonus lempar lagi</b>!</div>
+        <div>&#128165; <b>Pulang Kandang:</b> Berhenti di petak yang ditempati pion lawan (selain petak Bintang &#9733;) akan memulangkan pion lawan ke kandangnya + bonus lempar lagi!</div>
+        <div>&#11088; <b>Petak Aman (&#9733;):</b> Pion tidak bisa dipulangkan saat berada di petak bertanda bintang.</div>
+        <div>&#127937; <b>Masuk Rumah:</b> Harus pas mencapai segitiga tengah! Pion yang berhasil masuk memberi bonus lempar lagi.</div>
+      </div>
+      <button class="primary-cta" id="btnCloseRules">Mengerti!</button>
+    </div>
+  </div>
+
+  <!-- Win Modal -->
+  <div class="overlay-backdrop" id="winModal">
+    <div class="modal-card">
+      <div style="font-size:48px;">&#127942;</div>
+      <div class="modal-title" id="winTitle">Pemain 1 Menang!</div>
+      <p class="modal-sub" id="winSub">Skor: 1 - 0</p>
+      <button class="primary-cta" id="btnPlayAgain">Main Ronde Berikutnya (Suit)</button>
+      <button class="secondary-cta" id="btnEditNames">Ubah Pengaturan</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // --- WEB AUDIO SYNTH ---
+      const SoundFX = (() => {
+        let ctx = null;
+        let enabled = true;
+
+        function ensureCtx() {
+          if (!enabled) return null;
+          if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) ctx = new AudioCtx();
+          }
+          if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+          return ctx;
+        }
+
+        function tone(freq, type = 'sine', dur = 0.1, vol = 0.13, slideTo = null, delay = 0) {
+          const c = ensureCtx();
+          if (!c) return;
+          const now = c.currentTime + delay;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        }
+
+        return {
+          toggle() {
+            enabled = !enabled;
+            if (enabled) this.click();
+            return enabled;
+          },
+          click() { tone(520, 'triangle', 0.07, 0.1, 680); },
+          diceThrow() {
+            [0, 0.09, 0.19, 0.31, 0.45].forEach((d, i) => {
+              tone(320 - i * 25, 'triangle', 0.045, 0.08, 180, d);
+            });
+          },
+          hop(step) { tone(380 + step * 25, 'triangle', 0.075, 0.12, 540 + step * 25); },
+          spawn() {
+            tone(440, 'triangle', 0.1, 0.14, 660, 0);
+            tone(660, 'sine', 0.14, 0.14, 880, 0.06);
+          },
+          capture() {
+            tone(300, 'sawtooth', 0.15, 0.15, 110, 0);
+            tone(580, 'triangle', 0.18, 0.16, 220, 0.08);
+          },
+          homeGoal() {
+            [523, 659, 784].forEach((f, i) => tone(f, 'triangle', 0.14, 0.14, null, i * 0.07));
+          },
+          bonus() {
+            tone(587, 'sine', 0.1, 0.13, null, 0);
+            tone(880, 'sine', 0.16, 0.14, null, 0.08);
+          },
+          win() {
+            [523, 659, 784, 1046].forEach((f, i) => tone(f, 'triangle', 0.24, 0.16, null, i * 0.1));
+          }
+        };
+      })();
+
+      // --- PARTICLE & CONFETTI CANVAS ---
+      const fxCanvas = document.getElementById('fxCanvas');
+      const fxCtx = fxCanvas.getContext('2d');
+      let particles = [];
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        fxCanvas.width = window.innerWidth * dpr;
+        fxCanvas.height = window.innerHeight * dpr;
+        fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function spawnBurst(x, y, colors, count = 28) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const vel = Math.random() * 7 + 2.5;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * vel,
+            vy: Math.sin(angle) * vel - 1.5,
+            size: Math.random() * 5 + 2.5,
+            color: colors[i % colors.length],
+            life: 1,
+            decay: 0.018 + Math.random() * 0.015,
+            gravity: 0.14
+          });
+        }
+      }
+
+      function spawnConfetti() {
+        const colors = ['#ef4444', '#3b82f6', '#eab308', '#22c55e', '#a855f7', '#ffffff'];
+        for (let i = 0; i < 95; i++) {
+          const cx = window.innerWidth * (0.2 + Math.random() * 0.6);
+          const cy = window.innerHeight * 0.48;
+          const angle = Math.random() * Math.PI * 2;
+          const vel = Math.random() * 9 + 3;
+          particles.push({
+            x: cx, y: cy,
+            vx: Math.cos(angle) * vel,
+            vy: Math.sin(angle) * vel - 3,
+            size: Math.random() * 6 + 3,
+            color: colors[i % colors.length],
+            life: 1,
+            decay: 0.008 + Math.random() * 0.008,
+            gravity: 0.14
+          });
+        }
+      }
+
+      function animLoop() {
+        fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += p.gravity;
+          p.life -= p.decay;
+          if (p.life <= 0) { particles.splice(i, 1); continue; }
+          fxCtx.globalAlpha = p.life;
+          fxCtx.fillStyle = p.color;
+          fxCtx.beginPath();
+          fxCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          fxCtx.fill();
+        }
+        fxCtx.globalAlpha = 1;
+        requestAnimationFrame(animLoop);
+      }
+
+      // --- 15x15 LUDO TRACK GEOMETRY ---
+      const OUTER_TRACK = [
+        // Bottom arm left col, moving UP (0..5)
+        [14,6], [13,6], [12,6], [11,6], [10,6], [9,6],
+        // Left arm bottom row, moving LEFT (6..11)
+        [8,5], [8,4], [8,3], [8,2], [8,1], [8,0],
+        // Left arm middle (12)
+        [7,0],
+        // Left arm top row, moving RIGHT (13..18)
+        [6,0], [6,1], [6,2], [6,3], [6,4], [6,5],
+        // Top arm left col, moving UP (19..24)
+        [5,6], [4,6], [3,6], [2,6], [1,6], [0,6],
+        // Top arm middle (25)
+        [0,7],
+        // Top arm right col, moving DOWN (26..31)
+        [0,8], [1,8], [2,8], [3,8], [4,8], [5,8],
+        // Right arm top row, moving RIGHT (32..37)
+        [6,9], [6,10], [6,11], [6,12], [6,13], [6,14],
+        // Right arm middle (38)
+        [7,14],
+        // Right arm bottom row, moving LEFT (39..44)
+        [8,14], [8,13], [8,12], [8,11], [8,10], [8,9],
+        // Bottom arm right col, moving DOWN (45..50)
+        [9,8], [10,8], [11,8], [12,8], [13,8], [14,8],
+        // Bottom arm middle (51)
+        [14,7]
+      ];
+
+      const SAFE_TRACK_INDICES = new Set([1, 9, 14, 22, 27, 35, 40, 48]);
+      const START_OFFSET = [1, 27]; // P0 starts at track 1 (13,6), P1 starts at track 27 (1,8)
+
+      const HOME_STRETCH = [
+        [[13,7], [12,7], [11,7], [10,7], [9,7]], // P0 Blue
+        [[1,7], [2,7], [3,7], [4,7], [5,7]]      // P1 Red
+      ];
+
+      const GOAL_POS = [
+        [7.9, 7], // P0 bottom triangle
+        [6.1, 7]  // P1 top triangle
+      ];
+
+      const BASE_SLOTS = [
+        [[10.6, 1.6], [10.6, 3.4], [12.4, 1.6], [12.4, 3.4]], // P0 Bottom-Left Blue
+        [[1.6, 10.6], [1.6, 12.4], [3.4, 10.6], [3.4, 12.4]]  // P1 Top-Right Red
+      ];
+
+      function pawnCoord(pIdx, slotIdx, progress) {
+        if (progress === -1) {
+          const [r, c] = BASE_SLOTS[pIdx][slotIdx];
+          return { x: ((c + 0.5) / 15) * 100, y: ((r + 0.5) / 15) * 100 };
+        }
+        if (progress >= 0 && progress <= 50) {
+          const trackIdx = (START_OFFSET[pIdx] + progress) % 52;
+          const [r, c] = OUTER_TRACK[trackIdx];
+          return { x: ((c + 0.5) / 15) * 100, y: ((r + 0.5) / 15) * 100 };
+        }
+        if (progress >= 51 && progress <= 55) {
+          const [r, c] = HOME_STRETCH[pIdx][progress - 51];
+          return { x: ((c + 0.5) / 15) * 100, y: ((r + 0.5) / 15) * 100 };
+        }
+        const [r, c] = GOAL_POS[pIdx];
+        return { x: ((c + 0.5) / 15) * 100, y: ((r + 0.5) / 15) * 100 };
+      }
+
+      // --- STATE ---
+      const AVATAR_POOL = ['\uD83E\uDD8A', '\uD83D\uDC3C', '\uD83D\uDC31', '\uD83D\uDC30', '\uD83D\uDC38', '\uD83E\uDD81', '\uD83D\uDC2F', '\uD83D\uDC28'];
+
+      const state = {
+        pawnCount: 2,
+        names: ['Pemain 1', 'Pemain 2'],
+        avatars: ['\uD83E\uDD8A', '\uD83D\uDC3C'],
+        scores: [0, 0],
+        pawns: [[], []], // progress: -1 = base, 0..55 = board, 56 = finished
+        currentPlayer: 0,
+        lastRoll: 6,
+        phase: 'roll', // 'roll' | 'pick' | 'anim' | 'over'
+        suitPicks: [null, null],
+        suitResolving: false,
+        diceRot: [{ x: 0, y: 180 }, { x: 0, y: 180 }]
+      };
+
+      const dom = {
+        appShell: document.getElementById('appShell'),
+        ludoSvg: document.getElementById('ludoSvg'),
+        tokensLayer: document.getElementById('tokensLayer'),
+        modeBadge: document.getElementById('modeBadge'),
+        stages: [document.getElementById('stage0'), document.getElementById('stage1')],
+        badges: [document.getElementById('badgeP1'), document.getElementById('badgeP2')],
+        nameEls: [document.getElementById('nameP1'), document.getElementById('nameP2')],
+        statusEls: [document.getElementById('statusP1'), document.getElementById('statusP2')],
+        winEls: [document.getElementById('winsP1'), document.getElementById('winsP2')],
+        rollBtns: [document.getElementById('btnRoll0'), document.getElementById('btnRoll1')],
+        waitPills: [document.getElementById('waitPill0'), document.getElementById('waitPill1')],
+        diceStages: [document.getElementById('diceStage0'), document.getElementById('diceStage1')],
+        diceCubes: [document.getElementById('diceCube0'), document.getElementById('diceCube1')],
+        bannerWrap: document.getElementById('bannerWrap'),
+
+        setupModal: document.getElementById('setupModal'),
+        inputP1: document.getElementById('inputP1'),
+        inputP2: document.getElementById('inputP2'),
+        avGrids: [document.getElementById('avGrid0'), document.getElementById('avGrid1')],
+        btnStart: document.getElementById('btnStart'),
+
+        suitModal: document.getElementById('suitModal'),
+        suitTags: [document.getElementById('suitTag0'), document.getElementById('suitTag1')],
+        suitPrompts: [document.getElementById('suitPrompt0'), document.getElementById('suitPrompt1')],
+        suitChoices: [document.getElementById('suitChoices0'), document.getElementById('suitChoices1')],
+        suitLocked: [document.getElementById('suitLocked0'), document.getElementById('suitLocked1')],
+        suitCenterBadge: document.getElementById('suitCenterBadge'),
+        btnSkipSuit: document.getElementById('btnSkipSuit'),
+
+        rulesModal: document.getElementById('rulesModal'),
+        btnRules: document.getElementById('btnRules'),
+        btnCloseRules: document.getElementById('btnCloseRules'),
+        btnSound: document.getElementById('btnSound'),
+        btnRestart: document.getElementById('btnRestart'),
+
+        winModal: document.getElementById('winModal'),
+        winTitle: document.getElementById('winTitle'),
+        winSub: document.getElementById('winSub'),
+        btnPlayAgain: document.getElementById('btnPlayAgain'),
+        btnEditNames: document.getElementById('btnEditNames')
+      };
+
+      // --- DRAW CLASSIC 15x15 LUDO SVG BOARD ---
+      function drawLudoBoard() {
+        let svg = '';
+
+        // Draw grid cells
+        for (let r = 0; r < 15; r++) {
+          for (let c = 0; c < 15; c++) {
+            // Skip 6x6 bases and 3x3 center
+            if ((r < 6 && c < 6) || (r < 6 && c > 8) || (r > 8 && c < 6) || (r > 8 && c > 8)) continue;
+            if (r >= 6 && r <= 8 && c >= 6 && c <= 8) continue;
+
+            let fill = '#ffffff';
+            // Home stretches & start tiles
+            if (c === 7 && r >= 9 && r <= 13) fill = '#93c5fd'; // Blue stretch
+            if (r === 13 && c === 6) fill = '#3b82f6'; // Blue start
+            if (c === 7 && r >= 1 && r <= 5) fill = '#fda4af'; // Red stretch
+            if (r === 1 && c === 8) fill = '#f43f5e'; // Red start
+            if (r === 7 && c >= 1 && c <= 5) fill = '#fef08a'; // Yellow decor
+            if (r === 7 && c >= 9 && c <= 13) fill = '#bbf7d0'; // Green decor
+
+            svg += `<rect x="${c * 100}" y="${r * 100}" width="100" height="100" fill="${fill}" stroke="#18181b" stroke-width="4"/>`;
+          }
+        }
+
+        // Draw Safe Stars
+        SAFE_TRACK_INDICES.forEach(idx => {
+          const [r, c] = OUTER_TRACK[idx];
+          const cx = c * 100 + 50;
+          const cy = r * 100 + 50;
+          const isStart = idx === 1 || idx === 27;
+          const starColor = isStart ? '#ffffff' : '#f59e0b';
+          svg += `<text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="48" fill="${starColor}" stroke="#18181b" stroke-width="2">&#9733;</text>`;
+        });
+
+        // 4 Corner Bases
+        const bases = [
+          { x: 0, y: 0, fill: '#facc15', active: false },       // Top-Left Yellow
+          { x: 900, y: 0, fill: '#f43f5e', active: true },      // Top-Right Red (P2)
+          { x: 0, y: 900, fill: '#3b82f6', active: true },      // Bottom-Left Blue (P1)
+          { x: 900, y: 900, fill: '#22c55e', active: false }    // Bottom-Right Green
+        ];
+
+        bases.forEach(b => {
+          svg += `<rect x="${b.x}" y="${b.y}" width="600" height="600" fill="${b.fill}" stroke="#18181b" stroke-width="6"/>`;
+          svg += `<rect x="${b.x + 85}" y="${b.y + 85}" width="430" height="430" rx="48" fill="#ffffff" stroke="#18181b" stroke-width="5"/>`;
+          // 4 inner circles
+          const offs = [[210, 210], [390, 210], [210, 390], [390, 390]];
+          offs.forEach(([ox, oy]) => {
+            svg += `<circle cx="${b.x + ox}" cy="${b.y + oy}" r="56" fill="${b.fill}" fill-opacity="0.28" stroke="#18181b" stroke-width="4"/>`;
+          });
+        });
+
+        // Center 3x3 Finish Triangles
+        svg += `<polygon points="600,600 900,600 750,750" fill="#f43f5e" stroke="#18181b" stroke-width="5"/>`; // Top Red
+        svg += `<polygon points="600,900 900,900 750,750" fill="#3b82f6" stroke="#18181b" stroke-width="5"/>`; // Bottom Blue
+        svg += `<polygon points="600,600 600,900 750,750" fill="#facc15" stroke="#18181b" stroke-width="5"/>`; // Left Yellow
+        svg += `<polygon points="900,600 900,900 750,750" fill="#22c55e" stroke="#18181b" stroke-width="5"/>`; // Right Green
+        svg += `<circle cx="750" cy="750" r="38" fill="#ffffff" stroke="#18181b" stroke-width="4"/>`;
+        svg += `<text x="750" y="764" text-anchor="middle" font-size="38">&#127942;</text>`;
+
+        dom.ludoSvg.innerHTML = svg;
+      }
+
+      // --- BUILD 3D DICE CUBES ---
+      const DICE_PIPS = {
+        1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]
+      };
+      const FACE_ROTATIONS = {
+        1: { x: 0, y: 0 }, 2: { x: -90, y: 0 }, 3: { x: 0, y: -90 },
+        4: { x: 0, y: 90 }, 5: { x: 90, y: 0 }, 6: { x: 0, y: 180 }
+      };
+
+      function buildDiceCubes() {
+        [0, 1].forEach(pIdx => {
+          const cube = dom.diceCubes[pIdx];
+          cube.innerHTML = '';
+          for (let f = 1; f <= 6; f++) {
+            const face = document.createElement('div');
+            face.className = `dice-face f${f}`;
+            const active = DICE_PIPS[f];
+            for (let i = 0; i < 9; i++) {
+              const pip = document.createElement('span');
+              pip.className = active.includes(i) ? (f === 1 ? 'pip red' : 'pip') : 'pip empty';
+              face.appendChild(pip);
+            }
+            cube.appendChild(face);
+          }
+          setDiceImmediate(pIdx, 6);
+        });
+      }
+
+      function setDiceImmediate(pIdx, val) {
+        const target = FACE_ROTATIONS[val];
+        state.diceRot[pIdx].x = target.x;
+        state.diceRot[pIdx].y = target.y;
+        const cube = dom.diceCubes[pIdx];
+        cube.style.transition = 'none';
+        cube.style.transform = `rotateX(${target.x}deg) rotateY(${target.y}deg)`;
+        void cube.offsetWidth;
+        cube.style.transition = '';
+      }
+
+      function rollDiceTo(pIdx, val) {
+        const target = FACE_ROTATIONS[val];
+        const spinX = 360 * (2 + Math.floor(Math.random() * 2));
+        const spinY = 360 * (2 + Math.floor(Math.random() * 2));
+        const curBaseX = Math.floor(state.diceRot[pIdx].x / 360) * 360;
+        const curBaseY = Math.floor(state.diceRot[pIdx].y / 360) * 360;
+        state.diceRot[pIdx].x = curBaseX + spinX + target.x;
+        state.diceRot[pIdx].y = curBaseY + spinY + target.y;
+        dom.diceStages[pIdx].classList.add('airborne');
+        dom.diceCubes[pIdx].style.transform = `rotateX(${state.diceRot[pIdx].x}deg) rotateY(${state.diceRot[pIdx].y}deg)`;
+      }
+
+      // --- AVATAR PICKERS ---
+      function buildAvatarPickers() {
+        [0, 1].forEach(pIdx => {
+          const grid = dom.avGrids[pIdx];
+          grid.innerHTML = '';
+          AVATAR_POOL.forEach(emo => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'av-opt' + (state.avatars[pIdx] === emo ? ' selected' : '');
+            btn.textContent = emo;
+            btn.addEventListener('click', () => {
+              SoundFX.click();
+              state.avatars[pIdx] = emo;
+              buildAvatarPickers();
+            });
+            grid.appendChild(btn);
+          });
+        });
+      }
+
+      // --- PAWN ELEMENTS & POSITIONING ---
+      let pawnEls = [[], []];
+
+      function createPawnElements() {
+        dom.tokensLayer.innerHTML = '';
+        pawnEls = [[], []];
+        [0, 1].forEach(pIdx => {
+          for (let s = 0; s < state.pawnCount; s++) {
+            const el = document.createElement('div');
+            el.className = `ludo-pawn p${pIdx}`;
+            el.textContent = state.avatars[pIdx];
+            el.addEventListener('click', () => onPawnTap(pIdx, s));
+            dom.tokensLayer.appendChild(el);
+            pawnEls[pIdx].push(el);
+          }
+        });
+      }
+
+      function canPawnMove(pIdx, slotIdx, roll) {
+        const prog = state.pawns[pIdx][slotIdx];
+        if (prog === 56) return false;
+        if (prog === -1) return roll === 6;
+        return prog + roll <= 56;
+      }
+
+      function renderUI(customMsg = null) {
+        dom.modeBadge.textContent = state.pawnCount === 2 ? 'Ludo Express (2 Pion)' : 'Ludo Klasik (4 Pion)';
+
+        // Group pawns by coordinate key to offset overlapping pawns slightly
+        const groups = {};
+        [0, 1].forEach(pIdx => {
+          state.pawns[pIdx].forEach((prog, s) => {
+            const c = pawnCoord(pIdx, s, prog);
+            const key = `${c.x.toFixed(1)},${c.y.toFixed(1)}`;
+            if (!groups[key]) groups[key] = [];
+            groups[key].push({ pIdx, s, c });
+          });
+        });
+
+        [0, 1].forEach(pIdx => {
+          const isTurn = state.currentPlayer === pIdx && state.phase !== 'over';
+          const doneCount = state.pawns[pIdx].filter(p => p === 56).length;
+
+          dom.nameEls[pIdx].textContent = state.names[pIdx];
+          dom.badges[pIdx].textContent = state.avatars[pIdx];
+          dom.winEls[pIdx].textContent = state.scores[pIdx];
+          dom.stages[pIdx].classList.toggle('active-turn', isTurn);
+
+          if (isTurn && customMsg) {
+            dom.statusEls[pIdx].textContent = `${doneCount}/${state.pawnCount} Masuk \u2022 ${customMsg}`;
+          } else {
+            dom.statusEls[pIdx].textContent = `${doneCount}/${state.pawnCount} Masuk \u2022 ${isTurn ? 'Giliranmu!' : 'Menunggu'}`;
+          }
+
+          dom.rollBtns[pIdx].style.display = isTurn ? 'flex' : 'none';
+          dom.rollBtns[pIdx].disabled = state.phase !== 'roll';
+          dom.waitPills[pIdx].style.display = isTurn ? 'none' : 'inline-block';
+
+          state.pawns[pIdx].forEach((prog, s) => {
+            const el = pawnEls[pIdx][s];
+            if (!el) return;
+            el.textContent = state.avatars[pIdx];
+            el.classList.toggle('finished', prog === 56);
+            const isSel = isTurn && state.phase === 'pick' && canPawnMove(pIdx, s, state.lastRoll);
+            el.classList.toggle('selectable', isSel);
+          });
+        });
+
+        // Position pawns with small offsets when sharing a tile
+        Object.values(groups).forEach(list => {
+          list.forEach((item, idx) => {
+            const el = pawnEls[item.pIdx][item.s];
+            if (!el) return;
+            let ox = 0, oy = 0;
+            if (list.length > 1) {
+              const angle = (idx / list.length) * Math.PI * 2;
+              ox = Math.cos(angle) * 1.4;
+              oy = Math.sin(angle) * 1.4;
+            }
+            el.style.left = `${item.c.x + ox}%`;
+            el.style.top = `${item.c.y + oy}%`;
+          });
+        });
+      }
+
+      function showBanner(text) {
+        const el = document.createElement('div');
+        el.className = 'fx-banner';
+        el.textContent = text;
+        dom.bannerWrap.appendChild(el);
+        setTimeout(() => el.remove(), 1300);
+      }
+
+      function triggerShake() {
+        dom.appShell.classList.remove('shake-hit');
+        void dom.appShell.offsetWidth;
+        dom.appShell.classList.add('shake-hit');
+      }
+
+      const wait = ms => new Promise(res => setTimeout(res, ms));
+
+      // --- GAMEPLAY ACTIONS ---
+      async function handleRoll(pIdx) {
+        if (state.phase !== 'roll' || pIdx !== state.currentPlayer) return;
+        state.phase = 'anim';
+        renderUI('Melempar dadu...');
+
+        const roll = Math.floor(Math.random() * 6) + 1;
+        state.lastRoll = roll;
+        SoundFX.diceThrow();
+        rollDiceTo(pIdx, roll);
+
+        await wait(880);
+        dom.diceStages[pIdx].classList.remove('airborne');
+
+        const movable = [];
+        for (let s = 0; s < state.pawnCount; s++) {
+          if (canPawnMove(pIdx, s, roll)) movable.push(s);
+        }
+
+        if (movable.length === 0) {
+          showBanner(`DAPAT ${roll} \u2022 TIDAK BISA JALAN`);
+          renderUI(`Dapat ${roll}, dilewati`);
+          await wait(750);
+          state.currentPlayer = 1 - state.currentPlayer;
+          state.phase = 'roll';
+          renderUI();
+          return;
+        }
+
+        if (movable.length === 1) {
+          renderUI(`Dapat ${roll}!`);
+          await wait(160);
+          await executeMove(pIdx, movable[0], roll);
+          return;
+        }
+
+        // Multiple pawns can move: let player tap one
+        state.phase = 'pick';
+        renderUI(`Dapat ${roll}! Pilih pion`);
+      }
+
+      async function onPawnTap(pIdx, slotIdx) {
+        if (state.phase !== 'pick' || pIdx !== state.currentPlayer) return;
+        if (!canPawnMove(pIdx, slotIdx, state.lastRoll)) return;
+        state.phase = 'anim';
+        await executeMove(pIdx, slotIdx, state.lastRoll);
+      }
+
+      async function executeMove(pIdx, slotIdx, roll) {
+        const curProg = state.pawns[pIdx][slotIdx];
+        let bonusTurn = roll === 6;
+
+        if (curProg === -1) {
+          // Exit base onto start tile (progress 0)
+          SoundFX.spawn();
+          state.pawns[pIdx][slotIdx] = 0;
+          pawnEls[pIdx][slotIdx].classList.add('hopping');
+          renderUI('Pion keluar kandang!');
+          await wait(240);
+          pawnEls[pIdx][slotIdx].classList.remove('hopping');
+        } else {
+          // Step-by-step hop
+          for (let step = 1; step <= roll; step++) {
+            state.pawns[pIdx][slotIdx] = curProg + step;
+            pawnEls[pIdx][slotIdx].classList.add('hopping');
+            SoundFX.hop(step - 1);
+            renderUI('Melangkah...');
+            await wait(135);
+            pawnEls[pIdx][slotIdx].classList.remove('hopping');
+            await wait(45);
+          }
+        }
+
+        const landedProg = state.pawns[pIdx][slotIdx];
+
+        // Check Finish (progress 56)
+        if (landedProg === 56) {
+          bonusTurn = true;
+          SoundFX.homeGoal();
+          showBanner('MASUK RUMAH! BONUS!');
+          const rect = pawnEls[pIdx][slotIdx].getBoundingClientRect();
+          spawnBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, ['#fde047', '#22c55e', '#3b82f6'], 28);
+          renderUI();
+          await wait(450);
+
+          if (state.pawns[pIdx].every(p => p === 56)) {
+            state.phase = 'over';
+            state.scores[pIdx] += 1;
+            SoundFX.win();
+            spawnConfetti();
+            renderUI('Menang!');
+            dom.winTitle.textContent = `${state.avatars[pIdx]} ${state.names[pIdx]} Menang!`;
+            dom.winSub.textContent = `Skor Duel: ${state.names[0]} (${state.scores[0]}) - ${state.names[1]} (${state.scores[1]})`;
+            await wait(500);
+            dom.winModal.classList.add('open');
+            return;
+          }
+        }
+        // Check Capture on outer track (0..50)
+        else if (landedProg >= 0 && landedProg <= 50) {
+          const trackIdx = (START_OFFSET[pIdx] + landedProg) % 52;
+          if (!SAFE_TRACK_INDICES.has(trackIdx)) {
+            const opp = 1 - pIdx;
+            const oppHits = [];
+            state.pawns[opp].forEach((opProg, opSlot) => {
+              if (opProg >= 0 && opProg <= 50) {
+                const opTrack = (START_OFFSET[opp] + opProg) % 52;
+                if (opTrack === trackIdx) oppHits.push(opSlot);
+              }
+            });
+
+            if (oppHits.length > 0) {
+              bonusTurn = true;
+              SoundFX.capture();
+              triggerShake();
+              showBanner('PULANG KANDANG! +BONUS!');
+              const rect = pawnEls[pIdx][slotIdx].getBoundingClientRect();
+              spawnBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, ['#ef4444', '#f59e0b', '#ffffff'], 34);
+
+              oppHits.forEach(opSlot => {
+                pawnEls[opp][opSlot].classList.add('captured');
+                state.pawns[opp][opSlot] = -1;
+              });
+              renderUI('Memulangkan lawan!');
+              await wait(600);
+              oppHits.forEach(opSlot => {
+                pawnEls[opp][opSlot].classList.remove('captured');
+              });
+            }
+          }
+        }
+
+        if (bonusTurn) {
+          SoundFX.bonus();
+          if (roll === 6 && landedProg !== 56) showBanner('DAPAT 6! LEMPAR LAGI!');
+          state.phase = 'roll';
+          renderUI('Bonus lempar lagi!');
+        } else {
+          state.currentPlayer = 1 - state.currentPlayer;
+          state.phase = 'roll';
+          renderUI();
+        }
+      }
+
+      // --- SUIT LOGIC ---
+      const SUIT_EMO = { batu: '\u270A', gunting: '\u270C\uFE0F', kertas: '\uD83D\uDD90\uFE0F' };
+
+      function openSuitModal() {
+        state.suitPicks = [null, null];
+        state.suitResolving = false;
+        [0, 1].forEach(p => {
+          dom.suitTags[p].textContent = `${state.avatars[p]} ${state.names[p]}`;
+          dom.suitPrompts[p].textContent = 'Pilih Suit untuk menentukan siapa jalan duluan!';
+          dom.suitChoices[p].style.display = 'grid';
+          dom.suitLocked[p].style.display = 'none';
+          dom.suitLocked[p].textContent = 'Siap! \uD83D\uDD12';
+        });
+        dom.suitCenterBadge.textContent = 'SUIT PENENTU GILIRAN';
+        dom.suitModal.classList.add('open');
+      }
+
+      async function resolveSuit() {
+        state.suitResolving = true;
+        const [p0, p1] = state.suitPicks;
+        SoundFX.click();
+        [0, 1].forEach(p => {
+          dom.suitLocked[p].textContent = `${SUIT_EMO[state.suitPicks[p]]} ${state.suitPicks[p].toUpperCase()}`;
+        });
+        await wait(650);
+
+        if (p0 === p1) {
+          dom.suitCenterBadge.textContent = 'SERI! PILIH LAGI!';
+          SoundFX.click();
+          await wait(900);
+          openSuitModal();
+          return;
+        }
+
+        const p0Wins =
+          (p0 === 'batu' && p1 === 'gunting') ||
+          (p0 === 'gunting' && p1 === 'kertas') ||
+          (p0 === 'kertas' && p1 === 'batu');
+
+        const winner = p0Wins ? 0 : 1;
+        SoundFX.bonus();
+        dom.suitCenterBadge.textContent = `${state.names[winner].toUpperCase()} JALAN DULUAN!`;
+        spawnConfetti();
+        await wait(1100);
+
+        dom.suitModal.classList.remove('open');
+        startNewRound(winner);
+      }
+
+      function startNewRound(firstPlayer = 0) {
+        state.pawns = [
+          Array(state.pawnCount).fill(-1),
+          Array(state.pawnCount).fill(-1)
+        ];
+        state.currentPlayer = firstPlayer;
+        state.phase = 'roll';
+        createPawnElements();
+        setDiceImmediate(0, 6);
+        setDiceImmediate(1, 6);
+        renderUI();
+        showBanner(`${state.names[firstPlayer].toUpperCase()} JALAN DULUAN!`);
+      }
+
+      // --- EVENT LISTENERS ---
+      dom.rollBtns[0].addEventListener('click', () => handleRoll(0));
+      dom.rollBtns[1].addEventListener('click', () => handleRoll(1));
+
+      document.querySelectorAll('.mode-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          SoundFX.click();
+          document.querySelectorAll('.mode-opt').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          state.pawnCount = Number(btn.dataset.count);
+        });
+      });
+
+      document.querySelectorAll('.suit-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.suitResolving) return;
+          const pIdx = Number(btn.dataset.p);
+          if (state.suitPicks[pIdx]) return;
+          SoundFX.click();
+          state.suitPicks[pIdx] = btn.dataset.pick;
+          dom.suitChoices[pIdx].style.display = 'none';
+          dom.suitLocked[pIdx].style.display = 'block';
+          dom.suitPrompts[pIdx].textContent = 'Menunggu lawan memilih...';
+          if (state.suitPicks[0] && state.suitPicks[1]) resolveSuit();
+        });
+      });
+
+      dom.btnSkipSuit.addEventListener('click', () => {
+        SoundFX.click();
+        const starter = Math.random() < 0.5 ? 0 : 1;
+        dom.suitModal.classList.remove('open');
+        startNewRound(starter);
+      });
+
+      dom.btnStart.addEventListener('click', () => {
+        SoundFX.click();
+        state.names[0] = dom.inputP1.value.trim() || 'Pemain 1';
+        state.names[1] = dom.inputP2.value.trim() || 'Pemain 2';
+        dom.setupModal.classList.remove('open');
+        createPawnElements();
+        renderUI();
+        openSuitModal();
+      });
+
+      dom.btnSound.addEventListener('click', () => {
+        const on = SoundFX.toggle();
+        dom.btnSound.innerHTML = on ? '&#128266;' : '&#128263;';
+        dom.btnSound.classList.toggle('active-sound', on);
+      });
+
+      dom.btnRules.addEventListener('click', () => {
+        SoundFX.click();
+        dom.rulesModal.classList.add('open');
+      });
+
+      dom.btnCloseRules.addEventListener('click', () => {
+        SoundFX.click();
+        dom.rulesModal.classList.remove('open');
+      });
+
+      dom.btnRestart.addEventListener('click', () => {
+        SoundFX.click();
+        dom.setupModal.classList.add('open');
+      });
+
+      dom.btnPlayAgain.addEventListener('click', () => {
+        SoundFX.click();
+        dom.winModal.classList.remove('open');
+        openSuitModal();
+      });
+
+      dom.btnEditNames.addEventListener('click', () => {
+        SoundFX.click();
+        dom.winModal.classList.remove('open');
+        dom.setupModal.classList.add('open');
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('load', () => {
+        resizeCanvas();
+        drawLudoBoard();
+        buildAvatarPickers();
+        buildDiceCubes();
+        state.pawns = [Array(state.pawnCount).fill(-1), Array(state.pawnCount).fill(-1)];
+        createPawnElements();
+        renderUI();
+        animLoop();
+      });
+    })();
+  </script>
+</body>
+</html>
