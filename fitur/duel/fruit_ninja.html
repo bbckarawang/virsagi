@@ -1,0 +1,1887 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dojo Fruit Slash & Reflex Duel - 2P</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Shippori+Mincho:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Reset & Mobile Touch Safeguards */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: #3a2618;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            color: #2b1d12;
+            touch-action: none;
+        }
+
+        /* Wrapper Utama Arena Dojo */
+        #dojo-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100dvh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle at center, #5c3d28 0%, #2e1d12 100%);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Kontrol HUD Minimalis (Kayu Hinoki & Tinta Sumi-e) */
+        #dojo-hud {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 15;
+        }
+
+        .wood-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: #f7f1e3;
+            border: 2.5px solid #4a3525;
+            color: #4a3525;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 3px 0 #4a3525, 0 6px 12px rgba(0, 0, 0, 0.25);
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .wood-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #4a3525;
+        }
+
+        .wood-btn svg {
+            width: 19px;
+            height: 19px;
+            fill: currentColor;
+        }
+
+        /* Overlay Gulungan Kertas Jepang (Scroll Modals) */
+        .scroll-backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(34, 21, 12, 0.72);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+            z-index: 30;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .scroll-card {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            background-color: #f7f1e3;
+            background-image:
+                radial-gradient(rgba(139, 107, 74, 0.08) 1px, transparent 0),
+                linear-gradient(180deg, #fcf8ef 0%, #efe5cf 100%);
+            background-size: 16px 16px, 100% 100%;
+            border: 3px solid #4a3525;
+            border-radius: 18px;
+            padding: 24px 18px 20px;
+            box-shadow:
+                0 18px 40px rgba(0, 0, 0, 0.45),
+                inset 0 0 0 2px #d4b483;
+            text-align: center;
+        }
+
+        /* Ornamen Batang Bambu Atas & Bawah Gulungan */
+        .scroll-rod-top, .scroll-rod-bottom {
+            position: absolute;
+            left: -8px;
+            right: -8px;
+            height: 12px;
+            background: linear-gradient(90deg, #3a2618, #7c583a 20%, #d4b483 50%, #7c583a 80%, #3a2618);
+            border: 2px solid #2b1d12;
+            border-radius: 999px;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        .scroll-rod-top { top: -7px; }
+        .scroll-rod-bottom { bottom: -7px; }
+
+        /* Stempel Merah Jepang (Hanko Stamp) */
+        .hanko-seal {
+            display: inline-block;
+            border: 2px solid #d93829;
+            color: #d93829;
+            font-family: 'Shippori Mincho', serif;
+            font-weight: 800;
+            font-size: 0.72rem;
+            letter-spacing: 2px;
+            padding: 2px 10px;
+            border-radius: 4px;
+            margin-bottom: 6px;
+            background: rgba(217, 56, 41, 0.06);
+        }
+
+        .dojo-title {
+            font-family: 'Shippori Mincho', serif;
+            font-size: 1.85rem;
+            font-weight: 800;
+            color: #2b1d12;
+            line-height: 1.1;
+            margin-bottom: 4px;
+        }
+
+        .dojo-subtitle {
+            font-size: 0.84rem;
+            color: #6e543c;
+            font-weight: 600;
+            margin-bottom: 14px;
+        }
+
+        /* Input Nama Pemain */
+        .player-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .dojo-input-box {
+            background: rgba(255, 255, 255, 0.72);
+            border: 2px solid #c5a87e;
+            border-radius: 12px;
+            padding: 7px 10px;
+            text-align: left;
+        }
+
+        .dojo-input-box.p1 { border-color: #d93829; }
+        .dojo-input-box.p2 { border-color: #2b4c7e; }
+
+        .dojo-input-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            margin-bottom: 3px;
+        }
+
+        .p1-text { color: #d93829; }
+        .p2-text { color: #2b4c7e; }
+
+        .seal-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 2px;
+            display: inline-block;
+        }
+
+        .dojo-input-box input {
+            width: 100%;
+            border: none;
+            background: transparent;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #2b1d12;
+            outline: none;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        /* Pilihan Mode Dojo */
+        .group-heading {
+            text-align: left;
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: #5c432e;
+            margin-bottom: 6px;
+        }
+
+        .mode-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .dojo-mode-card {
+            background: rgba(255, 255, 255, 0.65);
+            border: 2px solid #cbb28b;
+            border-radius: 12px;
+            padding: 9px;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .dojo-mode-card.active {
+            background: #fff9eb;
+            border-color: #d93829;
+            box-shadow: 0 3px 10px rgba(217, 56, 41, 0.15);
+        }
+
+        .dojo-mode-title {
+            font-family: 'Shippori Mincho', serif;
+            font-size: 0.98rem;
+            font-weight: 800;
+            color: #2b1d12;
+            margin-bottom: 2px;
+        }
+
+        .dojo-mode-card.active .dojo-mode-title {
+            color: #d93829;
+        }
+
+        .dojo-mode-desc {
+            font-size: 0.71rem;
+            line-height: 1.25;
+            color: #634b35;
+        }
+
+        /* Pilihan Target Skor */
+        .target-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .target-pill {
+            padding: 8px 4px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.65);
+            border: 2px solid #cbb28b;
+            font-family: 'Shippori Mincho', serif;
+            font-size: 0.9rem;
+            font-weight: 800;
+            color: #4a3525;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .target-pill.active {
+            background: #4a3525;
+            border-color: #2b1d12;
+            color: #f7f1e3;
+        }
+
+        .dojo-hint {
+            background: rgba(212, 180, 131, 0.25);
+            border: 1px dashed #8b6b4a;
+            border-radius: 10px;
+            padding: 7px 10px;
+            font-size: 0.75rem;
+            color: #4a3525;
+            margin-bottom: 14px;
+            line-height: 1.3;
+        }
+
+        /* Tombol Aksi Utama */
+        .btn-dojo-primary {
+            width: 100%;
+            padding: 13px;
+            border-radius: 12px;
+            border: 2.5px solid #2b1d12;
+            background: linear-gradient(180deg, #e04536 0%, #c42b1c 100%);
+            color: #fffaf0;
+            font-family: 'Shippori Mincho', serif;
+            font-size: 1.15rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #2b1d12;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .btn-dojo-primary:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #2b1d12;
+        }
+
+        .btn-dojo-secondary {
+            width: 100%;
+            margin-top: 8px;
+            padding: 10px;
+            border-radius: 12px;
+            border: 2px solid #8b6b4a;
+            background: transparent;
+            color: #4a3525;
+            font-family: 'Shippori Mincho', serif;
+            font-size: 0.98rem;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .btn-dojo-secondary:active {
+            background: rgba(139, 107, 74, 0.12);
+        }
+
+        /* Tampilan Hasil Akhir */
+        .victory-scores {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 18px;
+            background: rgba(255, 255, 255, 0.75);
+            border: 2px solid #c5a87e;
+            border-radius: 14px;
+            padding: 12px;
+            margin: 12px 0 16px;
+        }
+
+        .v-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 85px;
+        }
+
+        .v-name {
+            font-size: 0.78rem;
+            font-weight: 800;
+            color: #5c432e;
+            text-transform: uppercase;
+        }
+
+        .v-num {
+            font-family: 'Shippori Mincho', serif;
+            font-size: 2.5rem;
+            font-weight: 800;
+            line-height: 1.05;
+        }
+    </style>
+</head>
+<body>
+
+<div id="dojo-wrapper">
+    <!-- Canvas Utama Arena Dojo -->
+    <canvas id="dojoCanvas"></canvas>
+
+    <!-- Kontrol HUD Minimalis -->
+    <div id="dojo-hud">
+        <button id="btn-sound" class="wood-btn" title="Suara" aria-label="Suara">
+            <svg id="icon-audio-on" viewBox="0 0 24 24">
+                <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+            </svg>
+            <svg id="icon-audio-off" class="hidden" viewBox="0 0 24 24">
+                <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+            </svg>
+        </button>
+
+        <button id="btn-pause" class="wood-btn" title="Jeda" aria-label="Jeda">
+            <svg viewBox="0 0 24 24">
+                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+            </svg>
+        </button>
+    </div>
+
+    <!-- Modal Gulungan Mulai (Setup Scroll) -->
+    <div id="setup-modal" class="scroll-backdrop">
+        <div class="scroll-card">
+            <div class="scroll-rod-top"></div>
+
+            <span class="hanko-seal">道場決闘 • DOJO DUEL</span>
+            <h1 class="dojo-title">FRUIT REFLEX DUEL</h1>
+            <p class="dojo-subtitle">Adu Kecepatan Tebas & Ketuk • 2 Pemain 1 Layar</p>
+
+            <div class="player-row">
+                <div class="dojo-input-box p1">
+                    <div class="dojo-input-label p1-text">
+                        <span class="seal-dot" style="background:#d93829;"></span> Bawah (Merah)
+                    </div>
+                    <input type="text" id="input-p1" maxlength="10" value="Samurai 1" placeholder="Nama P1">
+                </div>
+                <div class="dojo-input-box p2">
+                    <div class="dojo-input-label p2-text">
+                        <span class="seal-dot" style="background:#2b4c7e;"></span> Atas (Indigo)
+                    </div>
+                    <input type="text" id="input-p2" maxlength="10" value="Samurai 2" placeholder="Nama P2">
+                </div>
+            </div>
+
+            <div class="group-heading">Pilih Mode Latihan Dojo</div>
+            <div class="mode-grid">
+                <button type="button" class="dojo-mode-card active" data-mode="shared">
+                    <div class="dojo-mode-title">Rebutan Target</div>
+                    <div class="dojo-mode-desc">1 meja tengah bersama! Rebutan tebas buah sesuai spanduk target.</div>
+                </button>
+                <button type="button" class="dojo-mode-card" data-mode="frenzy">
+                    <div class="dojo-mode-title">Hujan Buah</div>
+                    <div class="dojo-mode-desc">2 arena terpisah! Tebas semua buah terbang & hindari bom besi.</div>
+                </button>
+            </div>
+
+            <div class="group-heading">Target Poin Kemenangan</div>
+            <div class="target-grid">
+                <button type="button" class="target-pill" data-target="15">15 POIN</button>
+                <button type="button" class="target-pill active" data-target="25">25 POIN</button>
+                <button type="button" class="target-pill" data-target="40">40 POIN</button>
+            </div>
+
+            <div class="dojo-hint" id="mode-hint-text">
+                <strong>Aturan Rebutan:</strong> Tebas/ketuk buah yang cocok dengan spanduk tengah (+1, Belimbing Emas +3). Salah buah atau kena bom = -1 & pusing!
+            </div>
+
+            <button id="btn-start" class="btn-dojo-primary">MULAI DUEL DOJO</button>
+
+            <div class="scroll-rod-bottom"></div>
+        </div>
+    </div>
+
+    <!-- Modal Jeda -->
+    <div id="pause-modal" class="scroll-backdrop hidden">
+        <div class="scroll-card">
+            <div class="scroll-rod-top"></div>
+            <span class="hanko-seal">休息 • ISTIRAHAT</span>
+            <h2 class="dojo-title" style="font-size: 1.65rem;">DUEL DIJEDA</h2>
+            <p class="dojo-subtitle">Sarungkan katana sejenak</p>
+            <button id="btn-resume" class="btn-dojo-primary">LANJUTKAN</button>
+            <button id="btn-restart-mid" class="btn-dojo-secondary">ULANGI DARI AWAL</button>
+            <div class="scroll-rod-bottom"></div>
+        </div>
+    </div>
+
+    <!-- Modal Kemenangan -->
+    <div id="victory-modal" class="scroll-backdrop hidden">
+        <div class="scroll-card">
+            <div class="scroll-rod-top"></div>
+            <span class="hanko-seal">勝者 • JUARA DOJO</span>
+            <h2 id="winner-title" class="dojo-title">SAMURAI 1 MENANG!</h2>
+            <p id="winner-mode-label" class="dojo-subtitle">Mode Rebutan Target</p>
+
+            <div class="victory-scores">
+                <div class="v-col">
+                    <span id="res-name-p1" class="v-name">Samurai 1</span>
+                    <span id="res-score-p1" class="v-num" style="color: #d93829;">25</span>
+                </div>
+                <div style="font-family: 'Shippori Mincho'; font-weight: 800; color: #8b6b4a; font-size: 1.3rem;">対</div>
+                <div class="v-col">
+                    <span id="res-name-p2" class="v-name">Samurai 2</span>
+                    <span id="res-score-p2" class="v-num" style="color: #2b4c7e;">19</span>
+                </div>
+            </div>
+
+            <button id="btn-rematch" class="btn-dojo-primary">TANDING ULANG</button>
+            <button id="btn-change-mode" class="btn-dojo-secondary">GANTI MODE / TARGET</button>
+            <div class="scroll-rod-bottom"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * DOJO FRUIT SLASH & REFLEX DUEL - 2P ENGINE
+ * Fitur:
+ * - Tema Dojo Bambu Jepang, Kertas Washi, Bingkai Kayu Hinoki, Tinta Sumi-e & Stempel Hanko
+ * - Dua Mode Unik:
+ *   1. 'shared' (Rebutan Target): 1 talenan bambu tengah di mana kedua pemain berebut menebas buah yang sesuai target spanduk tengah.
+ *   2. 'frenzy' (Hujan Buah): Split-screen 2 arena di mana buah-buahan melompat terbang di masing-masing sisi.
+ * - Mendukung TAP cepat maupun SWIPE/SLASH dengan jejak pedang katana & belahan buah terpisah + noda cat air.
+ * - Audio Sintetis Jepang (Taiko drum, gong, tebasan katana, ledakan bom).
+ */
+(() => {
+    const canvas = document.getElementById('dojoCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // UI Elements
+    const setupModal = document.getElementById('setup-modal');
+    const pauseModal = document.getElementById('pause-modal');
+    const victoryModal = document.getElementById('victory-modal');
+
+    const inputP1 = document.getElementById('input-p1');
+    const inputP2 = document.getElementById('input-p2');
+    const modeCards = document.querySelectorAll('.dojo-mode-card');
+    const targetPills = document.querySelectorAll('.target-pill');
+    const modeHintText = document.getElementById('mode-hint-text');
+
+    const btnStart = document.getElementById('btn-start');
+    const btnPause = document.getElementById('btn-pause');
+    const btnResume = document.getElementById('btn-resume');
+    const btnRestartMid = document.getElementById('btn-restart-mid');
+    const btnRematch = document.getElementById('btn-rematch');
+    const btnChangeMode = document.getElementById('btn-change-mode');
+    const btnSound = document.getElementById('btn-sound');
+    const iconAudioOn = document.getElementById('icon-audio-on');
+    const iconAudioOff = document.getElementById('icon-audio-off');
+
+    // Konfigurasi & State Permainan
+    let gameMode = 'shared'; // 'shared' | 'frenzy'
+    let targetScore = 25;
+    let gameState = 'MENU'; // 'MENU' | 'PLAYING' | 'PAUSED' | 'GAMEOVER'
+    let soundEnabled = true;
+
+    let playerNames = { p1: 'Samurai 1', p2: 'Samurai 2' };
+    let scores = { p1: 0, p2: 0 };
+    let stunTimers = { p1: 0, p2: 0 }; // Efek pusing sementara jika menebas bom/salah target
+
+    // Dimensi Layar & Papan Dojo
+    let W = 0;
+    let H = 0;
+    const board = {
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+        pad: 14
+    };
+
+    // Definisi Jenis Buah & Rintangan (Botanical Watercolor Palette)
+    const FRUIT_CATALOG = [
+        {
+            id: 'watermelon',
+            name: 'Semangka',
+            outerColor: '#2d6a4f',
+            innerColor: '#e63946',
+            juiceColor: 'rgba(230, 57, 70, 0.28)',
+            seedColor: '#1d1e2c',
+            points: 1
+        },
+        {
+            id: 'yuzu',
+            name: 'Jeruk Yuzu',
+            outerColor: '#f4a261',
+            innerColor: '#ffd166',
+            juiceColor: 'rgba(255, 183, 3, 0.30)',
+            seedColor: '#fff8e7',
+            points: 1
+        },
+        {
+            id: 'peach',
+            name: 'Persik',
+            outerColor: '#f28482',
+            innerColor: '#ffcad4',
+            juiceColor: 'rgba(242, 132, 130, 0.28)',
+            seedColor: '#8d5b4c',
+            points: 1
+        },
+        {
+            id: 'dragonfruit',
+            name: 'Buah Naga',
+            outerColor: '#c9184a',
+            innerColor: '#f8f9fa',
+            juiceColor: 'rgba(201, 24, 74, 0.26)',
+            seedColor: '#212529',
+            points: 1
+        },
+        {
+            id: 'matcha_apple',
+            name: 'Apel Hijau',
+            outerColor: '#6a994e',
+            innerColor: '#f2e8cf',
+            juiceColor: 'rgba(106, 153, 78, 0.28)',
+            seedColor: '#386641',
+            points: 1
+        }
+    ];
+
+    const GOLDEN_FRUIT = {
+        id: 'starfruit',
+        name: 'Belimbing Emas',
+        outerColor: '#ffb703',
+        innerColor: '#fff3b0',
+        juiceColor: 'rgba(255, 183, 3, 0.38)',
+        seedColor: '#fb8500',
+        points: 3,
+        isGolden: true
+    };
+
+    // State Mode Rebutan Target ('shared')
+    let currentTargetFruit = FRUIT_CATALOG[0];
+    let targetChangeTimer = 0;
+    let sharedSpawnTimer = 0;
+
+    // State Mode Hujan Buah ('frenzy')
+    let frenzySpawnTimer = { p1: 0, p2: 0 };
+
+    // Entitas Aktif di Canvas
+    let activeItems = [];     // Buah & Bom aktif
+    let slicedHalves = [];    // Belahan buah yang terpotong & jatuh
+    let juiceSplatters = [];  // Noda cat air di kertas washi
+    let floatingPopups = [];  // Teks kaligrafi skor (+1, +3, -1, PUSING!)
+    let sakuraPetals = [];    // Kelopak sakura saat kemenangan
+    let bladeTrails = { p1: [], p2: [] }; // Jejak tebasan jari (katana)
+    let activePointers = new Map(); // Melacak multi-touch id -> { owner, x, y }
+    let screenShake = 0;
+
+    // ==========================================
+    // 1. SYNTHESIZED JAPANESE DOJO AUDIO
+    // ==========================================
+    let audioCtx = null;
+
+    function initAudio() {
+        if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function playDojoSound(type) {
+        if (!soundEnabled) return;
+        try {
+            initAudio();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'slice') {
+                // Suara tebasan pedang tajam + percikan jus segar
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(920, now);
+                osc.frequency.exponentialRampToValueAtTime(180, now + 0.08);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.09);
+
+                // Pukulan drum Taiko ringan untuk poin
+                const taiko = audioCtx.createOscillator();
+                const tGain = audioCtx.createGain();
+                taiko.type = 'sine';
+                taiko.frequency.setValueAtTime(165, now);
+                taiko.frequency.exponentialRampToValueAtTime(68, now + 0.14);
+                tGain.gain.setValueAtTime(0.32, now);
+                tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                taiko.connect(tGain);
+                tGain.connect(audioCtx.destination);
+                taiko.start(now);
+                taiko.stop(now + 0.15);
+            } else if (type === 'golden') {
+                // Chime kecapi Koto / Belimbing Emas (+3)
+                const notes = [587.33, 783.99, 1046.5, 1318.5];
+                notes.forEach((freq, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.type = 'triangle';
+                    o.frequency.setValueAtTime(freq, now + idx * 0.045);
+                    g.gain.setValueAtTime(0.2, now + idx * 0.045);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.35);
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.start(now + idx * 0.045);
+                    o.stop(now + idx * 0.045 + 0.35);
+                });
+            } else if (type === 'bomb') {
+                // Ledakan tumpul + bunyi kayu retak
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(130, now);
+                osc.frequency.exponentialRampToValueAtTime(34, now + 0.38);
+                gain.gain.setValueAtTime(0.45, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            } else if (type === 'gong') {
+                // Gong Dojo saat mulai / menang
+                const freqs = [196, 293.66, 392, 587.33];
+                freqs.forEach((f, i) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.type = i === 0 ? 'sine' : 'triangle';
+                    o.frequency.setValueAtTime(f, now);
+                    g.gain.setValueAtTime(0.22 / (i + 1), now);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.start(now);
+                    o.stop(now + 0.9);
+                });
+            } else if (type === 'target_switch') {
+                // Ketukan bilah bambu (Shishi-odoshi) saat target buah berganti
+                const o = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                o.type = 'sine';
+                o.frequency.setValueAtTime(640, now);
+                o.frequency.exponentialRampToValueAtTime(320, now + 0.06);
+                g.gain.setValueAtTime(0.18, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+                o.connect(g);
+                g.connect(audioCtx.destination);
+                o.start(now);
+                o.stop(now + 0.065);
+            }
+        } catch (e) {
+            // Abaikan error audio jika diblokir browser
+        }
+    }
+
+    // ==========================================
+    // 2. RESPONSIVE LAYOUT & RESIZING
+    // ==========================================
+    function resizeDojo() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const padX = Math.max(12, W * 0.03);
+        const padY = Math.max(14, H * 0.022);
+        const maxW = Math.min(W - padX * 2, 520);
+
+        board.w = maxW;
+        board.h = H - padY * 2;
+        board.x = (W - board.w) / 2;
+        board.y = padY;
+    }
+
+    // ==========================================
+    // 3. MULTI-TOUCH SLASH & TAP DETECTION
+    // ==========================================
+    function getZoneOwner(y) {
+        return y >= H / 2 ? 'p1' : 'p2';
+    }
+
+    function addBladePoint(owner, x, y) {
+        const trail = bladeTrails[owner];
+        trail.push({ x, y, life: 1.0 });
+        if (trail.length > 14) trail.shift();
+    }
+
+    // Cek jarak titik/segmen tebasan terhadap lingkaran buah/bom
+    function distToSegment(px, py, x1, y1, x2, y2) {
+        const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+        if (l2 === 0) return Math.hypot(px - x1, py - y1);
+        let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+        t = Math.max(0, Math.min(1, t));
+        const projX = x1 + t * (x2 - x1);
+        const projY = y1 + t * (y2 - y1);
+        return Math.hypot(px - projX, py - projY);
+    }
+
+    function checkSlashCollisions(owner, x1, y1, x2, y2) {
+        if (gameState !== 'PLAYING') return;
+        if (stunTimers[owner] > 0) return; // Sedang pusing kena bom/salah target
+
+        // Iterasi mundur agar item paling atas (terbaru) terkena lebih dulu
+        for (let i = activeItems.length - 1; i >= 0; i--) {
+            const item = activeItems[i];
+            if (item.sliced) continue;
+
+            // Pada mode 'frenzy', pemain hanya bisa menebas item di sisi lapangannya sendiri
+            if (gameMode === 'frenzy' && item.owner !== owner) continue;
+
+            // Pada mode 'shared', pemain hanya bisa menebas jika jarinya berada di sisi separuh layarnya sendiri
+            // (mencegah tangan menyelonong ke area lawan)
+            if (gameMode === 'shared') {
+                const midY = H / 2;
+                if (owner === 'p1' && y2 < midY - 24) continue;
+                if (owner === 'p2' && y2 > midY + 24) continue;
+            }
+
+            const hitRadius = item.radius * 1.15; // Toleransi sentuhan ramah jari
+            const d = distToSegment(item.x, item.y, x1, y1, x2, y2);
+
+            if (d <= hitRadius) {
+                const slashAngle = Math.atan2(y2 - y1, x2 - x1) || (Math.random() * Math.PI);
+                handleItemHit(item, owner, slashAngle);
+                break; // 1 gerakan sekali tebas 1 item paling depan agar adil di mode rebutan
+            }
+        }
+    }
+
+    function handlePointerDown(id, x, y) {
+        initAudio();
+        if (gameState !== 'PLAYING') return;
+
+        const owner = getZoneOwner(y);
+        activePointers.set(id, { owner, x, y });
+        addBladePoint(owner, x, y);
+        // Langsung cek tap instan (x1 == x2, y1 == y2)
+        checkSlashCollisions(owner, x, y, x, y);
+    }
+
+    function handlePointerMove(id, x, y) {
+        if (gameState !== 'PLAYING') return;
+        const prev = activePointers.get(id);
+        if (!prev) return;
+
+        // Pertahankan kepemilikan jari awal agar tidak berpindah pemain di tengah ayunan
+        const owner = prev.owner;
+        addBladePoint(owner, x, y);
+        checkSlashCollisions(owner, prev.x, prev.y, x, y);
+
+        prev.x = x;
+        prev.y = y;
+    }
+
+    function handlePointerUp(id) {
+        activePointers.delete(id);
+    }
+
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            handlePointerDown(t.identifier, t.clientX, t.clientY);
+        }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            handlePointerMove(t.identifier, t.clientX, t.clientY);
+        }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (e) => {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            handlePointerUp(e.changedTouches[i].identifier);
+        }
+    });
+
+    canvas.addEventListener('touchcancel', (e) => {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            handlePointerUp(e.changedTouches[i].identifier);
+        }
+    });
+
+    // Mouse Support untuk Testing di Laptop/Desktop
+    let isMouseDown = false;
+    canvas.addEventListener('mousedown', (e) => {
+        isMouseDown = true;
+        handlePointerDown('mouse', e.clientX, e.clientY);
+    });
+    window.addEventListener('mousemove', (e) => {
+        if (!isMouseDown) return;
+        handlePointerMove('mouse', e.clientX, e.clientY);
+    });
+    window.addEventListener('mouseup', () => {
+        if (!isMouseDown) return;
+        isMouseDown = false;
+        handlePointerUp('mouse');
+    });
+
+    // ==========================================
+    // 4. LOGIKA SPAWN BUAH, BOM & PENILAIAN
+    // ==========================================
+    function pickNewTargetFruit() {
+        const candidates = FRUIT_CATALOG.filter((f) => f.id !== currentTargetFruit.id);
+        currentTargetFruit = candidates[Math.floor(Math.random() * candidates.length)];
+        targetChangeTimer = 330; // ~5.5 detik pada 60fps
+        playDojoSound('target_switch');
+    }
+
+    function spawnSharedItem() {
+        const cx = board.x + board.w / 2;
+        const cy = board.y + board.h / 2;
+
+        // Zona talenan tengah bersama (membentang di sekitar garis tengah)
+        const matW = board.w - 48;
+        const matH = Math.min(230, board.h * 0.34);
+        const rx = cx + (Math.random() - 0.5) * (matW - 70);
+        // Hindari spanduk target tepat di titik (cx, cy) dengan menaruh item agak di atas atau bawah garis tengah
+        const sideOffset = (Math.random() < 0.5 ? -1 : 1) * (46 + Math.random() * (matH * 0.42));
+        const ry = cy + sideOffset;
+
+        // Cegah tumpang tindih terlalu rapat dengan item yang sudah ada
+        for (const existing of activeItems) {
+            if (Math.hypot(existing.x - rx, existing.y - ry) < 62) {
+                return;
+            }
+        }
+
+        const roll = Math.random();
+        let typeObj;
+        let isBomb = false;
+
+        if (roll < 0.18) {
+            // 18% Bom Besi Hitam
+            isBomb = true;
+        } else if (roll < 0.28) {
+            // 10% Belimbing Emas (+3 Poin Bonus!)
+            typeObj = GOLDEN_FRUIT;
+        } else if (roll < 0.68) {
+            // 40% Buah yang sesuai dengan Target Spanduk saat ini
+            typeObj = currentTargetFruit;
+        } else {
+            // 32% Buah Pengecoh (bukan target)
+            const decoys = FRUIT_CATALOG.filter((f) => f.id !== currentTargetFruit.id);
+            typeObj = decoys[Math.floor(Math.random() * decoys.length)];
+        }
+
+        const baseRadius = Math.max(25, Math.min(33, board.w * 0.072));
+        activeItems.push({
+            mode: 'shared',
+            x: rx,
+            y: ry,
+            vx: (Math.random() - 0.5) * 0.4,
+            vy: (Math.random() - 0.5) * 0.4,
+            gravity: 0,
+            radius: isBomb ? baseRadius * 0.92 : baseRadius,
+            scale: 0.1,
+            life: 165, // Muncul selama ~2.75 detik lalu menyusut hilang
+            maxLife: 165,
+            rotation: Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - 0.5) * 0.03,
+            isBomb,
+            fruit: typeObj,
+            sliced: false
+        });
+    }
+
+    function spawnFrenzyPair() {
+        // Luncurkan buah secara simetris/adil untuk P1 (Bawah) dan P2 (Atas)
+        const isBomb = Math.random() < 0.18;
+        const isGolden = !isBomb && Math.random() < 0.12;
+        const fruitObj = isGolden
+            ? GOLDEN_FRUIT
+            : FRUIT_CATALOG[Math.floor(Math.random() * FRUIT_CATALOG.length)];
+
+        const baseRadius = Math.max(24, Math.min(31, board.w * 0.068));
+        const relX = 0.2 + Math.random() * 0.6; // Posisi horizontal relatif (20% - 80% lebar papan)
+        const dirX = relX < 0.5 ? (1 + Math.random() * 2.2) : -(1 + Math.random() * 2.2);
+        const launchPower = Math.max(8.5, board.h * 0.0155);
+
+        // Spawn untuk P1 (meluncur ke atas dari batas bawah papan, berhenti sebelum tengah)
+        activeItems.push({
+            mode: 'frenzy',
+            owner: 'p1',
+            x: board.x + board.w * relX,
+            y: board.y + board.h + 25,
+            vx: dirX,
+            vy: -launchPower,
+            gravity: 0.24,
+            radius: baseRadius,
+            scale: 1,
+            rotation: Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - 0.5) * 0.08,
+            isBomb,
+            fruit: fruitObj,
+            sliced: false
+        });
+
+        // Spawn cermin untuk P2 (meluncur ke bawah dari batas atas papan)
+        activeItems.push({
+            mode: 'frenzy',
+            owner: 'p2',
+            x: board.x + board.w * (1 - relX),
+            y: board.y - 25,
+            vx: -dirX,
+            vy: launchPower,
+            gravity: -0.24, // Gravitasi terbalik menuju sisi atas layar
+            radius: baseRadius,
+            scale: 1,
+            rotation: Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - 0.5) * 0.08,
+            isBomb,
+            fruit: fruitObj,
+            sliced: false
+        });
+    }
+
+    function handleItemHit(item, owner, slashAngle) {
+        item.sliced = true;
+
+        if (item.isBomb) {
+            // Kena Bom Besi!
+            playDojoSound('bomb');
+            scores[owner] = Math.max(0, scores[owner] - 1);
+            stunTimers[owner] = 75; // Pusing selama ~1.25 detik
+            screenShake = 14;
+
+            // Noda tinta hitam pekat
+            juiceSplatters.push({
+                x: item.x,
+                y: item.y,
+                radius: item.radius * 1.9,
+                color: 'rgba(30, 25, 22, 0.45)',
+                alpha: 1
+            });
+
+            spawnPopup(item.x, item.y, 'BOM! -1', '#1e1b18', owner);
+            checkWinCondition();
+            return;
+        }
+
+        // Cek validitas target pada mode 'shared' (Rebutan Target)
+        if (gameMode === 'shared') {
+            const isValidTarget = item.fruit.isGolden || item.fruit.id === currentTargetFruit.id;
+            if (!isValidTarget) {
+                // Salah menebas buah pengecoh!
+                playDojoSound('bomb');
+                scores[owner] = Math.max(0, scores[owner] - 1);
+                stunTimers[owner] = 60; // Pusing ~1 detik
+                screenShake = 8;
+
+                juiceSplatters.push({
+                    x: item.x,
+                    y: item.y,
+                    radius: item.radius * 1.4,
+                    color: 'rgba(60, 50, 45, 0.3)',
+                    alpha: 1
+                });
+
+                spawnPopup(item.x, item.y, 'SALAH! -1', '#6b7280', owner);
+                return;
+            }
+        }
+
+        // Berhasil menebas buah yang benar!
+        const pts = item.fruit.points || 1;
+        scores[owner] += pts;
+
+        if (item.fruit.isGolden) {
+            playDojoSound('golden');
+        } else {
+            playDojoSound('slice');
+        }
+
+        // Noda cat air jus buah di kertas washi
+        juiceSplatters.push({
+            x: item.x,
+            y: item.y,
+            radius: item.radius * (item.fruit.isGolden ? 1.85 : 1.55),
+            color: item.fruit.juiceColor,
+            alpha: 1
+        });
+
+        // Belah buah menjadi 2 bagian yang terlempar ke kiri & kanan garis tebasan
+        const perpX = -Math.sin(slashAngle);
+        const perpY = Math.cos(slashAngle);
+        const splitForce = 3.2;
+
+        [-1, 1].forEach((side) => {
+            slicedHalves.push({
+                x: item.x + perpX * side * 6,
+                y: item.y + perpY * side * 6,
+                vx: (item.vx || 0) + perpX * side * splitForce,
+                vy: (item.vy || 0) + perpY * side * splitForce,
+                gravity: item.mode === 'frenzy' && item.owner === 'p2' ? -0.22 : 0.22,
+                radius: item.radius,
+                rotation: slashAngle,
+                rotSpeed: side * 0.09,
+                side, // -1 bagian atas belahan, +1 bagian bawah belahan
+                fruit: item.fruit,
+                life: 55
+            });
+        });
+
+        const popupColor = owner === 'p1' ? '#d93829' : '#2b4c7e';
+        const label = item.fruit.isGolden ? `EMAS! +${pts}` : `+${pts}`;
+        spawnPopup(item.x, item.y, label, popupColor, owner);
+
+        // Pada mode 'shared', langsung ganti target buah jika buah target berhasil direbut
+        if (gameMode === 'shared' && item.fruit.id === currentTargetFruit.id) {
+            pickNewTargetFruit();
+        }
+
+        checkWinCondition();
+    }
+
+    function spawnPopup(x, y, text, color, owner) {
+        floatingPopups.push({
+            x,
+            y,
+            vy: owner === 'p1' ? -1.4 : 1.4,
+            text,
+            color,
+            owner,
+            life: 48,
+            maxLife: 48
+        });
+    }
+
+    function checkWinCondition() {
+        if (scores.p1 >= targetScore) {
+            triggerVictory('p1');
+        } else if (scores.p2 >= targetScore) {
+            triggerVictory('p2');
+        }
+    }
+
+    function triggerVictory(winnerKey) {
+        gameState = 'GAMEOVER';
+        playDojoSound('gong');
+        activePointers.clear();
+
+        // Taburkan kelopak sakura meriah
+        sakuraPetals = [];
+        for (let i = 0; i < 45; i++) {
+            sakuraPetals.push({
+                x: Math.random() * W,
+                y: Math.random() * H - H,
+                vx: (Math.random() - 0.5) * 2,
+                vy: 1.5 + Math.random() * 2.5,
+                size: 6 + Math.random() * 6,
+                rot: Math.random() * Math.PI * 2,
+                rotSpd: (Math.random() - 0.5) * 0.08
+            });
+        }
+
+        document.getElementById('winner-title').textContent = `${playerNames[winnerKey].toUpperCase()} MENANG!`;
+        document.getElementById('winner-mode-label').textContent =
+            gameMode === 'shared' ? `Mode Rebutan Target • Target ${targetScore}` : `Mode Hujan Buah • Target ${targetScore}`;
+
+        document.getElementById('res-name-p1').textContent = playerNames.p1;
+        document.getElementById('res-name-p2').textContent = playerNames.p2;
+        document.getElementById('res-score-p1').textContent = scores.p1;
+        document.getElementById('res-score-p2').textContent = scores.p2;
+
+        victoryModal.classList.remove('hidden');
+    }
+
+    // ==========================================
+    // 5. UPDATE LOOP (FISIKA & TIMER)
+    // ==========================================
+    function updateGame() {
+        if (screenShake > 0) screenShake *= 0.85;
+
+        // Update kelopak sakura di layar kemenangan
+        if (gameState === 'GAMEOVER') {
+            for (const p of sakuraPetals) {
+                p.x += p.vx + Math.sin(p.y * 0.02) * 0.6;
+                p.y += p.vy;
+                p.rot += p.rotSpd;
+                if (p.y > H + 20) p.y = -20;
+            }
+        }
+
+        if (gameState !== 'PLAYING') return;
+
+        // Kurangi timer stun pemain
+        if (stunTimers.p1 > 0) stunTimers.p1--;
+        if (stunTimers.p2 > 0) stunTimers.p2--;
+
+        // Update jejak katana
+        ['p1', 'p2'].forEach((k) => {
+            const tr = bladeTrails[k];
+            for (let i = tr.length - 1; i >= 0; i--) {
+                tr[i].life -= 0.11;
+                if (tr[i].life <= 0) tr.splice(i, 1);
+            }
+        });
+
+        // Logika Spawner sesuai Mode
+        if (gameMode === 'shared') {
+            targetChangeTimer--;
+            if (targetChangeTimer <= 0) {
+                pickNewTargetFruit();
+            }
+
+            sharedSpawnTimer--;
+            if (sharedSpawnTimer <= 0) {
+                if (activeItems.length < 7) {
+                    spawnSharedItem();
+                }
+                sharedSpawnTimer = 28; // Muncul item baru tiap ~0.46 detik
+            }
+        } else {
+            // Mode Hujan Buah ('frenzy')
+            frenzySpawnTimer.p1--;
+            if (frenzySpawnTimer.p1 <= 0) {
+                spawnFrenzyPair();
+                frenzySpawnTimer.p1 = 52; // Muncul pasangan buah tiap ~0.85 detik
+            }
+        }
+
+        // Update posisi buah & bom aktif
+        const midY = H / 2;
+        for (let i = activeItems.length - 1; i >= 0; i--) {
+            const it = activeItems[i];
+            if (it.sliced) {
+                activeItems.splice(i, 1);
+                continue;
+            }
+
+            it.rotation += it.rotSpeed;
+
+            if (it.mode === 'shared') {
+                it.x += it.vx;
+                it.y += it.vy;
+                it.life--;
+
+                // Animasi muncul membesar & menyusut sebelum hilang
+                if (it.life > it.maxLife - 15) {
+                    it.scale = Math.min(1, it.scale + 0.08);
+                } else if (it.life < 20) {
+                    it.scale = Math.max(0, it.life / 20);
+                } else {
+                    it.scale = 1;
+                }
+
+                if (it.life <= 0) {
+                    activeItems.splice(i, 1);
+                }
+            } else {
+                // Mode Hujan Buah ('frenzy')
+                it.x += it.vx;
+                it.y += it.vy;
+                it.vy += it.gravity;
+
+                // Pantulkan lembut dari dinding kiri/kanan papan
+                if (it.x - it.radius < board.x + 12) {
+                    it.x = board.x + 12 + it.radius;
+                    it.vx = Math.abs(it.vx);
+                } else if (it.x + it.radius > board.x + board.w - 12) {
+                    it.x = board.x + board.w - 12 - it.radius;
+                    it.vx = -Math.abs(it.vx);
+                }
+
+                // Pastikan buah tidak menyeberang melewati garis tengah ke area lawan
+                if (it.owner === 'p1' && it.y - it.radius < midY + 26) {
+                    it.y = midY + 26 + it.radius;
+                    if (it.vy < 0) it.vy *= -0.4;
+                } else if (it.owner === 'p2' && it.y + it.radius > midY - 26) {
+                    it.y = midY - 26 - it.radius;
+                    if (it.vy > 0) it.vy *= -0.4;
+                }
+
+                // Hapus jika sudah jatuh keluar layar
+                if (it.owner === 'p1' && it.y > board.y + board.h + 60) {
+                    activeItems.splice(i, 1);
+                } else if (it.owner === 'p2' && it.y < board.y - 60) {
+                    activeItems.splice(i, 1);
+                }
+            }
+        }
+
+        // Update belahan buah terpotong
+        for (let i = slicedHalves.length - 1; i >= 0; i--) {
+            const h = slicedHalves[i];
+            h.x += h.vx;
+            h.y += h.vy;
+            h.vy += h.gravity;
+            h.rotation += h.rotSpeed;
+            h.life--;
+            if (h.life <= 0) slicedHalves.splice(i, 1);
+        }
+
+        // Update pudarnya noda jus cat air
+        for (let i = juiceSplatters.length - 1; i >= 0; i--) {
+            juiceSplatters[i].alpha -= 0.0045;
+            if (juiceSplatters[i].alpha <= 0) juiceSplatters.splice(i, 1);
+        }
+
+        // Update floating score popups
+        for (let i = floatingPopups.length - 1; i >= 0; i--) {
+            const pop = floatingPopups[i];
+            pop.y += pop.vy;
+            pop.life--;
+            if (pop.life <= 0) floatingPopups.splice(i, 1);
+        }
+    }
+
+    // ==========================================
+    // 6. RENDERING DOJO WASHI & BUAH CAT AIR
+    // ==========================================
+    function drawDojoBackground() {
+        const cx = board.x + board.w / 2;
+        const cy = board.y + board.h / 2;
+
+        // 1. Bingkai Kayu Hinoki Gelap di Luar Papan
+        ctx.fillStyle = '#3b2618';
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Permukaan Kertas Washi Krem Hangat
+        const washiGrad = ctx.createLinearGradient(board.x, board.y, board.x + board.w, board.y + board.h);
+        washiGrad.addColorStop(0, '#f8f2e4');
+        washiGrad.addColorStop(0.5, '#f4ecda');
+        washiGrad.addColorStop(1, '#ede1c9');
+
+        ctx.fillStyle = washiGrad;
+        ctx.beginPath();
+        ctx.roundRect(board.x, board.y, board.w, board.h, 16);
+        ctx.fill();
+
+        // 3. Pola Kisi Pintu Geser Shoji Halus di Latar Belakang
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(board.x, board.y, board.w, board.h, 16);
+        ctx.clip();
+
+        ctx.strokeStyle = 'rgba(139, 107, 74, 0.11)';
+        ctx.lineWidth = 1.5;
+        const cellW = board.w / 4;
+        const cellH = board.h / 8;
+
+        for (let x = board.x + cellW; x < board.x + board.w; x += cellW) {
+            ctx.beginPath();
+            ctx.moveTo(x, board.y);
+            ctx.lineTo(x, board.y + board.h);
+            ctx.stroke();
+        }
+        for (let y = board.y + cellH; y < board.y + board.h; y += cellH) {
+            ctx.beginPath();
+            ctx.moveTo(board.x, y);
+            ctx.lineTo(board.x + board.w, y);
+            ctx.stroke();
+        }
+
+        // 4. Area Talenan Bambu (Tengah Bersama pada Mode Shared, atau 2 Talenan pada Mode Frenzy)
+        if (gameMode === 'shared') {
+            const matW = board.w - 36;
+            const matH = Math.min(250, board.h * 0.38);
+            const matX = cx - matW / 2;
+            const matY = cy - matH / 2;
+
+            ctx.fillStyle = 'rgba(212, 180, 131, 0.35)';
+            ctx.strokeStyle = 'rgba(139, 107, 74, 0.45)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(matX, matY, matW, matH, 18);
+            ctx.fill();
+            ctx.stroke();
+
+            // Garis ruas bambu halus di talenan
+            ctx.strokeStyle = 'rgba(139, 107, 74, 0.18)';
+            ctx.lineWidth = 1;
+            for (let by = matY + 22; by < matY + matH - 10; by += 22) {
+                ctx.beginPath();
+                ctx.moveTo(matX + 12, by);
+                ctx.lineTo(matX + matW - 12, by);
+                ctx.stroke();
+            }
+        }
+
+        // 5. Noda Jus Cat Air (Watercolor Splatters)
+        for (const sp of juiceSplatters) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, sp.alpha);
+            ctx.fillStyle = sp.color;
+            ctx.beginPath();
+            ctx.arc(sp.x, sp.y, sp.radius, 0, Math.PI * 2);
+            ctx.fill();
+            // Percikan kecil di sekitar noda utama
+            ctx.beginPath();
+            ctx.arc(sp.x + sp.radius * 0.75, sp.y - sp.radius * 0.4, sp.radius * 0.32, 0, Math.PI * 2);
+            ctx.arc(sp.x - sp.radius * 0.65, sp.y + sp.radius * 0.55, sp.radius * 0.25, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        ctx.restore();
+
+        // 6. Bingkai Bambu & Kayu Hinoki Tepi Papan
+        ctx.strokeStyle = '#6b4c32';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.roundRect(board.x, board.y, board.w, board.h, 16);
+        ctx.stroke();
+
+        // 7. Garis Pembatas Tengah & Spanduk Target (Jika Mode Shared)
+        drawCenterDividerAndBanner(cx, cy);
+
+        // 8. Lencana Stempel Hanko Skor Kedua Pemain
+        drawHankoScoreBadges(cy);
+    }
+
+    function drawCenterDividerAndBanner(cx, cy) {
+        ctx.save();
+
+        // Garis bambu pembatas tengah
+        ctx.strokeStyle = '#6b4c32';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(board.x + 4, cy);
+        ctx.lineTo(board.x + board.w - 4, cy);
+        ctx.stroke();
+
+        // Jika mode 'shared' (Rebutan Target), gambar Spanduk Kayu di tengah yang menampilkan ikon buah target menghadap KEDUA pemain!
+        if (gameMode === 'shared') {
+            const bannerW = Math.min(210, board.w * 0.56);
+            const bannerH = 54;
+
+            ctx.fillStyle = '#4a3525';
+            ctx.strokeStyle = '#d4b483';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.roundRect(cx - bannerW / 2, cy - bannerH / 2, bannerW, bannerH, 14);
+            ctx.fill();
+            ctx.stroke();
+
+            // Ikon buah target di tengah spanduk
+            drawFruitGraphic(cx, cy, 17, currentTargetFruit);
+
+            // Teks "TARGET" menghadap Pemain Bawah (tegak) di sisi kanan ikon
+            ctx.fillStyle = '#f7f1e3';
+            ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('TARGET', cx + bannerW * 0.28, cy + 8);
+            ctx.fillStyle = '#facc15';
+            ctx.font = '800 11px "Shippori Mincho", serif';
+            ctx.fillText(currentTargetFruit.name.toUpperCase(), cx + bannerW * 0.28, cy - 7);
+
+            // Teks "TARGET" menghadap Pemain Atas (diputar 180 derajat) di sisi kiri ikon
+            ctx.save();
+            ctx.translate(cx - bannerW * 0.28, cy);
+            ctx.rotate(Math.PI);
+            ctx.fillStyle = '#f7f1e3';
+            ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('TARGET', 0, 8);
+            ctx.fillStyle = '#facc15';
+            ctx.font = '800 11px "Shippori Mincho", serif';
+            ctx.fillText(currentTargetFruit.name.toUpperCase(), 0, -7);
+            ctx.restore();
+        } else {
+            // Pada mode Hujan Buah, tampilkan lencana bulat kecil di tengah
+            ctx.fillStyle = '#4a3525';
+            ctx.strokeStyle = '#d4b483';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#f7f1e3';
+            ctx.font = '800 11px "Shippori Mincho", serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`${targetScore}`, cx, cy);
+        }
+
+        ctx.restore();
+    }
+
+    function drawHankoScoreBadges(cy) {
+        const leftX = board.x + 34;
+
+        // Lencana Skor Pemain 2 (Atas - Indigo Blue, diputar 180 derajat)
+        ctx.save();
+        ctx.translate(leftX, cy - 58);
+        ctx.rotate(Math.PI);
+
+        ctx.fillStyle = 'rgba(247, 241, 227, 0.92)';
+        ctx.strokeStyle = '#2b4c7e';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-24, -22, 48, 44, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#2b4c7e';
+        ctx.font = '800 22px "Shippori Mincho", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(scores.p2, 0, -2);
+
+        ctx.font = '700 8px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(playerNames.p2.slice(0, 8).toUpperCase(), 0, 14);
+
+        if (stunTimers.p2 > 0) {
+            ctx.fillStyle = '#d93829';
+            ctx.font = '800 11px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('PUSING!', 0, -32);
+        }
+        ctx.restore();
+
+        // Lencana Skor Pemain 1 (Bawah - Vermilion Red, tegak normal)
+        ctx.save();
+        ctx.translate(leftX, cy + 58);
+
+        ctx.fillStyle = 'rgba(247, 241, 227, 0.92)';
+        ctx.strokeStyle = '#d93829';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-24, -22, 48, 44, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#d93829';
+        ctx.font = '800 22px "Shippori Mincho", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(scores.p1, 0, -2);
+
+        ctx.font = '700 8px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(playerNames.p1.slice(0, 8).toUpperCase(), 0, 14);
+
+        if (stunTimers.p1 > 0) {
+            ctx.fillStyle = '#2b1d12';
+            ctx.font = '800 11px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('PUSING!', 0, -32);
+        }
+        ctx.restore();
+    }
+
+    // Menggambar Buah Bergaya Ilustrasi Cat Air & Tinta Sumi-e
+    function drawFruitGraphic(x, y, r, fruit) {
+        ctx.save();
+        ctx.translate(x, y);
+
+        if (fruit.isGolden) {
+            // Belimbing Emas Bintang 5 Sudut
+            ctx.shadowColor = 'rgba(255, 183, 3, 0.65)';
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = fruit.outerColor;
+            ctx.strokeStyle = '#4a3525';
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            for (let i = 0; i < 10; i++) {
+                const rad = i % 2 === 0 ? r * 1.15 : r * 0.52;
+                const ang = (i * Math.PI) / 5 - Math.PI / 2;
+                const px = Math.cos(ang) * rad;
+                const py = Math.sin(ang) * rad;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Kilau tengah
+            ctx.fillStyle = fruit.innerColor;
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            // Kulit Luar Buah
+            ctx.fillStyle = fruit.outerColor;
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Daging Buah Bagian Dalam
+            ctx.fillStyle = fruit.innerColor;
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Biji / Detail Buah
+            ctx.fillStyle = fruit.seedColor;
+            for (let i = 0; i < 6; i++) {
+                const a = (i * Math.PI) / 3;
+                ctx.beginPath();
+                ctx.arc(Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42, r * 0.08, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Garis Tinta Sumi-e Halus di Tepi
+            ctx.strokeStyle = '#3b2618';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+
+    function drawBombGraphic(x, y, r) {
+        ctx.save();
+        ctx.translate(x, y);
+
+        // Badan Bom Besi Hitam Sumi-e
+        ctx.fillStyle = '#262322';
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#11100f';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Kilap Logam
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+        ctx.beginPath();
+        ctx.arc(-r * 0.32, -r * 0.32, r * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sumbu & Percikan Api Menyala
+        ctx.strokeStyle = '#d4b483';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(r * 0.55, -r * 0.55);
+        ctx.quadraticCurveTo(r * 0.95, -r * 0.95, r * 1.15, -r * 0.7);
+        ctx.stroke();
+
+        const sparkSize = 4 + Math.sin(Date.now() * 0.03) * 2;
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(r * 1.15, -r * 0.7, sparkSize, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(r * 1.15, -r * 0.7, sparkSize * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    function drawEntities() {
+        // 1. Buah & Bom Aktif
+        for (const it of activeItems) {
+            ctx.save();
+            ctx.translate(it.x, it.y);
+            ctx.scale(it.scale, it.scale);
+            ctx.rotate(it.rotation);
+
+            // Bayangan lembut di atas kertas washi
+            ctx.fillStyle = 'rgba(43, 29, 18, 0.16)';
+            ctx.beginPath();
+            ctx.arc(3, 5, it.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (it.isBomb) {
+                drawBombGraphic(0, 0, it.radius);
+            } else {
+                drawFruitGraphic(0, 0, it.radius, it.fruit);
+            }
+            ctx.restore();
+        }
+
+        // 2. Belahan Buah yang Terpotong
+        for (const h of slicedHalves) {
+            ctx.save();
+            ctx.translate(h.x, h.y);
+            ctx.rotate(h.rotation);
+            ctx.globalAlpha = Math.min(1, h.life / 20);
+
+            ctx.beginPath();
+            if (h.side === -1) {
+                ctx.arc(0, 0, h.radius, Math.PI, Math.PI * 2);
+            } else {
+                ctx.arc(0, 0, h.radius, 0, Math.PI);
+            }
+            ctx.closePath();
+            ctx.clip();
+
+            drawFruitGraphic(0, 0, h.radius, h.fruit);
+            ctx.restore();
+        }
+
+        // 3. Jejak Tebasan Pedang Katana (Blade Trails)
+        [
+            { key: 'p1', color: '#d93829', core: '#fff5f5' },
+            { key: 'p2', color: '#2b4c7e', core: '#f0f7ff' }
+        ].forEach(({ key, color, core }) => {
+            const tr = bladeTrails[key];
+            if (tr.length < 2) return;
+
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            for (let i = 1; i < tr.length; i++) {
+                const p0 = tr[i - 1];
+                const p1 = tr[i];
+                const ratio = i / tr.length;
+
+                ctx.strokeStyle = color;
+                ctx.globalAlpha = p1.life * 0.75;
+                ctx.lineWidth = ratio * 10;
+                ctx.beginPath();
+                ctx.moveTo(p0.x, p0.y);
+                ctx.lineTo(p1.x, p1.y);
+                ctx.stroke();
+
+                ctx.strokeStyle = core;
+                ctx.globalAlpha = p1.life * 0.9;
+                ctx.lineWidth = ratio * 3.5;
+                ctx.beginPath();
+                ctx.moveTo(p0.x, p0.y);
+                ctx.lineTo(p1.x, p1.y);
+                ctx.stroke();
+            }
+            ctx.restore();
+        });
+
+        // 4. Teks Kaligrafi Skor Melayang (+1, +3, BOM!)
+        for (const pop of floatingPopups) {
+            ctx.save();
+            ctx.translate(pop.x, pop.y);
+            if (pop.owner === 'p2') ctx.rotate(Math.PI);
+
+            ctx.globalAlpha = Math.min(1, pop.life / 18);
+            ctx.font = '800 18px "Shippori Mincho", serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#f7f1e3';
+            ctx.strokeText(pop.text, 0, 0);
+
+            ctx.fillStyle = pop.color;
+            ctx.fillText(pop.text, 0, 0);
+            ctx.restore();
+        }
+
+        // 5. Kelopak Sakura Kemenangan
+        if (gameState === 'GAMEOVER') {
+            ctx.save();
+            for (const p of sakuraPetals) {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.fillStyle = '#f497b6';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+            ctx.restore();
+        }
+    }
+
+    function render() {
+        ctx.save();
+        if (screenShake > 0.3) {
+            ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+        }
+
+        ctx.clearRect(0, 0, W, H);
+        drawDojoBackground();
+        drawEntities();
+
+        ctx.restore();
+    }
+
+    // ==========================================
+    // 7. MAIN LOOP & UI EVENT HANDLERS
+    // ==========================================
+    function mainLoop() {
+        updateGame();
+        render();
+        requestAnimationFrame(mainLoop);
+    }
+
+    function startNewDuel() {
+        initAudio();
+        playerNames.p1 = inputP1.value.trim() || 'Samurai 1';
+        playerNames.p2 = inputP2.value.trim() || 'Samurai 2';
+        scores = { p1: 0, p2: 0 };
+        stunTimers = { p1: 0, p2: 0 };
+
+        activeItems = [];
+        slicedHalves = [];
+        juiceSplatters = [];
+        floatingPopups = [];
+        bladeTrails = { p1: [], p2: [] };
+        activePointers.clear();
+
+        pickNewTargetFruit();
+        sharedSpawnTimer = 10;
+        frenzySpawnTimer = { p1: 15, p2: 15 };
+
+        setupModal.classList.add('hidden');
+        pauseModal.classList.add('hidden');
+        victoryModal.classList.add('hidden');
+
+        gameState = 'PLAYING';
+        playDojoSound('gong');
+    }
+
+    modeCards.forEach((card) => {
+        card.addEventListener('click', () => {
+            modeCards.forEach((c) => c.classList.remove('active'));
+            card.classList.add('active');
+            gameMode = card.dataset.mode;
+            playDojoSound('target_switch');
+
+            if (gameMode === 'shared') {
+                modeHintText.innerHTML =
+                    '<strong>Aturan Rebutan:</strong> Tebas/ketuk buah yang cocok dengan spanduk tengah (+1, Belimbing Emas +3). Salah buah atau kena bom = -1 & pusing!';
+            } else {
+                modeHintText.innerHTML =
+                    '<strong>Aturan Hujan Buah:</strong> Tebas semua buah terbang di area masing-masing (+1, Emas +3) dan hindari Bom Besi (-1 & pusing)!';
+            }
+        });
+    });
+
+    targetPills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+            targetPills.forEach((p) => p.classList.remove('active'));
+            pill.classList.add('active');
+            targetScore = parseInt(pill.dataset.target, 10);
+            playDojoSound('target_switch');
+        });
+    });
+
+    btnStart.addEventListener('click', startNewDuel);
+    btnRematch.addEventListener('click', startNewDuel);
+
+    btnChangeMode.addEventListener('click', () => {
+        victoryModal.classList.add('hidden');
+        setupModal.classList.remove('hidden');
+        gameState = 'MENU';
+    });
+
+    btnPause.addEventListener('click', () => {
+        if (gameState === 'PLAYING') {
+            gameState = 'PAUSED';
+            activePointers.clear();
+            pauseModal.classList.remove('hidden');
+        }
+    });
+
+    btnResume.addEventListener('click', () => {
+        if (gameState === 'PAUSED') {
+            pauseModal.classList.add('hidden');
+            gameState = 'PLAYING';
+        }
+    });
+
+    btnRestartMid.addEventListener('click', () => {
+        pauseModal.classList.add('hidden');
+        setupModal.classList.remove('hidden');
+        gameState = 'MENU';
+    });
+
+    btnSound.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        if (soundEnabled) {
+            iconAudioOn.classList.remove('hidden');
+            iconAudioOff.classList.add('hidden');
+            initAudio();
+            playDojoSound('target_switch');
+        } else {
+            iconAudioOn.classList.add('hidden');
+            iconAudioOff.classList.remove('hidden');
+        }
+    });
+
+    window.addEventListener('resize', resizeDojo);
+    window.onload = () => {
+        resizeDojo();
+        requestAnimationFrame(mainLoop);
+    };
+})();
+</script>
+</body>
+</html>
