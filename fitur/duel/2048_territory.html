@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>2048 Battle / Territory Grid — Smooth Kinetic Edition</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+
+  :root {
+    --bg-void: #090814;
+    --panel-cyber: #131126;
+    --border-neon: #2d2952;
+    --p1-cyan: #00f0ff;
+    --p1-glow: rgba(0, 240, 255, 0.35);
+    --p2-magenta: #ff2a85;
+    --p2-glow: rgba(255, 42, 133, 0.35);
+    --gold-spark: #fde047;
+    --text-white: #f8fafc;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    background: radial-gradient(circle at 50% 20%, #191538 0%, var(--bg-void) 75%);
+    color: var(--text-white);
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* TOP SCORE & TERRITORY BAR */
+  .cyber-header {
+    width: 100%;
+    max-width: 480px;
+    padding: 8px 14px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 10;
+  }
+
+  .players-score-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .player-pill {
+    flex: 1;
+    background: var(--panel-cyber);
+    border: 1.5px solid var(--border-neon);
+    border-radius: 12px;
+    padding: 6px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    transition: all 0.25s ease;
+  }
+
+  .player-pill.p2 {
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  .player-pill.active.p1 {
+    border-color: var(--p1-cyan);
+    box-shadow: 0 0 18px var(--p1-glow);
+    background: rgba(0, 240, 255, 0.1);
+  }
+
+  .player-pill.active.p2 {
+    border-color: var(--p2-magenta);
+    box-shadow: 0 0 18px var(--p2-glow);
+    background: rgba(255, 42, 133, 0.1);
+  }
+
+  .p-label {
+    font-size: 11px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .p-score {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+  }
+
+  .p-tiles {
+    font-size: 10px;
+    font-weight: 700;
+    color: #94a3b8;
+  }
+
+  .center-round {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 68px;
+  }
+
+  .round-tag {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 8.5px;
+    font-weight: 700;
+    color: var(--gold-spark);
+    letter-spacing: 1px;
+  }
+
+  .round-num {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    font-weight: 900;
+    color: #fff;
+  }
+
+  /* TERRITORY DOMINANCE METER */
+  .territory-bar-wrap {
+    width: 100%;
+    height: 7px;
+    background: #1e1b4b;
+    border-radius: 99px;
+    overflow: hidden;
+    display: flex;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .terr-fill-p1 {
+    height: 100%;
+    width: 50%;
+    background: linear-gradient(90deg, #0284c7, var(--p1-cyan));
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .terr-fill-p2 {
+    height: 100%;
+    width: 50%;
+    background: linear-gradient(90deg, var(--p2-magenta), #e11d48);
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* MAIN ARENA BOARD */
+  .board-stage {
+    flex: 1;
+    width: 100%;
+    max-width: 480px;
+    padding: 2px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    position: relative;
+  }
+
+  .turn-status-row {
+    width: 100%;
+    max-width: 365px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .turn-chip {
+    padding: 5px 12px;
+    border-radius: 99px;
+    font-size: 11.5px;
+    font-weight: 800;
+    background: var(--panel-cyber);
+    border: 1px solid var(--border-neon);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .mini-actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  .icon-pill-btn {
+    background: var(--panel-cyber);
+    border: 1px solid var(--border-neon);
+    color: #e2e8f0;
+    padding: 5px 10px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .icon-pill-btn:active {
+    transform: scale(0.94);
+  }
+
+  /* 5x5 ANIMATED TERRITORY GRID */
+  .grid-frame {
+    width: 100%;
+    max-width: 365px;
+    aspect-ratio: 1 / 1;
+    background: rgba(19, 17, 38, 0.94);
+    border: 2px solid var(--border-neon);
+    border-radius: 18px;
+    padding: 8px;
+    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65), inset 0 0 24px rgba(99, 102, 241, 0.12);
+    touch-action: none;
+    position: relative;
+  }
+
+  /* Static background slots */
+  .bg-slots {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: repeat(5, 1fr);
+    gap: 7px;
+  }
+
+  .bg-slot {
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 11px;
+  }
+
+  /* Dynamic sliding tile layer */
+  .tile-layer {
+    position: absolute;
+    inset: 8px;
+    pointer-events: none;
+  }
+
+  .moving-tile {
+    position: absolute;
+    border-radius: 11px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.17s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+
+  .moving-tile.no-slide {
+    transition: none;
+  }
+
+  /* Neutral Node */
+  .moving-tile.neutral {
+    background: linear-gradient(145deg, #2b2852, #1b1936);
+    border: 1.5px solid rgba(253, 224, 71, 0.55);
+    color: var(--gold-spark);
+  }
+
+  /* Player 1 Territory Tile */
+  .moving-tile.owner-1 {
+    background: linear-gradient(145deg, rgba(6, 182, 212, 0.42), rgba(14, 116, 144, 0.72));
+    border: 1.5px solid var(--p1-cyan);
+    color: #ffffff;
+    box-shadow: inset 0 0 10px rgba(0, 240, 255, 0.28);
+  }
+
+  /* Player 2 Territory Tile */
+  .moving-tile.owner-2 {
+    background: linear-gradient(145deg, rgba(244, 63, 94, 0.42), rgba(159, 18, 57, 0.72));
+    border: 1.5px solid var(--p2-magenta);
+    color: #ffffff;
+    box-shadow: inset 0 0 10px rgba(255, 42, 133, 0.28);
+  }
+
+  .tile-inner {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .tile-inner.spawn-pop {
+    animation: spawnPop 0.22s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+  }
+
+  .tile-inner.merge-pop {
+    animation: mergePop 0.26s cubic-bezier(0.18, 0.89, 0.32, 1.35);
+  }
+
+  @keyframes spawnPop {
+    0% { transform: scale(0.2); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  @keyframes mergePop {
+    0% { transform: scale(0.85); }
+    50% { transform: scale(1.16); filter: brightness(1.35); }
+    100% { transform: scale(1); filter: brightness(1); }
+  }
+
+  .tile-val {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .tile-val.big-num {
+    font-size: 13px;
+  }
+
+  .tile-tag {
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    opacity: 0.88;
+    margin-top: 2px;
+  }
+
+  /* COMPACT TACTICAL LEGEND BAR */
+  .tactical-legend {
+    width: 100%;
+    max-width: 365px;
+    background: rgba(19, 17, 38, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 11px;
+    color: #cbd5e1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+  }
+
+  /* BOTTOM SWIPE / D-PAD CONTROLS */
+  .bottom-pad {
+    width: 100%;
+    max-width: 480px;
+    padding: 6px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    z-index: 10;
+  }
+
+  .dpad-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    width: 100%;
+    max-width: 365px;
+  }
+
+  .dir-btn {
+    background: var(--panel-cyber);
+    border: 1.5px solid var(--border-neon);
+    color: #fff;
+    height: 44px;
+    border-radius: 12px;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.14s ease;
+  }
+
+  .dir-btn:active {
+    transform: scale(0.93);
+    border-color: var(--gold-spark);
+    background: rgba(253, 224, 71, 0.14);
+  }
+
+  /* TOAST POPUP */
+  .toast-msg {
+    position: fixed;
+    top: 72px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    background: rgba(19, 17, 38, 0.96);
+    border: 1.5px solid var(--gold-spark);
+    color: #fff;
+    padding: 6px 15px;
+    border-radius: 99px;
+    font-size: 11.5px;
+    font-weight: 700;
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.22s ease;
+  }
+
+  .toast-msg.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* CYBER MODALS */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 5, 15, 0.88);
+    backdrop-filter: blur(7px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 50;
+  }
+
+  .modal-backdrop.hidden {
+    display: none !important;
+  }
+
+  .cyber-card {
+    width: 100%;
+    max-width: 390px;
+    background: linear-gradient(165deg, #191636 0%, #0d0b1e 100%);
+    border: 1.5px solid rgba(0, 240, 255, 0.45);
+    border-radius: 22px;
+    padding: 22px 20px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 30px rgba(0, 240, 255, 0.14);
+    text-align: center;
+  }
+
+  .cyber-kicker {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: var(--p1-cyan);
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+
+  .cyber-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 22px;
+    font-weight: 900;
+    background: linear-gradient(90deg, var(--p1-cyan), #ffffff, var(--p2-magenta));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+  }
+
+  .cyber-desc {
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #cbd5e1;
+    margin-bottom: 14px;
+  }
+
+  .duel-inputs {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .input-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    padding: 8px 12px;
+  }
+
+  .input-badge {
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    font-weight: 800;
+    color: #090814;
+  }
+
+  .input-box input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    outline: none;
+  }
+
+  .mode-selector {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .mode-pill {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1.5px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 9px 8px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+
+  .mode-pill.active {
+    border-color: var(--p1-cyan);
+    background: rgba(0, 240, 255, 0.12);
+  }
+
+  .mode-pill strong {
+    display: block;
+    font-size: 12px;
+    color: #fff;
+  }
+
+  .mode-pill span {
+    font-size: 10px;
+    color: #94a3b8;
+  }
+
+  .neon-cta {
+    width: 100%;
+    padding: 13px;
+    border-radius: 12px;
+    border: none;
+    background: linear-gradient(90deg, #06b6d4, #ec4899);
+    color: #fff;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    box-shadow: 0 6px 22px rgba(236, 72, 153, 0.35);
+  }
+
+  .neon-cta:active {
+    transform: scale(0.97);
+  }
+
+  .rules-box {
+    text-align: left;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+</style>
+</head>
+<body>
+
+  <!-- TOP TERRITORY & SCORE HUD -->
+  <div class="cyber-header">
+    <div class="players-score-row">
+      <div class="player-pill p1 active" id="p1Pill">
+        <div class="p-label">
+          <span style="color:var(--p1-cyan);">◆</span>
+          <span id="p1NameLabel">Cyber 1</span>
+        </div>
+        <div class="p-score" id="p1ScoreText" style="color:var(--p1-cyan);">0</div>
+        <div class="p-tiles" id="p1TilesText">0 Petak</div>
+      </div>
+
+      <div class="center-round">
+        <span class="round-tag">GILIRAN</span>
+        <span class="round-num" id="turnCounterText">1 / 30</span>
+      </div>
+
+      <div class="player-pill p2" id="p2Pill">
+        <div class="p-label">
+          <span id="p2NameLabel">Cyber 2</span>
+          <span style="color:var(--p2-magenta);">◆</span>
+        </div>
+        <div class="p-score" id="p2ScoreText" style="color:var(--p2-magenta);">0</div>
+        <div class="p-tiles" id="p2TilesText">0 Petak</div>
+      </div>
+    </div>
+
+    <div class="territory-bar-wrap">
+      <div class="terr-fill-p1" id="terrFillP1"></div>
+      <div class="terr-fill-p2" id="terrFillP2"></div>
+    </div>
+  </div>
+
+  <!-- CENTER 5x5 ARENA -->
+  <div class="board-stage">
+    <div class="turn-status-row">
+      <div class="turn-chip" id="turnBanner">
+        <span style="color:var(--p1-cyan);">●</span>
+        <span id="turnPlayerText">Giliran Cyber 1</span>
+      </div>
+      <div class="mini-actions">
+        <button class="icon-pill-btn" id="btnOpenRules">Cara Main</button>
+        <button class="icon-pill-btn" id="btnOpenMenu">Menu</button>
+      </div>
+    </div>
+
+    <div class="grid-frame" id="gridBoard">
+      <div class="bg-slots" id="bgSlots"></div>
+      <div class="tile-layer" id="tileLayer"></div>
+    </div>
+
+    <!-- Quick Tactical Hint -->
+    <div class="tactical-legend">
+      <div class="legend-item"><span>⚡</span> Angka sama = <strong>Gabung & Klaim</strong></div>
+      <div class="legend-item"><span>⚔️</span> Angka besarmu &gt; lawan = <strong>Rebut!</strong></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM CONTROLS -->
+  <div class="bottom-pad">
+    <div class="dpad-strip">
+      <button class="dir-btn" id="btnLeft">◀</button>
+      <button class="dir-btn" id="btnUp">▲</button>
+      <button class="dir-btn" id="btnDown">▼</button>
+      <button class="dir-btn" id="btnRight">▶</button>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div class="toast-msg" id="toastMsg"></div>
+
+  <!-- START MODAL -->
+  <div class="modal-backdrop" id="startModal">
+    <div class="cyber-card">
+      <div class="cyber-kicker">Arena Angka & Teritori</div>
+      <div class="cyber-title">2048 TERRITORY DUEL</div>
+      <p class="cyber-desc">
+        Geser seluruh angka di papan 5×5 secara bergantian. Gabungkan angka kembar menjadi milikmu, atau tabrak kotak lawan yang nilainya lebih kecil untuk merebut wilayahnya!
+      </p>
+
+      <div class="duel-inputs">
+        <div class="input-box">
+          <span class="input-badge" style="background:var(--p1-cyan);">P1</span>
+          <input type="text" id="inputP1" value="Cyber 1" maxlength="14">
+        </div>
+        <div class="input-box">
+          <span class="input-badge" style="background:var(--p2-magenta);">P2</span>
+          <input type="text" id="inputP2" value="Cyber 2" maxlength="14">
+        </div>
+      </div>
+
+      <div class="mode-selector">
+        <div class="mode-pill active" id="modeBlitz">
+          <strong>⚡ Blitz 30 Giliran</strong>
+          <span>Skor & petak terbanyak menang</span>
+        </div>
+        <div class="mode-pill" id="modeConquest">
+          <strong>👑 Dominasi Penuh</strong>
+          <span>Kuasai 16 petak atau capai 512</span>
+        </div>
+      </div>
+
+      <button class="neon-cta" id="btnStartMatch">MULAI DUEL</button>
+    </div>
+  </div>
+
+  <!-- HOW TO PLAY MODAL -->
+  <div class="modal-backdrop hidden" id="rulesModal">
+    <div class="cyber-card">
+      <div class="cyber-kicker">Panduan Singkat</div>
+      <div class="cyber-title" style="font-size:19px;">CARA BERMAIN</div>
+      <div class="rules-box">
+        <div><strong>1. Cara Menggerakkan:</strong> Geser layar (<em>swipe</em>) ke atas, bawah, kiri, atau kanan—atau tekan tombol panah di bawah. <strong>Semua angka</strong> akan meluncur ke arah tersebut.</div>
+        <div><strong>2. Gabung Angka Kembar (Klaim Warna):</strong> Jika dua angka sama bertabrakan (misal <code>4</code> + <code>4</code> = <code>8</code>), hasilnya otomatis berubah menjadi warna milikmu (baik dari kotakmu, kotak netral kuning, maupun kotak lawan!).</div>
+        <div><strong>3. Serang & Rebut Kotak Lawan:</strong> Jika kotak milikmu yang nilainya <strong>lebih besar</strong> menabrak kotak lawan yang nilainya <strong>lebih kecil</strong> (misal <code>16</code> milikmu menabrak <code>4</code> milik lawan), kamu merebut kotak tersebut menjadi <code>20</code> milikmu!</div>
+        <div><strong>4. Cara Menang:</strong> Kumpulkan poin & jumlah petak terbanyak sebelum 30 giliran habis (Mode Blitz), atau kuasai 16 petak / angka 512 (Mode Dominasi).</div>
+      </div>
+      <button class="neon-cta" id="btnCloseRules">SIAP BERMAIN</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER MODAL -->
+  <div class="modal-backdrop hidden" id="endModal">
+    <div class="cyber-card">
+      <div class="cyber-kicker">Hasil Akhir Pertarungan</div>
+      <div class="cyber-title" id="winnerHeadline" style="font-size:21px;">CYBER 1 MENANG!</div>
+      <p class="cyber-desc" id="winnerSubtext">Dominasi arena tercapai dengan skor tertinggi.</p>
+      <button class="neon-cta" id="btnPlayAgain">MAIN LAGI</button>
+    </div>
+  </div>
+
+<script>
+(function() {
+  const SIZE = 5;
+  const GAP = 7;
+  let nextTileUid = 1;
+
+  // Each tile object: { uid, val, owner: 0|1|2, r, c, animType: 'none'|'spawn'|'merge' }
+  let tiles = [];
+  let currentTurn = 1;
+  let turnCount = 1;
+  let maxTurns = 30;
+  let gameMode = 'blitz';
+  let p1Name = 'Cyber 1';
+  let p2Name = 'Cyber 2';
+  let isGameOver = false;
+  let isAnimating = false;
+
+  // Build 25 static background slots once
+  const bgSlotsEl = document.getElementById('bgSlots');
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'bg-slot';
+    bgSlotsEl.appendChild(slot);
+  }
+
+  let audioCtx = null;
+  function playCyberTone(type) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      if (type === 'slide') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(250, now);
+        osc.frequency.exponentialRampToValueAtTime(350, now + 0.08);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      } else if (type === 'merge') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.exponentialRampToValueAtTime(780, now + 0.14);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      } else if (type === 'capture') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(580, now);
+        osc.frequency.exponentialRampToValueAtTime(1020, now + 0.18);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      }
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    } catch (e) {}
+  }
+
+  let toastTimeout = null;
+  function showToast(text) {
+    const el = document.getElementById('toastMsg');
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  function getCellMetrics() {
+    const layer = document.getElementById('tileLayer');
+    const layerW = layer.clientWidth || 345;
+    const cellSize = (layerW - GAP * (SIZE - 1)) / SIZE;
+    return { cellSize, step: cellSize + GAP };
+  }
+
+  function positionTileElement(el, r, c, cellSize, step, instant = false) {
+    if (instant) el.classList.add('no-slide');
+    else el.classList.remove('no-slide');
+
+    el.style.width = `${cellSize}px`;
+    el.style.height = `${cellSize}px`;
+    el.style.transform = `translate3d(${c * step}px, ${r * step}px, 0)`;
+
+    if (instant) {
+      // Force reflow so subsequent transform transitions animate smoothly
+      void el.offsetWidth;
+      el.classList.remove('no-slide');
+    }
+  }
+
+  function renderTiles(instantAll = false) {
+    const layer = document.getElementById('tileLayer');
+    const { cellSize, step } = getCellMetrics();
+
+    // Map existing DOM elements by uid
+    const existingMap = new Map();
+    Array.from(layer.children).forEach(el => {
+      existingMap.set(Number(el.dataset.uid), el);
+    });
+
+    const activeUids = new Set();
+
+    tiles.forEach(t => {
+      activeUids.add(t.uid);
+      let el = existingMap.get(t.uid);
+      const isNew = !el;
+
+      if (isNew) {
+        el = document.createElement('div');
+        el.dataset.uid = t.uid;
+        el.innerHTML = `<div class="tile-inner"></div>`;
+        layer.appendChild(el);
+      }
+
+      const ownerClass = t.owner === 1 ? 'owner-1' : (t.owner === 2 ? 'owner-2' : 'neutral');
+      el.className = `moving-tile ${ownerClass}`;
+
+      const inner = el.firstElementChild;
+      const tagLabel = t.owner === 1 ? 'P1' : (t.owner === 2 ? 'P2' : 'NETRAL');
+      const bigClass = t.val >= 128 ? ' big-num' : '';
+      inner.innerHTML = `
+        <div class="tile-val${bigClass}">${t.val}</div>
+        <div class="tile-tag">${tagLabel}</div>
+      `;
+
+      if (t.animType === 'spawn') {
+        inner.className = 'tile-inner spawn-pop';
+      } else if (t.animType === 'merge') {
+        inner.className = 'tile-inner merge-pop';
+      } else {
+        inner.className = 'tile-inner';
+      }
+      t.animType = 'none';
+
+      positionTileElement(el, t.r, t.c, cellSize, step, isNew || instantAll);
+    });
+
+    // Remove consumed/merged tiles
+    existingMap.forEach((el, uid) => {
+      if (!activeUids.has(uid)) {
+        el.remove();
+      }
+    });
+  }
+
+  window.addEventListener('resize', () => {
+    if (tiles.length > 0) renderTiles(true);
+  });
+
+  function getEmptyCells() {
+    const occupied = new Set(tiles.map(t => `${t.r},${t.c}`));
+    const empty = [];
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (!occupied.has(`${r},${c}`)) empty.push({ r, c });
+      }
+    }
+    return empty;
+  }
+
+  function spawnTile(owner = 0, forcedVal = null) {
+    const empty = getEmptyCells();
+    if (empty.length === 0) return false;
+    const pick = empty[Math.floor(Math.random() * empty.length)];
+    const val = forcedVal || (Math.random() < 0.8 ? 2 : 4);
+    tiles.push({
+      uid: nextTileUid++,
+      val,
+      owner,
+      r: pick.r,
+      c: pick.c,
+      animType: 'spawn'
+    });
+    return true;
+  }
+
+  function startMatch() {
+    p1Name = document.getElementById('inputP1').value.trim() || 'Cyber 1';
+    p2Name = document.getElementById('inputP2').value.trim() || 'Cyber 2';
+    document.getElementById('p1NameLabel').textContent = p1Name;
+    document.getElementById('p2NameLabel').textContent = p2Name;
+
+    document.getElementById('tileLayer').innerHTML = '';
+    tiles = [];
+    currentTurn = 1;
+    turnCount = 1;
+    isGameOver = false;
+    isAnimating = false;
+
+    // Symmetrical starting layout
+    tiles.push({ uid: nextTileUid++, val: 4, owner: 1, r: 1, c: 1, animType: 'spawn' });
+    tiles.push({ uid: nextTileUid++, val: 2, owner: 1, r: 3, c: 1, animType: 'spawn' });
+    tiles.push({ uid: nextTileUid++, val: 4, owner: 2, r: 1, c: 3, animType: 'spawn' });
+    tiles.push({ uid: nextTileUid++, val: 2, owner: 2, r: 3, c: 3, animType: 'spawn' });
+    tiles.push({ uid: nextTileUid++, val: 2, owner: 0, r: 2, c: 2, animType: 'spawn' });
+
+    document.getElementById('startModal').classList.add('hidden');
+    document.getElementById('endModal').classList.add('hidden');
+    document.getElementById('rulesModal').classList.add('hidden');
+
+    renderTiles(true);
+    updateStats();
+  }
+
+  // Slide & merge with smooth 2-stage visual animation:
+  // Stage 1: Slide tiles to target coordinates
+  // Stage 2: Combine overlapping tiles with pop effect & spawn new tile
+  function executeMove(direction) {
+    if (isGameOver || isAnimating) return;
+
+    // Build 2D lookup grid of current tile references
+    const grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+    tiles.forEach(t => { grid[t.r][t.c] = t; });
+
+    let movedAny = false;
+    let anyMerge = false;
+    let anyCapture = false;
+
+    const survivors = [];
+    const consumedInto = []; // { tile, targetTile, newVal, newOwner }
+
+    for (let idx = 0; idx < SIZE; idx++) {
+      // Extract 5 slots along movement axis from destination -> origin
+      const line = [];
+      for (let step = 0; step < SIZE; step++) {
+        let r, c;
+        if (direction === 'left') { r = idx; c = step; }
+        else if (direction === 'right') { r = idx; c = SIZE - 1 - step; }
+        else if (direction === 'up') { r = step; c = idx; }
+        else { r = SIZE - 1 - step; c = idx; }
+        if (grid[r][c]) line.push(grid[r][c]);
+      }
+
+      const placed = []; // { tile, destStep, locked }
+      for (const curr of line) {
+        if (placed.length > 0) {
+          const prevEntry = placed[placed.length - 1];
+          const target = prevEntry.tile;
+
+          if (!prevEntry.locked) {
+            // Rule A: Equal numbers merge and become active player's territory
+            if (curr.val === target.val) {
+              const destCoord = stepToCoord(direction, idx, prevEntry.destStep);
+              if (curr.r !== destCoord.r || curr.c !== destCoord.c) movedAny = true;
+              curr.r = destCoord.r;
+              curr.c = destCoord.c;
+
+              consumedInto.push({
+                movingTile: curr,
+                targetTile: target,
+                newVal: target.val * 2,
+                newOwner: currentTurn
+              });
+              prevEntry.locked = true;
+              anyMerge = true;
+              movedAny = true;
+              continue;
+            }
+
+            // Rule B: Active player's larger tile captures opponent's smaller tile
+            const currAttacksTarget = (curr.owner === currentTurn && target.owner !== 0 && target.owner !== currentTurn && curr.val > target.val);
+            const targetAttacksCurr = (target.owner === currentTurn && curr.owner !== 0 && curr.owner !== currentTurn && target.val > curr.val);
+
+            if (currAttacksTarget || targetAttacksCurr) {
+              const destCoord = stepToCoord(direction, idx, prevEntry.destStep);
+              curr.r = destCoord.r;
+              curr.c = destCoord.c;
+
+              consumedInto.push({
+                movingTile: curr,
+                targetTile: target,
+                newVal: target.val + curr.val,
+                newOwner: currentTurn
+              });
+              prevEntry.locked = true;
+              anyCapture = true;
+              movedAny = true;
+              continue;
+            }
+          }
+        }
+
+        // Otherwise slide to next available slot
+        const destStep = placed.length;
+        const destCoord = stepToCoord(direction, idx, destStep);
+        if (curr.r !== destCoord.r || curr.c !== destCoord.c) movedAny = true;
+        curr.r = destCoord.r;
+        curr.c = destCoord.c;
+        placed.push({ tile: curr, destStep, locked: false });
+        survivors.push(curr);
+      }
+    }
+
+    if (!movedAny) {
+      showToast('Arah terkunci! Geser ke arah lain.');
+      return;
+    }
+
+    isAnimating = true;
+
+    if (anyCapture) {
+      playCyberTone('capture');
+      showToast('⚡ Teritori lawan direbut!');
+    } else if (anyMerge) {
+      playCyberTone('merge');
+    } else {
+      playCyberTone('slide');
+    }
+
+    // Stage 1: Animate all tiles sliding to their destination coordinates
+    renderTiles(false);
+
+    // Stage 2: After slide finishes (175ms), apply merges, remove consumed tiles, spawn new tiles
+    setTimeout(() => {
+      consumedInto.forEach(item => {
+        item.targetTile.val = item.newVal;
+        item.targetTile.owner = item.newOwner;
+        item.targetTile.animType = 'merge';
+      });
+
+      tiles = survivors;
+
+      // Spawn 1 tile for active player + 1 neutral node if space permits
+      spawnTile(currentTurn, 2);
+      if (getEmptyCells().length > 4) {
+        spawnTile(0, 2);
+      }
+
+      renderTiles(false);
+      const stats = updateStats();
+      isAnimating = false;
+
+      if (checkVictoryCondition(stats)) return;
+
+      if (currentTurn === 2) {
+        turnCount++;
+      }
+      currentTurn = currentTurn === 1 ? 2 : 1;
+      updateStats();
+
+      if (!hasAnyValidMove()) {
+        concludeMatch(stats, 'Papan penuh — tidak ada langkah tersisa!');
+      }
+    }, 175);
+  }
+
+  function stepToCoord(direction, idx, step) {
+    if (direction === 'left') return { r: idx, c: step };
+    if (direction === 'right') return { r: idx, c: SIZE - 1 - step };
+    if (direction === 'up') return { r: step, c: idx };
+    return { r: SIZE - 1 - step, c: idx };
+  }
+
+  function hasAnyValidMove() {
+    if (getEmptyCells().length > 0) return true;
+    const grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+    tiles.forEach(t => { grid[t.r][t.c] = t; });
+
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const cur = grid[r][c];
+        if (!cur) return true;
+        const neighbors = [
+          r + 1 < SIZE ? grid[r + 1][c] : null,
+          c + 1 < SIZE ? grid[r][c + 1] : null
+        ];
+        for (const nb of neighbors) {
+          if (!nb) return true;
+          if (cur.val === nb.val) return true;
+          if (cur.owner !== 0 && nb.owner !== 0 && cur.owner !== nb.owner && cur.val !== nb.val) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  function updateStats() {
+    let p1Score = 0, p2Score = 0;
+    let p1Tiles = 0, p2Tiles = 0;
+    let maxTile1 = 0, maxTile2 = 0;
+
+    tiles.forEach(cell => {
+      if (cell.owner === 1) {
+        p1Score += cell.val;
+        p1Tiles++;
+        if (cell.val > maxTile1) maxTile1 = cell.val;
+      } else if (cell.owner === 2) {
+        p2Score += cell.val;
+        p2Tiles++;
+        if (cell.val > maxTile2) maxTile2 = cell.val;
+      }
+    });
+
+    document.getElementById('p1ScoreText').textContent = p1Score;
+    document.getElementById('p2ScoreText').textContent = p2Score;
+    document.getElementById('p1TilesText').textContent = `${p1Tiles} Petak`;
+    document.getElementById('p2TilesText').textContent = `${p2Tiles} Petak`;
+
+    const totalOwned = p1Tiles + p2Tiles;
+    const p1Pct = totalOwned === 0 ? 50 : Math.round((p1Tiles / totalOwned) * 100);
+    document.getElementById('terrFillP1').style.width = `${p1Pct}%`;
+    document.getElementById('terrFillP2').style.width = `${100 - p1Pct}%`;
+
+    document.getElementById('p1Pill').classList.toggle('active', currentTurn === 1 && !isGameOver);
+    document.getElementById('p2Pill').classList.toggle('active', currentTurn === 2 && !isGameOver);
+
+    const activeName = currentTurn === 1 ? p1Name : p2Name;
+    const activeDot = currentTurn === 1 ? 'var(--p1-cyan)' : 'var(--p2-magenta)';
+    document.getElementById('turnBanner').innerHTML = `
+      <span style="color:${activeDot};">●</span>
+      <span>Giliran ${activeName}</span>
+    `;
+
+    document.getElementById('turnCounterText').textContent =
+      gameMode === 'blitz' ? `${Math.min(turnCount, maxTurns)} / ${maxTurns}` : `R-${turnCount}`;
+
+    return { p1Score, p2Score, p1Tiles, p2Tiles, maxTile1, maxTile2 };
+  }
+
+  function checkVictoryCondition(stats) {
+    if (gameMode === 'conquest') {
+      if (stats.p1Tiles >= 16 || stats.maxTile1 >= 512) {
+        concludeMatch(stats, `${p1Name} mencapai dominasi penuh teritori!`);
+        return true;
+      }
+      if (stats.p2Tiles >= 16 || stats.maxTile2 >= 512) {
+        concludeMatch(stats, `${p2Name} mencapai dominasi penuh teritori!`);
+        return true;
+      }
+    } else if (gameMode === 'blitz') {
+      if (currentTurn === 2 && turnCount >= maxTurns) {
+        concludeMatch(stats, '30 Giliran Blitz selesai!');
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function concludeMatch(stats, reason) {
+    isGameOver = true;
+    updateStats();
+
+    const total1 = stats.p1Score + stats.p1Tiles * 10;
+    const total2 = stats.p2Score + stats.p2Tiles * 10;
+
+    if (total1 > total2) {
+      document.getElementById('winnerHeadline').textContent = `${p1Name.toUpperCase()} MENANG!`;
+      document.getElementById('winnerSubtext').textContent =
+        `${reason} Skor Akhir: ${p1Name} (${stats.p1Score} poin, ${stats.p1Tiles} petak) vs ${p2Name} (${stats.p2Score} poin, ${stats.p2Tiles} petak).`;
+    } else if (total2 > total1) {
+      document.getElementById('winnerHeadline').textContent = `${p2Name.toUpperCase()} MENANG!`;
+      document.getElementById('winnerSubtext').textContent =
+        `${reason} Skor Akhir: ${p2Name} (${stats.p2Score} poin, ${stats.p2Tiles} petak) vs ${p1Name} (${stats.p1Score} poin, ${stats.p1Tiles} petak).`;
+    } else {
+      document.getElementById('winnerHeadline').textContent = 'PERTARUNGAN SERI!';
+      document.getElementById('winnerSubtext').textContent = `${reason} Kedua pemain memiliki kekuatan teritori yang sama.`;
+    }
+
+    setTimeout(() => {
+      document.getElementById('endModal').classList.remove('hidden');
+    }, 450);
+  }
+
+  // Swipe gestures on the 5x5 grid
+  let touchStartX = 0;
+  let touchStartY = 0;
+  const gridBoardEl = document.getElementById('gridBoard');
+
+  gridBoardEl.addEventListener('pointerdown', (e) => {
+    touchStartX = e.clientX;
+    touchStartY = e.clientY;
+  });
+
+  gridBoardEl.addEventListener('pointerup', (e) => {
+    const dx = e.clientX - touchStartX;
+    const dy = e.clientY - touchStartY;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+
+    if (Math.abs(dx) > Math.abs(dy)) {
+      executeMove(dx > 0 ? 'right' : 'left');
+    } else {
+      executeMove(dy > 0 ? 'down' : 'up');
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (isGameOver || !document.getElementById('startModal').classList.contains('hidden')) return;
+    if (e.key === 'ArrowLeft') executeMove('left');
+    else if (e.key === 'ArrowRight') executeMove('right');
+    else if (e.key === 'ArrowUp') executeMove('up');
+    else if (e.key === 'ArrowDown') executeMove('down');
+  });
+
+  document.getElementById('btnLeft').addEventListener('click', () => executeMove('left'));
+  document.getElementById('btnRight').addEventListener('click', () => executeMove('right'));
+  document.getElementById('btnUp').addEventListener('click', () => executeMove('up'));
+  document.getElementById('btnDown').addEventListener('click', () => executeMove('down'));
+
+  document.getElementById('btnStartMatch').addEventListener('click', startMatch);
+  document.getElementById('btnPlayAgain').addEventListener('click', startMatch);
+
+  document.getElementById('btnOpenRules').addEventListener('click', () => {
+    document.getElementById('rulesModal').classList.remove('hidden');
+  });
+  document.getElementById('btnCloseRules').addEventListener('click', () => {
+    document.getElementById('rulesModal').classList.add('hidden');
+  });
+  document.getElementById('btnOpenMenu').addEventListener('click', () => {
+    document.getElementById('startModal').classList.remove('hidden');
+  });
+
+  document.getElementById('modeBlitz').addEventListener('click', () => {
+    gameMode = 'blitz';
+    document.getElementById('modeBlitz').classList.add('active');
+    document.getElementById('modeConquest').classList.remove('active');
+  });
+  document.getElementById('modeConquest').addEventListener('click', () => {
+    gameMode = 'conquest';
+    document.getElementById('modeConquest').classList.add('active');
+    document.getElementById('modeBlitz').classList.remove('active');
+  });
+})();
+</script>
+</body>
+</html>
