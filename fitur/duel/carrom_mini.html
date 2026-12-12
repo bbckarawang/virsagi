@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Carrom / Karambol Mini — 2 Player Pass & Play</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+  :root {
+    --bg-dark: #14261d;
+    --bg-mid: #1d3629;
+    --board-frame: #4a2815;
+    --board-frame-inner: #2e170a;
+    --board-surface: #f4e3c3;
+    --board-surface-edge: #dfc292;
+    --gold-accent: #d4a345;
+    --crimson-queen: #c82333;
+    --white-piece: #fdfbf7;
+    --black-piece: #22201e;
+    --text-cream: #f8f1e5;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    background: radial-gradient(circle at center, var(--bg-mid) 0%, var(--bg-dark) 100%);
+    color: var(--text-cream);
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Ambient pattern */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(rgba(212, 163, 69, 0.08) 1px, transparent 1px);
+    background-size: 20px 20px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Player HUD Bars */
+  .player-hud {
+    width: 100%;
+    max-width: 500px;
+    padding: 9px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(15, 29, 22, 0.85);
+    backdrop-filter: blur(8px);
+    border-bottom: 1.5px solid rgba(212, 163, 69, 0.25);
+    z-index: 10;
+    transition: all 0.25s ease;
+  }
+
+  .player-hud.top {
+    transform: rotate(180deg);
+  }
+
+  .player-hud.bottom {
+    border-top: 1.5px solid rgba(212, 163, 69, 0.25);
+    border-bottom: none;
+  }
+
+  .player-hud.active-turn {
+    background: rgba(34, 62, 48, 0.96);
+    box-shadow: 0 0 22px rgba(212, 163, 69, 0.28);
+  }
+
+  .player-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .coin-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Cinzel', serif;
+    font-weight: 800;
+    font-size: 13px;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+  }
+
+  .coin-badge.white {
+    background: radial-gradient(circle at 35% 35%, #ffffff, #dcd2be);
+    color: #2c1e12;
+    border: 2px solid #b59e78;
+  }
+
+  .coin-badge.black {
+    background: radial-gradient(circle at 35% 35%, #4a4540, #161412);
+    color: #f8f1e5;
+    border: 2px solid #786a56;
+  }
+
+  .player-info {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .player-title {
+    font-family: 'Cinzel', serif;
+    font-weight: 700;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .turn-pill {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 9.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: var(--gold-accent);
+    color: #1a1108;
+    opacity: 0;
+    transform: scale(0.85);
+    transition: all 0.2s ease;
+  }
+
+  .active-turn .turn-pill {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .status-line {
+    font-size: 11px;
+    color: #c8bfa8;
+    margin-top: 1px;
+  }
+
+  .score-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(212, 163, 69, 0.3);
+    padding: 5px 10px;
+    border-radius: 10px;
+    font-family: 'Cinzel', serif;
+    font-weight: 800;
+    font-size: 14px;
+    color: var(--gold-accent);
+  }
+
+  .queen-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--crimson-queen);
+    border: 1.5px solid #ffd166;
+    display: none;
+  }
+
+  .queen-dot.earned {
+    display: inline-block;
+  }
+
+  /* Center Board Arena */
+  .board-stage {
+    flex: 1;
+    width: 100%;
+    max-width: 500px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 10px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .top-controls {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    padding: 0 4px;
+  }
+
+  .game-label {
+    font-family: 'Cinzel', serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--gold-accent);
+    letter-spacing: 0.8px;
+  }
+
+  .control-buttons {
+    display: flex;
+    gap: 6px;
+  }
+
+  .pill-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(212, 163, 69, 0.35);
+    color: var(--text-cream);
+    padding: 4px 10px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .pill-btn:active {
+    transform: scale(0.95);
+  }
+
+  canvas#carromCanvas {
+    border-radius: 18px;
+    box-shadow:
+      0 14px 36px rgba(0, 0, 0, 0.6),
+      0 0 0 2px rgba(212, 163, 69, 0.35);
+    touch-action: none;
+    display: block;
+  }
+
+  /* Striker Positioning Slider */
+  .striker-slider-wrap {
+    width: 84%;
+    max-width: 340px;
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(15, 29, 22, 0.8);
+    border: 1px solid rgba(212, 163, 69, 0.3);
+    padding: 5px 12px;
+    border-radius: 99px;
+    transition: transform 0.25s ease;
+  }
+
+  .striker-slider-wrap.flipped {
+    transform: rotate(180deg);
+  }
+
+  .slider-icon {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--gold-accent);
+    white-space: nowrap;
+  }
+
+  input[type="range"]#strikerRange {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    background: rgba(244, 227, 195, 0.25);
+    border-radius: 99px;
+    outline: none;
+  }
+
+  input[type="range"]#strikerRange::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ffe699, #d4a345);
+    border: 2px solid #2e170a;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Toast Banner */
+  .toast-banner {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.9);
+    background: rgba(22, 14, 8, 0.94);
+    color: #f8f1e5;
+    padding: 10px 18px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.22s ease;
+    border: 1.5px solid var(--gold-accent);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  }
+
+  .toast-banner.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 18, 14, 0.82);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 50;
+  }
+
+  .modal-backdrop.hidden {
+    display: none;
+  }
+
+  .modal-card {
+    background: linear-gradient(180deg, #243e31 0%, #16281f 100%);
+    border: 1.5px solid var(--gold-accent);
+    border-radius: 22px;
+    padding: 22px 20px;
+    width: 100%;
+    max-width: 390px;
+    text-align: center;
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65);
+  }
+
+  .modal-sub {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1.8px;
+    color: var(--gold-accent);
+    margin-bottom: 4px;
+  }
+
+  .modal-title {
+    font-family: 'Cinzel', serif;
+    font-size: 24px;
+    font-weight: 800;
+    color: #fff;
+    margin-bottom: 8px;
+  }
+
+  .modal-desc {
+    font-size: 13px;
+    line-height: 1.5;
+    color: #d6cebc;
+    margin-bottom: 16px;
+  }
+
+  .input-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .name-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(212, 163, 69, 0.35);
+    padding: 8px 12px;
+    border-radius: 12px;
+  }
+
+  .name-row input {
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    width: 100%;
+    outline: none;
+  }
+
+  .mode-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .mode-btn {
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(212, 163, 69, 0.3);
+    border-radius: 12px;
+    padding: 10px 8px;
+    color: #e5dec9;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .mode-btn.active {
+    background: rgba(212, 163, 69, 0.2);
+    border-color: var(--gold-accent);
+    color: #fff;
+  }
+
+  .mode-btn strong {
+    display: block;
+    font-size: 12.5px;
+  }
+
+  .mode-btn span {
+    font-size: 10.5px;
+    color: #b8af9a;
+  }
+
+  .primary-btn {
+    width: 100%;
+    background: linear-gradient(135deg, #e5b85c, #c48f2c);
+    color: #1c1106;
+    border: none;
+    padding: 13px;
+    border-radius: 12px;
+    font-family: 'Cinzel', serif;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(212, 163, 69, 0.35);
+  }
+
+  .primary-btn:active {
+    transform: scale(0.97);
+  }
+
+  .rules-list {
+    text-align: left;
+    background: rgba(0, 0, 0, 0.28);
+    padding: 12px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #e6dec8;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+</style>
+</head>
+<body>
+
+  <!-- TOP PLAYER HUD (Rotated 180deg for Face-to-Face Play) -->
+  <div id="hudTop" class="player-hud top">
+    <div class="player-meta">
+      <div class="coin-badge black">P2</div>
+      <div class="player-info">
+        <div class="player-title">
+          <span id="p2NameDisplay">Pemain 2</span>
+          <span class="turn-pill">Giliranmu</span>
+        </div>
+        <div class="status-line" id="p2Status">Biji Hitam • Menunggu</div>
+      </div>
+    </div>
+    <div class="score-box">
+      <span class="queen-dot" id="p2QueenDot" title="Raja / Queen"></span>
+      <span id="p2ScoreText">0 / 6</span>
+    </div>
+  </div>
+
+  <!-- CENTER CARROM BOARD -->
+  <div class="board-stage">
+    <div class="top-controls">
+      <div class="game-label" id="boardModeLabel">KARAMBOL MINI • KLASIK</div>
+      <div class="control-buttons">
+        <button class="pill-btn" onclick="toggleRulesModal(true)">Aturan</button>
+        <button class="pill-btn" onclick="toggleStartModal(true)">Menu</button>
+      </div>
+    </div>
+
+    <canvas id="carromCanvas"></canvas>
+
+    <div class="striker-slider-wrap" id="sliderWrap">
+      <span class="slider-icon">GESER</span>
+      <input type="range" id="strikerRange" min="-100" max="100" value="0">
+      <span class="slider-icon">POSISI</span>
+    </div>
+  </div>
+
+  <!-- BOTTOM PLAYER HUD -->
+  <div id="hudBottom" class="player-hud bottom active-turn">
+    <div class="player-meta">
+      <div class="coin-badge white">P1</div>
+      <div class="player-info">
+        <div class="player-title">
+          <span id="p1NameDisplay">Pemain 1</span>
+          <span class="turn-pill">Giliranmu</span>
+        </div>
+        <div class="status-line" id="p1Status">Biji Putih • Tarik gaco untuk membidik</div>
+      </div>
+    </div>
+    <div class="score-box">
+      <span class="queen-dot" id="p1QueenDot" title="Raja / Queen"></span>
+      <span id="p1ScoreText">0 / 6</span>
+    </div>
+  </div>
+
+  <!-- TOAST MESSAGE -->
+  <div id="toastBanner" class="toast-banner"></div>
+
+  <!-- START / SETUP MODAL -->
+  <div id="startModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-sub">Permainan Meja Klasik</div>
+      <div class="modal-title">KARAMBOL MINI</div>
+      <p class="modal-desc">
+        Sentil gaco (striker) untuk memasukkan seluruh biji warna milikmu ke 4 lubang sudut papan!
+      </p>
+
+      <div class="input-stack">
+        <div class="name-row">
+          <div class="coin-badge white" style="width:26px;height:26px;font-size:11px;">P1</div>
+          <input type="text" id="p1Input" value="Pemain 1" maxlength="14" placeholder="Nama Pemain Putih">
+        </div>
+        <div class="name-row">
+          <div class="coin-badge black" style="width:26px;height:26px;font-size:11px;">P2</div>
+          <input type="text" id="p2Input" value="Pemain 2" maxlength="14" placeholder="Nama Pemain Hitam">
+        </div>
+      </div>
+
+      <div class="mode-row">
+        <div class="mode-btn active" id="btnClassic" onclick="selectGameMode('classic')">
+          <strong>🎯 Klasik (Putih vs Hitam)</strong>
+          <span>Masukkan 6 biji + Raja merah</span>
+        </div>
+        <div class="mode-btn" id="btnFreestyle" onclick="selectGameMode('freestyle')">
+          <strong>⚡ Poin Bebas (Freestyle)</strong>
+          <span>Semua biji bernilai poin</span>
+        </div>
+      </div>
+
+      <button class="primary-btn" onclick="initMatch()">Mulai Pertandingan</button>
+    </div>
+  </div>
+
+  <!-- RULES MODAL -->
+  <div id="rulesModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-sub">Panduan Bermain</div>
+      <div class="modal-title" style="font-size:20px;">Cara Main Karambol</div>
+      <div class="rules-list">
+        <div><strong>1. Atur Posisi Gaco:</strong> Geser penggeser di bawah papan (atau sentuh garis dasar) untuk memposisikan gaco di sepanjang garis tembakmu.</div>
+        <div><strong>2. Tarik & Lepas (Slingshot):</strong> Sentuh gaco, tarik ke belakang untuk mengatur arah dan kekuatan sentilan, lalu lepaskan!</div>
+        <div><strong>3. Biji Raja (Merah):</strong> Masukkan biji merah ke lubang lalu lanjutkan dengan memasukkan biji milikmu sebagai penutup (cover) untuk mengamankan poin Raja.</div>
+        <div><strong>4. Pelanggaran (Foul):</strong> Jika gaco ikut masuk ke lubang, giliran berpindah dan 1 biji milikmu dikembalikan ke tengah papan.</div>
+      </div>
+      <button class="primary-btn" onclick="toggleRulesModal(false)">Mengerti</button>
+    </div>
+  </div>
+
+  <!-- VICTORY MODAL -->
+  <div id="victoryModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-sub">Pertandingan Selesai!</div>
+      <div class="modal-title" id="victoryTitle">Pemain 1 Menang!</div>
+      <p class="modal-desc" id="victorySubtitle">Semua biji berhasil masuk ke lubang sudut.</p>
+      <button class="primary-btn" onclick="initMatch()">Main Lagi</button>
+    </div>
+  </div>
+
+<script>
+  const canvas = document.getElementById('carromCanvas');
+  const ctx = canvas.getContext('2d');
+  const strikerRange = document.getElementById('strikerRange');
+  const sliderWrap = document.getElementById('sliderWrap');
+
+  let boardSize = 330;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resizeBoard() {
+    const stage = canvas.parentElement;
+    const availH = stage.clientHeight - 86;
+    const availW = stage.clientWidth - 16;
+    boardSize = Math.max(250, Math.min(availW, availH, 410));
+    canvas.style.width = boardSize + 'px';
+    canvas.style.height = boardSize + 'px';
+    canvas.width = boardSize * dpr;
+    canvas.height = boardSize * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', () => {
+    resizeBoard();
+    if (!isMoving) placeStrikerOnBaseline();
+  });
+  resizeBoard();
+
+  // Web Audio Synthesizer for Wooden Carrom Clicks & Pocket Drops
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  function playCarromAudio(type, intensity = 1) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    if (type === 'hit') {
+      const vol = Math.min(0.45, Math.max(0.05, intensity * 0.25));
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520 + intensity * 180, now);
+      osc.frequency.exponentialRampToValueAtTime(160, now + 0.045);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.055);
+    } else if (type === 'rail') {
+      const vol = Math.min(0.3, Math.max(0.04, intensity * 0.18));
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(210, now);
+      osc.frequency.exponentialRampToValueAtTime(85, now + 0.06);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    } else if (type === 'pocket') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.16);
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    } else if (type === 'foul') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(165, now);
+      osc.frequency.linearRampToValueAtTime(95, now + 0.26);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    }
+  }
+
+  let gameMode = 'classic'; // 'classic' or 'freestyle'
+  let p1Name = 'Pemain 1';
+  let p2Name = 'Pemain 2';
+  let currentTurn = 1; // 1 (Bottom / White) or 2 (Top / Black)
+  let isGameOver = false;
+  let isMoving = false;
+
+  // Turn tracking
+  let coins = []; // { id, type: 'white'|'black'|'queen', x, y, vx, vy, r, pocketed }
+  let striker = { x: 0, y: 0, vx: 0, vy: 0, r: 14, pocketed: false };
+  let queenOwner = 0; // 0 = none, 1 = P1, 2 = P2
+  let pendingQueenCover = false;
+  let turnPocketedOwn = false;
+  let turnPocketedQueen = false;
+  let turnFoul = false;
+  let freestyleScore = { 1: 0, 2: 0 };
+
+  // Aiming state
+  let isAiming = false;
+  let aimPoint = { x: 0, y: 0 };
+  let pocketAnimations = [];
+
+  let toastTimeout = null;
+  function showToast(msg) {
+    const el = document.getElementById('toastBanner');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function selectGameMode(mode) {
+    gameMode = mode;
+    document.getElementById('btnClassic').classList.toggle('active', mode === 'classic');
+    document.getElementById('btnFreestyle').classList.toggle('active', mode === 'freestyle');
+  }
+
+  function toggleStartModal(show) {
+    document.getElementById('startModal').classList.toggle('hidden', !show);
+  }
+
+  function toggleRulesModal(show) {
+    document.getElementById('rulesModal').classList.toggle('hidden', !show);
+  }
+
+  function getBoardMetrics() {
+    const frameW = boardSize * 0.068;
+    const playMin = frameW;
+    const playMax = boardSize - frameW;
+    const playSpan = playMax - playMin;
+    const center = boardSize / 2;
+    const pocketR = boardSize * 0.052;
+    const coinR = boardSize * 0.032;
+    const strikerR = boardSize * 0.042;
+    const baselineOffset = playSpan * 0.34;
+    const baselineHalfLen = playSpan * 0.27;
+
+    const pockets = [
+      { x: playMin + pocketR * 0.88, y: playMin + pocketR * 0.88 },
+      { x: playMax - pocketR * 0.88, y: playMin + pocketR * 0.88 },
+      { x: playMin + pocketR * 0.88, y: playMax - pocketR * 0.88 },
+      { x: playMax - pocketR * 0.88, y: playMax - pocketR * 0.88 }
+    ];
+
+    return {
+      frameW, playMin, playMax, playSpan, center,
+      pocketR, coinR, strikerR, baselineOffset, baselineHalfLen, pockets
+    };
+  }
+
+  function initMatch() {
+    p1Name = document.getElementById('p1Input').value.trim() || 'Pemain 1';
+    p2Name = document.getElementById('p2Input').value.trim() || 'Pemain 2';
+    document.getElementById('p1NameDisplay').textContent = p1Name;
+    document.getElementById('p2NameDisplay').textContent = p2Name;
+
+    document.getElementById('boardModeLabel').textContent =
+      gameMode === 'classic' ? 'KARAMBOL MINI • KLASIK' : 'KARAMBOL MINI • POIN BEBAS';
+
+    currentTurn = 1;
+    isGameOver = false;
+    isMoving = false;
+    queenOwner = 0;
+    pendingQueenCover = false;
+    freestyleScore = { 1: 0, 2: 0 };
+    pocketAnimations = [];
+
+    setupCoins();
+    strikerRange.value = 0;
+    placeStrikerOnBaseline();
+    updateHUD();
+
+    document.getElementById('startModal').classList.add('hidden');
+    document.getElementById('victoryModal').classList.add('hidden');
+  }
+
+  function setupCoins() {
+    const m = getBoardMetrics();
+    coins = [];
+    const r = m.coinR;
+    const spacing = r * 2.06;
+
+    // Center Red Queen
+    coins.push({
+      id: 'queen',
+      type: 'queen',
+      x: m.center,
+      y: m.center,
+      vx: 0, vy: 0,
+      r,
+      pocketed: false
+    });
+
+    // Inner ring of 6 alternating coins
+    for (let i = 0; i < 6; i++) {
+      const angle = (i * Math.PI) / 3 - Math.PI / 2;
+      coins.push({
+        id: 'inner_' + i,
+        type: i % 2 === 0 ? 'white' : 'black',
+        x: m.center + Math.cos(angle) * spacing,
+        y: m.center + Math.sin(angle) * spacing,
+        vx: 0, vy: 0,
+        r,
+        pocketed: false
+      });
+    }
+
+    // Outer ring of 6 alternating coins (total: 6 white, 6 black, 1 red queen = 13 coins)
+    const outerDist = spacing * 1.88;
+    for (let i = 0; i < 6; i++) {
+      const angle = (i * Math.PI) / 3 - Math.PI / 2 + Math.PI / 6;
+      coins.push({
+        id: 'outer_' + i,
+        type: i % 2 === 0 ? 'black' : 'white',
+        x: m.center + Math.cos(angle) * outerDist,
+        y: m.center + Math.sin(angle) * outerDist,
+        vx: 0, vy: 0,
+        r,
+        pocketed: false
+      });
+    }
+  }
+
+  function placeStrikerOnBaseline() {
+    const m = getBoardMetrics();
+    striker.r = m.strikerR;
+    striker.vx = 0;
+    striker.vy = 0;
+    striker.pocketed = false;
+
+    const norm = Number(strikerRange.value) / 100;
+    const dirFactor = currentTurn === 1 ? 1 : -1;
+    striker.x = m.center + norm * m.baselineHalfLen * dirFactor;
+    striker.y = currentTurn === 1
+      ? m.center + m.baselineOffset
+      : m.center - m.baselineOffset;
+
+    // Avoid overlapping existing coins on baseline
+    resolveStrikerOverlap(m);
+  }
+
+  function resolveStrikerOverlap(m) {
+    for (let step = 0; step < 25; step++) {
+      let overlaps = false;
+      for (const c of coins) {
+        if (c.pocketed) continue;
+        const dx = striker.x - c.x;
+        const dy = striker.y - c.y;
+        const minDist = striker.r + c.r + 1.5;
+        if (dx * dx + dy * dy < minDist * minDist) {
+          overlaps = true;
+          break;
+        }
+      }
+      if (!overlaps) break;
+      striker.x += (striker.x >= m.center ? -4 : 4);
+      striker.x = Math.max(m.center - m.baselineHalfLen, Math.min(m.center + m.baselineHalfLen, striker.x));
+    }
+  }
+
+  strikerRange.addEventListener('input', () => {
+    if (isMoving || isGameOver) return;
+    placeStrikerOnBaseline();
+  });
+
+  function updateHUD() {
+    document.getElementById('hudBottom').classList.toggle('active-turn', currentTurn === 1 && !isGameOver);
+    document.getElementById('hudTop').classList.toggle('active-turn', currentTurn === 2 && !isGameOver);
+    sliderWrap.classList.toggle('flipped', currentTurn === 2);
+
+    if (gameMode === 'classic') {
+      const whitePocketed = coins.filter(c => c.type === 'white' && c.pocketed).length;
+      const blackPocketed = coins.filter(c => c.type === 'black' && c.pocketed).length;
+      document.getElementById('p1ScoreText').textContent = `${whitePocketed} / 6`;
+      document.getElementById('p2ScoreText').textContent = `${blackPocketed} / 6`;
+
+      document.getElementById('p1QueenDot').classList.toggle('earned', queenOwner === 1);
+      document.getElementById('p2QueenDot').classList.toggle('earned', queenOwner === 2);
+
+      document.getElementById('p1Status').textContent = currentTurn === 1
+        ? (pendingQueenCover ? 'Masukkan 1 biji putih penutup Raja!' : 'Biji Putih • Tarik gaco untuk membidik')
+        : 'Biji Putih • Menunggu giliran';
+      document.getElementById('p2Status').textContent = currentTurn === 2
+        ? (pendingQueenCover ? 'Masukkan 1 biji hitam penutup Raja!' : 'Biji Hitam • Tarik gaco untuk membidik')
+        : 'Biji Hitam • Menunggu giliran';
+    } else {
+      document.getElementById('p1ScoreText').textContent = `${freestyleScore[1]} Poin`;
+      document.getElementById('p2ScoreText').textContent = `${freestyleScore[2]} Poin`;
+      document.getElementById('p1QueenDot').classList.toggle('earned', queenOwner === 1);
+      document.getElementById('p2QueenDot').classList.toggle('earned', queenOwner === 2);
+
+      document.getElementById('p1Status').textContent = currentTurn === 1
+        ? 'Putih 10 • Hitam 5 • Merah 25'
+        : 'Menunggu giliran';
+      document.getElementById('p2Status').textContent = currentTurn === 2
+        ? 'Putih 10 • Hitam 5 • Merah 25'
+        : 'Menunggu giliran';
+    }
+  }
+
+  function returnCoinToCenter(coinType) {
+    const targetCoin = coins.find(c => c.type === coinType && c.pocketed);
+    if (!targetCoin) return;
+    const m = getBoardMetrics();
+    targetCoin.pocketed = false;
+    targetCoin.vx = 0;
+    targetCoin.vy = 0;
+    targetCoin.x = m.center + (Math.random() - 0.5) * 8;
+    targetCoin.y = m.center + (Math.random() - 0.5) * 8;
+  }
+
+  // Pointer Controls for Slingshot Aiming
+  function getCanvasCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: clientX - rect.left,
+      y: clientY - rect.top
+    };
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (isMoving || isGameOver) return;
+    const pos = getCanvasCoords(e);
+    const dx = pos.x - striker.x;
+    const dy = pos.y - striker.y;
+    const hitRadius = striker.r * 2.3;
+
+    if (dx * dx + dy * dy <= hitRadius * hitRadius) {
+      isAiming = true;
+      aimPoint = { x: pos.x, y: pos.y };
+    } else {
+      // Allow tapping along baseline to quickly position striker
+      const m = getBoardMetrics();
+      const baseLineY = currentTurn === 1 ? m.center + m.baselineOffset : m.center - m.baselineOffset;
+      if (Math.abs(pos.y - baseLineY) < 28 && Math.abs(pos.x - m.center) <= m.baselineHalfLen + 10) {
+        const clampedX = Math.max(m.center - m.baselineHalfLen, Math.min(m.center + m.baselineHalfLen, pos.x));
+        const dirFactor = currentTurn === 1 ? 1 : -1;
+        strikerRange.value = Math.round(((clampedX - m.center) / m.baselineHalfLen) * 100 * dirFactor);
+        placeStrikerOnBaseline();
+      }
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!isAiming) return;
+    aimPoint = getCanvasCoords(e);
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (!isAiming) return;
+    isAiming = false;
+
+    const dx = striker.x - aimPoint.x;
+    const dy = striker.y - aimPoint.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > 14) {
+      const maxPull = boardSize * 0.28;
+      const clampedPull = Math.min(dist, maxPull);
+      const power = (clampedPull / maxPull) * (boardSize * 0.056);
+      const angle = Math.atan2(dy, dx);
+
+      striker.vx = Math.cos(angle) * power;
+      striker.vy = Math.sin(angle) * power;
+
+      isMoving = true;
+      turnPocketedOwn = false;
+      turnPocketedQueen = false;
+      turnFoul = false;
+      playCarromAudio('hit', 0.9);
+    }
+  });
+
+  function updatePhysics() {
+    // Update pocket sink animations
+    for (let i = pocketAnimations.length - 1; i >= 0; i--) {
+      const anim = pocketAnimations[i];
+      anim.progress += 0.09;
+      if (anim.progress >= 1) pocketAnimations.splice(i, 1);
+    }
+
+    if (!isMoving) return;
+
+    const m = getBoardMetrics();
+    const subSteps = 4;
+    const friction = Math.pow(0.985, 1 / subSteps);
+
+    const activeBodies = [];
+    if (!striker.pocketed) activeBodies.push(striker);
+    for (const c of coins) {
+      if (!c.pocketed) activeBodies.push(c);
+    }
+
+    for (let step = 0; step < subSteps; step++) {
+      // Move & wall bounce
+      for (const b of activeBodies) {
+        if (b.pocketed) continue;
+        b.x += b.vx / subSteps;
+        b.y += b.vy / subSteps;
+        b.vx *= friction;
+        b.vy *= friction;
+
+        // Rail collisions
+        if (b.x - b.r < m.playMin) {
+          b.x = m.playMin + b.r;
+          b.vx = Math.abs(b.vx) * 0.84;
+          if (step === 0 && Math.abs(b.vx) > 0.8) playCarromAudio('rail', Math.abs(b.vx) / 12);
+        } else if (b.x + b.r > m.playMax) {
+          b.x = m.playMax - b.r;
+          b.vx = -Math.abs(b.vx) * 0.84;
+          if (step === 0 && Math.abs(b.vx) > 0.8) playCarromAudio('rail', Math.abs(b.vx) / 12);
+        }
+
+        if (b.y - b.r < m.playMin) {
+          b.y = m.playMin + b.r;
+          b.vy = Math.abs(b.vy) * 0.84;
+          if (step === 0 && Math.abs(b.vy) > 0.8) playCarromAudio('rail', Math.abs(b.vy) / 12);
+        } else if (b.y + b.r > m.playMax) {
+          b.y = m.playMax - b.r;
+          b.vy = -Math.abs(b.vy) * 0.84;
+          if (step === 0 && Math.abs(b.vy) > 0.8) playCarromAudio('rail', Math.abs(b.vy) / 12);
+        }
+
+        // Check pocket capture
+        for (const p of m.pockets) {
+          const pdx = b.x - p.x;
+          const pdy = b.y - p.y;
+          if (pdx * pdx + pdy * pdy <= m.pocketR * m.pocketR * 0.92) {
+            handlePocketedBody(b, p);
+            break;
+          }
+        }
+      }
+
+      // Elastic circle-to-circle collisions
+      for (let i = 0; i < activeBodies.length; i++) {
+        const a = activeBodies[i];
+        if (a.pocketed) continue;
+        for (let j = i + 1; j < activeBodies.length; j++) {
+          const b = activeBodies[j];
+          if (b.pocketed) continue;
+
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = a.r + b.r;
+
+          if (dist > 0 && dist < minDist) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+
+            // Positional correction
+            const overlap = minDist - dist;
+            const massA = a === striker ? 1.55 : 1.0;
+            const massB = b === striker ? 1.55 : 1.0;
+            const totalMass = massA + massB;
+
+            a.x -= nx * overlap * (massB / totalMass);
+            a.y -= ny * overlap * (massB / totalMass);
+            b.x += nx * overlap * (massA / totalMass);
+            b.y += ny * overlap * (massA / totalMass);
+
+            // Relative velocity along normal
+            const rvx = b.vx - a.vx;
+            const rvy = b.vy - a.vy;
+            const velAlongNormal = rvx * nx + rvy * ny;
+
+            if (velAlongNormal < 0) {
+              const restitution = 0.91;
+              const impulse = (-(1 + restitution) * velAlongNormal) / (1 / massA + 1 / massB);
+              a.vx -= (impulse / massA) * nx;
+              a.vy -= (impulse / massA) * ny;
+              b.vx += (impulse / massB) * nx;
+              b.vy += (impulse / massB) * ny;
+
+              if (step === 0 && Math.abs(velAlongNormal) > 0.7) {
+                playCarromAudio('hit', Math.abs(velAlongNormal) / 14);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Check if all pieces have come to rest
+    let anyMoving = false;
+    for (const b of activeBodies) {
+      if (b.pocketed) continue;
+      const speed = Math.hypot(b.vx, b.vy);
+      if (speed < 0.08) {
+        b.vx = 0;
+        b.vy = 0;
+      } else {
+        anyMoving = true;
+      }
+    }
+
+    if (!anyMoving) {
+      isMoving = false;
+      evaluateEndOfShot();
+    }
+  }
+
+  function handlePocketedBody(body, pocket) {
+    body.pocketed = true;
+    body.vx = 0;
+    body.vy = 0;
+
+    pocketAnimations.push({
+      x: pocket.x,
+      y: pocket.y,
+      type: body === striker ? 'striker' : body.type,
+      progress: 0
+    });
+
+    if (body === striker) {
+      turnFoul = true;
+      playCarromAudio('foul');
+      return;
+    }
+
+    playCarromAudio('pocket');
+
+    if (gameMode === 'classic') {
+      const ownColor = currentTurn === 1 ? 'white' : 'black';
+      if (body.type === ownColor) {
+        turnPocketedOwn = true;
+        if (pendingQueenCover) {
+          pendingQueenCover = false;
+          queenOwner = currentTurn;
+          showToast('👑 Biji Raja berhasil ditutup & diamankan!');
+        }
+      } else if (body.type === 'queen') {
+        turnPocketedQueen = true;
+        pendingQueenCover = true;
+        showToast('👑 Raja masuk! Masukkan 1 biji milikmu sebagai penutup.');
+      }
+    } else {
+      // Freestyle scoring
+      turnPocketedOwn = true;
+      if (body.type === 'white') freestyleScore[currentTurn] += 10;
+      else if (body.type === 'black') freestyleScore[currentTurn] += 5;
+      else if (body.type === 'queen') {
+        freestyleScore[currentTurn] += 25;
+        queenOwner = currentTurn;
+        showToast('👑 +25 Poin Raja Merah!');
+      }
+    }
+    updateHUD();
+  }
+
+  function evaluateEndOfShot() {
+    const ownColor = currentTurn === 1 ? 'white' : 'black';
+
+    if (turnFoul) {
+      showToast('⚠️ Foul! Gaco masuk lubang.');
+      if (gameMode === 'classic') {
+        returnCoinToCenter(ownColor);
+        if (pendingQueenCover) {
+          pendingQueenCover = false;
+          returnCoinToCenter('queen');
+        }
+      } else {
+        freestyleScore[currentTurn] = Math.max(0, freestyleScore[currentTurn] - 5);
+      }
+      currentTurn = currentTurn === 1 ? 2 : 1;
+    } else if (gameMode === 'classic') {
+      // Check if queen was pocketed on this exact shot WITHOUT also pocketing own cover coin on same shot
+      if (turnPocketedQueen && turnPocketedOwn) {
+        pendingQueenCover = false;
+        queenOwner = currentTurn;
+        showToast('👑 Raja langsung tertutup dalam 1 tembakan!');
+      } else if (!turnPocketedOwn && !turnPocketedQueen) {
+        // Missed shot: if queen was awaiting cover from previous shot, return queen to center
+        if (pendingQueenCover) {
+          pendingQueenCover = false;
+          returnCoinToCenter('queen');
+          showToast('👑 Gagal menutup Raja, Raja kembali ke tengah.');
+        }
+        currentTurn = currentTurn === 1 ? 2 : 1;
+      }
+    } else {
+      // Freestyle
+      if (!turnPocketedOwn) {
+        currentTurn = currentTurn === 1 ? 2 : 1;
+      }
+    }
+
+    // Check victory condition
+    if (checkVictory()) return;
+
+    strikerRange.value = 0;
+    placeStrikerOnBaseline();
+    updateHUD();
+  }
+
+  function checkVictory() {
+    const remainingCoins = coins.filter(c => !c.pocketed);
+
+    if (gameMode === 'classic') {
+      const whiteLeft = remainingCoins.filter(c => c.type === 'white').length;
+      const blackLeft = remainingCoins.filter(c => c.type === 'black').length;
+      const queenLeft = remainingCoins.some(c => c.type === 'queen');
+
+      if (whiteLeft === 0 && !queenLeft) {
+        declareWinner(1, `${p1Name} menghabiskan seluruh biji Putih & mengamankan papan!`);
+        return true;
+      }
+      if (blackLeft === 0 && !queenLeft) {
+        declareWinner(2, `${p2Name} menghabiskan seluruh biji Hitam & mengamankan papan!`);
+        return true;
+      }
+    } else {
+      if (remainingCoins.length === 0) {
+        const winner = freestyleScore[1] >= freestyleScore[2] ? 1 : 2;
+        const wName = winner === 1 ? p1Name : p2Name;
+        declareWinner(winner, `${wName} unggul dengan skor ${freestyleScore[1]} vs ${freestyleScore[2]}!`);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function declareWinner(winnerNum, detailText) {
+    isGameOver = true;
+    updateHUD();
+    const winnerName = winnerNum === 1 ? p1Name : p2Name;
+    document.getElementById('victoryTitle').textContent = `${winnerName} Menang!`;
+    document.getElementById('victorySubtitle').textContent = detailText;
+    document.getElementById('victoryModal').classList.remove('hidden');
+  }
+
+  // Rendering the Traditional Carrom Board
+  function drawBoard() {
+    const m = getBoardMetrics();
+
+    // Outer Rosewood Frame
+    const frameGrad = ctx.createLinearGradient(0, 0, boardSize, boardSize);
+    frameGrad.addColorStop(0, '#5e331b');
+    frameGrad.addColorStop(0.5, '#422210');
+    frameGrad.addColorStop(1, '#2a1408');
+    ctx.fillStyle = frameGrad;
+    ctx.fillRect(0, 0, boardSize, boardSize);
+
+    // Subtle corner brass inlays
+    ctx.fillStyle = '#d4a345';
+    const cornerSize = m.frameW * 0.45;
+    ctx.fillRect(2, 2, cornerSize, 2);
+    ctx.fillRect(2, 2, 2, cornerSize);
+    ctx.fillRect(boardSize - cornerSize - 2, 2, cornerSize, 2);
+    ctx.fillRect(boardSize - 4, 2, 2, cornerSize);
+    ctx.fillRect(2, boardSize - 4, cornerSize, 2);
+    ctx.fillRect(2, boardSize - cornerSize - 2, 2, cornerSize);
+    ctx.fillRect(boardSize - cornerSize - 2, boardSize - 4, cornerSize, 2);
+    ctx.fillRect(boardSize - 4, boardSize - cornerSize - 2, 2, cornerSize);
+
+    // Inner Birch Plywood Surface
+    const surfGrad = ctx.createRadialGradient(
+      m.center, m.center, boardSize * 0.05,
+      m.center, m.center, boardSize * 0.65
+    );
+    surfGrad.addColorStop(0, '#f9ebd2');
+    surfGrad.addColorStop(0.75, '#f0d8b0');
+    surfGrad.addColorStop(1, '#dfc08c');
+    ctx.fillStyle = surfGrad;
+    ctx.fillRect(m.playMin, m.playMin, m.playSpan, m.playSpan);
+
+    // Inner frame shadow border
+    ctx.strokeStyle = 'rgba(42, 20, 8, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(m.playMin, m.playMin, m.playSpan, m.playSpan);
+
+    // Traditional Center Mandala Star
+    ctx.save();
+    ctx.translate(m.center, m.center);
+    const outerRingR = m.coinR * 4.55;
+    const innerRingR = m.coinR * 1.15;
+
+    ctx.strokeStyle = 'rgba(180, 48, 48, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, outerRingR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(44, 28, 16, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, outerRingR - 3.5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 12-point compass star petals
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(outerRingR * 0.35, outerRingR * 0.14);
+      ctx.lineTo(outerRingR * 0.94, 0);
+      ctx.lineTo(outerRingR * 0.35, -outerRingR * 0.14);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(190, 45, 45, 0.16)' : 'rgba(44, 28, 16, 0.11)';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.fillStyle = '#c82333';
+    ctx.beginPath();
+    ctx.arc(0, 0, innerRingR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 4 Baselines (Top, Bottom, Left, Right)
+    const drawBaseline = (x1, y1, x2, y2, isHorizontal, isActiveTurn) => {
+      const gap = m.strikerR * 1.45;
+      ctx.save();
+      ctx.strokeStyle = isActiveTurn ? 'rgba(200, 35, 51, 0.85)' : 'rgba(44, 28, 16, 0.52)';
+      ctx.lineWidth = isActiveTurn ? 2 : 1.3;
+
+      ctx.beginPath();
+      if (isHorizontal) {
+        ctx.moveTo(x1, y1 - gap / 2);
+        ctx.lineTo(x2, y2 - gap / 2);
+        ctx.moveTo(x1, y1 + gap / 2);
+        ctx.lineTo(x2, y2 + gap / 2);
+      } else {
+        ctx.moveTo(x1 - gap / 2, y1);
+        ctx.lineTo(x2 - gap / 2, y2);
+        ctx.moveTo(x1 + gap / 2, y1);
+        ctx.lineTo(x2 + gap / 2, y2);
+      }
+      ctx.stroke();
+
+      // End circles on each baseline
+      const ends = [{ x: x1, y: y1 }, { x: x2, y: y2 }];
+      for (const pt of ends) {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, gap / 2, 0, Math.PI * 2);
+        ctx.fillStyle = isActiveTurn ? '#c82333' : '#a83232';
+        ctx.fill();
+        ctx.strokeStyle = '#2c1c10';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+
+    // Bottom (P1) & Top (P2) active baselines
+    drawBaseline(
+      m.center - m.baselineHalfLen, m.center + m.baselineOffset,
+      m.center + m.baselineHalfLen, m.center + m.baselineOffset,
+      true, currentTurn === 1 && !isGameOver
+    );
+    drawBaseline(
+      m.center - m.baselineHalfLen, m.center - m.baselineOffset,
+      m.center + m.baselineHalfLen, m.center - m.baselineOffset,
+      true, currentTurn === 2 && !isGameOver
+    );
+    // Decorative Side Baselines
+    drawBaseline(
+      m.center - m.baselineOffset, m.center - m.baselineHalfLen,
+      m.center - m.baselineOffset, m.center + m.baselineHalfLen,
+      false, false
+    );
+    drawBaseline(
+      m.center + m.baselineOffset, m.center - m.baselineHalfLen,
+      m.center + m.baselineOffset, m.center + m.baselineHalfLen,
+      false, false
+    );
+
+    // 4 Diagonal Foul/Aim Arrows pointing toward corner pockets
+    const arrowStart = m.coinR * 5.2;
+    const arrowEnd = m.playSpan * 0.42;
+    const diags = [
+      { dx: -1, dy: -1 },
+      { dx: 1, dy: -1 },
+      { dx: -1, dy: 1 },
+      { dx: 1, dy: 1 }
+    ];
+    ctx.strokeStyle = 'rgba(44, 28, 16, 0.38)';
+    ctx.lineWidth = 1.2;
+    for (const d of diags) {
+      const sx = m.center + d.dx * arrowStart * 0.707;
+      const sy = m.center + d.dy * arrowStart * 0.707;
+      const ex = m.center + d.dx * arrowEnd * 0.707;
+      const ey = m.center + d.dy * arrowEnd * 0.707;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+    }
+
+    // 4 Corner Pockets
+    for (const p of m.pockets) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, m.pocketR + 2, 0, Math.PI * 2);
+      ctx.fillStyle = '#3b200e';
+      ctx.fill();
+
+      const pGrad = ctx.createRadialGradient(p.x - 2, p.y - 2, 2, p.x, p.y, m.pocketR);
+      pGrad.addColorStop(0, '#090706');
+      pGrad.addColorStop(0.8, '#171310');
+      pGrad.addColorStop(1, '#2b221b');
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, m.pocketR, 0, Math.PI * 2);
+      ctx.fillStyle = pGrad;
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawPiece(x, y, r, type) {
+    ctx.save();
+    // Drop shadow
+    ctx.beginPath();
+    ctx.arc(x + 1.5, y + 2, r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(30, 16, 6, 0.35)';
+    ctx.fill();
+
+    const grad = ctx.createRadialGradient(x - r * 0.32, y - r * 0.32, r * 0.1, x, y, r);
+
+    if (type === 'white') {
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.7, '#f2e5ce');
+      grad.addColorStop(1, '#cbb692');
+    } else if (type === 'black') {
+      grad.addColorStop(0, '#4f4a44');
+      grad.addColorStop(0.65, '#221f1c');
+      grad.addColorStop(1, '#0e0c0a');
+    } else if (type === 'queen') {
+      grad.addColorStop(0, '#ff6b7a');
+      grad.addColorStop(0.65, '#c82333');
+      grad.addColorStop(1, '#7a101b');
+    } else if (type === 'striker') {
+      grad.addColorStop(0, '#fffdf7');
+      grad.addColorStop(0.6, '#f6d88c');
+      grad.addColorStop(1, '#c28d2c');
+    }
+
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Inner lathe-turned grooves
+    ctx.strokeStyle = type === 'black' ? 'rgba(255,255,255,0.16)' : 'rgba(60, 35, 15, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.68, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (type === 'striker') {
+      ctx.strokeStyle = '#c82333';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 0.42, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = 'rgba(25, 14, 5, 0.5)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawAimingGuide() {
+    if (!isAiming || isMoving || isGameOver) return;
+
+    const dx = striker.x - aimPoint.x;
+    const dy = striker.y - aimPoint.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 10) return;
+
+    const maxPull = boardSize * 0.28;
+    const clampedPull = Math.min(dist, maxPull);
+    const powerRatio = clampedPull / maxPull;
+    const angle = Math.atan2(dy, dx);
+
+    const aimLen = 45 + powerRatio * (boardSize * 0.42);
+    const endX = striker.x + Math.cos(angle) * aimLen;
+    const endY = striker.y + Math.sin(angle) * aimLen;
+
+    ctx.save();
+    // Pull-back tension line
+    ctx.strokeStyle = 'rgba(200, 35, 51, 0.65)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(striker.x, striker.y);
+    ctx.lineTo(striker.x - Math.cos(angle) * clampedPull, striker.y - Math.sin(angle) * clampedPull);
+    ctx.stroke();
+
+    // Forward dotted trajectory line
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = powerRatio > 0.75 ? '#c82333' : '#1d5753';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(striker.x, striker.y);
+    ctx.lineTo(endX, endY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Power ring around striker
+    ctx.beginPath();
+    ctx.arc(striker.x, striker.y, striker.r + 5 + powerRatio * 6, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(212, 163, 69, ${0.45 + powerRatio * 0.45})`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, boardSize, boardSize);
+    drawBoard();
+
+    // Pocket drop ripple animations
+    for (const anim of pocketAnimations) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(anim.x, anim.y, 12 + anim.progress * 18, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(212, 163, 69, ${1 - anim.progress})`;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Coins
+    for (const c of coins) {
+      if (!c.pocketed) {
+        drawPiece(c.x, c.y, c.r, c.type);
+      }
+    }
+
+    // Striker
+    if (!striker.pocketed) {
+      drawPiece(striker.x, striker.y, striker.r, 'striker');
+    }
+
+    drawAimingGuide();
+  }
+
+  function gameLoop() {
+    updatePhysics();
+    render();
+    requestAnimationFrame(gameLoop);
+  }
+
+  // Initialize default board preview behind modal
+  setupCoins();
+  placeStrikerOnBaseline();
+  gameLoop();
+</script>
+</body>
+</html>
