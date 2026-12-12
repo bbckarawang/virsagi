@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Jenga & Tower Balance — Atelier Kayu Hangat</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+  :root {
+    --bg-loft-top: #f6e6d0;
+    --bg-loft-mid: #e6c69c;
+    --bg-loft-bot: #c89a67;
+    --bench-wood: #5c3721;
+    --bench-dark: #3b2112;
+    --teal-accent: #2a7b76;
+    --amber-accent: #d97706;
+    --ink-dark: #2c1a0e;
+    --cream-card: #fffaf2;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    background: linear-gradient(180deg, var(--bg-loft-top) 0%, var(--bg-loft-mid) 55%, var(--bg-loft-bot) 100%);
+    color: var(--ink-dark);
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    overflow: hidden;
+    position: relative;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(circle at 80% 15%, rgba(255, 250, 235, 0.75) 0%, transparent 45%),
+      repeating-linear-gradient(90deg, rgba(139, 90, 43, 0.03) 0px, rgba(139, 90, 43, 0.03) 2px, transparent 2px, transparent 14px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Top & Bottom Player HUDs */
+  .player-bar {
+    width: 100%;
+    max-width: 500px;
+    padding: 9px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255, 250, 242, 0.88);
+    backdrop-filter: blur(8px);
+    border-bottom: 2px solid rgba(92, 55, 33, 0.18);
+    z-index: 10;
+    transition: all 0.3s ease;
+  }
+
+  .player-bar.top {
+    transform: rotate(180deg);
+  }
+
+  .player-bar.bottom {
+    border-top: 2px solid rgba(92, 55, 33, 0.18);
+    border-bottom: none;
+  }
+
+  .player-bar.active-turn {
+    background: #fffdf9;
+    box-shadow: 0 4px 20px rgba(217, 119, 6, 0.25);
+  }
+
+  .player-identity {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .avatar-chip {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Fraunces', serif;
+    font-weight: 800;
+    font-size: 14px;
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(44, 26, 14, 0.25);
+  }
+
+  .avatar-chip.p1 {
+    background: linear-gradient(135deg, #2a7b76, #1d5753);
+  }
+
+  .avatar-chip.p2 {
+    background: linear-gradient(135deg, #c25934, #8f3d20);
+  }
+
+  .name-block {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .p-name {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .turn-badge {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: var(--amber-accent);
+    color: #fff;
+    opacity: 0;
+    transform: scale(0.85);
+    transition: all 0.25s ease;
+  }
+
+  .active-turn .turn-badge {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .sub-stat {
+    font-size: 11px;
+    color: #6e4e38;
+    font-weight: 600;
+    margin-top: 1px;
+  }
+
+  .score-pill {
+    background: rgba(92, 55, 33, 0.09);
+    border: 1px solid rgba(92, 55, 33, 0.18);
+    padding: 5px 11px;
+    border-radius: 10px;
+    font-family: 'Fraunces', serif;
+    font-weight: 800;
+    font-size: 14px;
+    color: var(--bench-wood);
+  }
+
+  /* Center Canvas Arena */
+  .stage-wrapper {
+    flex: 1;
+    width: 100%;
+    max-width: 500px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+  }
+
+  .floating-header {
+    position: absolute;
+    top: 8px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 8;
+    pointer-events: none;
+  }
+
+  .title-tag {
+    background: rgba(255, 250, 242, 0.85);
+    border: 1px solid rgba(92, 55, 33, 0.2);
+    padding: 4px 10px;
+    border-radius: 99px;
+    font-family: 'Fraunces', serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--bench-wood);
+  }
+
+  .menu-pills {
+    display: flex;
+    gap: 6px;
+    pointer-events: auto;
+  }
+
+  .mini-btn {
+    background: rgba(255, 250, 242, 0.92);
+    border: 1px solid rgba(92, 55, 33, 0.25);
+    color: var(--bench-wood);
+    padding: 5px 10px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  }
+
+  .mini-btn:active {
+    transform: scale(0.94);
+  }
+
+  canvas#gameCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+
+  /* Custom Toast Banner */
+  .toast-msg {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.9);
+    background: rgba(44, 26, 14, 0.94);
+    color: #fffaf2;
+    padding: 10px 18px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.22s ease;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    border: 1.5px solid var(--amber-accent);
+  }
+
+  .toast-msg.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  /* Modals */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(44, 26, 14, 0.72);
+    backdrop-filter: blur(5px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 50;
+  }
+
+  .modal-overlay.hidden {
+    display: none;
+  }
+
+  .modal-box {
+    background: var(--cream-card);
+    border: 2px solid #d4a373;
+    border-radius: 22px;
+    padding: 22px 20px;
+    width: 100%;
+    max-width: 390px;
+    text-align: center;
+    box-shadow: 0 20px 50px rgba(44, 26, 14, 0.45);
+  }
+
+  .modal-kicker {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1.8px;
+    color: var(--teal-accent);
+    margin-bottom: 4px;
+  }
+
+  .modal-heading {
+    font-family: 'Fraunces', serif;
+    font-size: 25px;
+    font-weight: 800;
+    color: var(--bench-wood);
+    margin-bottom: 8px;
+  }
+
+  .modal-body-text {
+    font-size: 13px;
+    line-height: 1.5;
+    color: #5e422e;
+    margin-bottom: 16px;
+  }
+
+  .name-inputs {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin-bottom: 14px;
+  }
+
+  .input-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #f4eadc;
+    border: 1.5px solid #dec7a8;
+    padding: 8px 12px;
+    border-radius: 12px;
+  }
+
+  .input-field input {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink-dark);
+    width: 100%;
+    outline: none;
+  }
+
+  .mode-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .mode-card {
+    background: #f4eadc;
+    border: 1.5px solid #dec7a8;
+    border-radius: 12px;
+    padding: 10px 8px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s ease;
+  }
+
+  .mode-card.active {
+    background: #fff;
+    border-color: var(--teal-accent);
+    box-shadow: 0 4px 12px rgba(42, 123, 118, 0.2);
+  }
+
+  .mode-card-title {
+    font-weight: 800;
+    font-size: 12.5px;
+    color: var(--bench-wood);
+  }
+
+  .mode-card-sub {
+    font-size: 10.5px;
+    color: #7c5b43;
+    margin-top: 2px;
+  }
+
+  .cta-button {
+    width: 100%;
+    background: linear-gradient(135deg, var(--teal-accent), #1f5f5b);
+    color: #fff;
+    border: none;
+    padding: 13px;
+    border-radius: 12px;
+    font-family: 'Fraunces', serif;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(42, 123, 118, 0.35);
+  }
+
+  .cta-button:active {
+    transform: scale(0.97);
+  }
+
+  .guide-box {
+    text-align: left;
+    background: #f4eadc;
+    padding: 12px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #4a3222;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+</style>
+</head>
+<body>
+
+  <!-- TOP PLAYER HUD (Rotated 180deg for Face-to-Face Play) -->
+  <div id="hudTop" class="player-bar top">
+    <div class="player-identity">
+      <div class="avatar-chip p2">P2</div>
+      <div class="name-block">
+        <div class="p-name">
+          <span id="p2NameLabel">Pemain 2</span>
+          <span class="turn-badge">Giliranmu</span>
+        </div>
+        <div class="sub-stat" id="p2SubStat">Menunggu giliran</div>
+      </div>
+    </div>
+    <div class="score-pill" id="p2ScorePill">0 Blok</div>
+  </div>
+
+  <!-- CENTER WOODWORK ARENA -->
+  <div class="stage-wrapper">
+    <div class="floating-header">
+      <div class="title-tag" id="modeBadge">Cabut Jenga • 12 Tingkat</div>
+      <div class="menu-pills">
+        <button class="mini-btn" onclick="toggleRules(true)">Cara Main</button>
+        <button class="mini-btn" onclick="toggleSetup(true)">Menu</button>
+      </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+  </div>
+
+  <!-- BOTTOM PLAYER HUD -->
+  <div id="hudBottom" class="player-bar bottom active-turn">
+    <div class="player-identity">
+      <div class="avatar-chip p1">P1</div>
+      <div class="name-block">
+        <div class="p-name">
+          <span id="p1NameLabel">Pemain 1</span>
+          <span class="turn-badge">Giliranmu</span>
+        </div>
+        <div class="sub-stat" id="p1SubStat">Geser 1 balok kayu keluar!</div>
+      </div>
+    </div>
+    <div class="score-pill" id="p1ScorePill">0 Blok</div>
+  </div>
+
+  <!-- TOAST MESSAGE -->
+  <div id="toastMsg" class="toast-msg"></div>
+
+  <!-- SETUP MODAL -->
+  <div id="setupModal" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-kicker">Atelier Pertukangan Kayu</div>
+      <div class="modal-heading">TOWER BALANCE</div>
+      <p class="modal-body-text">
+        Susunan balok berselang-seling 90° seperti Jenga fisik! Cabut balok dari tingkat yang aman tanpa merobohkan keseimbangan menara.
+      </p>
+
+      <div class="name-inputs">
+        <div class="input-field">
+          <div class="avatar-chip p1" style="width:26px;height:26px;font-size:11px;">P1</div>
+          <input type="text" id="inputName1" value="Pemain 1" maxlength="14" placeholder="Nama Pemain Bawah">
+        </div>
+        <div class="input-field">
+          <div class="avatar-chip p2" style="width:26px;height:26px;font-size:11px;">P2</div>
+          <input type="text" id="inputName2" value="Pemain 2" maxlength="14" placeholder="Nama Pemain Atas">
+        </div>
+      </div>
+
+      <div class="mode-grid">
+        <div class="mode-card active" id="cardJenga" onclick="chooseMode('jenga')">
+          <div class="mode-card-title">🪵 Cabut Jenga</div>
+          <div class="mode-card-sub">Susunan silang 90° klasik</div>
+        </div>
+        <div class="mode-card" id="cardStack" onclick="chooseMode('stack')">
+          <div class="mode-card-title">⚖️ Susun Menara</div>
+          <div class="mode-card-sub">Jatuhkan balok di atas platform</div>
+        </div>
+      </div>
+
+      <button class="cta-button" onclick="startGame()">Mulai Bermain</button>
+    </div>
+  </div>
+
+  <!-- RULES MODAL -->
+  <div id="rulesModal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-kicker">Panduan Permainan</div>
+      <div class="modal-heading" style="font-size:21px;">Cara Bermain</div>
+      <div class="guide-box">
+        <div><strong>🪵 Susunan Silang Jenga:</strong> Tingkat ganjil menampilkan 3 ujung balok (geser ke kiri/kanan untuk mencabut), sedangkan tingkat genap menampilkan batang melintang yang menopang tingkat di atasnya (geser untuk menarik keluar).</div>
+        <div><strong>⚠️ Aturan Keseimbangan:</strong> Jangan menyisakan hanya 1 balok pinggir pada suatu tingkat karena tingkat di atasnya akan kehilangan penopang dan langsung roboh!</div>
+        <div><strong>⚖️ Mode Susun Menara:</strong> Ketuk layar untuk menjatuhkan balok yang berayun di atas platform goyang.</div>
+      </div>
+      <button class="cta-button" onclick="toggleRules(false)">Siap Main</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER MODAL -->
+  <div id="gameOverModal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-kicker">Menara Runtuh!</div>
+      <div class="modal-heading" id="winnerHeadline">Pemain 1 Menang!</div>
+      <p class="modal-body-text" id="winnerDetail">Menara roboh pada giliran ke-12.</p>
+      <button class="cta-button" onclick="startGame()">Tanding Ulang</button>
+    </div>
+  </div>
+
+<script>
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  let width = 360;
+  let height = 560;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    width = rect.width;
+    height = rect.height;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // Audio Synthesizer
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  function playWoodSound(type, pitchFactor = 1) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    if (type === 'slide') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(110 * pitchFactor, now);
+      osc.frequency.exponentialRampToValueAtTime(75, now + 0.05);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.06);
+    } else if (type === 'place') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(240 * pitchFactor, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.12);
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    } else if (type === 'creak') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(92, now);
+      osc.frequency.linearRampToValueAtTime(68, now + 0.18);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.19);
+    } else if (type === 'collapse') {
+      for (let i = 0; i < 6; i++) {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'triangle';
+        const t = now + i * 0.07;
+        o.frequency.setValueAtTime(190 - i * 18, t);
+        o.frequency.exponentialRampToValueAtTime(48, t + 0.22);
+        g.gain.setValueAtTime(0.25, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.23);
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start(t);
+        o.stop(t + 0.24);
+      }
+    }
+  }
+
+  let gameMode = 'jenga';
+  let currentTurn = 1;
+  let p1Name = "Pemain 1";
+  let p2Name = "Pemain 2";
+  let p1Score = 0;
+  let p2Score = 0;
+  let isGameOver = false;
+
+  // Jenga levels:
+  // orientation: 'front' (shows 3 end-grain blocks side-by-side) or 'side' (shows 3 cross-beams stacked in depth)
+  let levels = [];
+  let stackBlocks = [];
+  let activeSwinger = null;
+  let towerAngle = 0;
+  let towerAngularVel = 0;
+  let targetTorque = 0;
+  let collapseBlocks = [];
+  let dustParticles = [];
+
+  let dragTarget = null;
+  let lastSlideSoundTime = 0;
+
+  const WOOD_PALETTES = [
+    { name: 'oak', fill: '#dda668', top: '#ecc08b', side: '#b87f43', grain: 'rgba(110, 65, 25, 0.18)' },
+    { name: 'maple', fill: '#ecc896', top: '#f7dcb4', side: '#c79e68', grain: 'rgba(130, 85, 40, 0.15)' },
+    { name: 'mahogany', fill: '#b85d43', top: '#cf7459', side: '#8c3e28', grain: 'rgba(60, 20, 10, 0.2)' }
+  ];
+
+  let toastTimer = null;
+  function showToast(text) {
+    const el = document.getElementById('toastMsg');
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+  }
+
+  function chooseMode(m) {
+    gameMode = m;
+    document.getElementById('cardJenga').classList.toggle('active', m === 'jenga');
+    document.getElementById('cardStack').classList.toggle('active', m === 'stack');
+  }
+
+  function toggleSetup(show) {
+    document.getElementById('setupModal').classList.toggle('hidden', !show);
+  }
+
+  function toggleRules(show) {
+    document.getElementById('rulesModal').classList.toggle('hidden', !show);
+  }
+
+  function spawnDust(x, y, count = 8) {
+    for (let i = 0; i < count; i++) {
+      dustParticles.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 2.5,
+        vy: -Math.random() * 1.5 - 0.3,
+        size: Math.random() * 3 + 1.5,
+        alpha: 0.85
+      });
+    }
+  }
+
+  function startGame() {
+    p1Name = document.getElementById('inputName1').value.trim() || "Pemain 1";
+    p2Name = document.getElementById('inputName2').value.trim() || "Pemain 2";
+    document.getElementById('p1NameLabel').textContent = p1Name;
+    document.getElementById('p2NameLabel').textContent = p2Name;
+
+    p1Score = 0;
+    p2Score = 0;
+    currentTurn = 1;
+    isGameOver = false;
+    towerAngle = 0;
+    towerAngularVel = 0;
+    targetTorque = 0;
+    collapseBlocks = [];
+    dustParticles = [];
+    dragTarget = null;
+
+    if (gameMode === 'jenga') {
+      document.getElementById('modeBadge').textContent = "Cabut Jenga • 12 Tingkat";
+      initJengaTower(12);
+    } else {
+      document.getElementById('modeBadge').textContent = "Susun Menara • Keseimbangan";
+      initStackTower();
+    }
+
+    document.getElementById('setupModal').classList.add('hidden');
+    document.getElementById('gameOverModal').classList.add('hidden');
+    updateHUD();
+  }
+
+  function initJengaTower(numLevels) {
+    levels = [];
+    for (let l = 0; l < numLevels; l++) {
+      const blocks = [];
+      for (let s = 0; s < 3; s++) {
+        blocks.push({
+          wood: WOOD_PALETTES[(l + s) % WOOD_PALETTES.length],
+          offsetX: 0,
+          removed: false,
+          mass: 0.92 + ((l * 7 + s * 13) % 5) * 0.06
+        });
+      }
+      // Alternating 90-degree orientation per level
+      levels.push({
+        orientation: l % 2 === 0 ? 'front' : 'side',
+        blocks
+      });
+    }
+  }
+
+  function initStackTower() {
+    stackBlocks = [
+      {
+        x: 0,
+        y: 0,
+        w: 130,
+        h: 24,
+        wood: WOOD_PALETTES[0],
+        mass: 1.4
+      }
+    ];
+    spawnNextSwinger();
+  }
+
+  function spawnNextSwinger() {
+    const topIdx = stackBlocks.length - 1;
+    const prevBlock = stackBlocks[topIdx];
+    const nextW = Math.max(46, prevBlock.w * (0.94 + Math.random() * 0.05));
+    const speed = Math.min(4.6, 2.1 + stackBlocks.length * 0.16);
+    activeSwinger = {
+      x: -110,
+      dir: 1,
+      speed,
+      w: nextW,
+      h: 22,
+      wood: WOOD_PALETTES[stackBlocks.length % WOOD_PALETTES.length],
+      dropping: false,
+      dropY: (topIdx + 1) * 22 + 65,
+      vy: 0
+    };
+  }
+
+  function updateHUD() {
+    document.getElementById('hudBottom').classList.toggle('active-turn', currentTurn === 1 && !isGameOver);
+    document.getElementById('hudTop').classList.toggle('active-turn', currentTurn === 2 && !isGameOver);
+
+    document.getElementById('p1ScorePill').textContent = `${p1Score} Blok`;
+    document.getElementById('p2ScorePill').textContent = `${p2Score} Blok`;
+
+    const actionHint = gameMode === 'jenga'
+      ? "Geser 1 balok kayu keluar!"
+      : "Ketuk layar untuk menjatuhkan balok!";
+
+    document.getElementById('p1SubStat').textContent = currentTurn === 1 ? actionHint : "Menunggu giliran";
+    document.getElementById('p2SubStat').textContent = currentTurn === 2 ? actionHint : "Menunggu giliran";
+  }
+
+  function getBlockHeight() {
+    const availableH = Math.max(240, height - 145);
+    const count = gameMode === 'jenga' ? levels.length : stackBlocks.length + 2;
+    return Math.min(20, Math.max(12, availableH / count));
+  }
+
+  function computeJengaImbalance() {
+    let totalMoment = 0;
+    let totalMass = 0;
+    let structuralFailure = false;
+
+    levels.forEach((lvl, idx) => {
+      const heightFactor = 1 + idx * 0.14;
+      const leftPresent = !lvl.blocks[0].removed;
+      const midPresent = !lvl.blocks[1].removed;
+      const rightPresent = !lvl.blocks[2].removed;
+      const activeCount = (leftPresent ? 1 : 0) + (midPresent ? 1 : 0) + (rightPresent ? 1 : 0);
+
+      // Physical rule: if middle is gone AND one side is gone, the upper levels lose their fulcrum and collapse
+      if (idx < levels.length - 1) {
+        if (activeCount === 0) {
+          structuralFailure = true;
+          totalMoment += (towerAngle >= 0 ? 999 : -999);
+        } else if (!midPresent && activeCount === 1) {
+          structuralFailure = true;
+          totalMoment += (leftPresent ? -999 : 999);
+        }
+      }
+
+      lvl.blocks.forEach((b, sIdx) => {
+        if (!b.removed) {
+          const basePos = lvl.orientation === 'front' ? (sIdx - 1) * 44 : 0;
+          const currentPos = basePos + b.offsetX * (lvl.orientation === 'front' ? 1 : 0.45);
+          totalMoment += currentPos * b.mass * heightFactor;
+          totalMass += b.mass;
+        }
+      });
+    });
+
+    if (structuralFailure) {
+      return totalMoment >= 0 ? 40 : -40;
+    }
+    return totalMass > 0 ? totalMoment / totalMass : 0;
+  }
+
+  function computeStackImbalance() {
+    let totalMoment = 0;
+    let totalMass = 0;
+    stackBlocks.forEach((b, idx) => {
+      const hFactor = 1 + idx * 0.18;
+      totalMoment += b.x * b.mass * hFactor;
+      totalMass += b.mass;
+    });
+    return totalMass > 0 ? totalMoment / totalMass : 0;
+  }
+
+  function triggerCollapse(loserPlayerNum, reasonText) {
+    if (isGameOver) return;
+    isGameOver = true;
+    playWoodSound('collapse');
+
+    const winnerNum = loserPlayerNum === 1 ? 2 : 1;
+    const winnerName = winnerNum === 1 ? p1Name : p2Name;
+    const loserName = loserPlayerNum === 1 ? p1Name : p2Name;
+
+    const benchY = height - 74;
+    const centerX = width / 2;
+    const dir = towerAngle >= 0 ? 1 : -1;
+
+    if (gameMode === 'jenga') {
+      const blockW = 42;
+      const blockH = getBlockHeight();
+      levels.forEach((lvl, lIdx) => {
+        const by = benchY - (lIdx + 0.5) * blockH;
+        if (lvl.orientation === 'front') {
+          lvl.blocks.forEach((b, sIdx) => {
+            if (b.removed) return;
+            const bx = centerX + (sIdx - 1) * (blockW + 2) + b.offsetX;
+            collapseBlocks.push({
+              x: bx, y: by, w: blockW, h: blockH - 1, wood: b.wood,
+              vx: dir * (1.8 + Math.random() * 3.5 + lIdx * 0.25),
+              vy: -Math.random() * 2.5,
+              angle: towerAngle,
+              vAngle: dir * (0.04 + Math.random() * 0.08)
+            });
+          });
+        } else {
+          // Cross-beam level
+          const activeBeam = lvl.blocks.find(b => !b.removed);
+          if (activeBeam) {
+            collapseBlocks.push({
+              x: centerX + activeBeam.offsetX, y: by, w: blockW * 3 + 4, h: blockH - 1, wood: activeBeam.wood,
+              vx: dir * (2.2 + Math.random() * 3.2 + lIdx * 0.25),
+              vy: -Math.random() * 2.5,
+              angle: towerAngle,
+              vAngle: dir * (0.03 + Math.random() * 0.06)
+            });
+          }
+        }
+      });
+    } else {
+      const blockH = getBlockHeight();
+      stackBlocks.forEach((b, idx) => {
+        const bx = centerX + b.x;
+        const by = benchY - (idx + 0.5) * blockH;
+        collapseBlocks.push({
+          x: bx, y: by, w: b.w, h: blockH - 1, wood: b.wood,
+          vx: dir * (2 + Math.random() * 3.5 + idx * 0.3),
+          vy: -Math.random() * 2.2,
+          angle: towerAngle,
+          vAngle: dir * (0.05 + Math.random() * 0.08)
+        });
+      });
+    }
+
+    updateHUD();
+    setTimeout(() => {
+      document.getElementById('winnerHeadline').textContent = `${winnerName} Menang!`;
+      document.getElementById('winnerDetail').textContent =
+        `Menara kayu ${loserName} kehilangan keseimbangan (${reasonText}).`;
+      document.getElementById('gameOverModal').classList.remove('hidden');
+    }, 1150);
+  }
+
+  function getCanvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: clientX - rect.left,
+      y: clientY - rect.top
+    };
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (isGameOver) return;
+    const pos = getCanvasPos(e);
+
+    if (gameMode === 'stack') {
+      if (activeSwinger && !activeSwinger.dropping) {
+        activeSwinger.dropping = true;
+        activeSwinger.vy = 2;
+      }
+      return;
+    }
+
+    const benchY = height - 74;
+    const centerX = width / 2;
+    const blockW = 42;
+    const blockH = getBlockHeight();
+    const maxPullableLevel = levels.length - 3;
+
+    for (let l = maxPullableLevel; l >= 0; l--) {
+      const byTop = benchY - (l + 1) * blockH;
+      const byBot = benchY - l * blockH;
+      if (pos.y >= byTop - 2 && pos.y <= byBot + 2) {
+        const lvl = levels[l];
+        if (lvl.orientation === 'front') {
+          for (let s = 0; s < 3; s++) {
+            const b = lvl.blocks[s];
+            if (b.removed) continue;
+            const bx = centerX + (s - 1) * (blockW + 2) + b.offsetX - blockW / 2;
+            if (pos.x >= bx - 6 && pos.x <= bx + blockW + 6) {
+              dragTarget = { levelIdx: l, slotIdx: s, startX: pos.x, origOffsetX: b.offsetX };
+              playWoodSound('slide', 1.2);
+              return;
+            }
+          }
+        } else {
+          // Side level: pick the front-most remaining block in that cross layer
+          const sIdx = lvl.blocks.findIndex(b => !b.removed);
+          if (sIdx !== -1) {
+            const b = lvl.blocks[sIdx];
+            const totalW = blockW * 3 + 4;
+            const bx = centerX + b.offsetX - totalW / 2;
+            if (pos.x >= bx - 8 && pos.x <= bx + totalW + 8) {
+              dragTarget = { levelIdx: l, slotIdx: sIdx, startX: pos.x, origOffsetX: b.offsetX };
+              playWoodSound('slide', 1.1);
+              return;
+            }
+          }
+        }
+      }
+    }
+
+    for (let l = levels.length - 1; l > maxPullableLevel; l--) {
+      const byTop = benchY - (l + 1) * blockH;
+      const byBot = benchY - l * blockH;
+      if (pos.y >= byTop && pos.y <= byBot) {
+        showToast("2 tingkat paling atas tidak boleh dicabut!");
+        playWoodSound('creak');
+        return;
+      }
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragTarget || isGameOver || gameMode !== 'jenga') return;
+    const pos = getCanvasPos(e);
+    const deltaX = pos.x - dragTarget.startX;
+    const lvl = levels[dragTarget.levelIdx];
+    const block = lvl.blocks[dragTarget.slotIdx];
+    block.offsetX = dragTarget.origOffsetX + deltaX;
+
+    const now = performance.now();
+    if (now - lastSlideSoundTime > 95 && Math.abs(deltaX) > 4) {
+      playWoodSound('slide', 0.95 + Math.random() * 0.25);
+      lastSlideSoundTime = now;
+    }
+
+    const pullThreshold = lvl.orientation === 'front' ? 68 : 85;
+    if (Math.abs(block.offsetX) > pullThreshold) {
+      completeJengaPull(dragTarget.levelIdx, dragTarget.slotIdx);
+      dragTarget = null;
+    }
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (!dragTarget) return;
+    const lvl = levels[dragTarget.levelIdx];
+    const block = lvl.blocks[dragTarget.slotIdx];
+    const pullThreshold = lvl.orientation === 'front' ? 68 : 85;
+    if (Math.abs(block.offsetX) <= pullThreshold) {
+      block.offsetX *= 0.4;
+    }
+    dragTarget = null;
+  });
+
+  function completeJengaPull(lIdx, sIdx) {
+    const pulledBlock = levels[lIdx].blocks[sIdx];
+    pulledBlock.removed = true;
+    pulledBlock.offsetX = 0;
+
+    let topLevel = levels[levels.length - 1];
+    const openSlot = topLevel.blocks.find(b => b.removed);
+
+    if (openSlot) {
+      openSlot.removed = false;
+      openSlot.wood = pulledBlock.wood;
+      openSlot.mass = pulledBlock.mass;
+      openSlot.offsetX = 0;
+    } else {
+      const nextOrientation = topLevel.orientation === 'front' ? 'side' : 'front';
+      const newBlocks = [
+        { wood: pulledBlock.wood, offsetX: 0, removed: false, mass: pulledBlock.mass },
+        { wood: WOOD_PALETTES[1], offsetX: 0, removed: true, mass: 1.0 },
+        { wood: WOOD_PALETTES[2], offsetX: 0, removed: true, mass: 1.0 }
+      ];
+      levels.push({ orientation: nextOrientation, blocks: newBlocks });
+    }
+
+    const benchY = height - 74;
+    const blockH = getBlockHeight();
+    spawnDust(width / 2, benchY - levels.length * blockH, 10);
+    playWoodSound('place', 1.1);
+
+    if (currentTurn === 1) p1Score++; else p2Score++;
+    document.getElementById('modeBadge').textContent = `Cabut Jenga • ${levels.length} Tingkat`;
+
+    const imbalance = computeJengaImbalance();
+    targetTorque = imbalance * 0.0085;
+
+    if (Math.abs(imbalance) > 25) {
+      triggerCollapse(currentTurn, "penopang utama tingkat bawah hilang");
+      return;
+    }
+
+    if (Math.abs(imbalance) > 15) {
+      playWoodSound('creak');
+      showToast("⚠️ Menara mulai goyah!");
+    }
+
+    currentTurn = currentTurn === 1 ? 2 : 1;
+    updateHUD();
+  }
+
+  function updatePhysics() {
+    for (let i = dustParticles.length - 1; i >= 0; i--) {
+      const p = dustParticles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.alpha -= 0.025;
+      if (p.alpha <= 0) dustParticles.splice(i, 1);
+    }
+
+    if (isGameOver) {
+      collapseBlocks.forEach(b => {
+        b.vy += 0.42;
+        b.x += b.vx;
+        b.y += b.vy;
+        b.angle += b.vAngle;
+      });
+      return;
+    }
+
+    const imbalance = gameMode === 'jenga' ? computeJengaImbalance() : computeStackImbalance();
+    targetTorque = imbalance * 0.0075;
+    const springForce = (targetTorque - towerAngle) * 0.09;
+    towerAngularVel = (towerAngularVel + springForce) * 0.86;
+    towerAngle += towerAngularVel;
+
+    if (gameMode === 'stack' && activeSwinger) {
+      const blockH = getBlockHeight();
+      if (!activeSwinger.dropping) {
+        activeSwinger.x += activeSwinger.dir * activeSwinger.speed;
+        if (activeSwinger.x > 115) {
+          activeSwinger.x = 115;
+          activeSwinger.dir = -1;
+        } else if (activeSwinger.x < -115) {
+          activeSwinger.x = -115;
+          activeSwinger.dir = 1;
+        }
+      } else {
+        activeSwinger.vy += 0.65;
+        activeSwinger.dropY -= activeSwinger.vy;
+        const targetY = stackBlocks.length * blockH;
+
+        if (activeSwinger.dropY <= targetY) {
+          const topBlock = stackBlocks[stackBlocks.length - 1];
+          const overlap = (topBlock.w / 2 + activeSwinger.w / 2) - Math.abs(activeSwinger.x - topBlock.x);
+
+          if (overlap <= 8) {
+            triggerCollapse(currentTurn, "balok meleset dari tumpukan");
+            return;
+          }
+
+          stackBlocks.push({
+            x: activeSwinger.x,
+            y: targetY,
+            w: activeSwinger.w,
+            h: blockH,
+            wood: activeSwinger.wood,
+            mass: 1.0
+          });
+
+          const benchY = height - 74;
+          spawnDust(width / 2 + activeSwinger.x, benchY - targetY, 10);
+          playWoodSound('place', 0.95 + stackBlocks.length * 0.02);
+
+          if (currentTurn === 1) p1Score++; else p2Score++;
+
+          const newImbalance = computeStackImbalance();
+          if (Math.abs(newImbalance) > 26) {
+            triggerCollapse(currentTurn, "tumpukan terlalu berat sebelah");
+            return;
+          }
+
+          if (Math.abs(newImbalance) > 17) {
+            playWoodSound('creak');
+            showToast("⚠️ Hati-hati, menara miring!");
+          }
+
+          currentTurn = currentTurn === 1 ? 2 : 1;
+          updateHUD();
+          spawnNextSwinger();
+        }
+      }
+    }
+  }
+
+  function drawWoodBlock(cx, cy, w, h, palette, angle = 0, isHighlighted = false, isCrossBeam = false, remainingBeams = 3) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+
+    const x = -w / 2;
+    const y = -h / 2;
+
+    // Shadow
+    ctx.fillStyle = 'rgba(44, 26, 14, 0.22)';
+    ctx.beginPath();
+    ctx.roundRect(x + 2, y + 2, w, h, 3);
+    ctx.fill();
+
+    // Main face
+    ctx.fillStyle = palette.fill;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 3);
+    ctx.fill();
+
+    // Top bevel highlight
+    ctx.fillStyle = palette.top;
+    ctx.fillRect(x + 1, y + 1, w - 2, 2.5);
+
+    // Bottom shade
+    ctx.fillStyle = palette.side;
+    ctx.fillRect(x + 1, y + h - 2.5, w - 2, 2);
+
+    // Wood grain lines
+    ctx.strokeStyle = palette.grain;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x + 6, y + h * 0.42);
+    ctx.lineTo(x + w - 6, y + h * 0.42);
+    ctx.moveTo(x + 10, y + h * 0.72);
+    ctx.lineTo(x + w - 10, y + h * 0.72);
+    ctx.stroke();
+
+    // If cross-beam layer, show depth notch indicators for how many cross-beams remain (1..3)
+    if (isCrossBeam) {
+      ctx.fillStyle = 'rgba(44, 26, 14, 0.55)';
+      ctx.font = '700 9px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(`×${remainingBeams}`, x + w - 6, y + h * 0.72);
+    }
+
+    // Outline
+    ctx.strokeStyle = isHighlighted ? '#2a7b76' : 'rgba(59, 33, 18, 0.45)';
+    ctx.lineWidth = isHighlighted ? 2 : 1;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 3);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawBalanceGauge(cx, benchY) {
+    const imbalance = gameMode === 'jenga' ? computeJengaImbalance() : computeStackImbalance();
+    const norm = Math.max(-1, Math.min(1, imbalance / 26));
+
+    const gaugeY = benchY + 42;
+    const radius = 30;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, gaugeY, radius, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.strokeStyle = 'rgba(255, 250, 242, 0.25)';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, gaugeY, radius, Math.PI * 1.38, Math.PI * 1.62);
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    const needleAngle = Math.PI * 1.5 + norm * (Math.PI * 0.34);
+    const nx = cx + Math.cos(needleAngle) * (radius - 2);
+    const ny = gaugeY + Math.sin(needleAngle) * (radius - 2);
+
+    ctx.beginPath();
+    ctx.moveTo(cx, gaugeY - 3);
+    ctx.lineTo(nx, ny);
+    ctx.strokeStyle = Math.abs(norm) > 0.65 ? '#f87171' : '#fffaf2';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#fffaf2';
+    ctx.font = '700 9.5px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('KESEIMBANGAN', cx, gaugeY + 13);
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, width, height);
+
+    const centerX = width / 2;
+    const benchY = height - 74;
+
+    // Carpenter Workbench Surface (Always below tower base)
+    const benchGrad = ctx.createLinearGradient(0, benchY, 0, height);
+    benchGrad.addColorStop(0, '#6e4226');
+    benchGrad.addColorStop(0.15, '#54301a');
+    benchGrad.addColorStop(1, '#2d180c');
+    ctx.fillStyle = benchGrad;
+    ctx.fillRect(0, benchY, width, height - benchY);
+
+    ctx.fillStyle = '#d4a373';
+    ctx.fillRect(0, benchY, width, 4);
+
+    // Center Plumb Line
+    ctx.save();
+    ctx.setLineDash([4, 5]);
+    ctx.strokeStyle = 'rgba(92, 55, 33, 0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(centerX, 42);
+    ctx.lineTo(centerX, benchY);
+    ctx.stroke();
+    ctx.restore();
+
+    if (isGameOver) {
+      collapseBlocks.forEach(b => {
+        drawWoodBlock(b.x, b.y, b.w, b.h, b.wood, b.angle, false);
+      });
+    } else {
+      ctx.save();
+      ctx.translate(centerX, benchY);
+      ctx.rotate(towerAngle);
+
+      const blockH = getBlockHeight();
+
+      if (gameMode === 'jenga') {
+        const blockW = 42;
+        const maxPullableLevel = levels.length - 3;
+
+        levels.forEach((lvl, lIdx) => {
+          const yCenter = -(lIdx + 0.5) * blockH;
+
+          if (lvl.orientation === 'front') {
+            lvl.blocks.forEach((b, sIdx) => {
+              if (b.removed) return;
+              const xCenter = (sIdx - 1) * (blockW + 2) + b.offsetX;
+              const isDragged = dragTarget && dragTarget.levelIdx === lIdx && dragTarget.slotIdx === sIdx;
+              drawWoodBlock(xCenter, yCenter, blockW, blockH - 1, b.wood, 0, isDragged, false, 0);
+            });
+          } else {
+            // Side cross-beam layer (spans across all 3 columns!)
+            const activeBlocks = lvl.blocks.filter(b => !b.removed);
+            if (activeBlocks.length > 0) {
+              const primaryBlock = activeBlocks[0];
+              const isDragged = dragTarget && dragTarget.levelIdx === lIdx;
+              const totalW = blockW * 3 + 4;
+              drawWoodBlock(
+                primaryBlock.offsetX,
+                yCenter,
+                totalW,
+                blockH - 1,
+                primaryBlock.wood,
+                0,
+                isDragged,
+                true,
+                activeBlocks.length
+              );
+            }
+          }
+
+          if (lIdx === maxPullableLevel) {
+            ctx.strokeStyle = 'rgba(192, 57, 43, 0.4)';
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(-72, -(lIdx + 1) * blockH);
+            ctx.lineTo(72, -(lIdx + 1) * blockH);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        });
+      } else {
+        stackBlocks.forEach((b, idx) => {
+          const yCenter = -(idx + 0.5) * blockH;
+          drawWoodBlock(b.x, yCenter, b.w, blockH - 1, b.wood, 0, false);
+        });
+      }
+      ctx.restore();
+
+      if (gameMode === 'stack' && activeSwinger) {
+        const blockH = getBlockHeight();
+        const swingScreenY = benchY - activeSwinger.dropY;
+        ctx.strokeStyle = 'rgba(92, 55, 33, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(centerX + activeSwinger.x, 38);
+        ctx.lineTo(centerX + activeSwinger.x, swingScreenY - blockH / 2);
+        ctx.stroke();
+
+        drawWoodBlock(
+          centerX + activeSwinger.x,
+          swingScreenY,
+          activeSwinger.w,
+          blockH - 1,
+          activeSwinger.wood,
+          0,
+          true
+        );
+      }
+    }
+
+    dustParticles.forEach(p => {
+      ctx.fillStyle = `rgba(255, 244, 214, ${p.alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    drawBalanceGauge(centerX, benchY);
+  }
+
+  function loop() {
+    updatePhysics();
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  initJengaTower(12);
+  loop();
+</script>
+</body>
+</html>
