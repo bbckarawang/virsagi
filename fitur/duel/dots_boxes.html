@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dots & Boxes - Blueprint Drafting Edition</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Reset & Mobile Viewport Safeguards */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        :root {
+            --bp-bg-deep: #081c36;
+            --bp-bg-main: #0d2b52;
+            --bp-grid-minor: rgba(147, 197, 253, 0.08);
+            --bp-grid-major: rgba(147, 197, 253, 0.18);
+            --bp-cyan-ink: #e0f2fe;
+            --bp-muted: #7dd3fc;
+            --p1-amber: #fbbf24;
+            --p1-amber-glow: rgba(251, 191, 36, 0.45);
+            --p2-coral: #fb7185;
+            --p2-coral-glow: rgba(251, 113, 133, 0.45);
+        }
+
+        html, body {
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: var(--bp-bg-deep);
+            font-family: 'Space Grotesk', sans-serif;
+            color: var(--bp-cyan-ink);
+            touch-action: none;
+        }
+
+        /* Latar Belakang Cetak Biru Arsitektur (Drafting Grid) */
+        #drafting-table {
+            position: relative;
+            width: 100%;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 12px;
+            background-color: var(--bp-bg-main);
+            background-image:
+                linear-gradient(to right, var(--bp-grid-major) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--bp-grid-major) 1px, transparent 1px),
+                linear-gradient(to right, var(--bp-grid-minor) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--bp-grid-minor) 1px, transparent 1px);
+            background-size: 64px 64px, 64px 64px, 16px 16px, 16px 16px;
+            box-shadow: inset 0 0 60px rgba(4, 13, 28, 0.85);
+        }
+
+        /* Bingkai Garis Teknis Sudut (Technical Corner Crop Marks) */
+        .corner-mark {
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            border-color: rgba(186, 230, 253, 0.45);
+            border-style: solid;
+            pointer-events: none;
+            z-index: 2;
+        }
+        .cm-tl { top: 6px; left: 6px; border-width: 2px 0 0 2px; }
+        .cm-tr { top: 6px; right: 6px; border-width: 2px 2px 0 0; }
+        .cm-bl { bottom: 6px; left: 6px; border-width: 0 0 2px 2px; }
+        .cm-br { bottom: 6px; right: 6px; border-width: 0 2px 2px 0; }
+
+        /* Kartu Pemain Atas (P2 - Diputar 180 derajat untuk tatap muka 1 HP) */
+        .player-station {
+            width: 100%;
+            max-width: 460px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(8, 28, 54, 0.82);
+            border: 1.5px solid rgba(125, 211, 252, 0.28);
+            border-radius: 12px;
+            padding: 8px 14px;
+            position: relative;
+            z-index: 5;
+            transition: all 0.25s ease;
+        }
+
+        .player-station.p2-rotated {
+            transform: rotate(180deg);
+        }
+
+        /* Status Giliran Aktif */
+        .player-station.active-p1 {
+            border-color: var(--p1-amber);
+            background: linear-gradient(90deg, rgba(251, 191, 36, 0.16), rgba(8, 28, 54, 0.9));
+            box-shadow: 0 0 20px rgba(251, 191, 36, 0.28);
+        }
+
+        .player-station.active-p2 {
+            border-color: var(--p2-coral);
+            background: linear-gradient(90deg, rgba(251, 113, 133, 0.16), rgba(8, 28, 54, 0.9));
+            box-shadow: 0 0 20px rgba(251, 113, 133, 0.28);
+        }
+
+        .station-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .blueprint-badge {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Architects Daughter', cursive;
+            font-size: 1.15rem;
+            font-weight: 700;
+            border: 1.5px solid currentColor;
+        }
+
+        .badge-p1 {
+            color: var(--p1-amber);
+            background: rgba(251, 191, 36, 0.12);
+        }
+
+        .badge-p2 {
+            color: var(--p2-coral);
+            background: rgba(251, 113, 133, 0.12);
+        }
+
+        .player-meta {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .player-name-display {
+            font-size: 0.96rem;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: #f0f9ff;
+        }
+
+        .turn-pill {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: #94a3b8;
+            margin-top: 1px;
+        }
+
+        .active-p1 .turn-pill {
+            color: var(--p1-amber);
+        }
+
+        .active-p2 .turn-pill {
+            color: var(--p2-coral);
+        }
+
+        .station-score {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+
+        .score-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.66rem;
+            color: #7dd3fc;
+            text-transform: uppercase;
+        }
+
+        .score-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.65rem;
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        /* Area Canvas Papan Gambar Teknik */
+        #board-stage {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            max-width: 480px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 6px 0;
+            min-height: 0;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        /* Toolbar Teknis Melayang di Tepi Tengah */
+        #drafting-toolbar {
+            position: absolute;
+            right: 4px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            z-index: 10;
+        }
+
+        .tool-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 9px;
+            background: rgba(8, 28, 54, 0.9);
+            border: 1.5px solid rgba(125, 211, 252, 0.35);
+            color: #e0f2fe;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            transition: transform 0.12s ease, border-color 0.2s ease, opacity 0.2s ease;
+        }
+
+        .tool-btn:active:not(:disabled) {
+            transform: scale(0.92);
+        }
+
+        .tool-btn:disabled {
+            opacity: 0.32;
+            cursor: not-allowed;
+        }
+
+        .tool-btn svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+        }
+
+        /* Toast Notifikasi Combo / Extra Turn */
+        #combo-toast {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            background: rgba(8, 28, 54, 0.95);
+            border: 2px solid var(--p1-amber);
+            color: #ffffff;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 20;
+            white-space: nowrap;
+        }
+
+        #combo-toast.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* Overlay Modals (Blueprint Spec Sheet) */
+        .bp-modal-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(5, 18, 36, 0.84);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+            z-index: 40;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .bp-spec-card {
+            width: 100%;
+            max-width: 400px;
+            background: #0b2545;
+            border: 2px solid #38bdf8;
+            border-radius: 16px;
+            padding: 20px 18px;
+            box-shadow:
+                0 20px 50px rgba(0, 0, 0, 0.6),
+                inset 0 0 0 1px rgba(186, 230, 253, 0.2);
+            position: relative;
+        }
+
+        .spec-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px dashed rgba(125, 211, 252, 0.35);
+            padding-bottom: 10px;
+            margin-bottom: 14px;
+        }
+
+        .spec-code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            color: #38bdf8;
+            letter-spacing: 1px;
+        }
+
+        .bp-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.55rem;
+            font-weight: 700;
+            color: #f0f9ff;
+            letter-spacing: -0.3px;
+        }
+
+        .bp-subtitle {
+            font-size: 0.82rem;
+            color: #93c5fd;
+            margin-bottom: 14px;
+        }
+
+        /* Input Nama Pemain */
+        .input-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .bp-field {
+            background: rgba(6, 20, 38, 0.8);
+            border: 1.5px solid rgba(125, 211, 252, 0.3);
+            border-radius: 10px;
+            padding: 7px 10px;
+        }
+
+        .bp-field.p1 { border-color: rgba(251, 191, 36, 0.65); }
+        .bp-field.p2 { border-color: rgba(251, 113, 133, 0.65); }
+
+        .bp-field label {
+            display: block;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            margin-bottom: 3px;
+        }
+
+        .bp-field.p1 label { color: var(--p1-amber); }
+        .bp-field.p2 label { color: var(--p2-coral); }
+
+        .bp-field input {
+            width: 100%;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #ffffff;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.92rem;
+            font-weight: 700;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        /* Pilihan Ukuran Grid */
+        .field-heading {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #7dd3fc;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            margin-bottom: 7px;
+        }
+
+        .size-selector {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 7px;
+            margin-bottom: 14px;
+        }
+
+        .size-btn {
+            background: rgba(6, 20, 38, 0.75);
+            border: 1.5px solid rgba(125, 211, 252, 0.25);
+            border-radius: 9px;
+            padding: 8px 4px;
+            color: #bae6fd;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .size-btn.active {
+            background: rgba(56, 189, 248, 0.2);
+            border-color: #38bdf8;
+            color: #ffffff;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+        }
+
+        .size-dim {
+            display: block;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.92rem;
+            font-weight: 800;
+        }
+
+        .size-tag {
+            display: block;
+            font-size: 0.64rem;
+            color: #7dd3fc;
+            margin-top: 1px;
+        }
+
+        /* Opsi Toggle Blueprint */
+        .bp-options-box {
+            background: rgba(6, 20, 38, 0.65);
+            border: 1px solid rgba(125, 211, 252, 0.22);
+            border-radius: 10px;
+            padding: 9px 12px;
+            margin-bottom: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .bp-toggle {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.82rem;
+            color: #e0f2fe;
+            cursor: pointer;
+        }
+
+        .bp-toggle input[type="checkbox"] {
+            width: 17px;
+            height: 17px;
+            accent-color: #38bdf8;
+            cursor: pointer;
+        }
+
+        .bp-rules-note {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            line-height: 1.4;
+            color: #93c5fd;
+            background: rgba(56, 189, 248, 0.08);
+            border-left: 3px solid #38bdf8;
+            padding: 7px 10px;
+            margin-bottom: 15px;
+            border-radius: 0 8px 8px 0;
+        }
+
+        /* Tombol Utama Blueprint */
+        .btn-bp-primary {
+            width: 100%;
+            padding: 13px;
+            border-radius: 10px;
+            border: none;
+            background: linear-gradient(135deg, #0284c7, #38bdf8);
+            color: #041326;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.95rem;
+            font-weight: 800;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(56, 189, 248, 0.35);
+            transition: transform 0.12s ease;
+        }
+
+        .btn-bp-primary:active {
+            transform: scale(0.98);
+        }
+
+        .btn-bp-secondary {
+            width: 100%;
+            margin-top: 8px;
+            padding: 11px;
+            border-radius: 10px;
+            background: transparent;
+            border: 1.5px solid rgba(125, 211, 252, 0.35);
+            color: #bae6fd;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.82rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            cursor: pointer;
+        }
+
+        /* Ringkasan Kemenangan */
+        .summary-scoreboard {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 10px;
+            background: rgba(6, 20, 38, 0.85);
+            border: 1.5px solid rgba(125, 211, 252, 0.3);
+            border-radius: 12px;
+            padding: 14px 10px;
+            margin: 14px 0 16px;
+            text-align: center;
+        }
+
+        .sum-player-name {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #bae6fd;
+            margin-bottom: 4px;
+        }
+
+        .sum-player-score {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 2.3rem;
+            font-weight: 800;
+            line-height: 1;
+        }
+    </style>
+</head>
+<body>
+
+<div id="drafting-table">
+    <!-- Penanda Sudut Gambar Teknik -->
+    <div class="corner-mark cm-tl"></div>
+    <div class="corner-mark cm-tr"></div>
+    <div class="corner-mark cm-bl"></div>
+    <div class="corner-mark cm-br"></div>
+
+    <!-- Stasiun Pemain 2 (Atas - Coral Crimson, diputar 180 derajat) -->
+    <header id="station-p2" class="player-station p2-rotated">
+        <div class="station-left">
+            <div id="initial-p2" class="blueprint-badge badge-p2">P2</div>
+            <div class="player-meta">
+                <span id="label-name-p2" class="player-name-display">Arsitek 2</span>
+                <span id="status-p2" class="turn-pill">MENUNGGU GILIRAN</span>
+            </div>
+        </div>
+        <div class="station-score">
+            <span class="score-label">KOTAK</span>
+            <span id="score-p2" class="score-value" style="color: var(--p2-coral);">0</span>
+        </div>
+    </header>
+
+    <!-- Area Tengah Canvas Blueprint -->
+    <main id="board-stage">
+        <canvas id="blueprintCanvas"></canvas>
+
+        <!-- Toast Notifikasi Combo / Extra Turn -->
+        <div id="combo-toast">DOUBLE BOX! +2 & GILIRAN LAGI!</div>
+
+        <!-- Toolbar Teknis Samping -->
+        <aside id="drafting-toolbar">
+            <button id="btn-undo" class="tool-btn" title="Urungkan Langkah Terakhir (Undo)" aria-label="Undo" disabled>
+                <svg viewBox="0 0 24 24">
+                    <path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/>
+                </svg>
+            </button>
+
+            <button id="btn-sound" class="tool-btn" title="Suara Efek" aria-label="Suara">
+                <svg id="icon-sound-on" viewBox="0 0 24 24">
+                    <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                </svg>
+                <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24">
+                    <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+                </svg>
+            </button>
+
+            <button id="btn-menu" class="tool-btn" title="Pengaturan Cetak Biru" aria-label="Menu">
+                <svg viewBox="0 0 24 24">
+                    <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/>
+                </svg>
+            </button>
+        </aside>
+    </main>
+
+    <!-- Stasiun Pemain 1 (Bawah - Chalk Amber, orientasi normal) -->
+    <footer id="station-p1" class="player-station active-p1">
+        <div class="station-left">
+            <div id="initial-p1" class="blueprint-badge badge-p1">P1</div>
+            <div class="player-meta">
+                <span id="label-name-p1" class="player-name-display">Arsitek 1</span>
+                <span id="status-p1" class="turn-pill">GILIRAN GAMBAR GARIS</span>
+            </div>
+        </div>
+        <div class="station-score">
+            <span class="score-label">KOTAK</span>
+            <span id="score-p1" class="score-value" style="color: var(--p1-amber);">0</span>
+        </div>
+    </footer>
+
+    <!-- Modal Pengaturan Awal (Blueprint Spec Sheet) -->
+    <div id="setup-modal" class="bp-modal-overlay">
+        <div class="bp-spec-card">
+            <div class="spec-header">
+                <div>
+                    <span class="spec-code">DWG NO. DB-2026 // REV-A</span>
+                    <h1 class="bp-title">DOTS & BOXES</h1>
+                </div>
+                <span class="spec-code" style="text-align:right;">SKALA 1:1<br>2 PEMAIN</span>
+            </div>
+            <p class="bp-subtitle">Hubungkan paku keling untuk menutup kotak & raih giliran bonus!</p>
+
+            <div class="input-grid-2">
+                <div class="bp-field p1">
+                    <label for="input-p1">Bawah (Kuning Kapur)</label>
+                    <input type="text" id="input-p1" maxlength="11" value="Arsitek 1" placeholder="Nama P1">
+                </div>
+                <div class="bp-field p2">
+                    <label for="input-p2">Atas (Merah Koral)</label>
+                    <input type="text" id="input-p2" maxlength="11" value="Arsitek 2" placeholder="Nama P2">
+                </div>
+            </div>
+
+            <div class="field-heading">Dimensi Grid Kotak</div>
+            <div class="size-selector">
+                <button type="button" class="size-btn" data-size="3">
+                    <span class="size-dim">3×3</span>
+                    <span class="size-tag">Kilat</span>
+                </button>
+                <button type="button" class="size-btn active" data-size="4">
+                    <span class="size-dim">4×4</span>
+                    <span class="size-tag">Klasik</span>
+                </button>
+                <button type="button" class="size-btn" data-size="5">
+                    <span class="size-dim">5×5</span>
+                    <span class="size-tag">Taktis</span>
+                </button>
+                <button type="button" class="size-btn" data-size="6">
+                    <span class="size-dim">6×6</span>
+                    <span class="size-tag">Maraton</span>
+                </button>
+            </div>
+
+            <div class="bp-options-box">
+                <label class="bp-toggle">
+                    <span>🔍 Indikator Kotak Siap Tutup (Chain Radar)</span>
+                    <input type="checkbox" id="opt-chain-hint" checked>
+                </label>
+                <label class="bp-toggle">
+                    <span>↩️ Izinkan Tombol Undo Langkah</span>
+                    <input type="checkbox" id="opt-allow-undo" checked>
+                </label>
+            </div>
+
+            <div class="bp-rules-note">
+                <strong>CARA MAIN:</strong> Ketuk celah di antara dua titik ATAU tarik garis dari titik ke titik. Menutup kotak memberi <strong>+1 poin</strong> & <strong>giliran tambahan</strong>!
+            </div>
+
+            <button id="btn-start" class="btn-bp-primary">MULAI GAMBAR CETAK BIRU</button>
+            <button id="btn-resume-existing" class="btn-bp-secondary hidden">KEMBALI KE PAPAN SAAT INI</button>
+        </div>
+    </div>
+
+    <!-- Modal Ringkasan Kemenangan (End-of-Game Summary) -->
+    <div id="victory-modal" class="bp-modal-overlay hidden">
+        <div class="bp-spec-card">
+            <div class="spec-header">
+                <span class="spec-code">PROYEK SELESAI // 100%</span>
+                <span id="summary-grid-tag" class="spec-code">GRID 4×4</span>
+            </div>
+            <h2 id="winner-heading" class="bp-title" style="text-align:center;">ARSITEK 1 MENANG!</h2>
+            <p id="winner-subtext" class="bp-subtitle" style="text-align:center; margin-bottom:4px;">Dominasi Wilayah Blueprint</p>
+
+            <div class="summary-scoreboard">
+                <div>
+                    <div id="end-name-p1" class="sum-player-name">Arsitek 1</div>
+                    <div id="end-score-p1" class="sum-player-score" style="color: var(--p1-amber);">9</div>
+                </div>
+                <div style="font-family:'JetBrains Mono'; font-weight:800; color:#7dd3fc; font-size:1.1rem;">VS</div>
+                <div>
+                    <div id="end-name-p2" class="sum-player-name">Arsitek 2</div>
+                    <div id="end-score-p2" class="sum-player-score" style="color: var(--p2-coral);">7</div>
+                </div>
+            </div>
+
+            <button id="btn-rematch" class="btn-bp-primary">MAIN ULANG (REMATCH)</button>
+            <button id="btn-new-config" class="btn-bp-secondary">UBAH UKURAN GRID</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * DOTS & BOXES - ARCHITECTURAL BLUEPRINT EDITION (2P)
+ * Fitur:
+ * - Estetika Cetak Biru Arsitektur & Meja Gambar Teknik (Indigo Grid, Koordinat A-G / 1-7, Paku Keling Logam, Arsiran Kotak)
+ * - Kontrol Ganda Intuitif:
+ *   1. Direct Tap dengan hitbox luas di antara dua paku keling + preview garis sebelum dilepas.
+ *   2. Drag-from-dot-to-dot untuk menarik garis langsung antar titik.
+ * - Chain Radar Opsional: Menandai lembut kotak yang sudah memiliki 3 sisi (siap ditutup!).
+ * - Undo Langkah & Audio Sintetis (Goresan pensil/penggaris drafting, lonceng klaim kotak, fanfare selesai).
+ */
+(() => {
+    const canvas = document.getElementById('blueprintCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // UI Elements
+    const setupModal = document.getElementById('setup-modal');
+    const victoryModal = document.getElementById('victory-modal');
+    const comboToast = document.getElementById('combo-toast');
+
+    const stationP1 = document.getElementById('station-p1');
+    const stationP2 = document.getElementById('station-p2');
+    const labelNameP1 = document.getElementById('label-name-p1');
+    const labelNameP2 = document.getElementById('label-name-p2');
+    const initialP1 = document.getElementById('initial-p1');
+    const initialP2 = document.getElementById('initial-p2');
+    const statusP1 = document.getElementById('status-p1');
+    const statusP2 = document.getElementById('status-p2');
+    const scoreElP1 = document.getElementById('score-p1');
+    const scoreElP2 = document.getElementById('score-p2');
+
+    const inputP1 = document.getElementById('input-p1');
+    const inputP2 = document.getElementById('input-p2');
+    const sizeBtns = document.querySelectorAll('.size-btn');
+    const optChainHint = document.getElementById('opt-chain-hint');
+    const optAllowUndo = document.getElementById('opt-allow-undo');
+
+    const btnStart = document.getElementById('btn-start');
+    const btnResumeExisting = document.getElementById('btn-resume-existing');
+    const btnUndo = document.getElementById('btn-undo');
+    const btnSound = document.getElementById('btn-sound');
+    const btnMenu = document.getElementById('btn-menu');
+    const iconSoundOn = document.getElementById('icon-sound-on');
+    const iconSoundOff = document.getElementById('icon-sound-off');
+
+    const btnRematch = document.getElementById('btn-rematch');
+    const btnNewConfig = document.getElementById('btn-new-config');
+
+    // Konfigurasi Permainan
+    let boxCount = 4; // 4x4 kotak = 5x5 titik
+    let showChainHint = true;
+    let allowUndo = true;
+    let soundEnabled = true;
+    let gameStarted = false;
+    let isGameOver = false;
+
+    let playerNames = { 1: 'Arsitek 1', 2: 'Arsitek 2' };
+    let playerInitials = { 1: 'A1', 2: 'A2' };
+    let currentTurn = 1; // 1 = Bawah (Amber), 2 = Atas (Coral)
+    let scores = { 1: 0, 2: 0 };
+
+    // Struktur Data Papan Dots & Boxes
+    // dotsCount = boxCount + 1
+    // hLines[r][c]: 0 (kosong), 1 (P1), 2 (P2) -> ukuran (boxCount + 1) x boxCount
+    // vLines[r][c]: 0 (kosong), 1 (P1), 2 (P2) -> ukuran boxCount x (boxCount + 1)
+    // boxes[r][c]:  0 (kosong), 1 (P1), 2 (P2) -> ukuran boxCount x boxCount
+    let hLines = [];
+    let vLines = [];
+    let boxes = [];
+    let boxAnimScale = []; // Animasi pop-in saat kotak diklaim
+    let lastDrawnEdge = null; // { type: 'h'|'v', r, c, owner, anim: 0..1 }
+    let moveHistory = []; // Menyimpan snapshot state untuk fitur Undo
+
+    // Geometri & Tata Letak Canvas
+    let W = 0;
+    let H = 0;
+    const gridGeom = {
+        startX: 0,
+        startY: 0,
+        spacing: 60,
+        dotRadius: 6
+    };
+
+    // State Interaksi Sentuh / Mouse (Tap & Drag-from-dot)
+    let pointerState = {
+        active: false,
+        startDot: null,      // { r, c } jika mulai menekan tepat di atas titik
+        currentX: 0,
+        currentY: 0,
+        hoveredEdge: null    // { type: 'h'|'v', r, c } kandidat segmen yang akan digambar
+    };
+
+    let toastTimeout = null;
+
+    // ==========================================
+    // 1. WEB AUDIO API - DRAFTING STUDIO SFX
+    // ==========================================
+    let audioCtx = null;
+
+    function initAudio() {
+        if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function playDraftingSound(type) {
+        if (!soundEnabled) return;
+        try {
+            initAudio();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'draw') {
+                // Suara klik penggaris baja & goresan pensil mekanik
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(760, now);
+                osc.frequency.exponentialRampToValueAtTime(320, now + 0.055);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.06);
+            } else if (type === 'box') {
+                // Chime harmonis saat menutup 1 kotak
+                const notes = [523.25, 783.99];
+                notes.forEach((f, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.type = 'sine';
+                    o.frequency.setValueAtTime(f, now + idx * 0.055);
+                    g.gain.setValueAtTime(0.22, now + idx * 0.055);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.28);
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.start(now + idx * 0.055);
+                    o.stop(now + idx * 0.055 + 0.28);
+                });
+            } else if (type === 'double_box') {
+                // Chime arpeggio 3 nada saat menutup 2 kotak sekaligus!
+                const notes = [523.25, 659.25, 1046.5];
+                notes.forEach((f, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.type = 'triangle';
+                    o.frequency.setValueAtTime(f, now + idx * 0.05);
+                    g.gain.setValueAtTime(0.24, now + idx * 0.05);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.34);
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.start(now + idx * 0.05);
+                    o.stop(now + idx * 0.05 + 0.34);
+                });
+            } else if (type === 'undo') {
+                const o = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                o.type = 'sine';
+                o.frequency.setValueAtTime(420, now);
+                o.frequency.exponentialRampToValueAtTime(240, now + 0.08);
+                g.gain.setValueAtTime(0.18, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+                o.connect(g);
+                g.connect(audioCtx.destination);
+                o.start(now);
+                o.stop(now + 0.085);
+            } else if (type === 'win') {
+                const chord = [440, 554.37, 659.25, 880];
+                chord.forEach((f, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.type = 'triangle';
+                    o.frequency.setValueAtTime(f, now + idx * 0.09);
+                    g.gain.setValueAtTime(0.22, now + idx * 0.09);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.55);
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.start(now + idx * 0.09);
+                    o.stop(now + idx * 0.09 + 0.55);
+                });
+            }
+        } catch (e) {
+            // Abaikan error jika audio diblokir
+        }
+    }
+
+    function showToast(msg, playerNum) {
+        comboToast.textContent = msg;
+        comboToast.style.borderColor = playerNum === 1 ? 'var(--p1-amber)' : 'var(--p2-coral)';
+        comboToast.style.color = playerNum === 1 ? 'var(--p1-amber)' : 'var(--p2-coral)';
+        comboToast.classList.add('show');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+            comboToast.classList.remove('show');
+        }, 1650);
+    }
+
+    // ==========================================
+    // 2. INISIALISASI STATE & UKURAN GRID
+    // ==========================================
+    function getInitials(name) {
+        const clean = name.trim();
+        if (!clean) return 'P';
+        const parts = clean.split(/\s+/);
+        if (parts.length >= 2) {
+            return (parts[0][0] + parts[1][0]).toUpperCase();
+        }
+        return clean.slice(0, 2).toUpperCase();
+    }
+
+    function initBoardData() {
+        const dots = boxCount + 1;
+        hLines = Array.from({ length: dots }, () => Array(boxCount).fill(0));
+        vLines = Array.from({ length: boxCount }, () => Array(dots).fill(0));
+        boxes = Array.from({ length: boxCount }, () => Array(boxCount).fill(0));
+        boxAnimScale = Array.from({ length: boxCount }, () => Array(boxCount).fill(0));
+
+        scores = { 1: 0, 2: 0 };
+        currentTurn = 1;
+        isGameOver = false;
+        lastDrawnEdge = null;
+        moveHistory = [];
+        pointerState = { active: false, startDot: null, currentX: 0, currentY: 0, hoveredEdge: null };
+
+        updateHUD();
+    }
+
+    function resizeCanvas() {
+        const stage = document.getElementById('board-stage');
+        const rect = stage.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        W = rect.width;
+        H = rect.height;
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Beri ruang margin untuk label koordinat arsitektur (A, B, C... & 1, 2, 3...) dan toolbar kanan
+        const padLeft = 36;
+        const padRight = 50; // Memberi ruang nyaman agar toolbar kanan tidak menutupi titik tepi kanan
+        const padY = 34;
+
+        const availW = Math.max(160, W - padLeft - padRight);
+        const availH = Math.max(160, H - padY * 2);
+        const boardPixelSize = Math.min(availW, availH);
+
+        gridGeom.spacing = boardPixelSize / boxCount;
+        gridGeom.startX = padLeft + (availW - boardPixelSize) / 2;
+        gridGeom.startY = padY + (availH - boardPixelSize) / 2;
+        gridGeom.dotRadius = Math.max(5.5, Math.min(8.5, gridGeom.spacing * 0.11));
+    }
+
+    // ==========================================
+    // 3. DETEKSI SENTUHAN (TAP & DRAG DOT-TO-DOT)
+    // ==========================================
+    function getCanvasCoords(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+            x: clientX - rect.left,
+            y: clientY - rect.top
+        };
+    }
+
+    function findNearestDot(x, y) {
+        const dots = boxCount + 1;
+        let bestDot = null;
+        let minDist = gridGeom.spacing * 0.42;
+
+        for (let r = 0; r < dots; r++) {
+            for (let c = 0; c < dots; c++) {
+                const dx = gridGeom.startX + c * gridGeom.spacing;
+                const dy = gridGeom.startY + r * gridGeom.spacing;
+                const d = Math.hypot(x - dx, y - dy);
+                if (d < minDist) {
+                    minDist = d;
+                    bestDot = { r, c };
+                }
+            }
+        }
+        return bestDot;
+    }
+
+    function findNearestAvailableEdge(x, y) {
+        const s = gridGeom.spacing;
+        const hitThreshold = s * 0.44;
+        let bestEdge = null;
+        let minDist = hitThreshold;
+
+        // Cek segmen horizontal
+        for (let r = 0; r <= boxCount; r++) {
+            for (let c = 0; c < boxCount; c++) {
+                if (hLines[r][c] !== 0) continue;
+                const midX = gridGeom.startX + (c + 0.5) * s;
+                const midY = gridGeom.startY + r * s;
+                const d = Math.hypot(x - midX, y - midY);
+                if (d < minDist) {
+                    minDist = d;
+                    bestEdge = { type: 'h', r, c };
+                }
+            }
+        }
+
+        // Cek segmen vertikal
+        for (let r = 0; r < boxCount; r++) {
+            for (let c = 0; c <= boxCount; c++) {
+                if (vLines[r][c] !== 0) continue;
+                const midX = gridGeom.startX + c * s;
+                const midY = gridGeom.startY + (r + 0.5) * s;
+                const d = Math.hypot(x - midX, y - midY);
+                if (d < minDist) {
+                    minDist = d;
+                    bestEdge = { type: 'v', r, c };
+                }
+            }
+        }
+
+        return bestEdge;
+    }
+
+    // Jika pengguna menarik garis dari startDot menuju posisi jari (x, y)
+    function resolveDragEdge(startDot, x, y) {
+        const s = gridGeom.spacing;
+        const sx = gridGeom.startX + startDot.c * s;
+        const sy = gridGeom.startY + startDot.r * s;
+        const dx = x - sx;
+        const dy = y - sy;
+        const dist = Math.hypot(dx, dy);
+
+        // Minimal geser 22% jarak antar titik agar tidak salah baca
+        if (dist < s * 0.22) return null;
+
+        if (Math.abs(dx) > Math.abs(dy)) {
+            // Arah Horizontal
+            if (dx > 0 && startDot.c < boxCount && hLines[startDot.r][startDot.c] === 0) {
+                return { type: 'h', r: startDot.r, c: startDot.c };
+            }
+            if (dx < 0 && startDot.c > 0 && hLines[startDot.r][startDot.c - 1] === 0) {
+                return { type: 'h', r: startDot.r, c: startDot.c - 1 };
+            }
+        } else {
+            // Arah Vertikal
+            if (dy > 0 && startDot.r < boxCount && vLines[startDot.r][startDot.c] === 0) {
+                return { type: 'v', r: startDot.r, c: startDot.c };
+            }
+            if (dy < 0 && startDot.r > 0 && vLines[startDot.r - 1][startDot.c] === 0) {
+                return { type: 'v', r: startDot.r - 1, c: startDot.c };
+            }
+        }
+        return null;
+    }
+
+    function onPointerStart(clientX, clientY) {
+        initAudio();
+        if (!gameStarted || isGameOver) return;
+
+        const { x, y } = getCanvasCoords(clientX, clientY);
+        const nearDot = findNearestDot(x, y);
+
+        pointerState.active = true;
+        pointerState.currentX = x;
+        pointerState.currentY = y;
+        pointerState.startDot = nearDot;
+        pointerState.hoveredEdge = nearDot ? null : findNearestAvailableEdge(x, y);
+    }
+
+    function onPointerMove(clientX, clientY) {
+        if (!gameStarted || isGameOver) return;
+        const { x, y } = getCanvasCoords(clientX, clientY);
+        pointerState.currentX = x;
+        pointerState.currentY = y;
+
+        if (pointerState.active && pointerState.startDot) {
+            pointerState.hoveredEdge = resolveDragEdge(pointerState.startDot, x, y);
+        } else {
+            pointerState.hoveredEdge = findNearestAvailableEdge(x, y);
+        }
+    }
+
+    function onPointerEnd() {
+        if (!pointerState.active) return;
+
+        const chosenEdge = pointerState.hoveredEdge;
+        pointerState.active = false;
+        pointerState.startDot = null;
+        pointerState.hoveredEdge = null;
+
+        if (chosenEdge && !isGameOver) {
+            commitEdgeMove(chosenEdge.type, chosenEdge.r, chosenEdge.c);
+        }
+    }
+
+    // Touch Events
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (e.touches.length > 0) {
+            onPointerStart(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (e.touches.length > 0) {
+            onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        onPointerEnd();
+    }, { passive: false });
+
+    // Mouse Events (Desktop & Hover Preview)
+    canvas.addEventListener('mousedown', (e) => {
+        onPointerStart(e.clientX, e.clientY);
+    });
+    canvas.addEventListener('mousemove', (e) => {
+        onPointerMove(e.clientX, e.clientY);
+    });
+    window.addEventListener('mouseup', () => {
+        onPointerEnd();
+    });
+    canvas.addEventListener('mouseleave', () => {
+        if (!pointerState.active) {
+            pointerState.hoveredEdge = null;
+        }
+    });
+
+    // ==========================================
+    // 4. LOGIKA PERMAINAN DOTS & BOXES + UNDO
+    // ==========================================
+    function saveSnapshot() {
+        moveHistory.push({
+            hLines: hLines.map((row) => [...row]),
+            vLines: vLines.map((row) => [...row]),
+            boxes: boxes.map((row) => [...row]),
+            scores: { ...scores },
+            currentTurn,
+            lastDrawnEdge: lastDrawnEdge ? { ...lastDrawnEdge } : null
+        });
+        if (moveHistory.length > 40) moveHistory.shift();
+    }
+
+    function countBoxSides(r, c) {
+        let count = 0;
+        if (hLines[r][c] !== 0) count++;     // Atas
+        if (hLines[r + 1][c] !== 0) count++; // Bawah
+        if (vLines[r][c] !== 0) count++;     // Kiri
+        if (vLines[r][c + 1] !== 0) count++; // Kanan
+        return count;
+    }
+
+    function commitEdgeMove(type, r, c) {
+        if (type === 'h' && hLines[r][c] !== 0) return;
+        if (type === 'v' && vLines[r][c] !== 0) return;
+
+        // Simpan state sebelum langkah untuk fitur Undo
+        saveSnapshot();
+
+        if (type === 'h') {
+            hLines[r][c] = currentTurn;
+        } else {
+            vLines[r][c] = currentTurn;
+        }
+
+        lastDrawnEdge = { type, r, c, owner: currentTurn, anim: 0 };
+
+        // Cek apakah ada kotak yang tertutup oleh garis baru ini
+        let boxesClaimedNow = 0;
+
+        if (type === 'h') {
+            // Cek kotak di atas garis (r - 1, c)
+            if (r > 0 && boxes[r - 1][c] === 0 && countBoxSides(r - 1, c) === 4) {
+                boxes[r - 1][c] = currentTurn;
+                boxAnimScale[r - 1][c] = 0.1;
+                boxesClaimedNow++;
+            }
+            // Cek kotak di bawah garis (r, c)
+            if (r < boxCount && boxes[r][c] === 0 && countBoxSides(r, c) === 4) {
+                boxes[r][c] = currentTurn;
+                boxAnimScale[r][c] = 0.1;
+                boxesClaimedNow++;
+            }
+        } else {
+            // Cek kotak di kiri garis (r, c - 1)
+            if (c > 0 && boxes[r][c - 1] === 0 && countBoxSides(r, c - 1) === 4) {
+                boxes[r][c - 1] = currentTurn;
+                boxAnimScale[r][c - 1] = 0.1;
+                boxesClaimedNow++;
+            }
+            // Cek kotak di kanan garis (r, c)
+            if (c < boxCount && boxes[r][c] === 0 && countBoxSides(r, c) === 4) {
+                boxes[r][c] = currentTurn;
+                boxAnimScale[r][c] = 0.1;
+                boxesClaimedNow++;
+            }
+        }
+
+        if (boxesClaimedNow > 0) {
+            scores[currentTurn] += boxesClaimedNow;
+            if (boxesClaimedNow >= 2) {
+                playDraftingSound('double_box');
+                showToast('DOUBLE BOX! +2 & GILIRAN LAGI!', currentTurn);
+            } else {
+                playDraftingSound('box');
+                showToast('KOTAK TERTUTUP! +1 & GILIRAN LAGI!', currentTurn);
+            }
+            // Pemain yang menutup kotak otomatis mendapat giliran lagi!
+        } else {
+            playDraftingSound('draw');
+            // Pindah giliran ke lawan
+            currentTurn = currentTurn === 1 ? 2 : 1;
+        }
+
+        updateHUD();
+        checkEndOfGame();
+    }
+
+    function undoLastMove() {
+        if (!allowUndo || moveHistory.length === 0 || isGameOver) return;
+        const prev = moveHistory.pop();
+        hLines = prev.hLines;
+        vLines = prev.vLines;
+        boxes = prev.boxes;
+        scores = prev.scores;
+        currentTurn = prev.currentTurn;
+        lastDrawnEdge = prev.lastDrawnEdge;
+
+        // Pastikan skala kotak yang tersisa tetap penuh
+        for (let r = 0; r < boxCount; r++) {
+            for (let c = 0; c < boxCount; c++) {
+                boxAnimScale[r][c] = boxes[r][c] !== 0 ? 1 : 0;
+            }
+        }
+
+        playDraftingSound('undo');
+        updateHUD();
+    }
+
+    function checkEndOfGame() {
+        const totalBoxes = boxCount * boxCount;
+        if (scores[1] + scores[2] >= totalBoxes) {
+            isGameOver = true;
+            playDraftingSound('win');
+
+            const winnerHeading = document.getElementById('winner-heading');
+            const winnerSubtext = document.getElementById('winner-subtext');
+            document.getElementById('summary-grid-tag').textContent = `GRID ${boxCount}×${boxCount}`;
+            document.getElementById('end-name-p1').textContent = playerNames[1];
+            document.getElementById('end-name-p2').textContent = playerNames[2];
+            document.getElementById('end-score-p1').textContent = scores[1];
+            document.getElementById('end-score-p2').textContent = scores[2];
+
+            if (scores[1] > scores[2]) {
+                winnerHeading.textContent = `${playerNames[1].toUpperCase()} MENANG!`;
+                winnerHeading.style.color = 'var(--p1-amber)';
+                winnerSubtext.textContent = `Unggul ${scores[1] - scores[2]} kotak di cetak biru`;
+            } else if (scores[2] > scores[1]) {
+                winnerHeading.textContent = `${playerNames[2].toUpperCase()} MENANG!`;
+                winnerHeading.style.color = 'var(--p2-coral)';
+                winnerSubtext.textContent = `Unggul ${scores[2] - scores[1]} kotak di cetak biru`;
+            } else {
+                winnerHeading.textContent = 'HASIL SERI (DRAW)!';
+                winnerHeading.style.color = '#38bdf8';
+                winnerSubtext.textContent = 'Kedua arsitek membagi wilayah sama kuat!';
+            }
+
+            setTimeout(() => {
+                victoryModal.classList.remove('hidden');
+            }, 480);
+        }
+    }
+
+    function updateHUD() {
+        scoreElP1.textContent = scores[1];
+        scoreElP2.textContent = scores[2];
+
+        labelNameP1.textContent = playerNames[1];
+        labelNameP2.textContent = playerNames[2];
+        initialP1.textContent = playerInitials[1];
+        initialP2.textContent = playerInitials[2];
+
+        if (currentTurn === 1) {
+            stationP1.classList.add('active-p1');
+            stationP2.classList.remove('active-p2');
+            statusP1.textContent = 'GILIRAN GAMBAR GARIS';
+            statusP2.textContent = 'MENUNGGU GILIRAN';
+        } else {
+            stationP2.classList.add('active-p2');
+            stationP1.classList.remove('active-p1');
+            statusP2.textContent = 'GILIRAN GAMBAR GARIS';
+            statusP1.textContent = 'MENUNGGU GILIRAN';
+        }
+
+        btnUndo.disabled = !allowUndo || moveHistory.length === 0 || isGameOver;
+    }
+
+    // ==========================================
+    // 5. RENDERING CETAK BIRU ARSITEKTUR (CANVAS)
+    // ==========================================
+    function drawArchitecturalCoordinates() {
+        const s = gridGeom.spacing;
+        const dots = boxCount + 1;
+
+        ctx.save();
+        ctx.font = '700 10px "JetBrains Mono", monospace';
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.55)';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // Label Huruf Kolom (A, B, C...) di atas titik
+        for (let c = 0; c < dots; c++) {
+            const x = gridGeom.startX + c * s;
+            const letter = String.fromCharCode(65 + c);
+            ctx.fillText(letter, x, gridGeom.startY - 18);
+        }
+
+        // Label Angka Baris (1, 2, 3...) di kiri titik
+        for (let r = 0; r < dots; r++) {
+            const y = gridGeom.startY + r * s;
+            ctx.fillText(String(r + 1), gridGeom.startX - 18, y);
+        }
+
+        // Garis bantu konstruksi tipis (Construction Guidelines) antar titik
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.14)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 4]);
+
+        for (let r = 0; r < dots; r++) {
+            const y = gridGeom.startY + r * s;
+            ctx.beginPath();
+            ctx.moveTo(gridGeom.startX, y);
+            ctx.lineTo(gridGeom.startX + boxCount * s, y);
+            ctx.stroke();
+        }
+        for (let c = 0; c < dots; c++) {
+            const x = gridGeom.startX + c * s;
+            ctx.beginPath();
+            ctx.moveTo(x, gridGeom.startY);
+            ctx.lineTo(x, gridGeom.startY + boxCount * s);
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+
+    function drawBoxes() {
+        const s = gridGeom.spacing;
+        const pad = 6;
+
+        for (let r = 0; r < boxCount; r++) {
+            for (let c = 0; c < boxCount; c++) {
+                const owner = boxes[r][c];
+                const bx = gridGeom.startX + c * s;
+                const by = gridGeom.startY + r * s;
+
+                // Chain Radar: Kotak yang memiliki 3 sisi (siap ditutup 1 garis lagi!)
+                if (owner === 0 && showChainHint && countBoxSides(r, c) === 3) {
+                    const pulse = 0.08 + Math.sin(Date.now() * 0.006) * 0.04;
+                    ctx.save();
+                    ctx.fillStyle = `rgba(56, 189, 248, ${pulse})`;
+                    ctx.fillRect(bx + pad, by + pad, s - pad * 2, s - pad * 2);
+
+                    // Tanda silang kecil di pusat kotak kritis
+                    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+                    ctx.lineWidth = 1.2;
+                    const cx = bx + s / 2;
+                    const cy = by + s / 2;
+                    ctx.beginPath();
+                    ctx.moveTo(cx - 5, cy - 5);
+                    ctx.lineTo(cx + 5, cy + 5);
+                    ctx.moveTo(cx + 5, cy - 5);
+                    ctx.lineTo(cx - 5, cy + 5);
+                    ctx.stroke();
+                    ctx.restore();
+                    continue;
+                }
+
+                if (owner === 0) continue;
+
+                // Animasi pop-in kotak baru
+                if (boxAnimScale[r][c] < 1) {
+                    boxAnimScale[r][c] = Math.min(1, boxAnimScale[r][c] + 0.09);
+                }
+
+                const scale = boxAnimScale[r][c];
+                const cx = bx + s / 2;
+                const cy = by + s / 2;
+                const innerSize = (s - pad * 2) * scale;
+
+                ctx.save();
+                ctx.translate(cx, cy);
+
+                const isP1 = owner === 1;
+                const mainColor = isP1 ? '#fbbf24' : '#fb7185';
+                const fillBg = isP1 ? 'rgba(251, 191, 36, 0.16)' : 'rgba(251, 113, 133, 0.16)';
+
+                // Latar kotak terisi
+                ctx.fillStyle = fillBg;
+                ctx.fillRect(-innerSize / 2, -innerSize / 2, innerSize, innerSize);
+
+                // Pola Arsiran Diagonal Arsitektur (Architectural Cross-Hatching)
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(-innerSize / 2, -innerSize / 2, innerSize, innerSize);
+                ctx.clip();
+
+                ctx.strokeStyle = isP1 ? 'rgba(251, 191, 36, 0.25)' : 'rgba(251, 113, 133, 0.25)';
+                ctx.lineWidth = 1.2;
+                const step = 9;
+                for (let d = -innerSize; d < innerSize * 2; d += step) {
+                    ctx.beginPath();
+                    ctx.moveTo(-innerSize / 2 + d, -innerSize / 2);
+                    ctx.lineTo(-innerSize / 2 + d - innerSize, innerSize / 2);
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                // Bingkai dalam tipis
+                ctx.strokeStyle = mainColor;
+                ctx.lineWidth = 1.2;
+                ctx.strokeRect(-innerSize / 2, -innerSize / 2, innerSize, innerSize);
+
+                // Inisial Arsitek bergaya tulisan tangan teknis di tengah kotak
+                if (scale > 0.65) {
+                    ctx.fillStyle = mainColor;
+                    const fontSize = Math.max(13, Math.min(24, s * 0.34));
+                    ctx.font = `700 ${fontSize}px "Architects Daughter", cursive`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(playerInitials[owner], 0, 1);
+                }
+
+                ctx.restore();
+            }
+        }
+    }
+
+    function drawLinesAndPreview() {
+        const s = gridGeom.spacing;
+
+        // 1. Gambar semua garis horizontal yang sudah diklaim
+        for (let r = 0; r <= boxCount; r++) {
+            for (let c = 0; c < boxCount; c++) {
+                const owner = hLines[r][c];
+                if (owner === 0) continue;
+                const x1 = gridGeom.startX + c * s;
+                const y1 = gridGeom.startY + r * s;
+                const x2 = x1 + s;
+                const isLast = lastDrawnEdge && lastDrawnEdge.type === 'h' && lastDrawnEdge.r === r && lastDrawnEdge.c === c;
+                drawDraftedSegment(x1, y1, x2, y1, owner, isLast);
+            }
+        }
+
+        // 2. Gambar semua garis vertikal yang sudah diklaim
+        for (let r = 0; r < boxCount; r++) {
+            for (let c = 0; c <= boxCount; c++) {
+                const owner = vLines[r][c];
+                if (owner === 0) continue;
+                const x1 = gridGeom.startX + c * s;
+                const y1 = gridGeom.startY + r * s;
+                const y2 = y1 + s;
+                const isLast = lastDrawnEdge && lastDrawnEdge.type === 'v' && lastDrawnEdge.r === r && lastDrawnEdge.c === c;
+                drawDraftedSegment(x1, y1, x1, y2, owner, isLast);
+            }
+        }
+
+        // 3. Preview garis yang sedang diarahkan / ditarik oleh pemain aktif
+        if (!isGameOver && pointerState.hoveredEdge) {
+            const { type, r, c } = pointerState.hoveredEdge;
+            const x1 = gridGeom.startX + c * s;
+            const y1 = gridGeom.startY + r * s;
+            const x2 = type === 'h' ? x1 + s : x1;
+            const y2 = type === 'v' ? y1 + s : y1;
+
+            ctx.save();
+            ctx.strokeStyle = currentTurn === 1 ? 'rgba(251, 191, 36, 0.7)' : 'rgba(251, 113, 133, 0.7)';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.setLineDash([6, 5]);
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // 4. Garis tarik elastis saat pemain melakukan gesture drag dari sebuah titik
+        if (pointerState.active && pointerState.startDot && !pointerState.hoveredEdge) {
+            const sx = gridGeom.startX + pointerState.startDot.c * s;
+            const sy = gridGeom.startY + pointerState.startDot.r * s;
+            ctx.save();
+            ctx.strokeStyle = currentTurn === 1 ? 'rgba(251, 191, 36, 0.45)' : 'rgba(251, 113, 133, 0.45)';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(pointerState.currentX, pointerState.currentY);
+            ctx.stroke();
+            ctx.restore();
+        }
+    }
+
+    function drawDraftedSegment(x1, y1, x2, y2, owner, isLast) {
+        const isP1 = owner === 1;
+        const strokeColor = isP1 ? '#fbbf24' : '#fb7185';
+        const glowColor = isP1 ? 'rgba(251, 191, 36, 0.6)' : 'rgba(251, 113, 133, 0.6)';
+
+        ctx.save();
+        ctx.lineCap = 'round';
+
+        // Cahaya garis terakhir agar lawan langsung melihat langkah terbaru
+        if (isLast) {
+            ctx.shadowColor = glowColor;
+            ctx.shadowBlur = 14;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 7.5;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+        }
+
+        ctx.shadowColor = glowColor;
+        ctx.shadowBlur = isLast ? 10 : 4;
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function drawMetallicRivets() {
+        const s = gridGeom.spacing;
+        const r = gridGeom.dotRadius;
+        const dots = boxCount + 1;
+
+        for (let row = 0; row < dots; row++) {
+            for (let col = 0; col < dots; col++) {
+                const dx = gridGeom.startX + col * s;
+                const dy = gridGeom.startY + row * s;
+
+                const isSelectedStart =
+                    pointerState.active &&
+                    pointerState.startDot &&
+                    pointerState.startDot.r === row &&
+                    pointerState.startDot.c === col;
+
+                ctx.save();
+
+                // Cincin sorotan jika titik sedang ditekan untuk drag
+                if (isSelectedStart) {
+                    ctx.beginPath();
+                    ctx.arc(dx, dy, r * 2.1, 0, Math.PI * 2);
+                    ctx.fillStyle = currentTurn === 1 ? 'rgba(251, 191, 36, 0.25)' : 'rgba(251, 113, 133, 0.25)';
+                    ctx.fill();
+                }
+
+                // Bayangan paku keling di kertas cetak biru
+                ctx.fillStyle = 'rgba(4, 13, 28, 0.65)';
+                ctx.beginPath();
+                ctx.arc(dx + 1.5, dy + 2, r, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Badan paku keling logam perak/kuningan
+                const rivetGrad = ctx.createRadialGradient(dx - r * 0.3, dy - r * 0.3, r * 0.1, dx, dy, r);
+                rivetGrad.addColorStop(0, '#ffffff');
+                rivetGrad.addColorStop(0.45, '#cbd5e1');
+                rivetGrad.addColorStop(1, '#475569');
+
+                ctx.fillStyle = rivetGrad;
+                ctx.beginPath();
+                ctx.arc(dx, dy, r, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+    }
+
+    function renderLoop() {
+        ctx.clearRect(0, 0, W, H);
+        drawArchitecturalCoordinates();
+        drawBoxes();
+        drawLinesAndPreview();
+        drawMetallicRivets();
+        requestAnimationFrame(renderLoop);
+    }
+
+    // ==========================================
+    // 6. EVENT HANDLERS MODAL & PENGATURAN
+    // ==========================================
+    function applySettingsAndStart() {
+        initAudio();
+        const n1 = inputP1.value.trim() || 'Arsitek 1';
+        const n2 = inputP2.value.trim() || 'Arsitek 2';
+        playerNames = { 1: n1, 2: n2 };
+        playerInitials = { 1: getInitials(n1), 2: getInitials(n2) };
+
+        showChainHint = optChainHint.checked;
+        allowUndo = optAllowUndo.checked;
+
+        initBoardData();
+        resizeCanvas();
+
+        gameStarted = true;
+        setupModal.classList.add('hidden');
+        victoryModal.classList.add('hidden');
+        btnResumeExisting.classList.remove('hidden');
+        playDraftingSound('box');
+    }
+
+    sizeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            sizeBtns.forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            boxCount = parseInt(btn.dataset.size, 10);
+            playDraftingSound('draw');
+        });
+    });
+
+    btnStart.addEventListener('click', applySettingsAndStart);
+    btnRematch.addEventListener('click', applySettingsAndStart);
+
+    btnResumeExisting.addEventListener('click', () => {
+        setupModal.classList.add('hidden');
+    });
+
+    btnMenu.addEventListener('click', () => {
+        setupModal.classList.remove('hidden');
+    });
+
+    btnNewConfig.addEventListener('click', () => {
+        victoryModal.classList.add('hidden');
+        setupModal.classList.remove('hidden');
+    });
+
+    btnUndo.addEventListener('click', undoLastMove);
+
+    btnSound.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        if (soundEnabled) {
+            iconSoundOn.classList.remove('hidden');
+            iconSoundOff.classList.add('hidden');
+            initAudio();
+            playDraftingSound('draw');
+        } else {
+            iconSoundOn.classList.add('hidden');
+            iconSoundOff.classList.remove('hidden');
+        }
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = () => {
+        initBoardData();
+        resizeCanvas();
+        requestAnimationFrame(renderLoop);
+    };
+})();
+</script>
+</body>
+</html>
