@@ -1,0 +1,1589 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Pocket Tanks / Artillery Duel — Tactical Field Edition</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Black+Ops+One&family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+
+  :root {
+    --military-dark: #141a14;
+    --military-panel: #1d261d;
+    --military-border: #3d4f3d;
+    --olive-accent: #84cc16;
+    --amber-radar: #f59e0b;
+    --p1-blue: #38bdf8;
+    --p2-orange: #fb923c;
+    --sand-text: #f3f4ee;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    background: #0d120d;
+    color: var(--sand-text);
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* TACTICAL TOP BAR */
+  .top-hud {
+    width: 100%;
+    max-width: 540px;
+    padding: 8px 12px;
+    background: var(--military-panel);
+    border-bottom: 2px solid var(--military-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 10;
+  }
+
+  .tank-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1.5px solid #2c382c;
+    transition: all 0.2s ease;
+  }
+
+  .tank-card.p2 {
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  .tank-card.active.p1 {
+    border-color: var(--p1-blue);
+    background: rgba(56, 189, 248, 0.14);
+  }
+
+  .tank-card.active.p2 {
+    border-color: var(--p2-orange);
+    background: rgba(251, 146, 60, 0.14);
+  }
+
+  .tank-name-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 800;
+    font-size: 12px;
+    text-transform: uppercase;
+  }
+
+  .hp-bar-bg {
+    width: 100%;
+    height: 8px;
+    background: #090d09;
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid #3d4f3d;
+  }
+
+  .hp-bar-fill {
+    height: 100%;
+    width: 100%;
+    transition: width 0.3s ease;
+  }
+
+  .hp-bar-fill.p1 {
+    background: repeating-linear-gradient(
+      -45deg,
+      #0284c7,
+      #0284c7 6px,
+      #38bdf8 6px,
+      #38bdf8 12px
+    );
+  }
+
+  .hp-bar-fill.p2 {
+    background: repeating-linear-gradient(
+      -45deg,
+      #ea580c,
+      #ea580c 6px,
+      #fb923c 6px,
+      #fb923c 12px
+    );
+  }
+
+  .hp-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: #a3b1a3;
+  }
+
+  /* RADAR WIND GAUGE */
+  .wind-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 10px;
+    background: #0c140c;
+    border: 1.5px solid var(--olive-accent);
+    border-radius: 6px;
+    min-width: 82px;
+    box-shadow: inset 0 0 10px rgba(132, 204, 22, 0.2);
+  }
+
+  .wind-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: var(--olive-accent);
+  }
+
+  .wind-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+    margin-top: 1px;
+  }
+
+  /* BATTLEFIELD ARENA */
+  .arena-wrap {
+    flex: 1;
+    width: 100%;
+    max-width: 540px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .floating-actions {
+    position: absolute;
+    top: 8px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  .turn-banner {
+    background: rgba(13, 18, 13, 0.88);
+    border: 1.5px solid var(--olive-accent);
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--olive-accent);
+    text-transform: uppercase;
+  }
+
+  .top-btns {
+    display: flex;
+    gap: 6px;
+    pointer-events: auto;
+  }
+
+  .hud-btn {
+    background: rgba(29, 38, 29, 0.92);
+    border: 1.5px solid #4d634d;
+    color: var(--sand-text);
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .hud-btn:active {
+    transform: scale(0.94);
+  }
+
+  canvas#battleCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+
+  /* MILITARY CONSOLE DECK */
+  .control-deck {
+    width: 100%;
+    max-width: 540px;
+    background: var(--military-panel);
+    border-top: 2px solid var(--military-border);
+    padding: 9px 12px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 10;
+  }
+
+  .weapon-strip {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .weapon-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .weapon-chip {
+    flex: 1;
+    min-width: 76px;
+    background: #121712;
+    border: 1.5px solid #334233;
+    border-radius: 6px;
+    padding: 5px 6px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .weapon-chip.selected {
+    background: rgba(132, 204, 22, 0.16);
+    border-color: var(--olive-accent);
+  }
+
+  .weapon-chip.depleted {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  .w-name {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #fff;
+    white-space: nowrap;
+  }
+
+  .w-ammo {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--olive-accent);
+  }
+
+  .controls-grid {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .move-pad {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .move-btns {
+    display: flex;
+    gap: 5px;
+  }
+
+  .nav-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    background: #273327;
+    border: 1.5px solid #4d634d;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .nav-btn:active {
+    background: var(--olive-accent);
+    color: #0d120d;
+  }
+
+  .fuel-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #a3b1a3;
+  }
+
+  .sliders-col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .slider-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    font-weight: 800;
+    width: 64px;
+    color: #e2e8f0;
+  }
+
+  input[type="range"].art-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 6px;
+    background: #0d120d;
+    border: 1px solid #3d4f3d;
+    border-radius: 4px;
+    outline: none;
+  }
+
+  input[type="range"].art-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 20px;
+    border-radius: 4px;
+    background: var(--olive-accent);
+    border: 2px solid #0d120d;
+    cursor: pointer;
+  }
+
+  .fire-btn {
+    height: 54px;
+    padding: 0 15px;
+    border-radius: 8px;
+    border: 2px solid #fca5a5;
+    background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+    color: #fff;
+    font-family: 'Black Ops One', cursive;
+    font-size: 15px;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(220, 38, 38, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .fire-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .fire-btn:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  /* DISTINCTIVE TACTICAL BRIEFING START SCREEN (SPLIT DOSSIER STYLE) */
+  .modal-layer {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 14, 10, 0.88);
+    backdrop-filter: blur(5px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 50;
+  }
+
+  .modal-layer.hidden {
+    display: none !important;
+  }
+
+  .briefing-sheet {
+    width: 100%;
+    max-width: 400px;
+    background: #182018;
+    border: 2px solid #4d634d;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+    text-align: left;
+  }
+
+  .briefing-header {
+    background: repeating-linear-gradient(
+      -45deg,
+      #1f291f,
+      #1f291f 10px,
+      #161e16 10px,
+      #161e16 20px
+    );
+    padding: 16px 18px;
+    border-bottom: 2px solid var(--olive-accent);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .briefing-badge {
+    background: var(--olive-accent);
+    color: #0d120d;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 3px;
+    letter-spacing: 1px;
+  }
+
+  .briefing-title {
+    font-family: 'Black Ops One', cursive;
+    font-size: 24px;
+    color: #fff;
+    letter-spacing: 0.5px;
+    margin-top: 6px;
+  }
+
+  .briefing-body {
+    padding: 18px;
+  }
+
+  .briefing-sub {
+    font-size: 12.5px;
+    color: #b8c4b8;
+    line-height: 1.5;
+    margin-bottom: 14px;
+  }
+
+  .versus-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .squad-box {
+    background: #101610;
+    border: 1.5px solid #334233;
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+
+  .squad-box.p1 {
+    border-top: 3px solid var(--p1-blue);
+  }
+
+  .squad-box.p2 {
+    border-top: 3px solid var(--p2-orange);
+  }
+
+  .squad-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 800;
+    color: #94a3b8;
+    margin-bottom: 4px;
+  }
+
+  .squad-box input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 13.5px;
+    font-weight: 700;
+    outline: none;
+  }
+
+  .vs-pill {
+    font-family: 'Black Ops One', cursive;
+    font-size: 14px;
+    color: var(--amber-radar);
+  }
+
+  .sector-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--olive-accent);
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  .sector-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-bottom: 16px;
+  }
+
+  .sector-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #101610;
+    border: 1.5px solid #2e3b2e;
+    border-radius: 6px;
+    padding: 9px 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .sector-row.active {
+    border-color: var(--olive-accent);
+    background: rgba(132, 204, 22, 0.12);
+  }
+
+  .sector-row strong {
+    font-size: 13px;
+    color: #fff;
+    display: block;
+  }
+
+  .sector-row span {
+    font-size: 11px;
+    color: #9ca89c;
+  }
+
+  .sector-radio {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid #5c705c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sector-row.active .sector-radio {
+    border-color: var(--olive-accent);
+  }
+
+  .sector-row.active .sector-radio::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--olive-accent);
+  }
+
+  .launch-btn {
+    width: 100%;
+    background: var(--olive-accent);
+    color: #0d120d;
+    border: none;
+    padding: 13px;
+    border-radius: 6px;
+    font-family: 'Black Ops One', cursive;
+    font-size: 16px;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    box-shadow: 0 5px 16px rgba(132, 204, 22, 0.35);
+  }
+
+  .launch-btn:active {
+    transform: scale(0.98);
+  }
+
+  .guide-list {
+    background: #101610;
+    border: 1px solid #2e3b2e;
+    padding: 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: #d8e0d8;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+</style>
+</head>
+<body>
+
+  <!-- TOP STATUS & RADAR WIND -->
+  <div class="top-hud">
+    <div class="tank-card p1 active" id="p1Card">
+      <div class="tank-name-row">
+        <span style="color:var(--p1-blue);">■</span>
+        <span id="p1NameLabel">Komandan 1</span>
+      </div>
+      <div class="hp-bar-bg">
+        <div class="hp-bar-fill p1" id="p1HpBar"></div>
+      </div>
+      <div class="hp-sub" id="p1HpText">ARMOR: 100%</div>
+    </div>
+
+    <div class="wind-box">
+      <span class="wind-label">RADAR ANGIN</span>
+      <span class="wind-val" id="windDisplay">0 KT</span>
+    </div>
+
+    <div class="tank-card p2" id="p2Card">
+      <div class="tank-name-row">
+        <span id="p2NameLabel">Komandan 2</span>
+        <span style="color:var(--p2-orange);">■</span>
+      </div>
+      <div class="hp-bar-bg">
+        <div class="hp-bar-fill p2" id="p2HpBar"></div>
+      </div>
+      <div class="hp-sub" id="p2HpText">ARMOR: 100%</div>
+    </div>
+  </div>
+
+  <!-- CENTER BATTLEFIELD -->
+  <div class="arena-wrap">
+    <div class="floating-actions">
+      <div class="turn-banner" id="turnBanner">GILIRAN: KOMANDAN 1</div>
+      <div class="top-btns">
+        <button class="hud-btn" id="btnGuideOpen">MANUAL</button>
+        <button class="hud-btn" id="btnMenuOpen">MARKAS</button>
+      </div>
+    </div>
+    <canvas id="battleCanvas"></canvas>
+  </div>
+
+  <!-- BOTTOM ARTILLERY CONSOLE -->
+  <div class="control-deck">
+    <div class="weapon-strip" id="weaponStrip"></div>
+
+    <div class="controls-grid">
+      <div class="move-pad">
+        <div class="move-btns">
+          <button class="nav-btn" id="btnMoveLeft">◀</button>
+          <button class="nav-btn" id="btnMoveRight">▶</button>
+        </div>
+        <div class="fuel-label" id="fuelLabel">BBM 100%</div>
+      </div>
+
+      <div class="sliders-col">
+        <div class="slider-row">
+          <span class="slider-tag" id="angleLabel">SUDUT 50°</span>
+          <input type="range" class="art-slider" id="angleSlider" min="10" max="170" value="50">
+        </div>
+        <div class="slider-row">
+          <span class="slider-tag" id="powerLabel">DAYA 62%</span>
+          <input type="range" class="art-slider" id="powerSlider" min="15" max="100" value="62">
+        </div>
+      </div>
+
+      <button class="fire-btn" id="fireBtn">TEMBAK</button>
+    </div>
+  </div>
+
+  <!-- TACTICAL BRIEFING START MODAL -->
+  <div class="modal-layer" id="startModal">
+    <div class="briefing-sheet">
+      <div class="briefing-header">
+        <div>
+          <span class="briefing-badge">MISI ARTILERI // 2 PEMAIN</span>
+          <div class="briefing-title">POCKET TANKS DUEL</div>
+        </div>
+      </div>
+      <div class="briefing-body">
+        <p class="briefing-sub">
+          Atur elevasi laras, daya lontar, dan perhitungkan vektor angin untuk menghancurkan unit tank lawan di medan tempur.
+        </p>
+
+        <div class="versus-row">
+          <div class="squad-box p1">
+            <div class="squad-tag">UNIT ALPHA (P1)</div>
+            <input type="text" id="inputP1" value="Komandan 1" maxlength="14">
+          </div>
+          <div class="vs-pill">VS</div>
+          <div class="squad-box p2">
+            <div class="squad-tag">UNIT BRAVO (P2)</div>
+            <input type="text" id="inputP2" value="Komandan 2" maxlength="14">
+          </div>
+        </div>
+
+        <span class="sector-label">PILIH SEKTOR PERTEMPURAN:</span>
+        <div class="sector-list">
+          <div class="sector-row active" id="optHills">
+            <div>
+              <strong>🌄 Lembah Senja</strong>
+              <span>Perbukitan landai & kecepatan angin sedang</span>
+            </div>
+            <div class="sector-radio"></div>
+          </div>
+          <div class="sector-row" id="optCanyon">
+            <div>
+              <strong>🌋 Ngarai Vulkanik</strong>
+              <span>Puncak tebing curam & badai angin kencang</span>
+            </div>
+            <div class="sector-radio"></div>
+          </div>
+        </div>
+
+        <button class="launch-btn" id="btnStartBattle">MULAI PERTEMPURAN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MANUAL MODAL -->
+  <div class="modal-layer hidden" id="guideModal">
+    <div class="briefing-sheet">
+      <div class="briefing-header">
+        <div>
+          <span class="briefing-badge">PANDUAN LAPANGAN</span>
+          <div class="briefing-title" style="font-size:20px;">INSTRUKSI TEMPUR</div>
+        </div>
+      </div>
+      <div class="briefing-body">
+        <div class="guide-list">
+          <div><strong>1. Manuver & Bidik:</strong> Tekan ◀ ▶ untuk memindahkan tank (menggunakan BBM per giliran), atau seret jari langsung di layar kanvas untuk membidik sudut & daya.</div>
+          <div><strong>2. Gudang Amunisi:</strong>
+            <br>• <em>Peluru Standar (∞):</em> Tembakan balistik akurat.
+            <br>• <em>Hujan Pecahan (×2):</em> Terpecah menjadi 3 proyektil di puncak lintasan!
+            <br>• <em>Bom Kawah (×2):</em> Menggali lubang kawah dalam agar tank lawan merosot.
+            <br>• <em>Nuklir Mini (×1):</em> Daya hancur masif dengan radius ledakan luas.</div>
+          <div><strong>3. Koreksi Angin:</strong> Perhatikan indikator Radar Angin di tengah atas sebelum menembak.</div>
+        </div>
+        <button class="launch-btn" id="btnCloseGuide">SIAP TEMPUR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VICTORY MODAL -->
+  <div class="modal-layer hidden" id="victoryModal">
+    <div class="briefing-sheet">
+      <div class="briefing-header">
+        <div>
+          <span class="briefing-badge">LAPORAN AKHIR</span>
+          <div class="briefing-title" id="victoryHeading" style="font-size:21px;">KOMANDAN 1 MENANG!</div>
+        </div>
+      </div>
+      <div class="briefing-body">
+        <p class="briefing-sub" id="victorySummary">Unit tank lawan berhasil dilumpuhkan sepenuhnya.</p>
+        <button class="launch-btn" id="btnRematch">TANDING ULANG</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  const canvas = document.getElementById('battleCanvas');
+  const ctx = canvas.getContext('2d');
+
+  let width = 360;
+  let height = 420;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  let biome = 'hills';
+  let p1Name = 'Komandan 1';
+  let p2Name = 'Komandan 2';
+  let currentTurn = 1;
+  let isGameOver = false;
+  let isFiring = false;
+  let wind = 0;
+  let screenShake = 0;
+
+  let terrain = [];
+  let tanks = [];
+  let projectiles = [];
+  let explosions = [];
+  let smokeParticles = [];
+  let floatingDamages = [];
+
+  let moveDir = 0;
+  let isDraggingAim = false;
+
+  const WEAPON_CATALOG = [
+    { id: 'standard', name: 'Standar', radius: 28, damage: 28, crater: 24, color: '#84cc16' },
+    { id: 'cluster', name: 'Pecahan ×3', radius: 22, damage: 17, crater: 18, color: '#38bdf8' },
+    { id: 'digger', name: 'Bom Kawah', radius: 34, damage: 18, crater: 46, color: '#c084fc' },
+    { id: 'nuke', name: 'Nuklir Mini', radius: 52, damage: 46, crater: 42, color: '#ef4444' }
+  ];
+
+  // Safe Web Audio API initialization
+  let audioCtx = null;
+  function playBattleSound(type) {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioCtx) audioCtx = new AudioContextClass();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      if (type === 'shoot') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.22);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      } else if (type === 'split') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.14);
+      } else if (type === 'explosion') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.exponentialRampToValueAtTime(28, now + 0.42);
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.45);
+      }
+    } catch (err) {
+      // Ignore audio errors on restricted environments
+    }
+  }
+
+  function resizeArena() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const newW = Math.max(280, Math.floor(rect.width));
+    const newH = Math.max(240, Math.floor(rect.height));
+    const oldW = width;
+    width = newW;
+    height = newH;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (terrain.length > 0 && oldW > 0 && oldW !== width) {
+      generateTerrain();
+      placeTanksOnTerrain();
+    }
+  }
+  window.addEventListener('resize', resizeArena);
+  resizeArena();
+
+  function generateTerrain() {
+    const w = Math.max(300, Math.ceil(width));
+    terrain = new Array(w);
+    const baseH = height * 0.64;
+    const p1 = Math.random() * Math.PI * 2;
+    const p2 = Math.random() * Math.PI * 2;
+    const p3 = Math.random() * Math.PI * 2;
+
+    for (let x = 0; x < w; x++) {
+      const nx = x / w;
+      let y = baseH;
+      if (biome === 'hills') {
+        y += Math.sin(nx * 5.5 + p1) * (height * 0.11)
+           + Math.cos(nx * 11 + p2) * (height * 0.045)
+           + Math.sin(nx * 22 + p3) * (height * 0.015);
+      } else {
+        const centerPeak = Math.exp(-Math.pow((nx - 0.5) * 4.2, 2)) * (height * 0.25);
+        y += Math.sin(nx * 7 + p1) * (height * 0.08) - centerPeak;
+      }
+      terrain[x] = Math.max(height * 0.28, Math.min(height * 0.88, y));
+    }
+  }
+
+  function getTerrainY(x) {
+    if (terrain.length === 0) return height * 0.7;
+    const idx = Math.max(0, Math.min(terrain.length - 1, Math.round(x)));
+    return terrain[idx];
+  }
+
+  function getTerrainSlope(x) {
+    const yL = getTerrainY(x - 6);
+    const yR = getTerrainY(x + 6);
+    return Math.atan2(yR - yL, 12);
+  }
+
+  function placeTanksOnTerrain() {
+    if (tanks.length < 2) return;
+    tanks[0].x = Math.max(28, Math.min(width * 0.42, tanks[0].x));
+    tanks[1].x = Math.max(width * 0.58, Math.min(width - 28, tanks[1].x));
+    tanks[0].y = getTerrainY(tanks[0].x);
+    tanks[1].y = getTerrainY(tanks[1].x);
+  }
+
+  function startBattle() {
+    resizeArena();
+    p1Name = document.getElementById('inputP1').value.trim() || 'Komandan 1';
+    p2Name = document.getElementById('inputP2').value.trim() || 'Komandan 2';
+    document.getElementById('p1NameLabel').textContent = p1Name;
+    document.getElementById('p2NameLabel').textContent = p2Name;
+
+    generateTerrain();
+
+    tanks = [
+      {
+        id: 1,
+        x: width * 0.18,
+        y: 0,
+        hp: 100,
+        maxHp: 100,
+        fuel: 100,
+        angle: 50,
+        power: 62,
+        color: '#38bdf8',
+        darkColor: '#0369a1',
+        selectedWeapon: 'standard',
+        ammo: { standard: Infinity, cluster: 2, digger: 2, nuke: 1 }
+      },
+      {
+        id: 2,
+        x: width * 0.82,
+        y: 0,
+        hp: 100,
+        maxHp: 100,
+        fuel: 100,
+        angle: 130,
+        power: 62,
+        color: '#fb923c',
+        darkColor: '#c2410c',
+        selectedWeapon: 'standard',
+        ammo: { standard: Infinity, cluster: 2, digger: 2, nuke: 1 }
+      }
+    ];
+
+    placeTanksOnTerrain();
+
+    currentTurn = 1;
+    isGameOver = false;
+    isFiring = false;
+    projectiles = [];
+    explosions = [];
+    smokeParticles = [];
+    floatingDamages = [];
+    rollWind();
+    syncControlsToActiveTank();
+    updateHUD();
+
+    document.getElementById('startModal').classList.add('hidden');
+    document.getElementById('victoryModal').classList.add('hidden');
+    document.getElementById('guideModal').classList.add('hidden');
+  }
+
+  function rollWind() {
+    const maxWind = biome === 'canyon' ? 16 : 10;
+    wind = Math.round((Math.random() * 2 - 1) * maxWind);
+    const arrow = wind > 0 ? '→' : (wind < 0 ? '←' : '•');
+    document.getElementById('windDisplay').textContent = `${Math.abs(wind)} ${arrow}`;
+  }
+
+  function getActiveTank() {
+    return tanks[currentTurn - 1];
+  }
+
+  function syncControlsToActiveTank() {
+    const t = getActiveTank();
+    if (!t) return;
+    document.getElementById('angleSlider').value = t.angle;
+    document.getElementById('powerSlider').value = t.power;
+    document.getElementById('angleLabel').textContent = `SUDUT ${Math.round(t.angle)}°`;
+    document.getElementById('powerLabel').textContent = `DAYA ${Math.round(t.power)}%`;
+    document.getElementById('fuelLabel').textContent = `BBM ${Math.round(t.fuel)}%`;
+    renderWeaponStrip();
+  }
+
+  function renderWeaponStrip() {
+    const t = getActiveTank();
+    if (!t) return;
+    const strip = document.getElementById('weaponStrip');
+    strip.innerHTML = '';
+
+    WEAPON_CATALOG.forEach(w => {
+      const count = t.ammo[w.id];
+      const div = document.createElement('div');
+      div.className = 'weapon-chip'
+        + (t.selectedWeapon === w.id ? ' selected' : '')
+        + (count <= 0 ? ' depleted' : '');
+      div.innerHTML = `
+        <div class="w-name">${w.name}</div>
+        <div class="w-ammo">${count === Infinity ? '∞ UNLIMITED' : 'SISA ×' + count}</div>
+      `;
+      div.addEventListener('click', () => {
+        if (isFiring || isGameOver || count <= 0) return;
+        t.selectedWeapon = w.id;
+        renderWeaponStrip();
+      });
+      strip.appendChild(div);
+    });
+  }
+
+  function updateHUD() {
+    if (tanks.length < 2) return;
+    document.getElementById('p1HpBar').style.width = `${Math.max(0, tanks[0].hp)}%`;
+    document.getElementById('p2HpBar').style.width = `${Math.max(0, tanks[1].hp)}%`;
+    document.getElementById('p1HpText').textContent = `ARMOR: ${Math.max(0, Math.round(tanks[0].hp))}%`;
+    document.getElementById('p2HpText').textContent = `ARMOR: ${Math.max(0, Math.round(tanks[1].hp))}%`;
+
+    document.getElementById('p1Card').classList.toggle('active', currentTurn === 1 && !isGameOver);
+    document.getElementById('p2Card').classList.toggle('active', currentTurn === 2 && !isGameOver);
+
+    const activeName = currentTurn === 1 ? p1Name : p2Name;
+    document.getElementById('turnBanner').textContent = isGameOver
+      ? 'PERTEMPURAN SELESAI'
+      : `GILIRAN: ${activeName}`;
+
+    document.getElementById('fireBtn').disabled = isFiring || isGameOver;
+  }
+
+  function fireProjectile() {
+    if (isFiring || isGameOver || tanks.length < 2) return;
+    const t = getActiveTank();
+    const weapon = WEAPON_CATALOG.find(w => w.id === t.selectedWeapon) || WEAPON_CATALOG[0];
+
+    if (t.ammo[weapon.id] !== Infinity) {
+      t.ammo[weapon.id]--;
+    }
+
+    const rad = (t.angle * Math.PI) / 180;
+    const speed = (t.power / 100) * 14.5 + 3.2;
+    const muzzleDist = 20;
+
+    projectiles.push({
+      x: t.x + Math.cos(rad) * muzzleDist,
+      y: (t.y - 10) - Math.sin(rad) * muzzleDist,
+      vx: Math.cos(rad) * speed,
+      vy: -Math.sin(rad) * speed,
+      weapon,
+      ownerId: t.id,
+      hasSplit: false,
+      trail: []
+    });
+
+    isFiring = true;
+    playBattleSound('shoot');
+    updateHUD();
+
+    if (t.ammo[weapon.id] <= 0) {
+      t.selectedWeapon = 'standard';
+    }
+    renderWeaponStrip();
+  }
+
+  function detonateAt(x, y, weapon) {
+    playBattleSound('explosion');
+    screenShake = weapon.id === 'nuke' ? 14 : 7;
+
+    explosions.push({
+      x, y,
+      maxR: weapon.radius * 1.35,
+      color: weapon.color,
+      progress: 0
+    });
+
+    const craterR = weapon.crater;
+    const startX = Math.max(0, Math.floor(x - craterR));
+    const endX = Math.min(terrain.length - 1, Math.ceil(x + craterR));
+    for (let ix = startX; ix <= endX; ix++) {
+      const dx = ix - x;
+      const depth = Math.sqrt(Math.max(0, craterR * craterR - dx * dx)) * 0.72;
+      terrain[ix] = Math.min(height - 14, Math.max(terrain[ix], y + depth * 0.65));
+    }
+
+    tanks.forEach(tank => {
+      const dist = Math.hypot(tank.x - x, (tank.y - 8) - y);
+      const effectiveRange = weapon.radius + 16;
+      if (dist <= effectiveRange) {
+        const falloff = 1 - (dist / effectiveRange) * 0.65;
+        const dmg = Math.round(weapon.damage * falloff);
+        tank.hp = Math.max(0, tank.hp - dmg);
+        floatingDamages.push({
+          x: tank.x,
+          y: tank.y - 28,
+          text: `-${dmg}`,
+          color: tank.id === 1 ? '#38bdf8' : '#fb923c',
+          alpha: 1
+        });
+      }
+    });
+
+    updateHUD();
+  }
+
+  function updatePhysics() {
+    if (screenShake > 0) screenShake *= 0.85;
+    if (screenShake < 0.3) screenShake = 0;
+
+    if (moveDir !== 0 && !isFiring && !isGameOver && tanks.length >= 2) {
+      const t = getActiveTank();
+      if (t.fuel > 0) {
+        const nextX = t.x + moveDir * 1.4;
+        const minX = t.id === 1 ? 22 : width * 0.52;
+        const maxX = t.id === 1 ? width * 0.48 : width - 22;
+        if (nextX >= minX && nextX <= maxX) {
+          t.x = nextX;
+          t.fuel = Math.max(0, t.fuel - 0.85);
+          document.getElementById('fuelLabel').textContent = `BBM ${Math.round(t.fuel)}%`;
+        }
+      }
+    }
+
+    tanks.forEach(tank => {
+      const groundY = getTerrainY(tank.x);
+      if (tank.y < groundY) {
+        tank.y = Math.min(groundY, tank.y + 4);
+      } else {
+        tank.y = groundY;
+      }
+    });
+
+    for (let i = smokeParticles.length - 1; i >= 0; i--) {
+      const p = smokeParticles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.alpha -= 0.025;
+      p.r += 0.15;
+      if (p.alpha <= 0) smokeParticles.splice(i, 1);
+    }
+
+    for (let i = floatingDamages.length - 1; i >= 0; i--) {
+      const fd = floatingDamages[i];
+      fd.y -= 0.7;
+      fd.alpha -= 0.018;
+      if (fd.alpha <= 0) floatingDamages.splice(i, 1);
+    }
+
+    for (let i = explosions.length - 1; i >= 0; i--) {
+      const ex = explosions[i];
+      ex.progress += 0.065;
+      if (ex.progress >= 1) explosions.splice(i, 1);
+    }
+
+    if (projectiles.length > 0) {
+      const gravity = 0.24;
+      const windAccel = wind * 0.0085;
+
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.trail.push({ x: p.x, y: p.y });
+        if (p.trail.length > 18) p.trail.shift();
+
+        if (p.weapon.id === 'cluster' && !p.hasSplit && p.vy >= -0.4) {
+          p.hasSplit = true;
+          playBattleSound('split');
+          [-1.6, 1.6].forEach(spreadVx => {
+            projectiles.push({
+              x: p.x,
+              y: p.y,
+              vx: p.vx + spreadVx,
+              vy: p.vy,
+              weapon: p.weapon,
+              ownerId: p.ownerId,
+              hasSplit: true,
+              trail: []
+            });
+          });
+        }
+
+        p.vx += windAccel;
+        p.vy += gravity;
+        p.x += p.vx;
+        p.y += p.vy;
+
+        if (Math.random() < 0.6) {
+          smokeParticles.push({
+            x: p.x,
+            y: p.y,
+            vx: (Math.random() - 0.5) * 0.5,
+            vy: -0.3,
+            r: 2.2,
+            alpha: 0.55
+          });
+        }
+
+        if (p.x < -30 || p.x > width + 30 || p.y > height + 30) {
+          projectiles.splice(i, 1);
+          continue;
+        }
+
+        let hitSomething = false;
+        for (const tank of tanks) {
+          const dist = Math.hypot(p.x - tank.x, p.y - (tank.y - 8));
+          if (dist <= 16) {
+            detonateAt(p.x, p.y, p.weapon);
+            projectiles.splice(i, 1);
+            hitSomething = true;
+            break;
+          }
+        }
+        if (hitSomething) continue;
+
+        if (p.x >= 0 && p.x < terrain.length && p.y >= getTerrainY(p.x)) {
+          detonateAt(p.x, getTerrainY(p.x), p.weapon);
+          projectiles.splice(i, 1);
+        }
+      }
+
+      if (projectiles.length === 0 && isFiring) {
+        isFiring = false;
+        checkBattleOutcome();
+      }
+    }
+  }
+
+  function checkBattleOutcome() {
+    if (tanks[0].hp <= 0 || tanks[1].hp <= 0) {
+      isGameOver = true;
+      updateHUD();
+      const p1Dead = tanks[0].hp <= 0;
+      const p2Dead = tanks[1].hp <= 0;
+
+      if (p1Dead && p2Dead) {
+        document.getElementById('victoryHeading').textContent = 'SERI GANDA!';
+        document.getElementById('victorySummary').textContent = 'Kedua unit hancur bersamaan dalam ledakan terakhir!';
+      } else {
+        const winnerName = p1Dead ? p2Name : p1Name;
+        const loserName = p1Dead ? p1Name : p2Name;
+        document.getElementById('victoryHeading').textContent = `${winnerName.toUpperCase()} MENANG!`;
+        document.getElementById('victorySummary').textContent = `Unit artileri ${loserName} berhasil dilumpuhkan di sektor tempur.`;
+      }
+      setTimeout(() => {
+        document.getElementById('victoryModal').classList.remove('hidden');
+      }, 650);
+      return;
+    }
+
+    currentTurn = currentTurn === 1 ? 2 : 1;
+    const nextTank = getActiveTank();
+    nextTank.fuel = 100;
+    rollWind();
+    syncControlsToActiveTank();
+    updateHUD();
+  }
+
+  function drawBackground() {
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+    if (biome === 'hills') {
+      skyGrad.addColorStop(0, '#101814');
+      skyGrad.addColorStop(0.55, '#2b3d34');
+      skyGrad.addColorStop(1, '#d97706');
+    } else {
+      skyGrad.addColorStop(0, '#1c1210');
+      skyGrad.addColorStop(0.55, '#6b1d14');
+      skyGrad.addColorStop(1, '#ea580c');
+    }
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle tactical radar grid overlay
+    ctx.strokeStyle = 'rgba(132, 204, 22, 0.06)';
+    ctx.lineWidth = 1;
+    const step = 36;
+    for (let gx = 0; gx < width; gx += step) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, height);
+      ctx.stroke();
+    }
+    for (let gy = 0; gy < height; gy += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(width, gy);
+      ctx.stroke();
+    }
+  }
+
+  function drawTerrain() {
+    if (terrain.length === 0) return;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+    for (let x = 0; x < terrain.length; x++) {
+      ctx.lineTo(x, terrain[x]);
+    }
+    ctx.lineTo(width, height);
+    ctx.closePath();
+
+    const groundGrad = ctx.createLinearGradient(0, height * 0.35, 0, height);
+    if (biome === 'hills') {
+      groundGrad.addColorStop(0, '#365314');
+      groundGrad.addColorStop(0.3, '#1a2e05');
+      groundGrad.addColorStop(1, '#091102');
+    } else {
+      groundGrad.addColorStop(0, '#7c2d12');
+      groundGrad.addColorStop(0.35, '#431407');
+      groundGrad.addColorStop(1, '#180602');
+    }
+    ctx.fillStyle = groundGrad;
+    ctx.fill();
+
+    ctx.strokeStyle = biome === 'hills' ? '#84cc16' : '#fb923c';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let x = 0; x < terrain.length; x++) {
+      if (x === 0) ctx.moveTo(x, terrain[x]);
+      else ctx.lineTo(x, terrain[x]);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawAimPreview(tank) {
+    if (isFiring || isGameOver || tank.id !== currentTurn) return;
+
+    const rad = (tank.angle * Math.PI) / 180;
+    const speed = (tank.power / 100) * 14.5 + 3.2;
+    let px = tank.x + Math.cos(rad) * 20;
+    let py = (tank.y - 10) - Math.sin(rad) * 20;
+    let vx = Math.cos(rad) * speed;
+    let vy = -Math.sin(rad) * speed;
+
+    ctx.save();
+    for (let step = 0; step < 14; step++) {
+      vy += 0.24;
+      px += vx;
+      py += vy;
+      ctx.beginPath();
+      ctx.arc(px, py, 2.2 - step * 0.1, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(132, 204, 22, ${0.85 - step * 0.05})`;
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawTank(tank) {
+    const slope = getTerrainSlope(tank.x);
+    ctx.save();
+    ctx.translate(tank.x, tank.y);
+
+    // Barrel
+    ctx.save();
+    ctx.translate(0, -10);
+    const barrelRad = -(tank.angle * Math.PI) / 180;
+    ctx.rotate(barrelRad);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.strokeStyle = '#0d120d';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.rect(0, -2.5, 20, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.rotate(slope);
+
+    // Treads
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#0d120d';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.rect(-15, -7, 30, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // Main Chassis
+    ctx.fillStyle = tank.color;
+    ctx.beginPath();
+    ctx.rect(-12, -13, 24, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Turret
+    ctx.fillStyle = tank.darkColor;
+    ctx.beginPath();
+    ctx.arc(0, -13, 6.5, Math.PI, 0);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+
+    if (tank.id === currentTurn && !isFiring && !isGameOver) {
+      const bounce = Math.sin(performance.now() * 0.007) * 3;
+      ctx.fillStyle = '#84cc16';
+      ctx.beginPath();
+      ctx.moveTo(tank.x, tank.y - 30 + bounce);
+      ctx.lineTo(tank.x - 5, tank.y - 37 + bounce);
+      ctx.lineTo(tank.x + 5, tank.y - 37 + bounce);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function render() {
+    ctx.save();
+    if (screenShake > 0) {
+      const sx = (Math.random() - 0.5) * screenShake;
+      const sy = (Math.random() - 0.5) * screenShake;
+      ctx.translate(sx, sy);
+    }
+
+    drawBackground();
+    drawTerrain();
+
+    smokeParticles.forEach(p => {
+      ctx.fillStyle = `rgba(226, 232, 240, ${p.alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    tanks.forEach(t => {
+      drawAimPreview(t);
+      drawTank(t);
+    });
+
+    projectiles.forEach(p => {
+      if (p.trail.length > 1) {
+        ctx.strokeStyle = p.weapon.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        p.trail.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = p.weapon.color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+
+    explosions.forEach(ex => {
+      const r = ex.maxR * Math.sin(ex.progress * Math.PI * 0.75);
+      const alpha = 1 - ex.progress;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ex.x, ex.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(251, 146, 60, ${alpha * 0.55})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(254, 240, 138, ${alpha})`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    floatingDamages.forEach(fd => {
+      ctx.save();
+      ctx.font = '800 15px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = `rgba(13, 18, 13, ${fd.alpha})`;
+      ctx.fillText(fd.text, fd.x + 1, fd.y + 1);
+      ctx.fillStyle = fd.color;
+      ctx.globalAlpha = fd.alpha;
+      ctx.fillText(fd.text, fd.x, fd.y);
+      ctx.restore();
+    });
+
+    ctx.restore();
+  }
+
+  function loop() {
+    updatePhysics();
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // Wire up all DOM events cleanly
+  document.getElementById('btnStartBattle').addEventListener('click', startBattle);
+  document.getElementById('btnRematch').addEventListener('click', startBattle);
+  document.getElementById('fireBtn').addEventListener('click', fireProjectile);
+
+  document.getElementById('btnGuideOpen').addEventListener('click', () => {
+    document.getElementById('guideModal').classList.remove('hidden');
+  });
+  document.getElementById('btnCloseGuide').addEventListener('click', () => {
+    document.getElementById('guideModal').classList.add('hidden');
+  });
+  document.getElementById('btnMenuOpen').addEventListener('click', () => {
+    document.getElementById('startModal').classList.remove('hidden');
+  });
+
+  document.getElementById('optHills').addEventListener('click', () => {
+    biome = 'hills';
+    document.getElementById('optHills').classList.add('active');
+    document.getElementById('optCanyon').classList.remove('active');
+  });
+  document.getElementById('optCanyon').addEventListener('click', () => {
+    biome = 'canyon';
+    document.getElementById('optCanyon').classList.add('active');
+    document.getElementById('optHills').classList.remove('active');
+  });
+
+  document.getElementById('angleSlider').addEventListener('input', (e) => {
+    if (isFiring || isGameOver || tanks.length < 2) return;
+    const t = getActiveTank();
+    t.angle = Number(e.target.value);
+    document.getElementById('angleLabel').textContent = `SUDUT ${t.angle}°`;
+  });
+
+  document.getElementById('powerSlider').addEventListener('input', (e) => {
+    if (isFiring || isGameOver || tanks.length < 2) return;
+    const t = getActiveTank();
+    t.power = Number(e.target.value);
+    document.getElementById('powerLabel').textContent = `DAYA ${t.power}%`;
+  });
+
+  const btnLeft = document.getElementById('btnMoveLeft');
+  const btnRight = document.getElementById('btnMoveRight');
+  btnLeft.addEventListener('pointerdown', () => { if (!isFiring && !isGameOver) moveDir = -1; });
+  btnRight.addEventListener('pointerdown', () => { if (!isFiring && !isGameOver) moveDir = 1; });
+  window.addEventListener('pointerup', () => {
+    moveDir = 0;
+    isDraggingAim = false;
+  });
+
+  function updateAimFromPointer(e) {
+    if (tanks.length < 2) return;
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    const t = getActiveTank();
+    const dx = px - t.x;
+    const dy = (t.y - 10) - py;
+
+    let deg = Math.atan2(dy, dx) * (180 / Math.PI);
+    deg = Math.max(10, Math.min(170, deg));
+    const dist = Math.hypot(dx, dy);
+    const pwr = Math.max(15, Math.min(100, (dist / (width * 0.42)) * 100));
+
+    t.angle = Math.round(deg);
+    t.power = Math.round(pwr);
+    syncControlsToActiveTank();
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (isFiring || isGameOver || tanks.length < 2) return;
+    isDraggingAim = true;
+    updateAimFromPointer(e);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!isDraggingAim || isFiring || isGameOver) return;
+    updateAimFromPointer(e);
+  });
+
+  generateTerrain();
+  loop();
+})();
+</script>
+</body>
+</html>
