@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Glow Hockey 2P - Neon Arcade</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        /* Reset & Mobile Anti-Scroll / Anti-Zoom Safeguards */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050814;
+            font-family: 'Rajdhani', sans-serif;
+            color: #ffffff;
+            touch-action: none; /* Mencegah pull-to-refresh & pinch zoom */
+        }
+
+        /* Wrapper Utama Arena */
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle at center, #0a1026 0%, #050814 100%);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Minimalist HUD di Tepi Garis Tengah */
+        #hud-controls {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            z-index: 10;
+        }
+
+        .hud-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: rgba(10, 16, 38, 0.85);
+            border: 1.5px solid rgba(255, 255, 255, 0.25);
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 0 12px rgba(0, 243, 255, 0.2);
+            transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .hud-btn:active {
+            transform: scale(0.9);
+        }
+
+        .hud-btn svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+
+        /* Overlay Modals (Start, Pause, Victory) */
+        .overlay-modal {
+            position: absolute;
+            inset: 0;
+            background: rgba(5, 8, 20, 0.88);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            z-index: 30;
+            transition: opacity 0.25s ease;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 380px;
+            background: linear-gradient(160deg, rgba(16, 24, 54, 0.95), rgba(8, 12, 28, 0.98));
+            border: 1.5px solid rgba(0, 243, 255, 0.4);
+            border-radius: 22px;
+            padding: 24px 20px;
+            text-align: center;
+            box-shadow:
+                0 0 30px rgba(0, 243, 255, 0.18),
+                inset 0 0 20px rgba(255, 0, 127, 0.08);
+        }
+
+        .game-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.85rem;
+            font-weight: 900;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            background: linear-gradient(90deg, #00f3ff, #ffffff, #ff007f);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 4px;
+            text-shadow: 0 0 20px rgba(0, 243, 255, 0.3);
+        }
+
+        .subtitle {
+            font-size: 0.95rem;
+            color: #94a3b8;
+            margin-bottom: 18px;
+            letter-spacing: 0.5px;
+        }
+
+        /* Input Pemain */
+        .player-inputs {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .input-group {
+            display: flex;
+            align-items: center;
+            background: rgba(5, 8, 20, 0.8);
+            border-radius: 12px;
+            padding: 6px 12px;
+            border: 1.5px solid transparent;
+        }
+
+        .input-group.p2 {
+            border-color: rgba(255, 0, 127, 0.45);
+        }
+
+        .input-group.p1 {
+            border-color: rgba(0, 243, 255, 0.45);
+        }
+
+        .dot-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 10px;
+            flex-shrink: 0;
+        }
+
+        .dot-p2 {
+            background: #ff007f;
+            box-shadow: 0 0 10px #ff007f;
+        }
+
+        .dot-p1 {
+            background: #00f3ff;
+            box-shadow: 0 0 10px #00f3ff;
+        }
+
+        .input-group input {
+            width: 100%;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #fff;
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 700;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        /* Pilihan Target Skor */
+        .score-selector-label {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #cbd5e1;
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+
+        .score-options {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 22px;
+        }
+
+        .score-opt-btn {
+            padding: 10px 0;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1.5px solid rgba(255, 255, 255, 0.15);
+            color: #cbd5e1;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .score-opt-btn.active {
+            background: rgba(0, 243, 255, 0.18);
+            border-color: #00f3ff;
+            color: #ffffff;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.35);
+        }
+
+        /* Tombol Utama Neon */
+        .neon-btn {
+            width: 100%;
+            padding: 14px;
+            border-radius: 14px;
+            border: none;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: #050814;
+            background: linear-gradient(90deg, #00f3ff, #38bdf8);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.5);
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.2s ease;
+        }
+
+        .neon-btn:active {
+            transform: scale(0.97);
+        }
+
+        .neon-btn.secondary {
+            margin-top: 10px;
+            background: transparent;
+            color: #e2e8f0;
+            border: 1.5px solid rgba(255, 255, 255, 0.25);
+            box-shadow: none;
+        }
+
+        /* Victory Styling */
+        .winner-badge {
+            display: inline-block;
+            padding: 4px 14px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 800;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        .winner-name {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.75rem;
+            font-weight: 900;
+            margin-bottom: 6px;
+        }
+
+        .final-score-display {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.2rem;
+            font-weight: 800;
+            margin: 14px 0 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .hint-text {
+            margin-top: 12px;
+            font-size: 0.82rem;
+            color: #64748b;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <!-- Arena Canvas Utama -->
+    <canvas id="hockeyCanvas"></canvas>
+
+    <!-- Tombol HUD Minimalis di Tepi Tengah -->
+    <div id="hud-controls">
+        <button id="btn-sound" class="hud-btn" title="Suara" aria-label="Toggle Suara">
+            <!-- Icon Volume On -->
+            <svg id="icon-sound-on" viewBox="0 0 24 24">
+                <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+            </svg>
+            <!-- Icon Volume Off -->
+            <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24">
+                <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+            </svg>
+        </button>
+
+        <button id="btn-pause" class="hud-btn" title="Jeda" aria-label="Jeda Permainan">
+            <svg viewBox="0 0 24 24">
+                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+            </svg>
+        </button>
+    </div>
+
+    <!-- Modal Layar Awal (Start Screen) -->
+    <div id="start-modal" class="overlay-modal">
+        <div class="modal-card">
+            <h1 class="game-title">GLOW HOCKEY</h1>
+            <p class="subtitle">Duel 2 Pemain Berhadapan • 1 Layar</p>
+
+            <div class="player-inputs">
+                <div class="input-group p2">
+                    <span class="dot-indicator dot-p2"></span>
+                    <input type="text" id="input-p2" maxlength="10" placeholder="Pemain Atas (P2)" value="P2">
+                </div>
+                <div class="input-group p1">
+                    <span class="dot-indicator dot-p1"></span>
+                    <input type="text" id="input-p1" maxlength="10" placeholder="Pemain Bawah (P1)" value="P1">
+                </div>
+            </div>
+
+            <div class="score-selector-label">Target Skor Kemenangan</div>
+            <div class="score-options">
+                <button type="button" class="score-opt-btn" data-score="5">5 GOL</button>
+                <button type="button" class="score-opt-btn active" data-score="7">7 GOL</button>
+                <button type="button" class="score-opt-btn" data-score="10">10 GOL</button>
+            </div>
+
+            <button id="btn-start" class="neon-btn">MULAI PERTANDINGAN</button>
+            <p class="hint-text">Letakkan HP di meja & gerakkan pemukul bersamaan!</p>
+        </div>
+    </div>
+
+    <!-- Modal Jeda (Pause Menu) -->
+    <div id="pause-modal" class="overlay-modal hidden">
+        <div class="modal-card">
+            <h2 class="game-title" style="font-size: 1.5rem;">PERMAINAN DIJEDA</h2>
+            <p class="subtitle">Siap melanjutkan duel?</p>
+            <button id="btn-resume" class="neon-btn">LANJUTKAN</button>
+            <button id="btn-restart-mid" class="neon-btn secondary">ULANGI DARI AWAL</button>
+        </div>
+    </div>
+
+    <!-- Modal Kemenangan (Victory Screen) -->
+    <div id="victory-modal" class="overlay-modal hidden">
+        <div class="modal-card" id="victory-card">
+            <span id="winner-badge" class="winner-badge">PEMENANG</span>
+            <h2 id="winner-name" class="winner-name">P1 MENANG!</h2>
+            <p class="subtitle">Pertandingan Selesai</p>
+
+            <div class="final-score-display">
+                <span id="final-p1" style="color: #00f3ff;">7</span>
+                <span style="color: #64748b; font-size: 1.3rem;">-</span>
+                <span id="final-p2" style="color: #ff007f;">4</span>
+            </div>
+
+            <button id="btn-play-again" class="neon-btn">MAIN LAGI</button>
+            <button id="btn-change-settings" class="neon-btn secondary">GANTI PENGATURAN</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * GLOW HOCKEY 2P - NEON ARCADE ENGINE
+ * Dibangun dengan HTML5 Canvas, Fisika Sub-Stepping, Multi-Touch Independen, dan Web Audio Synth.
+ */
+(() => {
+    const canvas = document.getElementById('hockeyCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Elemen UI
+    const startModal = document.getElementById('start-modal');
+    const pauseModal = document.getElementById('pause-modal');
+    const victoryModal = document.getElementById('victory-modal');
+    const victoryCard = document.getElementById('victory-card');
+
+    const inputP1 = document.getElementById('input-p1');
+    const inputP2 = document.getElementById('input-p2');
+    const scoreOptBtns = document.querySelectorAll('.score-opt-btn');
+
+    const btnStart = document.getElementById('btn-start');
+    const btnPause = document.getElementById('btn-pause');
+    const btnResume = document.getElementById('btn-resume');
+    const btnRestartMid = document.getElementById('btn-restart-mid');
+    const btnPlayAgain = document.getElementById('btn-play-again');
+    const btnChangeSettings = document.getElementById('btn-change-settings');
+    const btnSound = document.getElementById('btn-sound');
+    const iconSoundOn = document.getElementById('icon-sound-on');
+    const iconSoundOff = document.getElementById('icon-sound-off');
+
+    // Konfigurasi & State Permainan
+    let targetScore = 7;
+    let playerNames = { p1: 'P1', p2: 'P2' };
+    let scores = { p1: 0, p2: 0 };
+    let gameState = 'MENU'; // 'MENU', 'PLAYING', 'PAUSED', 'GOAL_PAUSE', 'GAMEOVER'
+    let soundEnabled = true;
+
+    // Dimensi Arena Dinamis
+    let width = 0;
+    let height = 0;
+    let rink = {
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+        wallThickness: 8,
+        cornerRadius: 28,
+        goalWidth: 130
+    };
+
+    // Objek Permainan
+    const puck = {
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        radius: 18,
+        maxSpeed: 24,
+        friction: 0.996,
+        trail: []
+    };
+
+    // Pemain 1 (Bawah - Cyan) & Pemain 2 (Atas - Magenta)
+    const mallets = {
+        p1: {
+            x: 0,
+            y: 0,
+            prevX: 0,
+            prevY: 0,
+            vx: 0,
+            vy: 0,
+            radius: 28,
+            color: '#00f3ff',
+            glow: 'rgba(0, 243, 255, 0.75)',
+            touchId: null
+        },
+        p2: {
+            x: 0,
+            y: 0,
+            prevX: 0,
+            prevY: 0,
+            vx: 0,
+            vy: 0,
+            radius: 28,
+            color: '#ff007f',
+            glow: 'rgba(255, 0, 127, 0.75)',
+            touchId: null
+        }
+    };
+
+    // Efek Visual (Partikel & Screen Shake)
+    let particles = [];
+    let shakeTime = 0;
+    let shakeIntensity = 0;
+    let goalFlash = { active: false, color: '#00f3ff', alpha: 0 };
+
+    // ==========================================
+    // 1. PROCEDURAL WEB AUDIO API (SYNTH SFX)
+    // ==========================================
+    let audioCtx = null;
+
+    function initAudio() {
+        if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) {
+                audioCtx = new AudioContext();
+            }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function playSound(type, intensity = 1) {
+        if (!soundEnabled) return;
+        try {
+            initAudio();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'hit') {
+                // Suara benturan pemukul (punchy neon thump)
+                const clamped = Math.min(Math.max(intensity, 0.3), 1.5);
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(220 + clamped * 160, now);
+                osc.frequency.exponentialRampToValueAtTime(65, now + 0.11);
+
+                gain.gain.setValueAtTime(0.35 * clamped, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+                osc.start(now);
+                osc.stop(now + 0.12);
+            } else if (type === 'wall') {
+                // Suara pantulan dinding kaca/neon
+                const clamped = Math.min(Math.max(intensity, 0.2), 1.2);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(520 + clamped * 200, now);
+                osc.frequency.exponentialRampToValueAtTime(280, now + 0.07);
+
+                gain.gain.setValueAtTime(0.2 * clamped, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+                osc.start(now);
+                osc.stop(now + 0.08);
+            } else if (type === 'goal') {
+                // Suara gol (synth chord naik + bass drop)
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.exponentialRampToValueAtTime(55, now + 0.45);
+                gain.gain.setValueAtTime(0.35, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+                osc.start(now);
+                osc.stop(now + 0.48);
+
+                // Chime harmonik
+                const notes = [440, 554.37, 659.25, 880];
+                notes.forEach((freq, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.type = 'sine';
+                    o.frequency.setValueAtTime(freq, now + idx * 0.06);
+                    g.gain.setValueAtTime(0.15, now + idx * 0.06);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.35);
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.start(now + idx * 0.06);
+                    o.stop(now + idx * 0.06 + 0.35);
+                });
+            } else if (type === 'win') {
+                // Fanfare kemenangan
+                const melody = [523.25, 659.25, 783.99, 1046.50];
+                melody.forEach((freq, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.type = 'triangle';
+                    o.frequency.setValueAtTime(freq, now + idx * 0.11);
+                    g.gain.setValueAtTime(0.25, now + idx * 0.11);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.45);
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.start(now + idx * 0.11);
+                    o.stop(now + idx * 0.11 + 0.45);
+                });
+            }
+        } catch (e) {
+            // Abaikan error audio jika diblokir browser
+        }
+    }
+
+    // ==========================================
+    // 2. RESIZE & RESPONSIVE RINK LAYOUT
+    // ==========================================
+    function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Hitung ukuran lapangan agar pas di layar HP & Desktop
+        const padX = Math.max(14, width * 0.03);
+        const padY = Math.max(16, height * 0.025);
+        const maxRinkW = Math.min(width - padX * 2, 540);
+
+        rink.w = maxRinkW;
+        rink.h = height - padY * 2;
+        rink.x = (width - rink.w) / 2;
+        rink.y = padY;
+        rink.goalWidth = Math.max(105, rink.w * 0.36);
+        rink.cornerRadius = Math.min(32, rink.w * 0.08);
+
+        // Sesuaikan ukuran mallet & puck secara proporsional
+        const scaleRef = Math.min(rink.w, rink.h * 0.55);
+        mallets.p1.radius = Math.max(24, Math.min(34, scaleRef * 0.085));
+        mallets.p2.radius = mallets.p1.radius;
+        puck.radius = Math.max(15, Math.min(22, scaleRef * 0.054));
+        puck.maxSpeed = Math.max(20, scaleRef * 0.068);
+
+        // Pastikan posisi awal atau clamping tetap aman saat rotasi/resize
+        if (gameState === 'MENU') {
+            resetPositions(null);
+        } else {
+            clampMallet('p1', mallets.p1.x, mallets.p1.y);
+            clampMallet('p2', mallets.p2.x, mallets.p2.y);
+        }
+    }
+
+    function resetPositions(concededBy = null) {
+        const centerX = rink.x + rink.w / 2;
+        const centerY = rink.y + rink.h / 2;
+
+        // Posisikan mallet di area masing-masing
+        mallets.p1.x = centerX;
+        mallets.p1.y = rink.y + rink.h * 0.8;
+        mallets.p1.prevX = mallets.p1.x;
+        mallets.p1.prevY = mallets.p1.y;
+        mallets.p1.vx = 0;
+        mallets.p1.vy = 0;
+
+        mallets.p2.x = centerX;
+        mallets.p2.y = rink.y + rink.h * 0.2;
+        mallets.p2.prevX = mallets.p2.x;
+        mallets.p2.prevY = mallets.p2.y;
+        mallets.p2.vx = 0;
+        mallets.p2.vy = 0;
+
+        // Posisikan puck di tengah (atau sedikit ke arah pemain yang kebobolan)
+        puck.x = centerX;
+        if (concededBy === 'p1') {
+            puck.y = centerY + rink.h * 0.12;
+        } else if (concededBy === 'p2') {
+            puck.y = centerY - rink.h * 0.12;
+        } else {
+            puck.y = centerY;
+        }
+
+        puck.vx = 0;
+        puck.vy = 0;
+        puck.trail = [];
+    }
+
+    // ==========================================
+    // 3. MULTI-TOUCH & MOUSE CONTROLS
+    // ==========================================
+    function clampMallet(playerKey, targetX, targetY) {
+        const m = mallets[playerKey];
+        const r = m.radius;
+        const centerY = rink.y + rink.h / 2;
+
+        const minX = rink.x + r + 2;
+        const maxX = rink.x + rink.w - r - 2;
+
+        let minY, maxY;
+        if (playerKey === 'p1') {
+            // Pemain 1 (Bawah): tidak boleh melewati garis tengah ke atas
+            minY = centerY + r;
+            maxY = rink.y + rink.h - r - 2;
+        } else {
+            // Pemain 2 (Atas): tidak boleh melewati garis tengah ke bawah
+            minY = rink.y + r + 2;
+            maxY = centerY - r;
+        }
+
+        m.x = Math.max(minX, Math.min(maxX, targetX));
+        m.y = Math.max(minY, Math.min(maxY, targetY));
+    }
+
+    function assignTouchToPlayer(touch) {
+        const centerY = rink.y + rink.h / 2;
+        const x = touch.clientX;
+        const y = touch.clientY;
+
+        // Tentukan berdasarkan separuh layar atas atau bawah
+        if (y >= centerY) {
+            if (mallets.p1.touchId === null) {
+                mallets.p1.touchId = touch.identifier;
+                clampMallet('p1', x, y);
+            }
+        } else {
+            if (mallets.p2.touchId === null) {
+                mallets.p2.touchId = touch.identifier;
+                clampMallet('p2', x, y);
+            }
+        }
+    }
+
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        initAudio();
+        if (gameState !== 'PLAYING') return;
+
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            assignTouchToPlayer(e.changedTouches[i]);
+        }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (gameState !== 'PLAYING') return;
+
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            if (t.identifier === mallets.p1.touchId) {
+                clampMallet('p1', t.clientX, t.clientY);
+            } else if (t.identifier === mallets.p2.touchId) {
+                clampMallet('p2', t.clientX, t.clientY);
+            }
+        }
+    }, { passive: false });
+
+    function releaseTouches(e) {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            const id = e.changedTouches[i].identifier;
+            if (id === mallets.p1.touchId) mallets.p1.touchId = null;
+            if (id === mallets.p2.touchId) mallets.p2.touchId = null;
+        }
+    }
+
+    canvas.addEventListener('touchend', releaseTouches);
+    canvas.addEventListener('touchcancel', releaseTouches);
+
+    // Dukungan Mouse untuk Testing di Desktop
+    let activeMousePlayer = null;
+
+    canvas.addEventListener('mousedown', (e) => {
+        initAudio();
+        if (gameState !== 'PLAYING') return;
+        const centerY = rink.y + rink.h / 2;
+        activeMousePlayer = e.clientY >= centerY ? 'p1' : 'p2';
+        clampMallet(activeMousePlayer, e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (gameState !== 'PLAYING' || !activeMousePlayer) return;
+        clampMallet(activeMousePlayer, e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mouseup', () => {
+        activeMousePlayer = null;
+    });
+
+    // ==========================================
+    // 4. SISTEM PARTIKEL & EFEK VISUAL
+    // ==========================================
+    function spawnSparks(x, y, color, count = 14, speedMult = 1) {
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = (1.5 + Math.random() * 5.5) * speedMult;
+            particles.push({
+                x,
+                y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                life: 1.0,
+                decay: 0.025 + Math.random() * 0.03,
+                size: 2 + Math.random() * 3.5,
+                color
+            });
+        }
+    }
+
+    function triggerShake(duration, intensity) {
+        shakeTime = duration;
+        shakeIntensity = intensity;
+    }
+
+    function updateParticles() {
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vx *= 0.94;
+            p.vy *= 0.94;
+            p.life -= p.decay;
+            if (p.life <= 0) {
+                particles.splice(i, 1);
+            }
+        }
+    }
+
+    // ==========================================
+    // 5. FISIKA & LOGIKA PERMAINAN (SUB-STEPPING)
+    // ==========================================
+    function updatePhysics() {
+        // Hitung kecepatan mallet berdasarkan perpindahan posisi frame ini
+        ['p1', 'p2'].forEach((key) => {
+            const m = mallets[key];
+            m.vx = m.x - m.prevX;
+            m.vy = m.y - m.prevY;
+            m.prevX = m.x;
+            m.prevY = m.y;
+        });
+
+        if (gameState !== 'PLAYING') return;
+
+        // Simpan jejak ekor puck
+        puck.trail.push({ x: puck.x, y: puck.y });
+        if (puck.trail.length > 14) {
+            puck.trail.shift();
+        }
+
+        // Sub-stepping (4 langkah per frame) untuk mencegah puck menembus mallet/dinding
+        const steps = 4;
+        const goalLeft = rink.x + (rink.w - rink.goalWidth) / 2;
+        const goalRight = goalLeft + rink.goalWidth;
+
+        for (let s = 0; s < steps; s++) {
+            puck.x += puck.vx / steps;
+            puck.y += puck.vy / steps;
+
+            // Cek Gol Atas (Pemain 1 mencetak gol!)
+            if (puck.y - puck.radius < rink.y && puck.x > goalLeft && puck.x < goalRight) {
+                if (puck.y < rink.y - puck.radius * 0.4) {
+                    handleGoal('p1');
+                    return;
+                }
+            }
+
+            // Cek Gol Bawah (Pemain 2 mencetak gol!)
+            if (puck.y + puck.radius > rink.y + rink.h && puck.x > goalLeft && puck.x < goalRight) {
+                if (puck.y > rink.y + rink.h + puck.radius * 0.4) {
+                    handleGoal('p2');
+                    return;
+                }
+            }
+
+            // Pantulan Dinding Kiri & Kanan
+            if (puck.x - puck.radius < rink.x) {
+                puck.x = rink.x + puck.radius;
+                puck.vx = Math.abs(puck.vx) * 0.92;
+                onWallBounce(puck.x - puck.radius, puck.y);
+            } else if (puck.x + puck.radius > rink.x + rink.w) {
+                puck.x = rink.x + rink.w - puck.radius;
+                puck.vx = -Math.abs(puck.vx) * 0.92;
+                onWallBounce(puck.x + puck.radius, puck.y);
+            }
+
+            // Pantulan Dinding Atas (di luar area gawang)
+            if (puck.y - puck.radius < rink.y && (puck.x <= goalLeft || puck.x >= goalRight)) {
+                puck.y = rink.y + puck.radius;
+                puck.vy = Math.abs(puck.vy) * 0.92;
+                onWallBounce(puck.x, puck.y - puck.radius);
+            }
+
+            // Pantulan Dinding Bawah (di luar area gawang)
+            if (puck.y + puck.radius > rink.y + rink.h && (puck.x <= goalLeft || puck.x >= goalRight)) {
+                puck.y = rink.y + rink.h - puck.radius;
+                puck.vy = -Math.abs(puck.vy) * 0.92;
+                onWallBounce(puck.x, puck.y + puck.radius);
+            }
+
+            // Pantulan Tiang Gawang (Goalposts) agar tidak nyangkut di sudut gawang
+            const posts = [
+                { x: goalLeft, y: rink.y },
+                { x: goalRight, y: rink.y },
+                { x: goalLeft, y: rink.y + rink.h },
+                { x: goalRight, y: rink.y + rink.h }
+            ];
+
+            for (const post of posts) {
+                const dx = puck.x - post.x;
+                const dy = puck.y - post.y;
+                const dist = Math.hypot(dx, dy);
+                const postRadius = 5;
+                if (dist < puck.radius + postRadius && dist > 0) {
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+                    puck.x = post.x + nx * (puck.radius + postRadius);
+                    puck.y = post.y + ny * (puck.radius + postRadius);
+
+                    const dot = puck.vx * nx + puck.vy * ny;
+                    if (dot < 0) {
+                        puck.vx -= 1.9 * dot * nx;
+                        puck.vy -= 1.9 * dot * ny;
+                        onWallBounce(post.x, post.y);
+                    }
+                }
+            }
+
+            // Tumbukan dengan Mallet Pemain 1 & Pemain 2
+            resolveMalletCollision(mallets.p1);
+            resolveMalletCollision(mallets.p2);
+        }
+
+        // Gesekan udara/es halus
+        puck.vx *= puck.friction;
+        puck.vy *= puck.friction;
+
+        // Anti-stuck safeguard: dorong pelan jika puck nyangkut di sudut dinding
+        const speed = Math.hypot(puck.vx, puck.vy);
+        if (speed < 0.35) {
+            const margin = puck.radius + 14;
+            const nearLeft = puck.x < rink.x + margin;
+            const nearRight = puck.x > rink.x + rink.w - margin;
+            const nearTop = puck.y < rink.y + margin;
+            const nearBottom = puck.y > rink.y + rink.h - margin;
+
+            if ((nearLeft || nearRight) && (nearTop || nearBottom)) {
+                const cx = rink.x + rink.w / 2;
+                const cy = rink.y + rink.h / 2;
+                const angleToCenter = Math.atan2(cy - puck.y, cx - puck.x);
+                puck.vx += Math.cos(angleToCenter) * 0.45;
+                puck.vy += Math.sin(angleToCenter) * 0.45;
+            }
+        }
+
+        // Batasi kecepatan maksimal puck
+        if (speed > puck.maxSpeed) {
+            puck.vx = (puck.vx / speed) * puck.maxSpeed;
+            puck.vy = (puck.vy / speed) * puck.maxSpeed;
+        }
+    }
+
+    function onWallBounce(hitX, hitY) {
+        const speed = Math.hypot(puck.vx, puck.vy);
+        if (speed > 1.5) {
+            playSound('wall', speed / 15);
+            spawnSparks(hitX, hitY, '#fbbf24', 7, 0.7);
+        }
+    }
+
+    function resolveMalletCollision(mallet) {
+        const dx = puck.x - mallet.x;
+        const dy = puck.y - mallet.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = puck.radius + mallet.radius;
+
+        if (dist < minDist) {
+            // Normal vektor tumbukan
+            const nx = dist > 0 ? dx / dist : 0;
+            const ny = dist > 0 ? dy / dist : 1;
+
+            // Pisahkan puck agar tidak tumpang tindih dengan mallet
+            const overlap = minDist - dist;
+            puck.x += nx * (overlap + 0.5);
+            puck.y += ny * (overlap + 0.5);
+
+            // Kecepatan relatif antara puck dan ayunan mallet
+            const rvx = puck.vx - mallet.vx;
+            const rvy = puck.vy - mallet.vy;
+            const velAlongNormal = rvx * nx + rvy * ny;
+
+            // Terapkan pantulan elastis + transfer momentum ayunan tangan pemain
+            if (velAlongNormal < 0) {
+                const restitution = 0.92;
+                const impulse = -(1 + restitution) * velAlongNormal;
+                puck.vx += impulse * nx + mallet.vx * 0.48;
+                puck.vy += impulse * ny + mallet.vy * 0.48;
+            } else {
+                // Jika mallet mendorong puck yang bergerak searah
+                puck.vx += nx * 4 + mallet.vx * 0.65;
+                puck.vy += ny * 4 + mallet.vy * 0.65;
+            }
+
+            // Efek audio & percikan neon
+            const impactForce = Math.hypot(puck.vx, puck.vy);
+            playSound('hit', impactForce / 14);
+            spawnSparks(
+                mallet.x + nx * mallet.radius,
+                mallet.y + ny * mallet.radius,
+                mallet.color,
+                16,
+                Math.min(1.5, 0.6 + impactForce / 18)
+            );
+        }
+    }
+
+    function handleGoal(scorer) {
+        gameState = 'GOAL_PAUSE';
+        scores[scorer]++;
+
+        const goalColor = scorer === 'p1' ? '#00f3ff' : '#ff007f';
+        const concededBy = scorer === 'p1' ? 'p2' : 'p1';
+
+        playSound('goal');
+        triggerShake(18, 9);
+        spawnSparks(puck.x, puck.y, goalColor, 48, 1.8);
+        goalFlash = { active: true, color: goalColor, alpha: 0.45 };
+
+        // Reset sentuhan aktif agar tidak kaget saat ronde baru mulai
+        mallets.p1.touchId = null;
+        mallets.p2.touchId = null;
+        activeMousePlayer = null;
+
+        // Cek apakah sudah mencapai target kemenangan
+        if (scores[scorer] >= targetScore) {
+            setTimeout(() => {
+                showVictory(scorer);
+            }, 650);
+        } else {
+            setTimeout(() => {
+                resetPositions(concededBy);
+                gameState = 'PLAYING';
+            }, 850);
+        }
+    }
+
+    function showVictory(winnerKey) {
+        gameState = 'GAMEOVER';
+        playSound('win');
+
+        const winnerName = playerNames[winnerKey];
+        const color = winnerKey === 'p1' ? '#00f3ff' : '#ff007f';
+
+        const badge = document.getElementById('winner-badge');
+        const nameEl = document.getElementById('winner-name');
+        badge.style.background = `${color}22`;
+        badge.style.color = color;
+        badge.style.border = `1px solid ${color}`;
+
+        nameEl.textContent = `${winnerName} MENANG!`;
+        nameEl.style.color = color;
+        nameEl.style.textShadow = `0 0 18px ${color}88`;
+
+        victoryCard.style.borderColor = color;
+        document.getElementById('final-p1').textContent = scores.p1;
+        document.getElementById('final-p2').textContent = scores.p2;
+
+        victoryModal.classList.remove('hidden');
+    }
+
+    // ==========================================
+    // 6. RENDERING NEON ARCADE CANVAS
+    // ==========================================
+    function drawRink() {
+        const cx = rink.x + rink.w / 2;
+        const cy = rink.y + rink.h / 2;
+        const goalLeft = cx - rink.goalWidth / 2;
+        const goalRight = cx + rink.goalWidth / 2;
+
+        // Latar Dalam Arena
+        ctx.save();
+        ctx.fillStyle = '#070b1e';
+        ctx.beginPath();
+        ctx.roundRect(rink.x, rink.y, rink.w, rink.h, rink.cornerRadius);
+        ctx.fill();
+
+        // Pola Grid Halus Cyber di dalam Arena
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.025)';
+        ctx.lineWidth = 1;
+        const gridSize = 36;
+        for (let gx = rink.x + gridSize; gx < rink.x + rink.w; gx += gridSize) {
+            ctx.beginPath();
+            ctx.moveTo(gx, rink.y);
+            ctx.lineTo(gx, rink.y + rink.h);
+            ctx.stroke();
+        }
+        for (let gy = rink.y + gridSize; gy < rink.y + rink.h; gy += gridSize) {
+            ctx.beginPath();
+            ctx.moveTo(rink.x, gy);
+            ctx.lineTo(rink.x + rink.w, gy);
+            ctx.stroke();
+        }
+
+        // Garis Tengah & Lingkaran Tengah
+        const centerCircleR = Math.min(68, rink.w * 0.17);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.lineWidth = 3;
+
+        // Garis kiri ke lingkaran tengah
+        ctx.beginPath();
+        ctx.moveTo(rink.x + 8, cy);
+        ctx.lineTo(cx - centerCircleR, cy);
+        ctx.stroke();
+
+        // Garis lingkaran tengah ke kanan
+        ctx.beginPath();
+        ctx.moveTo(cx + centerCircleR, cy);
+        ctx.lineTo(rink.x + rink.w - 8, cy);
+        ctx.stroke();
+
+        // Lingkaran tengah bercahaya
+        ctx.beginPath();
+        ctx.arc(cx, cy, centerCircleR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Area Gawang Atas (Zona P2 - Magenta)
+        ctx.strokeStyle = 'rgba(255, 0, 127, 0.35)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(cx, rink.y, rink.goalWidth * 0.62, 0, Math.PI, false);
+        ctx.stroke();
+
+        // Area Gawang Bawah (Zona P1 - Cyan)
+        ctx.strokeStyle = 'rgba(0, 243, 255, 0.35)';
+        ctx.beginPath();
+        ctx.arc(cx, rink.y + rink.h, rink.goalWidth * 0.62, Math.PI, Math.PI * 2, false);
+        ctx.stroke();
+
+        // Dinding Neon Arena (dengan celah gawang atas & bawah)
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 5;
+
+        // Dinding Sisi Atas (Magenta Neon)
+        ctx.strokeStyle = '#ff007f';
+        ctx.shadowColor = '#ff007f';
+        ctx.shadowBlur = 14;
+
+        // Kiri Atas -> Gawang Atas Kiri
+        ctx.beginPath();
+        ctx.moveTo(rink.x, cy - 4);
+        ctx.lineTo(rink.x, rink.y + rink.cornerRadius);
+        ctx.quadraticCurveTo(rink.x, rink.y, rink.x + rink.cornerRadius, rink.y);
+        ctx.lineTo(goalLeft, rink.y);
+        ctx.stroke();
+
+        // Gawang Atas Kanan -> Kanan Atas
+        ctx.beginPath();
+        ctx.moveTo(goalRight, rink.y);
+        ctx.lineTo(rink.x + rink.w - rink.cornerRadius, rink.y);
+        ctx.quadraticCurveTo(rink.x + rink.w, rink.y, rink.x + rink.w, rink.y + rink.cornerRadius);
+        ctx.lineTo(rink.x + rink.w, cy - 4);
+        ctx.stroke();
+
+        // Dinding Sisi Bawah (Cyan Neon)
+        ctx.strokeStyle = '#00f3ff';
+        ctx.shadowColor = '#00f3ff';
+        ctx.shadowBlur = 14;
+
+        // Kiri Bawah -> Gawang Bawah Kiri
+        ctx.beginPath();
+        ctx.moveTo(rink.x, cy + 4);
+        ctx.lineTo(rink.x, rink.y + rink.h - rink.cornerRadius);
+        ctx.quadraticCurveTo(rink.x, rink.y + rink.h, rink.x + rink.cornerRadius, rink.y + rink.h);
+        ctx.lineTo(goalLeft, rink.y + rink.h);
+        ctx.stroke();
+
+        // Gawang Bawah Kanan -> Kanan Bawah
+        ctx.beginPath();
+        ctx.moveTo(goalRight, rink.y + rink.h);
+        ctx.lineTo(rink.x + rink.w - rink.cornerRadius, rink.y + rink.h);
+        ctx.quadraticCurveTo(rink.x + rink.w, rink.y + rink.h, rink.x + rink.w, rink.y + rink.h - rink.cornerRadius);
+        ctx.lineTo(rink.x + rink.w, cy + 4);
+        ctx.stroke();
+
+        // Tiang Gawang Bercahaya Putih
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = '#ffffff';
+        ctx.fillStyle = '#ffffff';
+        [
+            [goalLeft, rink.y],
+            [goalRight, rink.y],
+            [goalLeft, rink.y + rink.h],
+            [goalRight, rink.y + rink.h]
+        ].forEach(([px, py]) => {
+            ctx.beginPath();
+            ctx.arc(px, py, 5, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        ctx.restore();
+    }
+
+    function drawScoresOnRink() {
+        const cy = rink.y + rink.h / 2;
+        const leftX = rink.x + 28;
+
+        ctx.save();
+        ctx.font = '900 34px "Orbitron", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+
+        // Skor Pemain 2 (Atas - Diputar 180 derajat agar terbaca langsung oleh pemain atas)
+        ctx.save();
+        ctx.translate(leftX + 14, cy - 42);
+        ctx.rotate(Math.PI);
+        ctx.fillStyle = 'rgba(255, 0, 127, 0.75)';
+        ctx.shadowColor = '#ff007f';
+        ctx.shadowBlur = 12;
+        ctx.textAlign = 'center';
+        ctx.fillText(scores.p2, 0, 0);
+
+        ctx.font = '700 11px "Rajdhani", sans-serif';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.shadowBlur = 0;
+        ctx.fillText(playerNames.p2.toUpperCase(), 0, -24);
+        ctx.restore();
+
+        // Skor Pemain 1 (Bawah - Normal untuk pemain bawah)
+        ctx.save();
+        ctx.translate(leftX + 14, cy + 42);
+        ctx.fillStyle = 'rgba(0, 243, 255, 0.75)';
+        ctx.shadowColor = '#00f3ff';
+        ctx.shadowBlur = 12;
+        ctx.textAlign = 'center';
+        ctx.fillText(scores.p1, 0, 0);
+
+        ctx.font = '700 11px "Rajdhani", sans-serif';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.shadowBlur = 0;
+        ctx.fillText(playerNames.p1.toUpperCase(), 0, -24);
+        ctx.restore();
+
+        // Indikator Target Skor di Tengah Kiri
+        ctx.font = '700 10px "Orbitron", sans-serif';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.textAlign = 'center';
+        ctx.fillText(`FIRST TO ${targetScore}`, leftX + 14, cy);
+
+        ctx.restore();
+    }
+
+    function drawMallet(mallet) {
+        ctx.save();
+
+        // Outer Neon Glow
+        ctx.shadowColor = mallet.color;
+        ctx.shadowBlur = 22;
+
+        // Cincin Luar Mallet
+        ctx.beginPath();
+        ctx.arc(mallet.x, mallet.y, mallet.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#080d21';
+        ctx.fill();
+        ctx.lineWidth = 4.5;
+        ctx.strokeStyle = mallet.color;
+        ctx.stroke();
+
+        // Cincin Dalam (Pegangan)
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(mallet.x, mallet.y, mallet.radius * 0.48, 0, Math.PI * 2);
+        ctx.fillStyle = mallet.color;
+        ctx.fill();
+
+        // Inti Putih Terang
+        ctx.beginPath();
+        ctx.arc(mallet.x, mallet.y, mallet.radius * 0.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    function drawPuck() {
+        if (gameState === 'GOAL_PAUSE') return;
+
+        ctx.save();
+
+        // Motion Trail (Jejak Gerakan Puck)
+        for (let i = 0; i < puck.trail.length; i++) {
+            const pt = puck.trail[i];
+            const ratio = (i + 1) / puck.trail.length;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, puck.radius * ratio * 0.78, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(250, 204, 21, ${ratio * 0.25})`;
+            ctx.fill();
+        }
+
+        // Glow Utama Puck (Electric Gold / White)
+        ctx.shadowColor = '#facc15';
+        ctx.shadowBlur = 24;
+
+        ctx.beginPath();
+        ctx.arc(puck.x, puck.y, puck.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#fef08a';
+        ctx.fill();
+
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        // Inti Pusat Puck
+        ctx.beginPath();
+        ctx.arc(puck.x, puck.y, puck.radius * 0.45, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    function drawParticles() {
+        ctx.save();
+        for (const p of particles) {
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.fillStyle = p.color;
+            ctx.shadowColor = p.color;
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function render() {
+        ctx.save();
+
+        // Terapkan Screen Shake saat Gol
+        if (shakeTime > 0) {
+            const dx = (Math.random() - 0.5) * shakeIntensity;
+            const dy = (Math.random() - 0.5) * shakeIntensity;
+            ctx.translate(dx, dy);
+            shakeTime--;
+            shakeIntensity *= 0.92;
+        }
+
+        // Bersihkan Canvas
+        ctx.fillStyle = '#050814';
+        ctx.fillRect(0, 0, width, height);
+
+        // Kilatan Cahaya Saat Gol
+        if (goalFlash.active && goalFlash.alpha > 0.01) {
+            ctx.fillStyle = goalFlash.color;
+            ctx.globalAlpha = goalFlash.alpha;
+            ctx.fillRect(0, 0, width, height);
+            ctx.globalAlpha = 1;
+            goalFlash.alpha *= 0.91;
+        }
+
+        drawRink();
+        drawScoresOnRink();
+        drawParticles();
+        drawPuck();
+        drawMallet(mallets.p2);
+        drawMallet(mallets.p1);
+
+        ctx.restore();
+    }
+
+    // ==========================================
+    // 7. GAME LOOP & EVENT HANDLERS UI
+    // ==========================================
+    function gameLoop() {
+        updatePhysics();
+        updateParticles();
+        render();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function startNewMatch() {
+        initAudio();
+        const name1 = inputP1.value.trim() || 'P1';
+        const name2 = inputP2.value.trim() || 'P2';
+        playerNames = { p1: name1, p2: name2 };
+        scores = { p1: 0, p2: 0 };
+        particles = [];
+
+        resetPositions(null);
+        startModal.classList.add('hidden');
+        pauseModal.classList.add('hidden');
+        victoryModal.classList.add('hidden');
+        gameState = 'PLAYING';
+        playSound('hit', 1.1);
+    }
+
+    // Pilihan Target Skor
+    scoreOptBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            scoreOptBtns.forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            targetScore = parseInt(btn.dataset.score, 10);
+            playSound('wall', 0.7);
+        });
+    });
+
+    btnStart.addEventListener('click', startNewMatch);
+    btnPlayAgain.addEventListener('click', startNewMatch);
+
+    btnChangeSettings.addEventListener('click', () => {
+        victoryModal.classList.add('hidden');
+        startModal.classList.remove('hidden');
+        gameState = 'MENU';
+    });
+
+    btnPause.addEventListener('click', () => {
+        if (gameState === 'PLAYING') {
+            gameState = 'PAUSED';
+            mallets.p1.touchId = null;
+            mallets.p2.touchId = null;
+            pauseModal.classList.remove('hidden');
+        }
+    });
+
+    btnResume.addEventListener('click', () => {
+        if (gameState === 'PAUSED') {
+            pauseModal.classList.add('hidden');
+            gameState = 'PLAYING';
+        }
+    });
+
+    btnRestartMid.addEventListener('click', () => {
+        pauseModal.classList.add('hidden');
+        startModal.classList.remove('hidden');
+        gameState = 'MENU';
+    });
+
+    btnSound.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        if (soundEnabled) {
+            iconSoundOn.classList.remove('hidden');
+            iconSoundOff.classList.add('hidden');
+            initAudio();
+            playSound('wall', 0.8);
+        } else {
+            iconSoundOn.classList.add('hidden');
+            iconSoundOff.classList.remove('hidden');
+        }
+    });
+
+    // Inisialisasi Awal
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = () => {
+        resizeCanvas();
+        requestAnimationFrame(gameLoop);
+    };
+})();
+</script>
+</body>
+</html>
