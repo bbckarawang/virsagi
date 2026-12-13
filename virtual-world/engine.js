@@ -28,6 +28,7 @@ const DEFAULT_APPEARANCE = {
     skin: "#f5cba7",
     hairStyle: "blue_cap",
     hairColor: "#1e293b",
+    outfitStyle: "casual",
     shirtColor: "#1e3a8a",
     pantsColor: "#111827",
     accessory: "glasses"
@@ -36,6 +37,7 @@ const DEFAULT_APPEARANCE = {
     skin: "#fde68a",
     hairStyle: "hijab",
     hairColor: "#111827",
+    outfitStyle: "casual",
     shirtColor: "#7f1d1d", // Burgundi
     pantsColor: "#111827",
     accessory: "star_pin"
@@ -49,6 +51,7 @@ const player = {
   bubble: "", bubbleTimer: 0, state: "idle",
   hugTimer: 0, sadTimer: 0,
   emote: "none", emoteTimer: 0,
+  heldItem: null, heldTimer: 0,
   appearance: { ...DEFAULT_APPEARANCE.irfan }
 };
 
@@ -60,6 +63,7 @@ const partner = {
   bubble: "", bubbleTimer: 0, state: "idle",
   hugTimer: 0, sadTimer: 0,
   emote: "none", emoteTimer: 0,
+  heldItem: null, heldTimer: 0,
   appearance: { ...DEFAULT_APPEARANCE.desy }
 };
 
@@ -112,12 +116,53 @@ function triggerEmote(emoteType, broadcast = true) {
   if (bar) bar.style.display = "none";
 
   player.emote = emoteType;
-  player.emoteTimer = emoteType === "sleep" ? 900 : 260; // Tidur tahan 15 detik atau sampai bergerak
+  player.emoteTimer = emoteType === "sleep" ? 900 : 260;
   if (emoteType === "kiss") spawnHearts(player.x, player.y - 30);
   playPopSound(emoteType === "kiss" ? 840 : 620);
 
   if (broadcast) {
     sendPacket({ type: "emote", emote: emoteType });
+  }
+}
+
+// ==========================================
+// KATALOG JAJAN MAKANAN & MINUMAN (ITEMS.JS)
+// ==========================================
+function openFoodModal() {
+  const grid = document.getElementById("food-grid");
+  if (!grid || typeof FOOD_DRINK_ITEMS === "undefined") {
+    showToast("Katalog jajan belum dimuat");
+    return;
+  }
+  grid.innerHTML = "";
+  FOOD_DRINK_ITEMS.forEach(item => {
+    const btn = document.createElement("button");
+    btn.className = "chip";
+    btn.style.cssText = "padding:9px 8px;text-align:left;font-size:11.5px;display:flex;align-items:center;gap:6px;";
+    btn.innerHTML = `<span style="font-size:16px;">${item.icon}</span><span>${item.name}</span>`;
+    btn.onclick = () => useFoodDrinkItem(item, true);
+    grid.appendChild(btn);
+  });
+  document.getElementById("food-modal").classList.add("active");
+}
+
+function closeFoodModal() {
+  document.getElementById("food-modal").classList.remove("active");
+}
+
+function useFoodDrinkItem(item, broadcast = true) {
+  closeFoodModal();
+  player.heldItem = item;
+  player.heldTimer = 1200; // Dipegang selama 20 detik
+  player.state = "eat";
+  player.bubble = item.msg;
+  player.bubbleTimer = 360;
+  appendChatLog(player.name, item.msg, false);
+  spawnHearts(player.x, player.y - 30);
+  playPopSound(740);
+
+  if (broadcast) {
+    sendPacket({ type: "use_item", item: item });
   }
 }
 
@@ -174,12 +219,12 @@ function initMultiplayer(role) {
 
   if (role === "irfan") {
     player.name = "Irfan";
-    player.appearance = savedApp ? JSON.parse(savedApp) : { ...DEFAULT_APPEARANCE.irfan };
+    player.appearance = savedApp ? { ...DEFAULT_APPEARANCE.irfan, ...JSON.parse(savedApp) } : { ...DEFAULT_APPEARANCE.irfan };
     partner.name = "Desy";
     partner.appearance = { ...DEFAULT_APPEARANCE.desy };
   } else {
     player.name = "Desy";
-    player.appearance = savedApp ? JSON.parse(savedApp) : { ...DEFAULT_APPEARANCE.desy };
+    player.appearance = savedApp ? { ...DEFAULT_APPEARANCE.desy, ...JSON.parse(savedApp) } : { ...DEFAULT_APPEARANCE.desy };
     partner.name = "Irfan";
     partner.appearance = { ...DEFAULT_APPEARANCE.irfan };
   }
@@ -272,20 +317,20 @@ function handleIncomingData(data) {
     case "sync_state":
       partner.targetX = data.x;
       partner.targetY = data.y;
-      if (data.appearance) partner.appearance = data.appearance;
+      if (data.appearance) partner.appearance = { ...partner.appearance, ...data.appearance };
       if (data.mapId && data.mapId !== currentMapId && !isTraveling) {
         loadMap(data.mapId, false);
       }
       break;
 
     case "appearance":
-      partner.appearance = data.appearance;
+      partner.appearance = { ...partner.appearance, ...data.appearance };
       showToast(`✨ ${partner.name} berganti gaya baru!`);
       break;
 
     case "chat":
       partner.bubble = data.text;
-      partner.bubbleTimer = 540; // 9 detik
+      partner.bubbleTimer = 540;
       appendChatLog(partner.name, data.text, true);
       playPopSound(720);
       break;
@@ -295,6 +340,17 @@ function handleIncomingData(data) {
       partner.emoteTimer = data.emote === "sleep" ? 900 : 260;
       if (data.emote === "kiss") spawnHearts(partner.x, partner.y - 30);
       playPopSound(680);
+      break;
+
+    case "use_item":
+      partner.heldItem = data.item;
+      partner.heldTimer = 1200;
+      partner.state = "eat";
+      partner.bubble = data.item.msg;
+      partner.bubbleTimer = 360;
+      appendChatLog(partner.name, data.item.msg, true);
+      spawnHearts(partner.x, partner.y - 30);
+      playPopSound(740);
       break;
 
     case "hug":
@@ -335,7 +391,7 @@ function updateConnectionUI(online, text) {
 }
 
 // ==========================================
-// LEMARI KUSTOMISASI AVATAR (WARDROBE)
+// LEMARI KUSTOMISASI AVATAR (TERMASUK ITEMS.JS)
 // ==========================================
 const CUSTOM_OPTIONS = {
   skins: ["#fde68a", "#f5cba7", "#e0ac69", "#c68642"],
@@ -373,6 +429,7 @@ function saveAndCloseWardrobe() {
 
 function renderWardrobeUI() {
   const app = player.appearance;
+  const hasExtra = typeof EXTRA_WARDROBE !== "undefined";
 
   const skinRow = document.getElementById("opt-skin");
   skinRow.innerHTML = "";
@@ -404,9 +461,24 @@ function renderWardrobeUI() {
     hcRow.appendChild(s);
   });
 
+  // Model Baju (dari EXTRA_WARDROBE di items.js)
+  const outfitRow = document.getElementById("opt-outfit-style");
+  if (outfitRow && hasExtra) {
+    outfitRow.innerHTML = "";
+    EXTRA_WARDROBE.outfitStyles.forEach(item => {
+      const btn = document.createElement("button");
+      btn.className = "chip" + ((app.outfitStyle || "casual") === item.id ? " active" : "");
+      btn.textContent = item.label;
+      btn.onclick = () => { app.outfitStyle = item.id; renderWardrobeUI(); drawWardrobePreview(); };
+      outfitRow.appendChild(btn);
+    });
+  }
+
+  // Warna Baju (Gabungan default + EXTRA_WARDROBE)
+  const allShirts = [...CUSTOM_OPTIONS.shirts, ...(hasExtra ? EXTRA_WARDROBE.extraShirts : [])];
   const shirtRow = document.getElementById("opt-shirt");
   shirtRow.innerHTML = "";
-  CUSTOM_OPTIONS.shirts.forEach(c => {
+  allShirts.forEach(c => {
     const s = document.createElement("div");
     s.className = "swatch" + (app.shirtColor === c ? " active" : "");
     s.style.background = c;
@@ -414,9 +486,11 @@ function renderWardrobeUI() {
     shirtRow.appendChild(s);
   });
 
+  // Aksesori (Gabungan default + EXTRA_WARDROBE)
+  const allAcc = [...CUSTOM_OPTIONS.accessories, ...(hasExtra ? EXTRA_WARDROBE.extraAccessories : [])];
   const accRow = document.getElementById("opt-acc");
   accRow.innerHTML = "";
-  CUSTOM_OPTIONS.accessories.forEach(item => {
+  allAcc.forEach(item => {
     const btn = document.createElement("button");
     btn.className = "chip" + (app.accessory === item.id ? " active" : "");
     btn.textContent = item.label;
@@ -436,6 +510,7 @@ function drawWardrobePreview() {
     dir: "down", walkFrame: 0, isMoving: false,
     bubble: "", bubbleTimer: 0, state: "idle",
     hugTimer: 0, sadTimer: 0, emote: "none", emoteTimer: 0,
+    heldItem: player.heldItem, heldTimer: player.heldTimer,
     appearance: player.appearance
   };
   drawCharacterSprite(pCtx, previewAvatar, 1.35);
@@ -541,7 +616,7 @@ document.getElementById("chat-form").addEventListener("submit", e => {
   const msg = input.value.trim();
   if (!msg) return;
   player.bubble = msg;
-  player.bubbleTimer = 540; // 9 detik
+  player.bubbleTimer = 540;
   appendChatLog(player.name, msg, false);
   input.value = "";
   playPopSound(580);
@@ -549,7 +624,7 @@ document.getElementById("chat-form").addEventListener("submit", e => {
   sendPacket({ type: "chat", text: msg });
 });
 
-// Peluk pasangan (hanya aktif saat jarak < 65px, tanpa loncat dari jauh)
+// Peluk pasangan (hanya aktif saat jarak < 65px)
 document.getElementById("btn-hug").addEventListener("click", () => {
   const dist = Math.hypot(player.x - partner.x, player.y - partner.y);
   if (dist >= 65) {
@@ -703,7 +778,6 @@ function update() {
     btnInteract.style.display = "none";
   }
 
-  // Jeda hitung mundur bubble chat jika kolom ketik sedang dibuka
   const isTypingChat = document.activeElement && document.activeElement.id === "chat-input";
   if (!isTypingChat) {
     if (player.bubbleTimer > 0) player.bubbleTimer--;
@@ -723,10 +797,25 @@ function update() {
     partner.emoteTimer--;
     if (partner.emoteTimer === 0) partner.emote = "none";
   }
+
+  if (player.heldTimer > 0) {
+    player.heldTimer--;
+    if (player.heldTimer === 0) {
+      player.heldItem = null;
+      if (player.state === "eat") player.state = "idle";
+    }
+  }
+  if (partner.heldTimer > 0) {
+    partner.heldTimer--;
+    if (partner.heldTimer === 0) {
+      partner.heldItem = null;
+      if (partner.state === "eat") partner.state = "idle";
+    }
+  }
 }
 
 // ==========================================
-// RENDERER KARAKTER CHIBI (EKSPRESI HIDUP)
+// RENDERER KARAKTER CHIBI (BAJU, ITEM & EKSPRESI)
 // ==========================================
 function drawCharacterSprite(targetCtx, av, scale = 1) {
   const app = av.appearance;
@@ -783,6 +872,33 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
   targetCtx.roundRect(-10, -6 - bounce, 20, 17, 6);
   targetCtx.fill();
 
+  // Detail Model Baju dari EXTRA_WARDROBE
+  const outfit = app.outfitStyle || "casual";
+  if (outfit === "hoodie") {
+    targetCtx.strokeStyle = "rgba(255,255,255,0.45)";
+    targetCtx.lineWidth = 1.2;
+    targetCtx.beginPath();
+    targetCtx.moveTo(-3, -5 - bounce); targetCtx.lineTo(-3, 2 - bounce);
+    targetCtx.moveTo(3, -5 - bounce); targetCtx.lineTo(3, 2 - bounce);
+    targetCtx.stroke();
+  } else if (outfit === "denim") {
+    targetCtx.fillStyle = "#1e40af";
+    targetCtx.fillRect(-10, -6 - bounce, 6, 17);
+    targetCtx.fillRect(4, -6 - bounce, 6, 17);
+  } else if (outfit === "sweater") {
+    targetCtx.strokeStyle = "rgba(255,255,255,0.28)";
+    targetCtx.lineWidth = 1.4;
+    targetCtx.beginPath();
+    targetCtx.moveTo(-9, 1 - bounce); targetCtx.lineTo(9, 1 - bounce);
+    targetCtx.moveTo(-9, 6 - bounce); targetCtx.lineTo(9, 6 - bounce);
+    targetCtx.stroke();
+  } else if (outfit === "shirt") {
+    targetCtx.fillStyle = "#ffffff";
+    targetCtx.beginPath();
+    targetCtx.moveTo(-4, -6 - bounce); targetCtx.lineTo(0, -1 - bounce); targetCtx.lineTo(4, -6 - bounce);
+    targetCtx.fill();
+  }
+
   // Lapisan Depan Kerudung
   if (app.hairStyle === "hijab") {
     targetCtx.fillStyle = app.hairColor;
@@ -818,7 +934,7 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
   targetCtx.arc(0, -18 - bounce, app.hairStyle === "hijab" ? 10.5 : 12, 0, Math.PI * 2);
   targetCtx.fill();
 
-  // 7. Ekspresi Wajah Hidup (Tidur, Cium, Tertawa, Menangis, Menyeringai)
+  // 7. Ekspresi Wajah Hidup
   const isBlinking = (frameCount % 140 > 134);
   if (av.dir !== "up") {
     const eyeOffsetX = av.dir === "left" ? -2.5 : av.dir === "right" ? 2.5 : 0;
@@ -957,7 +1073,7 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
         targetCtx.fill();
       }
 
-      if (av.hugTimer > 0 || av.state === "eat") {
+      if (av.hugTimer > 0 || av.state === "eat" || (av.heldItem && av.heldTimer > 0)) {
         targetCtx.fillStyle = "rgba(244, 63, 94, 0.45)";
         targetCtx.beginPath();
         targetCtx.ellipse(-5.5 + eyeOffsetX, -15 - bounce, 2.3, 1.3, 0, 0, Math.PI * 2);
@@ -966,7 +1082,7 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
       }
 
       targetCtx.fillStyle = "#be123c";
-      if (av.bubbleTimer > 0 && Math.floor(frameCount / 8) % 2 === 0) {
+      if ((av.bubbleTimer > 0 || (av.heldItem && av.heldTimer > 0)) && Math.floor(frameCount / 8) % 2 === 0) {
         targetCtx.beginPath();
         targetCtx.arc(eyeOffsetX, -13 - bounce, 1.9, 0, Math.PI * 2);
         targetCtx.fill();
@@ -988,6 +1104,11 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
       targetCtx.moveTo(-1.5 + eyeOffsetX, -18.5 - bounce);
       targetCtx.lineTo(1.5 + eyeOffsetX, -18.5 - bounce);
       targetCtx.stroke();
+    } else if (app.accessory === "sunglasses") {
+      targetCtx.fillStyle = "#090d16";
+      targetCtx.fillRect(-7.5 + eyeOffsetX, -20.5 - bounce, 6, 4.5);
+      targetCtx.fillRect(1.5 + eyeOffsetX, -20.5 - bounce, 6, 4.5);
+      targetCtx.fillRect(-1.5 + eyeOffsetX, -19.5 - bounce, 3, 1.5);
     }
   }
 
@@ -1030,11 +1151,42 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
     }
   }
 
+  // Aksesori Kepala Ekstra (Jepit Bintang, Bando Kucing, Mahkota Bunga, Headset)
   if (app.accessory === "star_pin" && av.dir !== "up") {
     targetCtx.fillStyle = "#facc15";
     targetCtx.beginPath();
     targetCtx.arc(7, -25 - bounce, 2.8, 0, Math.PI * 2);
     targetCtx.fill();
+  } else if (app.accessory === "cat_ears") {
+    targetCtx.fillStyle = "#1e293b";
+    targetCtx.beginPath();
+    targetCtx.moveTo(-10, -26 - bounce); targetCtx.lineTo(-6, -34 - bounce); targetCtx.lineTo(-2, -27 - bounce);
+    targetCtx.moveTo(10, -26 - bounce); targetCtx.lineTo(6, -34 - bounce); targetCtx.lineTo(2, -27 - bounce);
+    targetCtx.fill();
+  } else if (app.accessory === "flower_crown") {
+    ["#f43f5e", "#facc15", "#38bdf8", "#a855f7"].forEach((fc, idx) => {
+      targetCtx.fillStyle = fc;
+      targetCtx.beginPath();
+      targetCtx.arc(-7.5 + idx * 5, -27 - bounce, 2.3, 0, Math.PI * 2);
+      targetCtx.fill();
+    });
+  } else if (app.accessory === "headset") {
+    targetCtx.strokeStyle = "#38bdf8";
+    targetCtx.lineWidth = 2.2;
+    targetCtx.beginPath();
+    targetCtx.arc(0, -19 - bounce, 12.8, Math.PI, 0);
+    targetCtx.stroke();
+    targetCtx.fillStyle = "#0284c7";
+    targetCtx.fillRect(-14, -22 - bounce, 3.5, 7);
+    targetCtx.fillRect(10.5, -22 - bounce, 3.5, 7);
+  }
+
+  // Makanan / Minuman yang Dipegang di Tangan Avatar
+  if (av.heldItem && av.heldTimer > 0) {
+    const bobFood = Math.sin(frameCount * 0.15) * 1.5;
+    targetCtx.font = "15px sans-serif";
+    targetCtx.textAlign = "center";
+    targetCtx.fillText(av.heldItem.icon, 16, -2 - bounce + bobFood);
   }
 
   targetCtx.restore();
