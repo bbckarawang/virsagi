@@ -523,6 +523,7 @@ function handleIncomingData(data) {
     default:
       if (typeof handleHousePacket === "function" && handleHousePacket(data)) break;
       if (typeof handleKoiPondPacket === "function" && handleKoiPondPacket(data)) break;
+      if (typeof handleClawPacket === "function" && handleClawPacket(data)) break;
       if (typeof handleMiniGamePacket === "function") handleMiniGamePacket(data);
       break;
   }
@@ -828,6 +829,8 @@ document.getElementById("btn-interact").addEventListener("click", () => {
   } else if (typeof handleHouseZoneAction === "function" && handleHouseZoneAction(activeZone)) {
     return;
   } else if (typeof handleKoiZoneAction === "function" && handleKoiZoneAction(activeZone)) {
+    return;
+  } else if (typeof handleClawZoneAction === "function" && handleClawZoneAction(activeZone)) {
     return;
   } else {
     const offset = myRole === "irfan" ? -18 : 18;
@@ -1612,6 +1615,7 @@ function draw() {
     }
   }
 
+  if (typeof drawHousePlushieShelf === "function") drawHousePlushieShelf(ctx);
   if (typeof drawVirtualPet === "function") drawVirtualPet(ctx);
 
   if (typeof activeMiniGame === "undefined" || activeMiniGame.type !== "motorbike") {
