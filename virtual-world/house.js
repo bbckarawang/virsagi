@@ -1,5 +1,5 @@
 // ==========================================
-// TAHAP 1: RUMAH VIRSAGI + NPOINT.IO + KUCING VIRTUAL + KOTAK SURAT
+// TAHAP 1 & 2: RUMAH VIRSAGI + NPOINT.IO + KUCING VIRTUAL + KOTAK SURAT + KANVAS BERSAMA
 // ==========================================
 
 const NPOINT_API_URL = "https://api.npoint.io/06278a986aee142dc219";
@@ -16,6 +16,8 @@ let houseCloudData = {
 };
 
 let isSyncingCloud = false;
+let wallPaintingImg = null;
+let lastLoadedPaintingData = "";
 
 // State Kucing Virtual (Mochi) yang berkeliaran di dalam Rumah Virsagi
 const virtualPet = {
@@ -32,9 +34,35 @@ const virtualPet = {
   meowTimer: 0
 };
 
+// State Kanvas Gambar Bersama (Tahap 2)
+const sharedCanvasState = {
+  isDrawing: false,
+  lastX: 0,
+  lastY: 0,
+  color: "#ec4899",
+  size: 4,
+  isEraser: false
+};
+
 // ==========================================
 // 1. KONEKSI CLOUD PERMANEN (NPOINT.IO)
 // ==========================================
+function syncWallPaintingImage() {
+  const dataUrl = houseCloudData.canvasDrawing || "";
+  if (!dataUrl) {
+    wallPaintingImg = null;
+    lastLoadedPaintingData = "";
+    return;
+  }
+  if (dataUrl === lastLoadedPaintingData) return;
+  lastLoadedPaintingData = dataUrl;
+  const img = new Image();
+  img.onload = () => {
+    wallPaintingImg = img;
+  };
+  img.src = dataUrl;
+}
+
 async function loadHouseCloudData() {
   try {
     const res = await fetch(NPOINT_API_URL, { cache: "no-store" });
@@ -50,12 +78,16 @@ async function loadHouseCloudData() {
         plushies: Array.isArray(data.plushies) ? data.plushies : []
       };
       localStorage.setItem("virsagi_house_backup", JSON.stringify(houseCloudData));
+      syncWallPaintingImage();
       refreshHouseModalsIfOpen();
     }
   } catch (e) {
     try {
       const cached = localStorage.getItem("virsagi_house_backup");
-      if (cached) houseCloudData = { ...houseCloudData, ...JSON.parse(cached) };
+      if (cached) {
+        houseCloudData = { ...houseCloudData, ...JSON.parse(cached) };
+        syncWallPaintingImage();
+      }
     } catch (err) {}
   }
 }
@@ -64,6 +96,7 @@ async function saveHouseCloudData(toastMsg = "") {
   if (isSyncingCloud) return;
   isSyncingCloud = true;
   localStorage.setItem("virsagi_house_backup", JSON.stringify(houseCloudData));
+  syncWallPaintingImage();
 
   try {
     const res = await fetch(NPOINT_API_URL, {
@@ -89,6 +122,10 @@ function refreshHouseModalsIfOpen() {
   if (notesModal && notesModal.style.display === "flex") renderWallNotesList();
   const mailModal = document.getElementById("virsagi-mailbox-modal");
   if (mailModal && mailModal.style.display === "flex") renderMailboxList();
+  const drawModal = document.getElementById("virsagi-canvas-modal");
+  if (drawModal && drawModal.style.display === "flex" && !sharedCanvasState.isDrawing) {
+    restoreDrawingToBoard();
+  }
 }
 
 // ==========================================
@@ -108,6 +145,12 @@ function registerHouseWorld() {
         label: "📌 Papan Catatan",
         color: "#f59e0b",
         actionType: "house_notes"
+      },
+      {
+        x: 136, y: 186, width: 88, height: 56,
+        label: "🎨 Kanvas Lukis",
+        color: "#a855f7",
+        actionType: "house_canvas"
       },
       {
         x: 224, y: 120, width: 112, height: 56,
@@ -155,7 +198,7 @@ function renderHouseFallbackCanvas(ctx, W, H) {
 }
 
 // ==========================================
-// 3. LOGIKA & RENDER KUCING VIRTUAL (MOCHI) + INDIKATOR SURAT BARU
+// 3. LOGIKA & RENDER KUCING VIRTUAL + LUKISAN DINDING + NOTIF SURAT
 // ==========================================
 function updateVirtualPet() {
   if (currentMapId !== "rumah") return;
@@ -186,6 +229,20 @@ function updateVirtualPet() {
 
 function drawVirtualPet(ctx) {
   if (currentMapId !== "rumah") return;
+
+  // Pajang hasil lukisan bersama di bingkai dinding tengah (bawah jendela)
+  if (wallPaintingImg) {
+    ctx.save();
+    const frameX = 151, frameY = 98, frameW = 58, frameH = 42;
+    ctx.fillStyle = "#78350f";
+    ctx.beginPath();
+    ctx.roundRect(frameX - 3, frameY - 3, frameW + 6, frameH + 6, 4);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(frameX, frameY, frameW, frameH);
+    ctx.drawImage(wallPaintingImg, frameX, frameY, frameW, frameH);
+    ctx.restore();
+  }
 
   // Indikator notif melayang di atas kotak surat jika ada surat belum dibaca
   const hasUnreadMail = houseCloudData.mailbox && houseCloudData.mailbox.some(m => !m.readBy || !m.readBy.includes(myRole));
@@ -304,7 +361,7 @@ function petTheCat(broadcast = true) {
 }
 
 // ==========================================
-// 4. MODAL PAPAN CATATAN DINDING & KOTAK SURAT
+// 4. MODAL PAPAN CATATAN, KOTAK SURAT & KANVAS GAMBAR BERSAMA
 // ==========================================
 function injectHouseUIModals() {
   if (document.getElementById("virsagi-notes-modal")) return;
@@ -312,14 +369,14 @@ function injectHouseUIModals() {
   const style = document.createElement("style");
   style.textContent = `
     .house-modal-backdrop {
-      position: fixed; inset: 0; background: rgba(9, 13, 22, 0.78);
+      position: fixed; inset: 0; background: rgba(9, 13, 22, 0.8);
       display: none; align-items: center; justify-content: center;
-      z-index: 9999; padding: 16px; backdrop-filter: blur(4px);
+      z-index: 9999; padding: 14px; backdrop-filter: blur(4px);
     }
     .house-modal-card {
       background: #1e293b; border: 1.5px solid #475569; border-radius: 18px;
-      width: 100%; max-width: 340px; max-height: 82vh; display: flex;
-      flex-direction: column; padding: 16px; color: #f8fafc;
+      width: 100%; max-width: 344px; max-height: 88vh; display: flex;
+      flex-direction: column; padding: 15px; color: #f8fafc;
       box-shadow: 0 18px 40px rgba(0,0,0,0.55);
     }
     .house-list-scroll {
@@ -344,12 +401,28 @@ function injectHouseUIModals() {
     }
     .house-btn {
       background: #ec4899; color: #fff; border: none; border-radius: 10px;
-      padding: 9px 14px; font-weight: bold; font-size: 12px; cursor: pointer;
+      padding: 8px 12px; font-weight: bold; font-size: 12px; cursor: pointer;
     }
     .house-btn.secondary { background: #334155; }
+    .house-btn.danger { background: #b91c1c; }
+    .brush-swatch {
+      width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent;
+      cursor: pointer; flex-shrink: 0;
+    }
+    .brush-swatch.active {
+      border-color: #ffffff; transform: scale(1.15); box-shadow: 0 0 8px rgba(255,255,255,0.6);
+    }
+    .brush-tool-chip {
+      background: #0f172a; color: #e2e8f0; border: 1px solid #475569;
+      border-radius: 8px; padding: 5px 9px; font-size: 11px; font-weight: bold; cursor: pointer;
+    }
+    .brush-tool-chip.active {
+      background: #a855f7; border-color: #e9d5ff; color: #fff;
+    }
   `;
   document.head.appendChild(style);
 
+  // 1. Modal Papan Catatan Dinding
   const notesModal = document.createElement("div");
   notesModal.id = "virsagi-notes-modal";
   notesModal.className = "house-modal-backdrop";
@@ -369,6 +442,7 @@ function injectHouseUIModals() {
   `;
   document.body.appendChild(notesModal);
 
+  // 2. Modal Kotak Surat Depan Rumah
   const mailModal = document.createElement("div");
   mailModal.id = "virsagi-mailbox-modal";
   mailModal.className = "house-modal-backdrop";
@@ -388,6 +462,42 @@ function injectHouseUIModals() {
   `;
   document.body.appendChild(mailModal);
 
+  // 3. Modal Papan Gambar / Kanvas Bersama (Tahap 2)
+  const canvasModal = document.createElement("div");
+  canvasModal.id = "virsagi-canvas-modal";
+  canvasModal.className = "house-modal-backdrop";
+  canvasModal.innerHTML = `
+    <div class="house-modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:15px;">🎨 Kanvas Gambar Bersama</strong>
+        <button class="house-btn secondary" style="padding:5px 10px;" onclick="closeSharedCanvasModal()">✕</button>
+      </div>
+      <small id="canvas-sync-hint" style="color:#94a3b8;margin:2px 0 8px;">Coret-coret bareng realtime & simpan ke dinding rumah!</small>
+
+      <canvas id="sharedDrawingBoard" width="300" height="220"
+        style="background:#ffffff;border-radius:12px;border:3px solid #78350f;width:100%;height:auto;touch-action:none;cursor:crosshair;">
+      </canvas>
+
+      <div id="brush-colors-row" style="display:flex;gap:7px;justify-content:center;margin-top:10px;flex-wrap:wrap;"></div>
+
+      <div style="display:flex;gap:6px;justify-content:center;align-items:center;margin-top:8px;flex-wrap:wrap;">
+        <button id="tool-size-sm" class="brush-tool-chip" onclick="setBrushSize(2)">Tipis</button>
+        <button id="tool-size-md" class="brush-tool-chip active" onclick="setBrushSize(5)">Sedang</button>
+        <button id="tool-size-lg" class="brush-tool-chip" onclick="setBrushSize(10)">Tebal</button>
+        <button id="tool-eraser" class="brush-tool-chip" onclick="toggleCanvasEraser()">🧼 Penghapus</button>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;gap:8px;margin-top:12px;">
+        <button class="house-btn danger" onclick="clearSharedCanvas(true)">🗑️ Bersihkan</button>
+        <button class="house-btn" style="flex:1;background:linear-gradient(135deg,#a855f7,#ec4899);" onclick="saveSharedCanvasToWall()">🖼️ Simpan ke Dinding</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(canvasModal);
+
+  setupSharedCanvasEvents();
+
+  // Tombol Cepat Elus Kucing saat berada di dekat kucing
   const petBtn = document.createElement("button");
   petBtn.id = "btn-pet-cat";
   petBtn.textContent = "🐱 Elus Mochi";
@@ -402,6 +512,7 @@ function injectHouseUIModals() {
   document.body.appendChild(petBtn);
 }
 
+// --- Logika Papan Catatan ---
 function openHouseNotesModal() {
   injectHouseUIModals();
   renderWallNotesList();
@@ -452,6 +563,7 @@ async function deleteWallNote(index) {
   await saveHouseCloudData("🗑️ Catatan dihapus");
 }
 
+// --- Logika Kotak Surat ---
 function openMailboxModal() {
   injectHouseUIModals();
   let changed = false;
@@ -505,6 +617,173 @@ async function sendMailboxLetter() {
   await saveHouseCloudData("💌 Surat dimasukkan ke kotak surat!");
 }
 
+// --- Logika Kanvas Gambar Bersama (Tahap 2) ---
+const BRUSH_COLORS = ["#0f172a", "#ef4444", "#ec4899", "#f97316", "#eab308", "#22c55e", "#3b82f6", "#a855f7"];
+
+function renderBrushPalette() {
+  const row = document.getElementById("brush-colors-row");
+  if (!row) return;
+  row.innerHTML = "";
+  BRUSH_COLORS.forEach(c => {
+    const sw = document.createElement("div");
+    sw.className = "brush-swatch" + (!sharedCanvasState.isEraser && sharedCanvasState.color === c ? " active" : "");
+    sw.style.background = c;
+    sw.onclick = () => {
+      sharedCanvasState.isEraser = false;
+      sharedCanvasState.color = c;
+      document.getElementById("tool-eraser").classList.remove("active");
+      renderBrushPalette();
+    };
+    row.appendChild(sw);
+  });
+}
+
+function setBrushSize(sz) {
+  sharedCanvasState.size = sz;
+  document.getElementById("tool-size-sm").classList.toggle("active", sz === 2);
+  document.getElementById("tool-size-md").classList.toggle("active", sz === 5);
+  document.getElementById("tool-size-lg").classList.toggle("active", sz === 10);
+}
+
+function toggleCanvasEraser() {
+  sharedCanvasState.isEraser = !sharedCanvasState.isEraser;
+  document.getElementById("tool-eraser").classList.toggle("active", sharedCanvasState.isEraser);
+  renderBrushPalette();
+}
+
+function drawStrokeOnBoard(x1, y1, x2, y2, color, size) {
+  const board = document.getElementById("sharedDrawingBoard");
+  if (!board) return;
+  const bCtx = board.getContext("2d");
+  bCtx.save();
+  bCtx.strokeStyle = color;
+  bCtx.lineWidth = size;
+  bCtx.lineCap = "round";
+  bCtx.lineJoin = "round";
+  bCtx.beginPath();
+  bCtx.moveTo(x1, y1);
+  bCtx.lineTo(x2, y2);
+  bCtx.stroke();
+  bCtx.restore();
+}
+
+function restoreDrawingToBoard() {
+  const board = document.getElementById("sharedDrawingBoard");
+  if (!board) return;
+  const bCtx = board.getContext("2d");
+  bCtx.fillStyle = "#ffffff";
+  bCtx.fillRect(0, 0, board.width, board.height);
+
+  if (houseCloudData.canvasDrawing) {
+    const img = new Image();
+    img.onload = () => {
+      bCtx.drawImage(img, 0, 0, board.width, board.height);
+    };
+    img.src = houseCloudData.canvasDrawing;
+  }
+}
+
+function setupSharedCanvasEvents() {
+  const board = document.getElementById("sharedDrawingBoard");
+  if (!board) return;
+
+  const getBoardCoords = (e) => {
+    const rect = board.getBoundingClientRect();
+    const scaleX = board.width / rect.width;
+    const scaleY = board.height / rect.height;
+    return {
+      x: Math.round((e.clientX - rect.left) * scaleX),
+      y: Math.round((e.clientY - rect.top) * scaleY)
+    };
+  };
+
+  board.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    board.setPointerCapture(e.pointerId);
+    const pt = getBoardCoords(e);
+    sharedCanvasState.isDrawing = true;
+    sharedCanvasState.lastX = pt.x;
+    sharedCanvasState.lastY = pt.y;
+
+    const strokeColor = sharedCanvasState.isEraser ? "#ffffff" : sharedCanvasState.color;
+    const strokeSize = sharedCanvasState.isEraser ? sharedCanvasState.size * 2.2 : sharedCanvasState.size;
+    drawStrokeOnBoard(pt.x, pt.y, pt.x + 0.1, pt.y + 0.1, strokeColor, strokeSize);
+
+    if (typeof sendPacket === "function") {
+      sendPacket({
+        type: "draw_stroke",
+        x1: pt.x, y1: pt.y, x2: pt.x + 0.1, y2: pt.y + 0.1,
+        color: strokeColor, size: strokeSize
+      });
+    }
+  });
+
+  board.addEventListener("pointermove", (e) => {
+    if (!sharedCanvasState.isDrawing) return;
+    e.preventDefault();
+    const pt = getBoardCoords(e);
+    const strokeColor = sharedCanvasState.isEraser ? "#ffffff" : sharedCanvasState.color;
+    const strokeSize = sharedCanvasState.isEraser ? sharedCanvasState.size * 2.2 : sharedCanvasState.size;
+
+    drawStrokeOnBoard(sharedCanvasState.lastX, sharedCanvasState.lastY, pt.x, pt.y, strokeColor, strokeSize);
+
+    if (typeof sendPacket === "function") {
+      sendPacket({
+        type: "draw_stroke",
+        x1: sharedCanvasState.lastX,
+        y1: sharedCanvasState.lastY,
+        x2: pt.x,
+        y2: pt.y,
+        color: strokeColor,
+        size: strokeSize
+      });
+    }
+
+    sharedCanvasState.lastX = pt.x;
+    sharedCanvasState.lastY = pt.y;
+  });
+
+  const endStroke = () => {
+    sharedCanvasState.isDrawing = false;
+  };
+  board.addEventListener("pointerup", endStroke);
+  board.addEventListener("pointercancel", endStroke);
+}
+
+function openSharedCanvasModal() {
+  injectHouseUIModals();
+  renderBrushPalette();
+  restoreDrawingToBoard();
+  document.getElementById("virsagi-canvas-modal").style.display = "flex";
+}
+
+function closeSharedCanvasModal() {
+  const m = document.getElementById("virsagi-canvas-modal");
+  if (m) m.style.display = "none";
+}
+
+function clearSharedCanvas(broadcast = true) {
+  const board = document.getElementById("sharedDrawingBoard");
+  if (!board) return;
+  const bCtx = board.getContext("2d");
+  bCtx.fillStyle = "#ffffff";
+  bCtx.fillRect(0, 0, board.width, board.height);
+
+  if (broadcast && typeof sendPacket === "function") {
+    sendPacket({ type: "draw_clear" });
+  }
+}
+
+async function saveSharedCanvasToWall() {
+  const board = document.getElementById("sharedDrawingBoard");
+  if (!board) return;
+  // Kompresi JPEG kualitas 0.72 agar super ringan & cepat disimpan di npoint.io
+  const dataUrl = board.toDataURL("image/jpeg", 0.72);
+  houseCloudData.canvasDrawing = dataUrl;
+  await saveHouseCloudData("🖼️ Lukisan disimpan & dipajang di dinding rumah!");
+  closeSharedCanvasModal();
+}
+
 // ==========================================
 // 5. HOOK INTEGRASI DENGAN ENGINE.JS
 // ==========================================
@@ -527,6 +806,10 @@ function handleHouseZoneAction(zone) {
     openMailboxModal();
     return true;
   }
+  if (zone.actionType === "house_canvas") {
+    openSharedCanvasModal();
+    return true;
+  }
   return false;
 }
 
@@ -538,6 +821,15 @@ function handleHousePacket(data) {
   }
   if (data.type === "pet_cat") {
     petTheCat(false);
+    return true;
+  }
+  if (data.type === "draw_stroke") {
+    drawStrokeOnBoard(data.x1, data.y1, data.x2, data.y2, data.color, data.size);
+    return true;
+  }
+  if (data.type === "draw_clear") {
+    clearSharedCanvas(false);
+    if (typeof showToast === "function") showToast(`🧹 ${partner.name} membersihkan kanvas`);
     return true;
   }
   return false;
