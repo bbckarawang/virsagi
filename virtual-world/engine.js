@@ -1460,45 +1460,52 @@ function draw() {
     return;
   }
 
-  const map = WORLD_MAPS[currentMapId];
-  ctx.fillStyle = map.bgColor;
-  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+  // Ganti latar peta jika sedang di dalam arena Mini-Game
+  const inMiniGameScene = (typeof drawMiniGameBackground === "function") && drawMiniGameBackground(ctx, LOGICAL_W, LOGICAL_H, time);
 
-  const bgImg = getMapBgImage(map.bgImage);
-  if (bgImg) {
-    ctx.drawImage(bgImg, 0, 0, LOGICAL_W, LOGICAL_H);
-  } else if (map.onRender) {
-    map.onRender(ctx, LOGICAL_W, LOGICAL_H, time);
+  if (!inMiniGameScene) {
+    const map = WORLD_MAPS[currentMapId];
+    ctx.fillStyle = map.bgColor;
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    const bgImg = getMapBgImage(map.bgImage);
+    if (bgImg) {
+      ctx.drawImage(bgImg, 0, 0, LOGICAL_W, LOGICAL_H);
+    } else if (map.onRender) {
+      map.onRender(ctx, LOGICAL_W, LOGICAL_H, time);
+    }
+
+    if (map.zones) {
+      map.zones.forEach(z => {
+        ctx.fillStyle = "rgba(15, 23, 42, 0.52)";
+        ctx.strokeStyle = z.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(z.x, z.y, z.width, z.height, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 10.5px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(z.label, z.x + z.width / 2, z.y + z.height / 2 + 4);
+      });
+    }
   }
 
-  if (map.zones) {
-    map.zones.forEach(z => {
-      ctx.fillStyle = "rgba(15, 23, 42, 0.52)";
-      ctx.strokeStyle = z.color;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(z.x, z.y, z.width, z.height, 12);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = "#fff";
-      ctx.font = "bold 10.5px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(z.label, z.x + z.width / 2, z.y + z.height / 2 + 4);
-    });
-  }
-
-  // Gambar pasangan HANYA jika pasangan sudah online & bergabung
-  if (isPartnerConnected) {
-    if (partner.y < player.y) {
-      drawCharacterSprite(ctx, partner, 1);
-      drawCharacterSprite(ctx, player, 1);
+  // Sembunyikan karakter jalan kaki saat mode Naik Motor Top-Down (diganti motor berboncengan)
+  if (typeof activeMiniGame === "undefined" || activeMiniGame.type !== "motorbike") {
+    if (isPartnerConnected) {
+      if (partner.y < player.y) {
+        drawCharacterSprite(ctx, partner, 1);
+        drawCharacterSprite(ctx, player, 1);
+      } else {
+        drawCharacterSprite(ctx, player, 1);
+        drawCharacterSprite(ctx, partner, 1);
+      }
     } else {
       drawCharacterSprite(ctx, player, 1);
-      drawCharacterSprite(ctx, partner, 1);
     }
-  } else {
-    drawCharacterSprite(ctx, player, 1);
   }
 
   if (typeof drawMiniGameOverlay === "function") drawMiniGameOverlay(ctx);
@@ -1513,7 +1520,6 @@ function draw() {
     if (h.alpha <= 0) floatingHearts.splice(i, 1);
   });
 }
-
 function loop() {
   update();
   draw();
