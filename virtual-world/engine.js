@@ -13,16 +13,21 @@ let targetMapId = "";
 
 const mapImageCache = {};
 
-// Variabel Multiplayer PeerJS (Heartbeat + Auto-Reconnect Seluler/Wi-Fi)
+// ==========================================
+// VARIABEL MULTIPLAYER PEERJS (DYNAMIC ID + CLOUD DISCOVERY)
+// ==========================================
+const SIGNALING_NPOINT_URL = "https://api.npoint.io/06278a986aee142dc219";
+
 let peer = null;
 let conn = null;
+let pendingConn = null;
 let myRole = "irfan";
-let mySlotIndex = 0;
+let myActivePeerId = "";
 let isPartnerConnected = false;
 let reconnectInterval = null;
 let heartbeatInterval = null;
 let lastPartnerPong = 0;
-let scanToggle = 0;
+let lastDialAttempt = 0;
 
 // Preset Tampilan Default Irfan & Desy
 const DEFAULT_APPEARANCE = {
@@ -205,12 +210,12 @@ function useFoodDrinkItem(item, broadcast = true) {
 // NOTIFIKASI BESAR SAAT KELUAR & EMOT SEDIH
 // ==========================================
 function triggerPartnerLeftAlert(partnerName, isNetworkDrop = false) {
-  player.sadTimer = 300;
+  player.sadTimer = 260;
   document.getElementById("leave-title").textContent = isNetworkDrop
     ? `Koneksi ${partnerName} Terputus`
     : `${partnerName} Keluar dari Virsagiland`;
   document.getElementById("leave-desc").textContent = isNetworkDrop
-    ? `Sinyal berubah, mencoba menyambungkan ${partnerName} kembali...`
+    ? `Menyambungkan ${partnerName} kembali secara otomatis...`
     : `Yah, ${partnerName} baru saja pamit dari Virsagiland...`;
   const banner = document.getElementById("leave-banner");
   banner.classList.add("show");
@@ -218,7 +223,7 @@ function triggerPartnerLeftAlert(partnerName, isNetworkDrop = false) {
 
   setTimeout(() => {
     banner.classList.remove("show");
-  }, 3800);
+  }, 3400);
 }
 
 function openExitModal() {
@@ -230,6 +235,7 @@ function closeExitModal() {
 function confirmExitWorld() {
   saveSessionProgress();
   sendPacket({ type: "leave", name: player.name });
+  publishMyPeerId(""); // Hapus status online di cloud saat benar-benar keluar
 
   setTimeout(() => {
     if (reconnectInterval) clearInterval(reconnectInterval);
@@ -237,7 +243,7 @@ function confirmExitWorld() {
     if (conn && conn.open) conn.close();
     if (peer) peer.destroy();
     window.location.href = "../index.html";
-  }, 180);
+  }, 200);
 }
 
 window.addEventListener("beforeunload", () => {
@@ -245,41 +251,105 @@ window.addEventListener("beforeunload", () => {
   sendPacket({ type: "leave", name: player.name });
 });
 
-// Deteksi otomatis saat HP berpindah jaringan (Seluler <-> Wi-Fi)
+window.addEventListener("pagehide", () => {
+  saveSessionProgress();
+  sendPacket({ type: "leave", name: player.name });
+});
+
+// Deteksi otomatis saat HP berpindah jaringan (Seluler <-> Wi-Fi) atau layar dibuka kembali
 window.addEventListener("online", () => {
   if (!myRole) return;
-  showToast("🌐 Jaringan baru terdeteksi, menyambung ulang...");
+  showToast("🌐 Jaringan aktif, menyambung ulang...");
   forceResetAndReconnect();
 });
 
-// ==========================================
-// SISTEM MULTIPLAYER PEERJS (HEARTBEAT + AUTO-RESUME)
-// ==========================================
-function forceResetAndReconnect() {
-  isPartnerConnected = false;
-  if (conn) {
-    try { conn.close(); } catch (e) {}
-    conn = null;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && myRole && !isPartnerConnected) {
+    discoverAndConnectPartner();
   }
-  updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
+});
 
-  if (peer && !peer.destroyed) {
-    if (peer.disconnected) {
-      try { peer.reconnect(); } catch (e) { initMultiplayer(myRole, mySlotIndex === 0 ? 1 : 0, true); }
-    }
-    setTimeout(() => scanPartnerSlots(), 500);
-  } else {
-    initMultiplayer(myRole, mySlotIndex === 0 ? 1 : 0, true);
-  }
+// ==========================================
+// SISTEM PENEMUAN PEER VIA CLOUD + ANTI-TABRAKAN
+// ==========================================
+async function publishMyPeerId(peerIdToSave) {
+  if (!myRole) return;
+  try {
+    const res = await fetch(`${SIGNALING_NPOINT_URL}?t=${Date.now()}`, { cache: "no-store" });
+    const currentData = res.ok ? await res.json() : {};
+    const peers = (currentData && typeof currentData.activePeers === "object") ? currentData.activePeers : {};
+    peers[myRole] = {
+      id: peerIdToSave,
+      updatedAt: Date.now()
+    };
+    const updatedPayload = { ...currentData, activePeers: peers };
+    await fetch(SIGNALING_NPOINT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updatedPayload)
+    });
+  } catch (e) {}
 }
 
-function initMultiplayer(role, slotIndex = 0, isAutoRetry = false) {
+async function discoverAndConnectPartner() {
+  if (!peer || peer.destroyed || isPartnerConnected) return;
+  // Beri waktu 4.5 detik bagi percobaan koneksi sebelumnya menyelesaikan negosiasi ICE (Wi-Fi <-> Seluler)
+  if (Date.now() - lastDialAttempt < 4500) return;
+
+  const partnerRole = myRole === "irfan" ? "desy" : "irfan";
+  try {
+    const res = await fetch(`${SIGNALING_NPOINT_URL}?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    const partnerEntry = data && data.activePeers && data.activePeers[partnerRole];
+
+    if (partnerEntry && partnerEntry.id && (Date.now() - partnerEntry.updatedAt < 180000)) {
+      // Cegah kedua HP menelpon bersamaan di detik yang persis sama (Irfan lebih cepat 0.8s, Desy menyusul)
+      if (myRole === "desy" && (Date.now() - partnerEntry.updatedAt < 1500)) {
+        return;
+      }
+      dialPartnerPeer(partnerEntry.id);
+    }
+  } catch (e) {}
+}
+
+function dialPartnerPeer(targetPeerId) {
+  if (!peer || peer.destroyed || isPartnerConnected || !targetPeerId) return;
+  lastDialAttempt = Date.now();
+
+  if (pendingConn) {
+    try { pendingConn.close(); } catch (e) {}
+    pendingConn = null;
+  }
+
+  try {
+    const outgoing = peer.connect(targetPeerId, {
+      reliable: true,
+      serialization: "json"
+    });
+    if (outgoing) {
+      pendingConn = outgoing;
+      setupConnection(outgoing);
+    }
+  } catch (e) {}
+}
+
+function forceResetAndReconnect() {
+  isPartnerConnected = false;
+  lastDialAttempt = 0;
+  if (pendingConn) { try { pendingConn.close(); } catch (e) {} pendingConn = null; }
+  if (conn) { try { conn.close(); } catch (e) {} conn = null; }
+  updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
+  initMultiplayer(myRole, true);
+}
+
+function initMultiplayer(role, isAutoRetry = false) {
   myRole = role;
-  mySlotIndex = slotIndex;
   document.getElementById("login-overlay").style.display = "none";
 
   if (reconnectInterval) clearInterval(reconnectInterval);
   if (heartbeatInterval) clearInterval(heartbeatInterval);
+  if (pendingConn) { try { pendingConn.close(); } catch (e) {} pendingConn = null; }
   if (conn) { try { conn.close(); } catch (e) {} conn = null; }
   if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
 
@@ -297,7 +367,6 @@ function initMultiplayer(role, slotIndex = 0, isAutoRetry = false) {
     partner.appearance = { ...DEFAULT_APPEARANCE.irfan };
   }
 
-  // Pulihkan posisi & lokasi terakhir saat baru login (bukan reset dari awal!)
   if (!isAutoRetry) {
     const resumed = restoreSessionProgress(role);
     if (resumed) {
@@ -305,21 +374,21 @@ function initMultiplayer(role, slotIndex = 0, isAutoRetry = false) {
     }
   }
 
-  // Ketuk badge status untuk paksa reset & panggil ulang kapan saja
   const badge = document.getElementById("conn-status");
   if (badge) {
     badge.style.cursor = "pointer";
     badge.title = "Ketuk untuk segarkan koneksi";
     badge.onclick = () => {
-      showToast(`🔄 Menyegarkan koneksi dengan ${partner.name}...`);
+      showToast(`🔄 Menyambungkan ulang ke ${partner.name}...`);
       forceResetAndReconnect();
     };
   }
 
-  const slotSuffix = slotIndex === 0 ? "" : "-alt";
-  const myPeerId = `virsagiland26-${role}${slotSuffix}`;
+  // ID selalu unik tiap sesi/refresh sehingga TIDAK PERNAH terkena error unavailable-id!
+  const uniqueSuffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  myActivePeerId = `virsagiland26-${role}-${uniqueSuffix}`;
 
-  peer = new Peer(myPeerId, {
+  peer = new Peer(myActivePeerId, {
     debug: 0,
     config: {
       iceServers: [
@@ -333,41 +402,48 @@ function initMultiplayer(role, slotIndex = 0, isAutoRetry = false) {
     }
   });
 
-  peer.on("open", () => {
+  peer.on("open", async (id) => {
+    myActivePeerId = id;
     updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
-    scanPartnerSlots();
 
-    // Cek ulang koneksi tiap 2.5 detik jika belum terhubung
+    // Daftarkan ID sesi baru ini ke cloud agar pasangan langsung menemukannya
+    await publishMyPeerId(id);
+    discoverAndConnectPartner();
+
+    // Cek berkala tiap 3 detik jika belum terhubung + perbarui heartbeat kehadiran di cloud
+    let tickCount = 0;
     reconnectInterval = setInterval(() => {
+      tickCount++;
       if (!isPartnerConnected) {
-        scanPartnerSlots();
+        discoverAndConnectPartner();
       }
-    }, 2500);
+      if (tickCount % 15 === 0) {
+        publishMyPeerId(myActivePeerId);
+      }
+    }, 3000);
 
-    // Heartbeat (Ping-Pong) tiap 2 detik untuk mendeteksi putus diam-diam (Seluler <-> Wi-Fi)
+    // Heartbeat (Ping-Pong) tiap 2 detik untuk mendeteksi putus jaringan secara instan
     heartbeatInterval = setInterval(() => {
       if (isPartnerConnected && conn && conn.open) {
         sendPacket({ type: "ping", t: Date.now() });
-        if (Date.now() - lastPartnerPong > 4800) {
-          // Pasangan tidak merespons > 4.8 detik (ganti jaringan/hilang sinyal)
+        if (Date.now() - lastPartnerPong > 5500) {
           isPartnerConnected = false;
           try { conn.close(); } catch (e) {}
           conn = null;
           updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
           triggerPartnerLeftAlert(partner.name, true);
-          scanPartnerSlots();
+          discoverAndConnectPartner();
         }
       }
     }, 2000);
   });
 
   peer.on("connection", (incomingConn) => {
-    // Jika koneksi lama sudah mati/hang, izinkan koneksi baru dari jaringan baru!
-    if (isPartnerConnected && conn && conn.open && (Date.now() - lastPartnerPong < 4000)) {
-      incomingConn.close();
+    // Jika sudah ada koneksi aktif yang sehat, tolak duplikat; jika koneksi lama mati, terima yang baru!
+    if (isPartnerConnected && conn && conn.open && (Date.now() - lastPartnerPong < 4500)) {
+      try { incomingConn.close(); } catch (e) {}
       return;
     }
-    isPartnerConnected = false;
     setupConnection(incomingConn);
   });
 
@@ -377,51 +453,25 @@ function initMultiplayer(role, slotIndex = 0, isAutoRetry = false) {
     }
   });
 
-  peer.on("error", (err) => {
-    if (err.type === "unavailable-id") {
-      const nextSlot = slotIndex === 0 ? 1 : 0;
-      setTimeout(() => {
-        if (!isPartnerConnected) initMultiplayer(role, nextSlot, true);
-      }, 500);
-    }
+  peer.on("error", () => {
+    setTimeout(() => {
+      if (!isPartnerConnected) forceResetAndReconnect();
+    }, 1500);
   });
 }
 
-function scanPartnerSlots() {
-  if (!peer || peer.destroyed || isPartnerConnected) return;
-
-  // Jika ada percobaan koneksi sebelumnya yang menggantung > 3 detik, bersihkan dulu
-  if (conn && !conn.open) {
-    try { conn.close(); } catch (e) {}
-    conn = null;
-  }
-
-  const partnerRole = myRole === "irfan" ? "desy" : "irfan";
-  const targetSuffix = scanToggle % 2 === 0 ? "" : "-alt";
-  scanToggle++;
-  const partnerPeerId = `virsagiland26-${partnerRole}${targetSuffix}`;
-
-  try {
-    const outgoingConn = peer.connect(partnerPeerId, {
-      reliable: true,
-      serialization: "json"
-    });
-    if (outgoingConn) {
-      setupConnection(outgoingConn);
-    }
-  } catch (e) {}
-}
-
 function setupConnection(connection) {
-  if (isPartnerConnected && conn && conn.open && conn !== connection && (Date.now() - lastPartnerPong < 4000)) {
-    connection.close();
-    return;
-  }
+  connection.on("open", () => {
+    // Tutup koneksi lama jika ada
+    if (conn && conn !== connection) {
+      try { conn.close(); } catch (e) {}
+    }
+    if (pendingConn && pendingConn !== connection) {
+      try { pendingConn.close(); } catch (e) {}
+    }
 
-  conn = connection;
-
-  conn.on("open", () => {
-    if (isPartnerConnected && conn === connection) return;
+    conn = connection;
+    pendingConn = null;
     isPartnerConnected = true;
     lastPartnerPong = Date.now();
     player.sadTimer = 0;
@@ -433,7 +483,6 @@ function setupConnection(connection) {
     showToast(`✨ ${partner.name} terhubung!`);
     playPopSound(780);
 
-    // Kirim posisi & peta terakhir masing-masing agar langsung lanjut tanpa mengulang
     sendPacket({
       type: "sync_state",
       mapId: currentMapId,
@@ -444,24 +493,23 @@ function setupConnection(connection) {
     });
   });
 
-  conn.on("data", (data) => {
+  connection.on("data", (data) => {
     lastPartnerPong = Date.now();
     handleIncomingData(data);
   });
 
-  conn.on("close", () => {
-    if (conn === connection && isPartnerConnected) {
+  connection.on("close", () => {
+    if (conn === connection) {
       isPartnerConnected = false;
       conn = null;
       updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
       triggerPartnerLeftAlert(partner.name, true);
+      setTimeout(() => discoverAndConnectPartner(), 1200);
     }
   });
 
-  conn.on("error", () => {
-    if (conn === connection && !isPartnerConnected) {
-      conn = null;
-    }
+  connection.on("error", () => {
+    if (pendingConn === connection) pendingConn = null;
   });
 }
 
@@ -502,7 +550,6 @@ function handleIncomingData(data) {
       }
       if (data.appearance) partner.appearance = { ...partner.appearance, ...data.appearance };
       if (data.mapId && data.mapId !== currentMapId && !isTraveling) {
-        // Jika pasangan berada di peta lain, samakan petanya ke posisi pasangan
         loadMap(data.mapId, false, true);
         player.x = Math.max(24, Math.min(LOGICAL_W - 24, data.x - 32));
         player.y = data.y;
@@ -565,7 +612,7 @@ function handleIncomingData(data) {
 
     case "leave":
       isPartnerConnected = false;
-      conn = null;
+      if (conn) { try { conn.close(); } catch (e) {} conn = null; }
       updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
       triggerPartnerLeftAlert(data.name || partner.name, false);
       break;
@@ -936,7 +983,6 @@ function update() {
     });
   }
 
-  // Update pergerakan pasangan hanya jika pasangan sudah terhubung
   if (isPartnerConnected) {
     const pdx = partner.targetX - partner.x;
     const pdy = partner.targetY - partner.y;
@@ -946,7 +992,6 @@ function update() {
     partner.y += pdy * 0.25;
   }
 
-  // Tombol Peluk hanya muncul saat pasangan sudah bergabung DAN berdekatan (< 65px)
   const distToPartner = Math.hypot(player.x - partner.x, player.y - partner.y);
   const btnHug = document.getElementById("btn-hug");
   if (btnHug) {
@@ -1611,7 +1656,6 @@ function draw() {
     return;
   }
 
-  // Ganti latar peta jika sedang di dalam arena Mini-Game
   const inMiniGameScene = (typeof drawMiniGameBackground === "function") && drawMiniGameBackground(ctx, LOGICAL_W, LOGICAL_H, time);
 
   if (!inMiniGameScene) {
@@ -1646,7 +1690,6 @@ function draw() {
 
   if (typeof drawVirtualPet === "function") drawVirtualPet(ctx);
 
-  // Sembunyikan karakter jalan kaki saat mode Naik Motor Top-Down (diganti motor berboncengan)
   if (typeof activeMiniGame === "undefined" || activeMiniGame.type !== "motorbike") {
     if (isPartnerConnected) {
       if (partner.y < player.y) {
