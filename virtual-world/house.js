@@ -1,12 +1,13 @@
 // ==========================================
-// TAHAP 1 & 2: RUMAH VIRSAGI + NPOINT.IO + KUCING VIRTUAL + KOTAK SURAT + KANVAS BERSAMA
+// TAHAP 1 & 2: RUMAH VIRSAGI + ANTI-OVERWRITE CLOUD + RETAINED MQTT SYNC
 // ==========================================
 
 const NPOINT_API_URL = "https://api.npoint.io/06278a986aee142dc219";
+const MQTT_HOUSE_STATE_TOPIC = "virsagiland26/karawang/room1/house_state_v2";
 
 let houseCloudData = {
   wallNotes: [
-    { author: "Irfan", text: "Selamat datang di Rumah Virsagi!", date: "2026-12-13" }
+    { id: "init_1", author: "Irfan", text: "Selamat datang di Rumah Virsagi!", date: "2026-12-13" }
   ],
   mailbox: [],
   furniture: [],
@@ -15,9 +16,11 @@ let houseCloudData = {
   plushies: []
 };
 
+let deletedIds = new Set(JSON.parse(localStorage.getItem("virsagi_deleted_ids") || "[]"));
 let isSyncingCloud = false;
 let wallPaintingImg = null;
 let lastLoadedPaintingData = "";
+let houseMqttSubscribed = false;
 
 // State Kucing Virtual (Mochi) yang berkeliaran di dalam Rumah Virsagi
 const virtualPet = {
@@ -45,8 +48,72 @@ const sharedCanvasState = {
 };
 
 // ==========================================
-// 1. KONEKSI CLOUD PERMANEN (NPOINT.IO) + REALTIME MQTT
+// 1. SMART MERGE (GABUNG DATA TANPA PERNAH MENIMPA / MENGHILANGKAN)
 // ==========================================
+function ensureItemIds(arr, prefix) {
+  if (!Array.isArray(arr)) return [];
+  return arr.map((item, idx) => {
+    if (!item.id) {
+      item.id = `${prefix}_${item.date || "0"}_${idx}_${(item.text || item.name || "").slice(0, 12)}`;
+    }
+    return item;
+  });
+}
+
+function mergeArrayById(localArr, incomingArr, prefix) {
+  const map = new Map();
+  ensureItemIds(localArr, prefix).forEach(item => {
+    if (!deletedIds.has(item.id)) map.set(item.id, item);
+  });
+  ensureItemIds(incomingArr, prefix).forEach(item => {
+    if (deletedIds.has(item.id)) return;
+    if (map.has(item.id)) {
+      const existing = map.get(item.id);
+      // Gabungkan status readBy untuk kotak surat agar tidak kembali unread
+      const mergedReadBy = Array.from(new Set([
+        ...(Array.isArray(existing.readBy) ? existing.readBy : []),
+        ...(Array.isArray(item.readBy) ? item.readBy : [])
+      ]));
+      map.set(item.id, { ...existing, ...item, ...(mergedReadBy.length ? { readBy: mergedReadBy } : {}) });
+    } else {
+      map.set(item.id, item);
+    }
+  });
+  return Array.from(map.values());
+}
+
+function smartMergeHouseData(incoming) {
+  if (!incoming || typeof incoming !== "object") return;
+
+  if (Array.isArray(incoming.deletedIds)) {
+    incoming.deletedIds.forEach(id => deletedIds.add(id));
+    localStorage.setItem("virsagi_deleted_ids", JSON.stringify(Array.from(deletedIds)));
+  }
+
+  if (Array.isArray(incoming.wallNotes)) {
+    houseCloudData.wallNotes = mergeArrayById(houseCloudData.wallNotes, incoming.wallNotes, "note");
+  }
+  if (Array.isArray(incoming.mailbox)) {
+    houseCloudData.mailbox = mergeArrayById(houseCloudData.mailbox, incoming.mailbox, "mail");
+  }
+  if (Array.isArray(incoming.plushies)) {
+    houseCloudData.plushies = mergeArrayById(houseCloudData.plushies, incoming.plushies, "plush");
+  }
+  if (Array.isArray(incoming.furniture) && incoming.furniture.length > 0) {
+    houseCloudData.furniture = incoming.furniture;
+  }
+  if (typeof incoming.canvasDrawing === "string" && incoming.canvasDrawing.length > 20) {
+    houseCloudData.canvasDrawing = incoming.canvasDrawing;
+  }
+  if (incoming.petName) {
+    houseCloudData.petName = incoming.petName;
+  }
+
+  localStorage.setItem("virsagi_house_backup", JSON.stringify(houseCloudData));
+  syncWallPaintingImage();
+  refreshHouseModalsIfOpen();
+}
+
 function syncWallPaintingImage() {
   const dataUrl = houseCloudData.canvasDrawing || "";
   if (!dataUrl) {
@@ -63,21 +130,46 @@ function syncWallPaintingImage() {
   img.src = dataUrl;
 }
 
-function mergeHouseData(incoming) {
-  if (!incoming || typeof incoming !== "object") return;
-  if (Array.isArray(incoming.wallNotes)) houseCloudData.wallNotes = incoming.wallNotes;
-  if (Array.isArray(incoming.mailbox)) houseCloudData.mailbox = incoming.mailbox;
-  if (Array.isArray(incoming.furniture)) houseCloudData.furniture = incoming.furniture;
-  if (typeof incoming.canvasDrawing === "string") houseCloudData.canvasDrawing = incoming.canvasDrawing;
-  if (incoming.petName) houseCloudData.petName = incoming.petName;
-  if (Array.isArray(incoming.plushies)) houseCloudData.plushies = incoming.plushies;
-
-  localStorage.setItem("virsagi_house_backup", JSON.stringify(houseCloudData));
-  syncWallPaintingImage();
-  refreshHouseModalsIfOpen();
+// ==========================================
+// 2. KONEKSI CLOUD PERMANEN (NPOINT.IO) + RETAINED MQTT
+// ==========================================
+function publishRetainedHouseState() {
+  if (typeof mqttClient === "undefined" || !mqttClient || !mqttClient.connected) return;
+  try {
+    // Kirim state lengkap (termasuk lukisan) dengan retain:true agar broker menyimpan versi terbaru
+    const payload = JSON.stringify({
+      ...houseCloudData,
+      deletedIds: Array.from(deletedIds),
+      updatedAt: Date.now()
+    });
+    mqttClient.publish(MQTT_HOUSE_STATE_TOPIC, payload, { qos: 1, retain: true });
+  } catch (e) {}
 }
 
+function attachHouseMqttListener() {
+  if (houseMqttSubscribed) return;
+  if (typeof mqttClient !== "undefined" && mqttClient && mqttClient.connected) {
+    houseMqttSubscribed = true;
+    mqttClient.subscribe(MQTT_HOUSE_STATE_TOPIC, { qos: 1 });
+    mqttClient.on("message", (topic, message) => {
+      if (topic !== MQTT_HOUSE_STATE_TOPIC) return;
+      try {
+        const data = JSON.parse(message.toString());
+        smartMergeHouseData(data);
+      } catch (e) {}
+    });
+  }
+}
+
+setInterval(attachHouseMqttListener, 1500);
+
 async function loadHouseCloudData() {
+  // Muat dari cache lokal dulu agar tidak pernah kosong
+  try {
+    const cached = localStorage.getItem("virsagi_house_backup");
+    if (cached) smartMergeHouseData(JSON.parse(cached));
+  } catch (err) {}
+
   try {
     const res = await fetch(`${NPOINT_API_URL}?t=${Date.now()}`, {
       method: "GET",
@@ -85,51 +177,53 @@ async function loadHouseCloudData() {
     });
     if (!res.ok) throw new Error("Gagal memuat data cloud");
     const data = await res.json();
-    mergeHouseData(data);
-  } catch (e) {
-    try {
-      const cached = localStorage.getItem("virsagi_house_backup");
-      if (cached) {
-        mergeHouseData(JSON.parse(cached));
-      }
-    } catch (err) {}
-  }
+    smartMergeHouseData(data);
+  } catch (e) {}
 }
 
 async function saveHouseCloudData(toastMsg = "", includeDrawingPayload = false) {
   localStorage.setItem("virsagi_house_backup", JSON.stringify(houseCloudData));
   syncWallPaintingImage();
+  refreshHouseModalsIfOpen();
 
-  // 1. Kirim langsung payload lengkap via MQTT agar layar pasangan langsung muncul instan!
+  // 1. Kirim langsung ke pasangan via packet real-time & Retained MQTT Broker
   if (typeof sendPacket === "function") {
     const packet = {
       type: "house_sync",
       wallNotes: houseCloudData.wallNotes,
       mailbox: houseCloudData.mailbox,
       plushies: houseCloudData.plushies,
-      petName: houseCloudData.petName
+      petName: houseCloudData.petName,
+      deletedIds: Array.from(deletedIds)
     };
     if (includeDrawingPayload) {
       packet.canvasDrawing = houseCloudData.canvasDrawing;
     }
     sendPacket(packet);
   }
+  publishRetainedHouseState();
 
-  // 2. Simpan permanen ke npoint.io
+  // 2. Read-Modify-Write ke npoint.io agar data pasangan tidak pernah tertimpa
   if (isSyncingCloud) return;
   isSyncingCloud = true;
   try {
-    const res = await fetch(NPOINT_API_URL, {
+    const getRes = await fetch(`${NPOINT_API_URL}?t=${Date.now()}`, { cache: "no-store" });
+    if (getRes.ok) {
+      const remoteData = await getRes.json();
+      smartMergeHouseData(remoteData);
+    }
+
+    const postRes = await fetch(NPOINT_API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(houseCloudData)
     });
-    if (res.ok && toastMsg && typeof showToast === "function") {
+    if (postRes.ok && toastMsg && typeof showToast === "function") {
       showToast(toastMsg);
     }
   } catch (e) {
     if (toastMsg && typeof showToast === "function") {
-      showToast(toastMsg + " (Tersimpan lokal)");
+      showToast(toastMsg);
     }
   } finally {
     isSyncingCloud = false;
@@ -152,7 +246,7 @@ function refreshHouseModalsIfOpen() {
 }
 
 // ==========================================
-// 2. PENDAFTARAN PETA RUMAH VIRSAGI & ZONA INTERAKSI
+// 3. PENDAFTARAN PETA RUMAH VIRSAGI & ZONA INTERAKSI
 // ==========================================
 function registerHouseWorld() {
   if (typeof WORLD_MAPS === "undefined") return;
@@ -220,7 +314,7 @@ function renderHouseFallbackCanvas(ctx, W, H) {
 }
 
 // ==========================================
-// 3. LOGIKA & RENDER KUCING VIRTUAL + LUKISAN DINDING + NOTIF SURAT
+// 4. LOGIKA & RENDER KUCING VIRTUAL + LUKISAN DINDING + NOTIF SURAT
 // ==========================================
 function updateVirtualPet() {
   if (currentMapId !== "rumah") return;
@@ -289,13 +383,11 @@ function drawVirtualPet(ctx) {
   ctx.save();
   ctx.translate(virtualPet.x, virtualPet.y);
 
-  // Bayangan kucing
   ctx.fillStyle = "rgba(0,0,0,0.35)";
   ctx.beginPath();
   ctx.ellipse(0, 10, 10, 4, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Ekor bergoyang
   ctx.strokeStyle = "#f97316";
   ctx.lineWidth = 3.5;
   ctx.lineCap = "round";
@@ -304,26 +396,22 @@ function drawVirtualPet(ctx) {
   ctx.quadraticCurveTo(14, -4 + tailWag, 12, -10 + tailWag);
   ctx.stroke();
 
-  // Badan kucing
   ctx.fillStyle = "#fb923c";
   ctx.beginPath();
   ctx.ellipse(0, 2 - bounce, 9, 7, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Kepala kucing
   ctx.fillStyle = "#fdba74";
   ctx.beginPath();
   ctx.arc(0, -7 - bounce, 8, 0, Math.PI * 2);
   ctx.fill();
 
-  // Telinga segitiga
   ctx.fillStyle = "#f97316";
   ctx.beginPath();
   ctx.moveTo(-7, -11 - bounce); ctx.lineTo(-5, -18 - bounce); ctx.lineTo(-1, -13 - bounce);
   ctx.moveTo(7, -11 - bounce); ctx.lineTo(5, -18 - bounce); ctx.lineTo(1, -13 - bounce);
   ctx.fill();
 
-  // Mata
   ctx.fillStyle = "#0f172a";
   if (virtualPet.heartTimer > 0) {
     ctx.strokeStyle = "#0f172a";
@@ -339,13 +427,11 @@ function drawVirtualPet(ctx) {
     ctx.fill();
   }
 
-  // Hidung pink
   ctx.fillStyle = "#f43f5e";
   ctx.beginPath();
   ctx.arc(0, -5 - bounce, 1.2, 0, Math.PI * 2);
   ctx.fill();
 
-  // Label Nama Kucing
   ctx.fillStyle = "rgba(15,23,42,0.75)";
   ctx.beginPath();
   ctx.roundRect(-18, 12, 36, 12, 6);
@@ -355,7 +441,6 @@ function drawVirtualPet(ctx) {
   ctx.textAlign = "center";
   ctx.fillText(houseCloudData.petName || "Mochi", 0, 21);
 
-  // Balon Meong saat dielus
   if (virtualPet.meowTimer > 0 && virtualPet.meowBubble) {
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
@@ -384,7 +469,7 @@ function petTheCat(broadcast = true) {
 }
 
 // ==========================================
-// 4. MODAL PAPAN CATATAN, KOTAK SURAT & KANVAS GAMBAR BERSAMA
+// 5. MODAL PAPAN CATATAN, KOTAK SURAT & KANVAS GAMBAR BERSAMA
 // ==========================================
 function injectHouseUIModals() {
   if (document.getElementById("virsagi-notes-modal")) return;
@@ -475,18 +560,17 @@ function injectHouseUIModals() {
         <strong style="font-size:15px;">📬 Kotak Surat Virsagi</strong>
         <button class="house-btn secondary" style="padding:5px 10px;" onclick="closeMailboxModal()">✕</button>
       </div>
-      <small style="color:#94a3b8;margin-top:2px;">Tinggalkan surat untuk pasangan saat dia masuk rumah</small>
+      <small style="color:#94a3b8;margin-top:2px;">Semua surat tersimpan selamanya untuk dibaca ulang</small>
       <div id="mailbox-list" class="house-list-scroll"></div>
       <textarea id="new-mail-input" class="house-textarea" rows="2" maxlength="250" placeholder="Tulis surat manis untuk pasanganmu..."></textarea>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
-        <button class="house-btn secondary" onclick="loadHouseCloudData()">🔄 Segarkan</button>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px;">
         <button class="house-btn" onclick="sendMailboxLetter()">💌 Masukkan Surat</button>
       </div>
     </div>
   `;
   document.body.appendChild(mailModal);
 
-  // 3. Modal Papan Gambar / Kanvas Bersama (Tahap 2)
+  // 3. Modal Papan Gambar / Kanvas Bersama
   const canvasModal = document.createElement("div");
   canvasModal.id = "virsagi-canvas-modal";
   canvasModal.className = "house-modal-backdrop";
@@ -521,7 +605,6 @@ function injectHouseUIModals() {
 
   setupSharedCanvasEvents();
 
-  // Tombol Cepat Elus Kucing saat berada di dekat kucing
   const petBtn = document.createElement("button");
   petBtn.id = "btn-pet-cat";
   petBtn.textContent = "🐱 Elus Mochi";
@@ -537,11 +620,11 @@ function injectHouseUIModals() {
 }
 
 // --- Logika Papan Catatan ---
-async function openHouseNotesModal() {
+function openHouseNotesModal() {
   injectHouseUIModals();
   renderWallNotesList();
   document.getElementById("virsagi-notes-modal").style.display = "flex";
-  await loadHouseCloudData();
+  loadHouseCloudData();
 }
 function closeHouseNotesModal() {
   const m = document.getElementById("virsagi-notes-modal");
@@ -555,11 +638,11 @@ function renderWallNotesList() {
     list.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:18px 0;font-size:12px;">Belum ada catatan di papan. Yuk tempel yang pertama!</div>`;
     return;
   }
-  list.innerHTML = houseCloudData.wallNotes.map((n, idx) => `
+  list.innerHTML = houseCloudData.wallNotes.map(n => `
     <div class="sticky-note-card">
       <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#78350f;margin-bottom:3px;">
         <strong>✍️ ${n.author}</strong>
-        <span>${n.date || ""} <button onclick="deleteWallNote(${idx})" style="background:none;border:none;color:#b91c1c;cursor:pointer;font-weight:bold;">✕</button></span>
+        <span>${n.date || ""} <button onclick="deleteWallNote('${n.id}')" style="background:none;border:none;color:#b91c1c;cursor:pointer;font-weight:bold;">✕</button></span>
       </div>
       <div>${n.text}</div>
     </div>
@@ -572,6 +655,7 @@ async function addWallNote() {
   if (!text) return;
   const today = new Date().toISOString().slice(0, 10);
   houseCloudData.wallNotes.unshift({
+    id: "note_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
     author: typeof player !== "undefined" ? player.name : "Irfan",
     text: text,
     date: today
@@ -581,19 +665,17 @@ async function addWallNote() {
   await saveHouseCloudData("📌 Catatan ditempel ke dinding!");
 }
 
-async function deleteWallNote(index) {
-  houseCloudData.wallNotes.splice(index, 1);
+async function deleteWallNote(noteId) {
+  deletedIds.add(noteId);
+  localStorage.setItem("virsagi_deleted_ids", JSON.stringify(Array.from(deletedIds)));
+  houseCloudData.wallNotes = houseCloudData.wallNotes.filter(n => n.id !== noteId);
   renderWallNotesList();
   await saveHouseCloudData("🗑️ Catatan dihapus");
 }
 
 // --- Logika Kotak Surat ---
-async function openMailboxModal() {
+function openMailboxModal() {
   injectHouseUIModals();
-  renderMailboxList();
-  document.getElementById("virsagi-mailbox-modal").style.display = "flex";
-  await loadHouseCloudData();
-
   const currentUserRole = typeof myRole !== "undefined" ? myRole : "irfan";
   let changed = false;
   houseCloudData.mailbox.forEach(m => {
@@ -604,6 +686,7 @@ async function openMailboxModal() {
     }
   });
   renderMailboxList();
+  document.getElementById("virsagi-mailbox-modal").style.display = "flex";
   if (changed) saveHouseCloudData();
 }
 function closeMailboxModal() {
@@ -636,6 +719,7 @@ async function sendMailboxLetter() {
   const today = new Date().toISOString().slice(0, 10);
   const currentUserRole = typeof myRole !== "undefined" ? myRole : "irfan";
   houseCloudData.mailbox.unshift({
+    id: "mail_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
     from: typeof player !== "undefined" ? player.name : "Irfan",
     text: text,
     date: today,
@@ -646,7 +730,7 @@ async function sendMailboxLetter() {
   await saveHouseCloudData("💌 Surat dimasukkan ke kotak surat!");
 }
 
-// --- Logika Kanvas Gambar Bersama (Tahap 2) ---
+// --- Logika Kanvas Gambar Bersama ---
 const BRUSH_COLORS = ["#0f172a", "#ef4444", "#ec4899", "#f97316", "#eab308", "#22c55e", "#3b82f6", "#a855f7"];
 
 function renderBrushPalette() {
@@ -806,14 +890,14 @@ function clearSharedCanvas(broadcast = true) {
 async function saveSharedCanvasToWall() {
   const board = document.getElementById("sharedDrawingBoard");
   if (!board) return;
-  const dataUrl = board.toDataURL("image/jpeg", 0.65);
+  const dataUrl = board.toDataURL("image/jpeg", 0.55);
   houseCloudData.canvasDrawing = dataUrl;
   await saveHouseCloudData("🖼️ Lukisan disimpan & dipajang di dinding rumah!", true);
   closeSharedCanvasModal();
 }
 
 // ==========================================
-// 5. HOOK INTEGRASI DENGAN ENGINE.JS
+// 6. HOOK INTEGRASI DENGAN ENGINE.JS
 // ==========================================
 function updateHouseFeatures() {
   updateVirtualPet();
@@ -843,7 +927,7 @@ function handleHouseZoneAction(zone) {
 
 function handleHousePacket(data) {
   if (data.type === "house_sync") {
-    mergeHouseData(data);
+    smartMergeHouseData(data);
     if (typeof showToast === "function") showToast("🏡 Pembaruan baru di Rumah Virsagi!");
     return true;
   }
