@@ -112,7 +112,6 @@ function closeExitModal() {
   document.getElementById("exit-modal").classList.remove("active");
 }
 function confirmExitWorld() {
-  // Kirim sinyal pamit ke HP pasangan sebelum memutus koneksi
   sendPacket({ type: "leave", name: player.name });
 
   setTimeout(() => {
@@ -123,7 +122,6 @@ function confirmExitWorld() {
   }, 180);
 }
 
-// Kirim sinyal juga jika tab browser ditutup mendadak
 window.addEventListener("beforeunload", () => {
   sendPacket({ type: "leave", name: player.name });
 });
@@ -581,7 +579,6 @@ function update() {
   player.isMoving = moved;
   if (moved) player.walkFrame += 0.25;
 
-  // Batas gerak di kanvas logis 360x520
   player.x = Math.max(24, Math.min(LOGICAL_W - 24, player.x));
   player.y = Math.max(45, Math.min(LOGICAL_H - 35, player.y));
 
@@ -737,16 +734,14 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
   targetCtx.arc(0, -18 - bounce, app.hairStyle === "hijab" ? 10.5 : 12, 0, Math.PI * 2);
   targetCtx.fill();
 
-  // 7. Ekspresi Wajah (Normal, Bahagia/Peluk, atau Sedih saat ditinggal keluar)
+  // 7. Ekspresi Wajah
   const isBlinking = (frameCount % 140 > 134);
   if (av.dir !== "up") {
     const eyeOffsetX = av.dir === "left" ? -2.5 : av.dir === "right" ? 2.5 : 0;
 
     if (av.sadTimer > 0) {
-      // Ekspresi Mata Sedih & Air Mata
       targetCtx.strokeStyle = "#0f172a";
       targetCtx.lineWidth = 1.5;
-      // Alis sedih miring
       targetCtx.beginPath();
       targetCtx.moveTo(-6 + eyeOffsetX, -20.5 - bounce);
       targetCtx.lineTo(-2 + eyeOffsetX, -22 - bounce);
@@ -754,14 +749,12 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
       targetCtx.lineTo(2 + eyeOffsetX, -22 - bounce);
       targetCtx.stroke();
 
-      // Mata berkaca-kaca
       targetCtx.fillStyle = "#0f172a";
       targetCtx.beginPath();
       targetCtx.arc(-3.8 + eyeOffsetX, -18 - bounce, 1.8, 0, Math.PI * 2);
       targetCtx.arc(3.8 + eyeOffsetX, -18 - bounce, 1.8, 0, Math.PI * 2);
       targetCtx.fill();
 
-      // Tetesan air mata biru muda
       targetCtx.fillStyle = "#38bdf8";
       const tearDrop = (frameCount % 20) * 0.25;
       targetCtx.beginPath();
@@ -769,14 +762,12 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
       targetCtx.arc(5 + eyeOffsetX, -15 + tearDrop - bounce, 1.4, 0, Math.PI * 2);
       targetCtx.fill();
 
-      // Mulut cemberut sedih (melengkung ke bawah)
       targetCtx.strokeStyle = "#7f1d1d";
       targetCtx.lineWidth = 1.5;
       targetCtx.beginPath();
       targetCtx.arc(eyeOffsetX, -11.5 - bounce, 2.5, Math.PI * 1.15, Math.PI * 1.85);
       targetCtx.stroke();
     } else {
-      // Mata Normal / Bahagia
       targetCtx.fillStyle = "#0f172a";
       if (isBlinking || av.hugTimer > 0) {
         targetCtx.lineWidth = 1.6;
@@ -878,7 +869,6 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
 
   // 9. Label Nama & Speech Bubble
   if (scale === 1) {
-    // Pill gelap tipis di bawah nama agar terbaca jelas di atas background peta gambar terang
     targetCtx.fillStyle = "rgba(15, 23, 42, 0.72)";
     targetCtx.beginPath();
     targetCtx.roundRect(av.x - 22, av.y + 20, 44, 14, 7);
@@ -914,38 +904,200 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
   }
 }
 
+// ==========================================
+// ADEGAN INTERIOR KERETA & PARALLAX JENDELA
+// ==========================================
+function drawTrainInteriorScene(time) {
+  const now = Date.now();
+
+  // 1. Dinding Interior Gerbong Kereta
+  ctx.fillStyle = "#171c2e";
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+  // Panel kayu hangat dinding atas & bawah
+  ctx.fillStyle = "#261d1b";
+  ctx.fillRect(0, 0, LOGICAL_W, 65);
+  ctx.fillRect(0, 265, LOGICAL_W, LOGICAL_H - 265);
+
+  // Rak Bagasi Atas
+  ctx.strokeStyle = "#94a3b8";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(20, 42); ctx.lineTo(LOGICAL_W - 20, 42);
+  ctx.stroke();
+
+  // Koper kecil di rak atas
+  ctx.fillStyle = "#b45309";
+  ctx.beginPath();
+  ctx.roundRect(52, 22, 38, 19, 4);
+  ctx.fill();
+  ctx.fillStyle = "#be185d";
+  ctx.beginPath();
+  ctx.roundRect(265, 24, 34, 17, 4);
+  ctx.fill();
+
+  // 2. Bingkai Jendela Besar Kereta
+  const winX = 24, winY = 68, winW = LOGICAL_W - 48, winH = 188;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(winX, winY, winW, winH, 16);
+  ctx.clip();
+
+  // Langit Latar Menyesuaikan Tujuan
+  const skyGrad = ctx.createLinearGradient(0, winY, 0, winY + winH);
+  if (targetMapId === "pantai") {
+    skyGrad.addColorStop(0, "#311042");
+    skyGrad.addColorStop(0.55, "#db2777");
+    skyGrad.addColorStop(1, "#f97316");
+  } else if (targetMapId === "aquarium") {
+    skyGrad.addColorStop(0, "#0284c7");
+    skyGrad.addColorStop(1, "#082f49");
+  } else if (targetMapId === "gunung" || targetMapId === "dufan") {
+    skyGrad.addColorStop(0, "#090d1f");
+    skyGrad.addColorStop(1, "#1e1b4b");
+  } else {
+    skyGrad.addColorStop(0, "#1e1b4b");
+    skyGrad.addColorStop(0.6, "#7c2d12");
+    skyGrad.addColorStop(1, "#ea580c");
+  }
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(winX, winY, winW, winH);
+
+  // Bintang Berkelip
+  ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+  for (let s = 0; s < 14; s++) {
+    const sx = winX + ((s * 47) % winW);
+    const sy = winY + 14 + ((s * 23) % 65);
+    const twinkle = Math.sin(time * 4 + s) * 0.8 + 1.2;
+    ctx.beginPath();
+    ctx.arc(sx, sy, twinkle, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Matahari / Bulan
+  ctx.fillStyle = targetMapId === "gunung" ? "#fef08a" : "#fde047";
+  ctx.beginPath();
+  ctx.arc(winX + winW - 58, winY + 46, 18, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Layer 1 Parallax: Pegunungan Jauh
+  const hillOffset = (now * 0.04) % 180;
+  ctx.fillStyle = targetMapId === "pantai" ? "#0369a1" : "#1e293b";
+  for (let hx = winX - 180; hx < winX + winW + 180; hx += 180) {
+    ctx.beginPath();
+    ctx.moveTo(hx - hillOffset, winY + 145);
+    ctx.lineTo(hx + 90 - hillOffset, winY + 82);
+    ctx.lineTo(hx + 180 - hillOffset, winY + 145);
+    ctx.fill();
+  }
+
+  // Layer 2 Parallax: Hamparan Tanah / Laut
+  ctx.fillStyle = targetMapId === "pantai" ? "#0284c7" : "#064e3b";
+  ctx.fillRect(winX, winY + 138, winW, 50);
+
+  // Layer 3 Parallax: Pohon Melintas Cepat
+  const fastOffset = (now * 0.28) % 130;
+  for (let tx = winX - 130; tx < winX + winW + 130; tx += 130) {
+    const px = tx - fastOffset;
+    ctx.fillStyle = "#451a03";
+    ctx.fillRect(px + 18, winY + 124, 6, 22);
+    ctx.fillStyle = targetMapId === "pantai" ? "#15803d" : "#10b981";
+    ctx.beginPath();
+    ctx.arc(px + 21, winY + 116, 16, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Kilau Kaca Jendela
+  ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+  ctx.beginPath();
+  ctx.moveTo(winX + 40, winY);
+  ctx.lineTo(winX + 95, winY);
+  ctx.lineTo(winX + 35, winY + winH);
+  ctx.lineTo(winX - 20, winY + winH);
+  ctx.fill();
+
+  ctx.restore();
+
+  // Bingkai Jendela
+  ctx.strokeStyle = "#78350f";
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.roundRect(winX, winY, winW, winH, 16);
+  ctx.stroke();
+
+  // Tirai Jendela Kiri & Kanan
+  ctx.fillStyle = "#7f1d1d";
+  ctx.beginPath();
+  ctx.roundRect(winX + 2, winY + 2, 18, winH - 4, [12, 0, 14, 12]);
+  ctx.roundRect(winX + winW - 20, winY + 2, 18, winH - 4, [0, 12, 12, 14]);
+  ctx.fill();
+
+  // 3. Kursi Kereta Empuk & Kedua Avatar Duduk Berdampingan
+  const trainShake = Math.sin(time * 12) * 1.4;
+
+  ctx.fillStyle = "#312e81";
+  ctx.beginPath();
+  ctx.roundRect(LOGICAL_W / 2 - 66, 232 + trainShake, 132, 48, 12);
+  ctx.fill();
+  ctx.strokeStyle = "#4f46e5";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  player.x = LOGICAL_W / 2 - 26;
+  player.y = 266 + trainShake;
+  player.dir = "down";
+  partner.x = LOGICAL_W / 2 + 26;
+  partner.y = 266 + trainShake;
+  partner.dir = "down";
+
+  drawCharacterSprite(ctx, player, 1);
+  drawCharacterSprite(ctx, partner, 1);
+
+  // Meja Lipat Kereta & 2 Cangkir Minuman
+  ctx.fillStyle = "#92400e";
+  ctx.beginPath();
+  ctx.roundRect(LOGICAL_W / 2 - 52, 294 + trainShake, 104, 14, 6);
+  ctx.fill();
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(LOGICAL_W / 2 - 22, 286 + trainShake, 8, 8);
+  ctx.fillRect(LOGICAL_W / 2 + 14, 286 + trainShake, 8, 8);
+
+  // 4. Panel Progress Perjalanan
+  const progress = 1 - (travelTimer / travelTotal);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+  ctx.beginPath();
+  ctx.roundRect(24, 345, LOGICAL_W - 48, 72, 16);
+  ctx.fill();
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = "#e0e7ff";
+  ctx.font = "bold 12.5px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(`🚆 Menuju ${WORLD_MAPS[targetMapId].name}`, LOGICAL_W / 2, 370);
+
+  const barX = 42, barY = 384, barW = LOGICAL_W - 84, barH = 10;
+  ctx.fillStyle = "#1e293b";
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, barW, barH, 5);
+  ctx.fill();
+
+  ctx.fillStyle = "#6366f1";
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, Math.max(10, barW * progress), barH, 5);
+  ctx.fill();
+
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "11px sans-serif";
+  ctx.fillText(`Tiba dalam ${Math.ceil(travelTimer / 60)} detik...`, LOGICAL_W / 2, 410);
+}
+
 function draw() {
   const time = Date.now() * 0.002;
 
   if (isTraveling) {
-    ctx.fillStyle = "#0f172a";
-    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-
-    ctx.fillStyle = targetMapId === "pantai" ? "#f97316" : targetMapId === "gunung" ? "#065f46" : "#1e293b";
-    ctx.fillRect(20, 90, LOGICAL_W - 40, 170);
-    const treeX = (LOGICAL_W - ((Date.now() * 0.35) % (LOGICAL_W + 100)));
-    ctx.fillStyle = targetMapId === "pantai" ? "#fde047" : "#10b981";
-    ctx.beginPath();
-    ctx.arc(treeX, 200, 35, 0, Math.PI * 2);
-    ctx.fill();
-
-    player.x = LOGICAL_W / 2 - 22;
-    player.y = 285 + Math.sin(time * 8) * 1.5;
-    partner.x = LOGICAL_W / 2 + 22;
-    partner.y = 285 + Math.sin(time * 8) * 1.5;
-    drawCharacterSprite(ctx, player, 1);
-    drawCharacterSprite(ctx, partner, 1);
-
-    const progress = 1 - (travelTimer / travelTotal);
-    ctx.fillStyle = "#334155";
-    ctx.fillRect(35, 360, LOGICAL_W - 70, 12);
-    ctx.fillStyle = "#6366f1";
-    ctx.fillRect(35, 360, (LOGICAL_W - 70) * progress, 12);
-
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 13px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(`🚆 Menuju ${WORLD_MAPS[targetMapId].name}... (${Math.ceil(travelTimer / 60)}d)`, LOGICAL_W / 2, 395);
+    drawTrainInteriorScene(time);
     return;
   }
 
@@ -953,16 +1105,15 @@ function draw() {
   ctx.fillStyle = map.bgColor;
   ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-  // 1. Jika peta punya gambar background ilustrasi (misal assets/kafe.jpg), tampilkan!
+  // 1. Jika peta punya gambar background ilustrasi, tampilkan
   const bgImg = getMapBgImage(map.bgImage);
   if (bgImg) {
     ctx.drawImage(bgImg, 0, 0, LOGICAL_W, LOGICAL_H);
   } else if (map.onRender) {
-    // Jika file gambar belum ada, gunakan gambar vektor bawaan peta
     map.onRender(ctx, LOGICAL_W, LOGICAL_H, time);
   }
 
-  // 2. Gambar Zona Interaksi (Semi-transparan elegan agar tidak menutupi keindahan gambar peta)
+  // 2. Gambar Zona Interaksi
   if (map.zones) {
     map.zones.forEach(z => {
       ctx.fillStyle = "rgba(15, 23, 42, 0.52)";
