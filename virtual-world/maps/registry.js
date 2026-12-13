@@ -6,4 +6,5 @@ const MAP_REGISTRY = [
   // Nanti tinggal tambah baris baru di sini, misal:
   // { id: "pantai", label: "🏖️ Pantai Sunset", travelSeconds: 20 },
   // { id: "dufan", label: "🎡 Wahana Dufan", travelSeconds: 25 }
+  // { id: "danau_koi", label: "🎏 Danau Ikan Koi", travelSeconds: 5 },
 ];
