@@ -1,5 +1,5 @@
 // ==========================================
-// TAHAP 1 & 2: RUMAH VIRSAGI + ANTI-OVERWRITE CLOUD + RETAINED MQTT SYNC
+// TAHAP 1 & 2: RUMAH VIRSAGI + ANTI-OVERWRITE CLOUD + RETAINED MQTT SYNC (REVISI FULL)
 // ==========================================
 
 const NPOINT_API_URL = "https://api.npoint.io/06278a986aee142dc219";
@@ -69,7 +69,6 @@ function mergeArrayById(localArr, incomingArr, prefix) {
     if (deletedIds.has(item.id)) return;
     if (map.has(item.id)) {
       const existing = map.get(item.id);
-      // Gabungkan status readBy untuk kotak surat agar tidak kembali unread
       const mergedReadBy = Array.from(new Set([
         ...(Array.isArray(existing.readBy) ? existing.readBy : []),
         ...(Array.isArray(item.readBy) ? item.readBy : [])
@@ -136,7 +135,6 @@ function syncWallPaintingImage() {
 function publishRetainedHouseState() {
   if (typeof mqttClient === "undefined" || !mqttClient || !mqttClient.connected) return;
   try {
-    // Kirim state lengkap (termasuk lukisan) dengan retain:true agar broker menyimpan versi terbaru
     const payload = JSON.stringify({
       ...houseCloudData,
       deletedIds: Array.from(deletedIds),
@@ -164,7 +162,6 @@ function attachHouseMqttListener() {
 setInterval(attachHouseMqttListener, 1500);
 
 async function loadHouseCloudData() {
-  // Muat dari cache lokal dulu agar tidak pernah kosong
   try {
     const cached = localStorage.getItem("virsagi_house_backup");
     if (cached) smartMergeHouseData(JSON.parse(cached));
@@ -186,7 +183,6 @@ async function saveHouseCloudData(toastMsg = "", includeDrawingPayload = false) 
   syncWallPaintingImage();
   refreshHouseModalsIfOpen();
 
-  // 1. Kirim langsung ke pasangan via packet real-time & Retained MQTT Broker
   if (typeof sendPacket === "function") {
     const packet = {
       type: "house_sync",
@@ -203,7 +199,6 @@ async function saveHouseCloudData(toastMsg = "", includeDrawingPayload = false) 
   }
   publishRetainedHouseState();
 
-  // 2. Read-Modify-Write ke npoint.io agar data pasangan tidak pernah tertimpa
   if (isSyncingCloud) return;
   isSyncingCloud = true;
   try {
@@ -346,7 +341,6 @@ function updateVirtualPet() {
 function drawVirtualPet(ctx) {
   if (currentMapId !== "rumah") return;
 
-  // Pajang hasil lukisan bersama di bingkai dinding tengah (bawah jendela)
   if (wallPaintingImg && wallPaintingImg.complete) {
     ctx.save();
     const frameX = 151, frameY = 98, frameW = 58, frameH = 42;
@@ -360,7 +354,6 @@ function drawVirtualPet(ctx) {
     ctx.restore();
   }
 
-  // Indikator notif melayang di atas kotak surat jika ada surat belum dibaca
   const currentUserRole = typeof myRole !== "undefined" ? myRole : "irfan";
   const hasUnreadMail = houseCloudData.mailbox && houseCloudData.mailbox.some(m => !m.readBy || !m.readBy.includes(currentUserRole));
   if (hasUnreadMail) {
@@ -540,7 +533,7 @@ function injectHouseUIModals() {
         <strong style="font-size:15px;">📌 Papan Catatan Dinding</strong>
         <button class="house-btn secondary" style="padding:5px 10px;" onclick="closeHouseNotesModal()">✕</button>
       </div>
-      <small style="color:#94a3b8;margin-top:2px;">Tersimpan permanen di Rumah Virsagi</small>
+      <small style="color:#94a3b8;margin-top:2px;">Klik tanda ✕ di pojok catatan jika ingin menghapusnya</small>
       <div id="wall-notes-list" class="house-list-scroll"></div>
       <div class="house-input-row">
         <input id="new-wall-note-input" type="text" maxlength="140" placeholder="Tulis catatan tempel baru..." />
@@ -560,7 +553,7 @@ function injectHouseUIModals() {
         <strong style="font-size:15px;">📬 Kotak Surat Virsagi</strong>
         <button class="house-btn secondary" style="padding:5px 10px;" onclick="closeMailboxModal()">✕</button>
       </div>
-      <small style="color:#94a3b8;margin-top:2px;">Semua surat tersimpan selamanya untuk dibaca ulang</small>
+      <small style="color:#94a3b8;margin-top:2px;">Klik tanda ✕ di pojok surat jika ingin menghapusnya</small>
       <div id="mailbox-list" class="house-list-scroll"></div>
       <textarea id="new-mail-input" class="house-textarea" rows="2" maxlength="250" placeholder="Tulis surat manis untuk pasanganmu..."></textarea>
       <div style="display:flex;justify-content:flex-end;margin-top:8px;">
@@ -642,7 +635,7 @@ function renderWallNotesList() {
     <div class="sticky-note-card">
       <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#78350f;margin-bottom:3px;">
         <strong>✍️ ${n.author}</strong>
-        <span>${n.date || ""} <button onclick="deleteWallNote('${n.id}')" style="background:none;border:none;color:#b91c1c;cursor:pointer;font-weight:bold;">✕</button></span>
+        <span>${n.date || ""} <button onclick="deleteWallNote('${n.id}')" style="background:none;border:none;color:#b91c1c;cursor:pointer;font-weight:bold;margin-left:6px;" title="Hapus catatan">✕</button></span>
       </div>
       <div>${n.text}</div>
     </div>
@@ -703,13 +696,24 @@ function renderMailboxList() {
   }
   list.innerHTML = houseCloudData.mailbox.map(m => `
     <div class="mail-card">
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:#f472b6;margin-bottom:4px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#f472b6;margin-bottom:4px;">
         <strong>💌 Dari ${m.from}</strong>
-        <span style="color:#64748b;">${m.date || ""}</span>
+        <span style="color:#64748b;">
+          ${m.date || ""}
+          <button onclick="deleteMailboxLetter('${m.id}')" style="background:none;border:none;color:#f87171;cursor:pointer;font-weight:bold;margin-left:6px;" title="Hapus surat">✕</button>
+        </span>
       </div>
       <div style="color:#e2e8f0;line-height:1.4;">${m.text}</div>
     </div>
   `).join("");
+}
+
+async function deleteMailboxLetter(mailId) {
+  deletedIds.add(mailId);
+  localStorage.setItem("virsagi_deleted_ids", JSON.stringify(Array.from(deletedIds)));
+  houseCloudData.mailbox = houseCloudData.mailbox.filter(m => m.id !== mailId);
+  renderMailboxList();
+  await saveHouseCloudData("🗑️ Surat dihapus");
 }
 
 async function sendMailboxLetter() {
