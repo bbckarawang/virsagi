@@ -571,6 +571,7 @@ function handleIncomingData(data) {
       break;
 
     default:
+      if (typeof handleHousePacket === "function" && handleHousePacket(data)) break;
       if (typeof handleMiniGamePacket === "function") handleMiniGamePacket(data);
       break;
   }
@@ -851,6 +852,8 @@ document.getElementById("btn-interact").addEventListener("click", () => {
   if (!activeZone) return;
   if (activeZone.actionType === "open_travel") {
     openTravelModal();
+  } else if (typeof handleHouseZoneAction === "function" && handleHouseZoneAction(activeZone)) {
+    return;
   } else {
     const offset = myRole === "irfan" ? -18 : 18;
     player.x = activeZone.x + activeZone.width / 2 + offset;
@@ -1004,6 +1007,7 @@ function update() {
     }
   }
 
+  if (typeof updateHouseFeatures === "function") updateHouseFeatures();
   if (typeof updateMiniGameLogic === "function") updateMiniGameLogic();
 }
 
@@ -1640,6 +1644,8 @@ function draw() {
     }
   }
 
+  if (typeof drawVirtualPet === "function") drawVirtualPet(ctx);
+
   // Sembunyikan karakter jalan kaki saat mode Naik Motor Top-Down (diganti motor berboncengan)
   if (typeof activeMiniGame === "undefined" || activeMiniGame.type !== "motorbike") {
     if (isPartnerConnected) {
@@ -1674,5 +1680,5 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
-loadMap("stasiun", false);
+loadMap(WORLD_MAPS["rumah"] ? "rumah" : "stasiun", false);
 loop();
