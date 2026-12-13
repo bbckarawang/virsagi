@@ -4,29 +4,52 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>VirSagi Virtual World</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; user-select: none; }
     body { background: #0d0f1a; color: #fff; display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
     
     /* Header Status */
     #top-bar {
-      padding: 10px 14px; background: rgba(20, 24, 42, 0.9); border-bottom: 1px solid #2b3252;
-      display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+      padding: 10px 14px; background: rgba(20, 24, 42, 0.95); border-bottom: 1px solid #2b3252;
+      display: flex; justify-content: space-between; align-items: center; font-size: 12px; gap: 8px;
     }
-    .badge { background: #262e4d; padding: 4px 10px; border-radius: 12px; color: #a5b4fc; font-weight: 600; }
+    .badge { background: #262e4d; padding: 4px 10px; border-radius: 12px; color: #a5b4fc; font-weight: 600; white-space: nowrap; }
+    .badge.online { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; }
+    .badge.offline { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid #d97706; }
 
     /* Area Dunia Virtual */
     #canvas-wrapper { position: relative; flex: 1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
     canvas { background: #181c2e; width: 100%; height: 100%; display: block; }
 
-    /* Toast Notifikasi Kustom (Tanpa Alert) */
+    /* Toast Notifikasi Kustom */
     #toast {
       position: absolute; top: 14px; left: 50%; transform: translateX(-50%) translateY(-80px);
       background: rgba(99, 102, 241, 0.95); color: #fff; padding: 8px 16px; border-radius: 20px;
       font-size: 12px; font-weight: 600; transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-      pointer-events: none; z-index: 20; box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+      pointer-events: none; z-index: 20; box-shadow: 0 4px 15px rgba(0,0,0,0.4); text-align: center;
     }
     #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* Overlay Pilih Karakter Awal */
+    #login-overlay {
+      position: absolute; inset: 0; background: rgba(11, 14, 26, 0.94); backdrop-filter: blur(6px);
+      display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; z-index: 40;
+    }
+    .login-card {
+      background: #1a2038; border: 1px solid #36416e; border-radius: 20px; padding: 24px 20px;
+      width: 100%; max-width: 320px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .login-card h2 { font-size: 18px; color: #e0e7ff; margin-bottom: 6px; }
+    .login-card p { font-size: 12px; color: #94a3b8; margin-bottom: 18px; }
+    .role-btn {
+      width: 100%; padding: 14px; margin-bottom: 10px; border-radius: 14px; border: none;
+      font-size: 14px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: transform 0.15s;
+    }
+    .role-btn:active { transform: scale(0.97); }
+    .role-virgo { background: linear-gradient(135deg, #3b82f6, #6366f1); color: #fff; }
+    .role-sagi { background: linear-gradient(135deg, #ec4899, #f43f5e); color: #fff; }
 
     /* Modal Pilih Tujuan Kereta */
     #travel-modal {
@@ -51,9 +74,9 @@
     .controls-row { display: flex; justify-content: space-between; align-items: center; padding: 0 6px; }
     
     /* D-Pad Gerak */
-    .dpad { display: grid; grid-template-columns: repeat(3, 40px); grid-template-rows: repeat(2, 40px); gap: 4px; }
+    .dpad { display: grid; grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(2, 42px); gap: 4px; }
     .dpad button {
-      background: #232a47; border: 1px solid #394470; border-radius: 8px; color: #fff; font-size: 16px;
+      background: #232a47; border: 1px solid #394470; border-radius: 10px; color: #fff; font-size: 16px;
     }
     .dpad button:active { background: #4f46e5; }
     .up { grid-column: 2; grid-row: 1; }
@@ -64,7 +87,7 @@
     /* Tombol Aksi Interaktif */
     .actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
     .action-btn {
-      padding: 8px 14px; border-radius: 20px; border: none; font-size: 12px; font-weight: 600; cursor: pointer;
+      padding: 9px 14px; border-radius: 20px; border: none; font-size: 12px; font-weight: 600; cursor: pointer;
     }
     #btn-interact { background: #10b981; color: #052e16; display: none; }
     #btn-hug { background: #ec4899; color: #fff; }
@@ -72,24 +95,34 @@
     /* Kolom Chat */
     .chat-row { display: flex; gap: 6px; }
     #chat-input {
-      flex: 1; background: #1f2642; border: 1px solid #37426e; border-radius: 20px; padding: 9px 14px;
+      flex: 1; background: #1f2642; border: 1px solid #37426e; border-radius: 20px; padding: 10px 14px;
       color: #fff; font-size: 13px; outline: none;
     }
     #btn-send {
-      background: #6366f1; color: #fff; border: none; border-radius: 20px; padding: 0 16px; font-weight: 600; font-size: 13px;
+      background: #6366f1; color: #fff; border: none; border-radius: 20px; padding: 0 18px; font-weight: 600; font-size: 13px;
     }
   </style>
 </head>
 <body>
 
   <div id="top-bar">
-    <span id="location-name">📍 Memuat...</span>
-    <span class="badge" id="mood-status">✨ Mood: Bahagia</span>
+    <span id="location-name">📍 Stasiun Pusat</span>
+    <span class="badge offline" id="conn-status">🟡 Menunggu Pasangan...</span>
   </div>
 
   <div id="canvas-wrapper">
     <div id="toast">Notifikasi</div>
     <canvas id="worldCanvas"></canvas>
+
+    <!-- Layar Pilih Karakter -->
+    <div id="login-overlay">
+      <div class="login-card">
+        <h2>✨ VirSagi World ✨</h2>
+        <p>Pilih karaktermu untuk mulai terhubung secara real-time</p>
+        <button class="role-btn role-virgo" onclick="initMultiplayer('irfan')">♍ Masuk sebagai Irfan</button>
+        <button class="role-btn role-sagi" onclick="initMultiplayer('desy')">♐ Masuk sebagai Desy</button>
+      </div>
+    </div>
 
     <!-- Popup Jadwal Kereta -->
     <div id="travel-modal">
@@ -121,12 +154,12 @@
     </form>
   </div>
 
-  <!-- 1. Registry & Daftar Peta (Tambah file peta baru di sini tanpa ubah engine.js) -->
+  <!-- 1. Registry & Daftar Peta -->
   <script src="maps/registry.js"></script>
   <script src="maps/stasiun.js"></script>
   <script src="maps/kafe.js"></script>
 
-  <!-- 2. Mesin Utama Game -->
+  <!-- 2. Mesin Utama Game + PeerJS Multiplayer -->
   <script src="engine.js"></script>
 </body>
 </html>
