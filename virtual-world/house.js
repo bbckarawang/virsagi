@@ -54,7 +54,7 @@ function syncWallPaintingImage() {
     lastLoadedPaintingData = "";
     return;
   }
-  if (dataUrl === lastLoadedPaintingData) return;
+  if (dataUrl === lastLoadedPaintingData && wallPaintingImg) return;
   lastLoadedPaintingData = dataUrl;
   const img = new Image();
   img.onload = () => {
@@ -65,7 +65,7 @@ function syncWallPaintingImage() {
 
 async function loadHouseCloudData() {
   try {
-    const res = await fetch(NPOINT_API_URL, { cache: "no-store" });
+    const res = await fetch(`${NPOINT_API_URL}?t=${Date.now()}`, { cache: "no-store" });
     if (!res.ok) throw new Error("Gagal memuat data cloud");
     const data = await res.json();
     if (data && typeof data === "object") {
@@ -92,11 +92,20 @@ async function loadHouseCloudData() {
   }
 }
 
-async function saveHouseCloudData(toastMsg = "") {
+async function saveHouseCloudData(toastMsg = "", includeDrawingPayload = false) {
   if (isSyncingCloud) return;
   isSyncingCloud = true;
   localStorage.setItem("virsagi_house_backup", JSON.stringify(houseCloudData));
   syncWallPaintingImage();
+
+  // Kirim langsung ke pasangan via PeerJS agar layar pasangan langsung terbarui tanpa delay server
+  if (typeof sendPacket === "function") {
+    const packet = { type: "house_sync" };
+    if (includeDrawingPayload) {
+      packet.canvasDrawing = houseCloudData.canvasDrawing;
+    }
+    sendPacket(packet);
+  }
 
   try {
     const res = await fetch(NPOINT_API_URL, {
@@ -104,11 +113,8 @@ async function saveHouseCloudData(toastMsg = "") {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(houseCloudData)
     });
-    if (res.ok) {
-      if (toastMsg && typeof showToast === "function") showToast(toastMsg);
-      if (typeof sendPacket === "function") {
-        sendPacket({ type: "house_sync" });
-      }
+    if (res.ok && toastMsg && typeof showToast === "function") {
+      showToast(toastMsg);
     }
   } catch (e) {
     if (typeof showToast === "function") showToast("⚠️ Tersimpan lokal (cek koneksi internet)");
@@ -187,7 +193,6 @@ function registerHouseWorld() {
   }
 }
 
-// Cadangan gambar jika images/rumah.jpg belum selesai dimuat
 function renderHouseFallbackCanvas(ctx, W, H) {
   ctx.fillStyle = "#2d243f";
   ctx.fillRect(0, 0, W, 110);
@@ -231,7 +236,7 @@ function drawVirtualPet(ctx) {
   if (currentMapId !== "rumah") return;
 
   // Pajang hasil lukisan bersama di bingkai dinding tengah (bawah jendela)
-  if (wallPaintingImg) {
+  if (wallPaintingImg && wallPaintingImg.complete) {
     ctx.save();
     const frameX = 151, frameY = 98, frameW = 58, frameH = 42;
     ctx.fillStyle = "#78350f";
@@ -777,10 +782,9 @@ function clearSharedCanvas(broadcast = true) {
 async function saveSharedCanvasToWall() {
   const board = document.getElementById("sharedDrawingBoard");
   if (!board) return;
-  // Kompresi JPEG kualitas 0.72 agar super ringan & cepat disimpan di npoint.io
-  const dataUrl = board.toDataURL("image/jpeg", 0.72);
+  const dataUrl = board.toDataURL("image/jpeg", 0.65);
   houseCloudData.canvasDrawing = dataUrl;
-  await saveHouseCloudData("🖼️ Lukisan disimpan & dipajang di dinding rumah!");
+  await saveHouseCloudData("🖼️ Lukisan disimpan & dipajang di dinding rumah!", true);
   closeSharedCanvasModal();
 }
 
@@ -815,7 +819,14 @@ function handleHouseZoneAction(zone) {
 
 function handleHousePacket(data) {
   if (data.type === "house_sync") {
-    loadHouseCloudData();
+    if (data.canvasDrawing) {
+      houseCloudData.canvasDrawing = data.canvasDrawing;
+      localStorage.setItem("virsagi_house_backup", JSON.stringify(houseCloudData));
+      syncWallPaintingImage();
+      refreshHouseModalsIfOpen();
+    } else {
+      loadHouseCloudData();
+    }
     if (typeof showToast === "function") showToast("🏡 Pembaruan baru di Rumah Virsagi!");
     return true;
   }
