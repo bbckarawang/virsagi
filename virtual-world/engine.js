@@ -15,27 +15,26 @@ let myRole = "irfan";
 let isPartnerConnected = false;
 let reconnectInterval = null;
 
-// Preset Tampilan Default Irfan & Desy
+// Preset Tampilan Default Irfan (Topi Biru) & Desy (Kerudung + Warna Gelap)
 const DEFAULT_APPEARANCE = {
   irfan: {
     skin: "#f5cba7",
-    hairStyle: "short_spiky",
+    hairStyle: "blue_cap",
     hairColor: "#1e293b",
-    shirtColor: "#3b82f6",
-    pantsColor: "#1e293b",
+    shirtColor: "#1e3a8a",
+    pantsColor: "#111827",
     accessory: "glasses"
   },
   desy: {
     skin: "#fde68a",
-    hairStyle: "long_wavy",
-    hairColor: "#271c19",
-    shirtColor: "#ec4899",
-    pantsColor: "#334155",
+    hairStyle: "hijab",
+    hairColor: "#111827",
+    shirtColor: "#7f1d1d", // Burgundi
+    pantsColor: "#111827",
     accessory: "star_pin"
   }
 };
 
-// Data Avatar Lokal (Kamu) & Remote (Pasangan)
 const player = {
   name: "Irfan",
   x: 160, y: 260, speed: 3,
@@ -65,7 +64,6 @@ function resizeCanvas() {
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
 
-// Efek Suara Lembut (Web Audio API)
 function playPopSound(freq = 520) {
   try {
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -88,14 +86,29 @@ function showToast(text) {
 }
 
 // ==========================================
+// TOMBOL EXIT KE MENU UTAMA VIRSAGI
+// ==========================================
+function openExitModal() {
+  document.getElementById("exit-modal").classList.add("active");
+}
+function closeExitModal() {
+  document.getElementById("exit-modal").classList.remove("active");
+}
+function confirmExitWorld() {
+  if (reconnectInterval) clearInterval(reconnectInterval);
+  if (conn && conn.open) conn.close();
+  if (peer) peer.destroy();
+  window.location.href = "../index.html";
+}
+
+// ==========================================
 // SISTEM MULTIPLAYER PEERJS (2 HP REAL-TIME)
 // ==========================================
 function initMultiplayer(role) {
   myRole = role;
   document.getElementById("login-overlay").style.display = "none";
 
-  // Muat tampilan tersimpan di perangkat jika ada
-  const savedApp = localStorage.getItem("virsagi_avatar_" + role);
+  const savedApp = localStorage.getItem("virsagi_avatar_v2_" + role);
 
   if (role === "irfan") {
     player.name = "Irfan";
@@ -145,11 +158,10 @@ function setupConnection(connection) {
 
   conn.on("open", () => {
     isPartnerConnected = true;
-    updateConnectionUI(true, `🟢 Terhubung dengan ${partner.name}`);
+    updateConnectionUI(true, `🟢 ${partner.name}`);
     showToast(`✨ ${partner.name} bergabung di dunia virtual!`);
     playPopSound(780);
 
-    // Kirim posisi, peta, dan tampilan pakaian kita saat ini
     sendPacket({
       type: "sync_state",
       mapId: currentMapId,
@@ -165,7 +177,7 @@ function setupConnection(connection) {
 
   conn.on("close", () => {
     isPartnerConnected = false;
-    updateConnectionUI(false, `🟡 ${partner.name} terputus...`);
+    updateConnectionUI(false, `🟡 ${partner.name} offline`);
   });
 }
 
@@ -239,14 +251,17 @@ function updateConnectionUI(online, text) {
 const CUSTOM_OPTIONS = {
   skins: ["#fde68a", "#f5cba7", "#e0ac69", "#c68642"],
   hairStyles: [
+    { id: "blue_cap", label: "🧢 Topi Biru" },
+    { id: "hijab", label: "🧕 Kerudung" },
     { id: "short_spiky", label: "Pendek Rapi" },
     { id: "side_part", label: "Belah Samping" },
     { id: "long_wavy", label: "Panjang Terurai" },
-    { id: "ponytail", label: "Kuncir Kuda" },
-    { id: "beanie", label: "Topi Beanie" }
+    { id: "ponytail", label: "Kuncir Kuda" }
   ],
-  hairColors: ["#1e293b", "#271c19", "#5c3a21", "#9a3412", "#d97706"],
-  shirts: ["#3b82f6", "#ec4899", "#10b981", "#8b5cf6", "#f59e0b", "#ef4444", "#f8fafc"],
+  // Warna rambut & kerudung (termasuk hitam, cokelat, burgundi, abu gelap)
+  hairColors: ["#111827", "#271c19", "#4a2c18", "#7f1d1d", "#334155", "#d97706"],
+  // Warna baju (Hitam, Cokelat, Burgundi, Navy, Biru, Pink, Hijau, Ungu)
+  shirts: ["#111827", "#4a2c18", "#7f1d1d", "#1e3a8a", "#3b82f6", "#ec4899", "#10b981", "#6d28d9"],
   accessories: [
     { id: "none", label: "Polos" },
     { id: "glasses", label: "👓 Kacamata" },
@@ -263,7 +278,7 @@ function openWardrobeModal() {
 
 function saveAndCloseWardrobe() {
   document.getElementById("wardrobe-modal").classList.remove("active");
-  localStorage.setItem("virsagi_avatar_" + myRole, JSON.stringify(player.appearance));
+  localStorage.setItem("virsagi_avatar_v2_" + myRole, JSON.stringify(player.appearance));
   sendPacket({ type: "appearance", appearance: player.appearance });
   showToast("✨ Gaya avatar disimpan!");
   playPopSound(750);
@@ -272,7 +287,6 @@ function saveAndCloseWardrobe() {
 function renderWardrobeUI() {
   const app = player.appearance;
 
-  // 1. Warna Kulit
   const skinRow = document.getElementById("opt-skin");
   skinRow.innerHTML = "";
   CUSTOM_OPTIONS.skins.forEach(c => {
@@ -283,7 +297,6 @@ function renderWardrobeUI() {
     skinRow.appendChild(s);
   });
 
-  // 2. Gaya Rambut
   const hsRow = document.getElementById("opt-hair-style");
   hsRow.innerHTML = "";
   CUSTOM_OPTIONS.hairStyles.forEach(item => {
@@ -294,7 +307,6 @@ function renderWardrobeUI() {
     hsRow.appendChild(btn);
   });
 
-  // 3. Warna Rambut
   const hcRow = document.getElementById("opt-hair-color");
   hcRow.innerHTML = "";
   CUSTOM_OPTIONS.hairColors.forEach(c => {
@@ -305,7 +317,6 @@ function renderWardrobeUI() {
     hcRow.appendChild(s);
   });
 
-  // 4. Warna Baju
   const shirtRow = document.getElementById("opt-shirt");
   shirtRow.innerHTML = "";
   CUSTOM_OPTIONS.shirts.forEach(c => {
@@ -316,7 +327,6 @@ function renderWardrobeUI() {
     shirtRow.appendChild(s);
   });
 
-  // 5. Aksesori
   const accRow = document.getElementById("opt-acc");
   accRow.innerHTML = "";
   CUSTOM_OPTIONS.accessories.forEach(item => {
@@ -422,7 +432,6 @@ window.addEventListener("keyup", e => {
   if (e.key === "ArrowRight") keys.right = false;
 });
 
-// Sistem Chat -> Speech Bubble Real-Time
 document.getElementById("chat-form").addEventListener("submit", e => {
   e.preventDefault();
   const input = document.getElementById("chat-input");
@@ -436,7 +445,6 @@ document.getElementById("chat-form").addEventListener("submit", e => {
   sendPacket({ type: "chat", text: msg });
 });
 
-// Tombol Peluk Pasangan
 document.getElementById("btn-hug").addEventListener("click", () => {
   player.hugTimer = 90;
   partner.hugTimer = 90;
@@ -455,7 +463,6 @@ document.getElementById("btn-hug").addEventListener("click", () => {
   playPopSound(780);
 });
 
-// Tombol Interaksi Zona Peta
 document.getElementById("btn-interact").addEventListener("click", () => {
   if (!activeZone) return;
   if (activeZone.actionType === "open_travel") {
@@ -533,7 +540,6 @@ function update() {
     });
   }
 
-  // Update pergerakan pasangan
   if (isPartnerConnected) {
     const pdx = partner.targetX - partner.x;
     const pdy = partner.targetY - partner.y;
@@ -556,7 +562,6 @@ function update() {
     }
   }
 
-  // Cek Zona Interaksi Peta
   const map = WORLD_MAPS[currentMapId];
   activeZone = null;
   if (map && map.zones) {
@@ -583,13 +588,13 @@ function update() {
 }
 
 // ==========================================
-// RENDERER KARAKTER CHIBI & SPEECH BUBBLE
+// RENDERER KARAKTER CHIBI (TERMASUK TOPI BIRU & KERUDUNG)
 // ==========================================
 function drawCharacterSprite(targetCtx, av, scale = 1) {
   const app = av.appearance;
   const bounce = av.isMoving ? Math.abs(Math.sin(av.walkFrame)) * 2.5 : 0;
   const legSwing = av.isMoving ? Math.sin(av.walkFrame) * 4 : 0;
-  const isSitting = av.state === "sit" || av.state === "eat" || isTraveling;
+  const isSitting = av.state === "sit" || av.state === "eat" || av.state === "ride" || isTraveling;
 
   targetCtx.save();
   targetCtx.translate(av.x, av.y);
@@ -601,9 +606,17 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
   targetCtx.ellipse(0, 18, 13, 5, 0, 0, Math.PI * 2);
   targetCtx.fill();
 
-  // 2. Rambut Belakang (jika gaya rambut panjang / ponytail)
+  // 2. Lapisan Belakang Rambut / Kerudung
   targetCtx.fillStyle = app.hairColor;
-  if (app.hairStyle === "long_wavy") {
+  if (app.hairStyle === "hijab") {
+    // Kerudung melingkupi kepala hingga bahu/dada
+    targetCtx.beginPath();
+    targetCtx.arc(0, -18 - bounce, 14.5, Math.PI, 0);
+    targetCtx.lineTo(15, 2 - bounce);
+    targetCtx.quadraticCurveTo(0, 8 - bounce, -15, 2 - bounce);
+    targetCtx.closePath();
+    targetCtx.fill();
+  } else if (app.hairStyle === "long_wavy") {
     targetCtx.beginPath();
     targetCtx.roundRect(-14, -22 - bounce, 28, 30, 10);
     targetCtx.fill();
@@ -613,10 +626,9 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
     targetCtx.fill();
   }
 
-  // 3. Kaki (animasi jalan atau posisi duduk)
+  // 3. Kaki
   targetCtx.fillStyle = app.pantsColor;
   if (isSitting) {
-    // Kaki tertekuk ke depan saat duduk
     targetCtx.beginPath();
     targetCtx.roundRect(-8, 8, 6, 7, 3);
     targetCtx.roundRect(2, 8, 6, 7, 3);
@@ -634,6 +646,18 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
   targetCtx.roundRect(-10, -6 - bounce, 20, 17, 6);
   targetCtx.fill();
 
+  // Lapisan Depan Kerudung Menutup Dada
+  if (app.hairStyle === "hijab") {
+    targetCtx.fillStyle = app.hairColor;
+    targetCtx.beginPath();
+    targetCtx.moveTo(-12, -10 - bounce);
+    targetCtx.lineTo(12, -10 - bounce);
+    targetCtx.lineTo(13, 1 - bounce);
+    targetCtx.quadraticCurveTo(0, 6 - bounce, -13, 1 - bounce);
+    targetCtx.closePath();
+    targetCtx.fill();
+  }
+
   // Aksesori Syal
   if (app.accessory === "scarf") {
     targetCtx.fillStyle = "#f43f5e";
@@ -643,7 +667,7 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
     targetCtx.fill();
   }
 
-  // 5. Tangan (mengayun saat jalan / terangkat saat peluk)
+  // 5. Tangan
   targetCtx.fillStyle = app.skin;
   const armY = av.hugTimer > 0 ? -7 : -3 - bounce;
   targetCtx.beginPath();
@@ -651,65 +675,60 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
   targetCtx.arc(12, armY + legSwing * 0.4, 3.5, 0, Math.PI * 2);
   targetCtx.fill();
 
-  // 6. Kepala
+  // 6. Kepala (Wajah sedikit lebih mungil jika memakai kerudung agar bingkai hijab terlihat)
   targetCtx.fillStyle = app.skin;
   targetCtx.beginPath();
-  targetCtx.arc(0, -18 - bounce, 12, 0, Math.PI * 2);
+  targetCtx.arc(0, -18 - bounce, app.hairStyle === "hijab" ? 10.5 : 12, 0, Math.PI * 2);
   targetCtx.fill();
 
-  // 7. Wajah (Mata berkedip, Pipi Merona & Mulut Ekspresif)
-  const isBlinking = (Math.floor(frameCount / 140) % 1 === 0) && (frameCount % 140 > 134);
+  // 7. Ekspresi Wajah
+  const isBlinking = (frameCount % 140 > 134);
   if (av.dir !== "up") {
-    const eyeOffsetX = av.dir === "left" ? -3 : av.dir === "right" ? 3 : 0;
+    const eyeOffsetX = av.dir === "left" ? -2.5 : av.dir === "right" ? 2.5 : 0;
 
-    // Mata
     targetCtx.fillStyle = "#0f172a";
     if (isBlinking || av.hugTimer > 0) {
-      // Mata melengkung bahagia saat kedip / dipeluk
       targetCtx.lineWidth = 1.6;
       targetCtx.strokeStyle = "#0f172a";
       targetCtx.beginPath();
-      targetCtx.arc(-4 + eyeOffsetX, -18 - bounce, 2.2, Math.PI, 0);
+      targetCtx.arc(-3.8 + eyeOffsetX, -18 - bounce, 2.1, Math.PI, 0);
       targetCtx.stroke();
       targetCtx.beginPath();
-      targetCtx.arc(4 + eyeOffsetX, -18 - bounce, 2.2, Math.PI, 0);
+      targetCtx.arc(3.8 + eyeOffsetX, -18 - bounce, 2.1, Math.PI, 0);
       targetCtx.stroke();
     } else {
       targetCtx.beginPath();
-      targetCtx.arc(-4 + eyeOffsetX, -18 - bounce, 1.8, 0, Math.PI * 2);
-      targetCtx.arc(4 + eyeOffsetX, -18 - bounce, 1.8, 0, Math.PI * 2);
+      targetCtx.arc(-3.8 + eyeOffsetX, -18 - bounce, 1.7, 0, Math.PI * 2);
+      targetCtx.arc(3.8 + eyeOffsetX, -18 - bounce, 1.7, 0, Math.PI * 2);
       targetCtx.fill();
     }
 
-    // Pipi merona (blush) saat berpelukan atau makan
     if (av.hugTimer > 0 || av.state === "eat") {
       targetCtx.fillStyle = "rgba(244, 63, 94, 0.45)";
       targetCtx.beginPath();
-      targetCtx.ellipse(-6 + eyeOffsetX, -15 - bounce, 2.5, 1.4, 0, 0, Math.PI * 2);
-      targetCtx.ellipse(6 + eyeOffsetX, -15 - bounce, 2.5, 1.4, 0, 0, Math.PI * 2);
+      targetCtx.ellipse(-5.5 + eyeOffsetX, -15 - bounce, 2.3, 1.3, 0, 0, Math.PI * 2);
+      targetCtx.ellipse(5.5 + eyeOffsetX, -15 - bounce, 2.3, 1.3, 0, 0, Math.PI * 2);
       targetCtx.fill();
     }
 
-    // Mulut (terbuka bergerak saat sedang bicara/bubble muncul)
     targetCtx.fillStyle = "#be123c";
     if (av.bubbleTimer > 0 && Math.floor(frameCount / 8) % 2 === 0) {
       targetCtx.beginPath();
-      targetCtx.arc(eyeOffsetX, -13 - bounce, 2, 0, Math.PI * 2);
+      targetCtx.arc(eyeOffsetX, -13 - bounce, 1.9, 0, Math.PI * 2);
       targetCtx.fill();
     } else {
       targetCtx.strokeStyle = "#7f1d1d";
       targetCtx.lineWidth = 1.4;
       targetCtx.beginPath();
-      targetCtx.arc(eyeOffsetX, -14 - bounce, 2.5, 0.15 * Math.PI, 0.85 * Math.PI);
+      targetCtx.arc(eyeOffsetX, -14 - bounce, 2.4, 0.15 * Math.PI, 0.85 * Math.PI);
       targetCtx.stroke();
     }
 
-    // Aksesori Kacamata
     if (app.accessory === "glasses") {
       targetCtx.strokeStyle = "#e2e8f0";
       targetCtx.lineWidth = 1.2;
-      targetCtx.strokeRect(-7.5 + eyeOffsetX, -20.5 - bounce, 6, 4.5);
-      targetCtx.strokeRect(1.5 + eyeOffsetX, -20.5 - bounce, 6, 4.5);
+      targetCtx.strokeRect(-7 + eyeOffsetX, -20.5 - bounce, 5.5, 4.2);
+      targetCtx.strokeRect(1.5 + eyeOffsetX, -20.5 - bounce, 5.5, 4.2);
       targetCtx.beginPath();
       targetCtx.moveTo(-1.5 + eyeOffsetX, -18.5 - bounce);
       targetCtx.lineTo(1.5 + eyeOffsetX, -18.5 - bounce);
@@ -717,15 +736,29 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
     }
   }
 
-  // 8. Rambut Depan / Poni / Topi
+  // 8. Rambut Depan / Topi Biru / Lipatan Kerudung Atas
   targetCtx.fillStyle = app.hairColor;
-  if (app.hairStyle === "beanie") {
-    targetCtx.fillStyle = "#6366f1";
+  if (app.hairStyle === "hijab") {
+    // Lipatan kerudung atas dahi
     targetCtx.beginPath();
-    targetCtx.arc(0, -21 - bounce, 12.5, Math.PI, 0);
+    targetCtx.arc(0, -19.5 - bounce, 11.5, Math.PI * 1.05, Math.PI * 1.95);
     targetCtx.fill();
-    targetCtx.fillStyle = "#a5b4fc";
-    targetCtx.fillRect(-12.5, -23 - bounce, 25, 3.5);
+  } else if (app.hairStyle === "blue_cap") {
+    // Rambut samping sedikit terlihat
+    targetCtx.beginPath();
+    targetCtx.arc(0, -19 - bounce, 12.1, Math.PI, Math.PI * 2);
+    targetCtx.fill();
+    // Mahkota Topi Biru
+    targetCtx.fillStyle = "#2563eb";
+    targetCtx.beginPath();
+    targetCtx.arc(0, -21 - bounce, 12.6, Math.PI, 0);
+    targetCtx.fill();
+    // Lidah Topi (Visor)
+    targetCtx.fillStyle = "#1d4ed8";
+    const visorOffset = av.dir === "left" ? -5 : av.dir === "right" ? 5 : 0;
+    targetCtx.beginPath();
+    targetCtx.ellipse(visorOffset, -21 - bounce, 11, 3.5, 0, 0, Math.PI * 2);
+    targetCtx.fill();
   } else {
     targetCtx.beginPath();
     targetCtx.arc(0, -20 - bounce, 12.3, Math.PI * 0.95, Math.PI * 2.05);
@@ -746,7 +779,7 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
     }
   }
 
-  // Aksesori Jepit Bintang Virgo/Sagittarius
+  // Aksesori Jepit Bintang
   if (app.accessory === "star_pin" && av.dir !== "up") {
     targetCtx.fillStyle = "#facc15";
     targetCtx.beginPath();
@@ -756,7 +789,7 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
 
   targetCtx.restore();
 
-  // 9. Nama & Speech Bubble (hanya di canvas utama, bukan preview)
+  // 9. Nama & Speech Bubble
   if (scale === 1) {
     targetCtx.fillStyle = "#e2e8f0";
     targetCtx.font = "bold 11px sans-serif";
@@ -795,10 +828,11 @@ function draw() {
     ctx.fillStyle = "#0f172a";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = "#1e293b";
+    // Pemandangan Jendela Kereta menyesuaikan tujuan
+    ctx.fillStyle = targetMapId === "pantai" ? "#f97316" : targetMapId === "gunung" ? "#065f46" : "#1e293b";
     ctx.fillRect(20, 80, canvas.width - 40, 160);
-    const treeX = (canvas.width - ((Date.now() * 0.3) % (canvas.width + 100)));
-    ctx.fillStyle = "#10b981";
+    const treeX = (canvas.width - ((Date.now() * 0.35) % (canvas.width + 100)));
+    ctx.fillStyle = targetMapId === "pantai" ? "#fde047" : "#10b981";
     ctx.beginPath();
     ctx.arc(treeX, 190, 35, 0, Math.PI * 2);
     ctx.fill();
@@ -831,7 +865,7 @@ function draw() {
 
   if (map.zones) {
     map.zones.forEach(z => {
-      ctx.fillStyle = z.color + "33";
+      ctx.fillStyle = z.color + "28";
       ctx.strokeStyle = z.color;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -846,7 +880,6 @@ function draw() {
     });
   }
 
-  // Urutkan kedalaman layar (Y-sorting) agar karakter di depan menutupi yang di belakang secara alami
   if (partner.y < player.y) {
     drawCharacterSprite(ctx, partner, 1);
     drawCharacterSprite(ctx, player, 1);
