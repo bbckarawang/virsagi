@@ -13,12 +13,14 @@ let targetMapId = "";
 
 const mapImageCache = {};
 
-// Variabel Multiplayer PeerJS (Dioptimalkan untuk Jaringan Seluler / LDR)
+// Variabel Multiplayer PeerJS (Anti-Nyangkut & Multi-Slot untuk Jaringan Seluler / LDR)
 let peer = null;
 let conn = null;
 let myRole = "irfan";
+let mySlotIndex = 0; // 0 = slot utama, 1 = slot cadangan (-alt) jika ID lama nyangkut
 let isPartnerConnected = false;
 let reconnectInterval = null;
+let scanToggle = 0;
 
 // Preset Tampilan Default Irfan & Desy
 const DEFAULT_APPEARANCE = {
@@ -202,11 +204,17 @@ window.addEventListener("beforeunload", () => {
 });
 
 // ==========================================
-// SISTEM MULTIPLAYER PEERJS (STUN + TURN LDR)
+// SISTEM MULTIPLAYER PEERJS (ANTI-NYANGKUT & MULTI-SLOT)
 // ==========================================
-function initMultiplayer(role) {
+function initMultiplayer(role, slotIndex = 0) {
   myRole = role;
+  mySlotIndex = slotIndex;
   document.getElementById("login-overlay").style.display = "none";
+
+  // Bersihkan koneksi/interval lama jika sedang retry
+  if (reconnectInterval) clearInterval(reconnectInterval);
+  if (conn) { try { conn.close(); } catch (e) {} conn = null; }
+  if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
 
   const savedApp = localStorage.getItem("virsagi_avatar_v2_" + role);
 
@@ -222,45 +230,49 @@ function initMultiplayer(role) {
     partner.appearance = { ...DEFAULT_APPEARANCE.irfan };
   }
 
-  const myPeerId = "virsagiland-2026-" + role;
-  const partnerPeerId = "virsagiland-2026-" + (role === "irfan" ? "desy" : "irfan");
+  // Izinkan klik badge status di pojok kanan atas untuk paksa panggil ulang kapan saja
+  const badge = document.getElementById("conn-status");
+  if (badge) {
+    badge.style.cursor = "pointer";
+    badge.title = "Ketuk untuk sambung ulang";
+    badge.onclick = () => {
+      if (!isPartnerConnected) {
+        showToast(`🔄 Mencoba memanggil ${partner.name}...`);
+        scanPartnerSlots();
+      }
+    };
+  }
 
-  // Konfigurasi STUN & TURN agar tembus jaringan seluler / beda provider (LDR)
+  const slotSuffix = slotIndex === 0 ? "" : "-alt";
+  const myPeerId = `virsagiland26-${role}${slotSuffix}`;
+
+  // Multi-provider STUN server untuk penemuan jalur P2P cepat
   peer = new Peer(myPeerId, {
-    debug: 1,
+    debug: 0,
     config: {
       iceServers: [
         { urls: "stun:stun.l.google.com:19302" },
         { urls: "stun:stun1.l.google.com:19302" },
-        { urls: "stun:stun.relay.metered.ca:80" },
-        {
-          urls: "turn:global.relay.metered.ca:80",
-          username: "e8dd65b92f6dde431c082a96",
-          credential: "3u1M96/77Z7B0b9N"
-        },
-        {
-          urls: "turn:global.relay.metered.ca:443",
-          username: "e8dd65b92f6dde431c082a96",
-          credential: "3u1M96/77Z7B0b9N"
-        }
-      ]
+        { urls: "stun:stun2.l.google.com:19302" },
+        { urls: "stun:stun.cloudflare.com:3478" },
+        { urls: "stun:global.stun.twilio.com:3478" }
+      ],
+      iceCandidatePoolSize: 10
     }
   });
 
   peer.on("open", () => {
     updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
-    connectToPartner(partnerPeerId);
+    scanPartnerSlots();
 
-    // Cek ulang koneksi tiap 3.5 detik jika belum terhubung (tanpa menimpa koneksi aktif)
     reconnectInterval = setInterval(() => {
-      if (!isPartnerConnected && (!conn || !conn.open)) {
-        connectToPartner(partnerPeerId);
+      if (!isPartnerConnected) {
+        scanPartnerSlots();
       }
-    }, 3500);
+    }, 3000);
   });
 
   peer.on("connection", (incomingConn) => {
-    // Jika sudah terhubung stabil, abaikan duplikat
     if (isPartnerConnected && conn && conn.open) {
       incomingConn.close();
       return;
@@ -270,34 +282,51 @@ function initMultiplayer(role) {
 
   peer.on("disconnected", () => {
     if (peer && !peer.destroyed) {
-      peer.reconnect();
+      try { peer.reconnect(); } catch (e) {}
     }
   });
 
   peer.on("error", (err) => {
     if (err.type === "unavailable-id") {
-      // Jika ID lama nyangkut karena refresh cepat, buat ulang setelah 1.5 detik
+      // ID utama masih nyangkut di server PeerJS -> langsung pindah ke slot cadangan (-alt)
+      const nextSlot = slotIndex === 0 ? 1 : 0;
       setTimeout(() => {
-        if (!isPartnerConnected) initMultiplayer(role);
-      }, 1500);
+        if (!isPartnerConnected) initMultiplayer(role, nextSlot);
+      }, 600);
     }
   });
 }
 
-function connectToPartner(partnerPeerId) {
+function scanPartnerSlots() {
   if (!peer || peer.destroyed || isPartnerConnected) return;
   if (conn && conn.open) return;
 
+  const partnerRole = myRole === "irfan" ? "desy" : "irfan";
+  const targetSuffix = scanToggle % 2 === 0 ? "" : "-alt";
+  scanToggle++;
+  const partnerPeerId = `virsagiland26-${partnerRole}${targetSuffix}`;
+
   try {
-    const outgoingConn = peer.connect(partnerPeerId, { reliable: true });
-    if (outgoingConn) setupConnection(outgoingConn);
+    const outgoingConn = peer.connect(partnerPeerId, {
+      reliable: true,
+      serialization: "json"
+    });
+    if (outgoingConn) {
+      setupConnection(outgoingConn);
+    }
   } catch (e) {}
 }
 
 function setupConnection(connection) {
+  if (isPartnerConnected && conn && conn.open && conn !== connection) {
+    connection.close();
+    return;
+  }
+
   conn = connection;
 
   conn.on("open", () => {
+    if (isPartnerConnected) return;
     isPartnerConnected = true;
     player.sadTimer = 0;
     partner.sadTimer = 0;
@@ -337,7 +366,7 @@ function setupConnection(connection) {
   });
 
   conn.on("error", () => {
-    conn = null;
+    if (!isPartnerConnected) conn = null;
   });
 }
 
@@ -758,11 +787,15 @@ function update() {
     return;
   }
 
+  const isRidingMotorbike = (typeof activeMiniGame !== "undefined" && activeMiniGame.type === "motorbike");
+
   let moved = false;
-  if (keys.up) { player.y -= player.speed; player.dir = "up"; moved = true; }
-  if (keys.down) { player.y += player.speed; player.dir = "down"; moved = true; }
-  if (keys.left) { player.x -= player.speed; player.dir = "left"; moved = true; }
-  if (keys.right) { player.x += player.speed; player.dir = "right"; moved = true; }
+  if (!isRidingMotorbike) {
+    if (keys.up) { player.y -= player.speed; player.dir = "up"; moved = true; }
+    if (keys.down) { player.y += player.speed; player.dir = "down"; moved = true; }
+    if (keys.left) { player.x -= player.speed; player.dir = "left"; moved = true; }
+    if (keys.right) { player.x += player.speed; player.dir = "right"; moved = true; }
+  }
 
   player.isMoving = moved;
   if (moved) {
@@ -800,12 +833,12 @@ function update() {
   const distToPartner = Math.hypot(player.x - partner.x, player.y - partner.y);
   const btnHug = document.getElementById("btn-hug");
   if (btnHug) {
-    btnHug.style.display = (isPartnerConnected && distToPartner < 65) ? "inline-flex" : "none";
+    btnHug.style.display = (isPartnerConnected && !isRidingMotorbike && distToPartner < 65) ? "inline-flex" : "none";
   }
 
   const map = WORLD_MAPS[currentMapId];
   activeZone = null;
-  if (map && map.zones) {
+  if (map && map.zones && (typeof activeMiniGame === "undefined" || !activeMiniGame.type)) {
     for (const z of map.zones) {
       if (player.x > z.x && player.x < z.x + z.width && player.y > z.y && player.y < z.y + z.height) {
         activeZone = z;
@@ -1520,6 +1553,7 @@ function draw() {
     if (h.alpha <= 0) floatingHearts.splice(i, 1);
   });
 }
+
 function loop() {
   update();
   draw();
