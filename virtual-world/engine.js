@@ -1,12 +1,19 @@
 const canvas = document.getElementById("worldCanvas");
 const ctx = canvas.getContext("2d");
 
+// Ukuran logis kanvas portrait tetap (360x520) agar koordinat akurat di semua HP
+const LOGICAL_W = 360;
+const LOGICAL_H = 520;
+
 let currentMapId = "stasiun";
 let activeZone = null;
 let isTraveling = false;
 let travelTimer = 0;
 let travelTotal = 0;
 let targetMapId = "";
+
+// Cache gambar background peta
+const mapImageCache = {};
 
 // Variabel Multiplayer PeerJS
 let peer = null;
@@ -15,7 +22,7 @@ let myRole = "irfan";
 let isPartnerConnected = false;
 let reconnectInterval = null;
 
-// Preset Tampilan Default Irfan (Topi Biru) & Desy (Kerudung + Warna Gelap)
+// Preset Tampilan Default Irfan & Desy
 const DEFAULT_APPEARANCE = {
   irfan: {
     skin: "#f5cba7",
@@ -40,7 +47,7 @@ const player = {
   x: 160, y: 260, speed: 3,
   dir: "down", walkFrame: 0, isMoving: false,
   bubble: "", bubbleTimer: 0, state: "idle",
-  hugTimer: 0,
+  hugTimer: 0, sadTimer: 0,
   appearance: { ...DEFAULT_APPEARANCE.irfan }
 };
 
@@ -50,19 +57,12 @@ const partner = {
   targetX: 205, targetY: 260,
   dir: "down", walkFrame: 0, isMoving: false,
   bubble: "", bubbleTimer: 0, state: "idle",
-  hugTimer: 0,
+  hugTimer: 0, sadTimer: 0,
   appearance: { ...DEFAULT_APPEARANCE.desy }
 };
 
 const keys = { up: false, down: false, left: false, right: false };
 let floatingHearts = [];
-
-function resizeCanvas() {
-  canvas.width = canvas.parentElement.clientWidth;
-  canvas.height = canvas.parentElement.clientHeight;
-}
-window.addEventListener("resize", resizeCanvas);
-resizeCanvas();
 
 function playPopSound(freq = 520) {
   try {
@@ -86,8 +86,25 @@ function showToast(text) {
 }
 
 // ==========================================
-// TOMBOL EXIT KE MENU UTAMA VIRSAGI
+// NOTIFIKASI BESAR SAAT KELUAR & EMOT SEDIH
 // ==========================================
+function triggerPartnerLeftAlert(partnerName) {
+  player.sadTimer = 360;  // Avatar kita sedih selama 6 detik
+  partner.sadTimer = 360; // Avatar pasangan sedih selama 6 detik
+  partner.bubble = "Aku pamit keluar dulu ya... 🥺";
+  partner.bubbleTimer = 240;
+
+  document.getElementById("leave-title").textContent = `${partnerName} Keluar dari Virtual World`;
+  document.getElementById("leave-desc").textContent = `Yah, ${partnerName} baru saja menutup dunia virtual...`;
+  const banner = document.getElementById("leave-banner");
+  banner.classList.add("show");
+  playPopSound(320);
+
+  setTimeout(() => {
+    banner.classList.remove("show");
+  }, 4500);
+}
+
 function openExitModal() {
   document.getElementById("exit-modal").classList.add("active");
 }
@@ -95,11 +112,21 @@ function closeExitModal() {
   document.getElementById("exit-modal").classList.remove("active");
 }
 function confirmExitWorld() {
-  if (reconnectInterval) clearInterval(reconnectInterval);
-  if (conn && conn.open) conn.close();
-  if (peer) peer.destroy();
-  window.location.href = "../index.html";
+  // Kirim sinyal pamit ke HP pasangan sebelum memutus koneksi
+  sendPacket({ type: "leave", name: player.name });
+
+  setTimeout(() => {
+    if (reconnectInterval) clearInterval(reconnectInterval);
+    if (conn && conn.open) conn.close();
+    if (peer) peer.destroy();
+    window.location.href = "../index.html";
+  }, 180);
 }
+
+// Kirim sinyal juga jika tab browser ditutup mendadak
+window.addEventListener("beforeunload", () => {
+  sendPacket({ type: "leave", name: player.name });
+});
 
 // ==========================================
 // SISTEM MULTIPLAYER PEERJS (2 HP REAL-TIME)
@@ -128,7 +155,7 @@ function initMultiplayer(role) {
   peer = new Peer(myPeerId);
 
   peer.on("open", () => {
-    updateConnectionUI(false, `🟡 Menunggu ${partner.name}...`);
+    updateConnectionUI(false, `🟡 Menunggu...`);
     connectToPartner(partnerPeerId);
 
     reconnectInterval = setInterval(() => {
@@ -158,6 +185,10 @@ function setupConnection(connection) {
 
   conn.on("open", () => {
     isPartnerConnected = true;
+    player.sadTimer = 0;
+    partner.sadTimer = 0;
+    document.getElementById("leave-banner").classList.remove("show");
+
     updateConnectionUI(true, `🟢 ${partner.name}`);
     showToast(`✨ ${partner.name} bergabung di dunia virtual!`);
     playPopSound(780);
@@ -176,8 +207,11 @@ function setupConnection(connection) {
   });
 
   conn.on("close", () => {
-    isPartnerConnected = false;
-    updateConnectionUI(false, `🟡 ${partner.name} offline`);
+    if (isPartnerConnected) {
+      isPartnerConnected = false;
+      updateConnectionUI(false, `🟡 ${partner.name} keluar`);
+      triggerPartnerLeftAlert(partner.name);
+    }
   });
 }
 
@@ -219,6 +253,8 @@ function handleIncomingData(data) {
     case "hug":
       player.hugTimer = 90;
       partner.hugTimer = 90;
+      player.sadTimer = 0;
+      partner.sadTimer = 0;
       spawnHearts((player.x + partner.x) / 2, player.y - 30);
       showToast(`🤗 ${partner.name} memelukmu!`);
       playPopSound(820);
@@ -235,6 +271,12 @@ function handleIncomingData(data) {
       spawnHearts(data.x, data.y - 30);
       if (data.message) showToast(`${partner.name}: ${data.message}`);
       playPopSound(680);
+      break;
+
+    case "leave":
+      isPartnerConnected = false;
+      updateConnectionUI(false, `🟡 ${partner.name} keluar`);
+      triggerPartnerLeftAlert(data.name || partner.name);
       break;
   }
 }
@@ -258,9 +300,7 @@ const CUSTOM_OPTIONS = {
     { id: "long_wavy", label: "Panjang Terurai" },
     { id: "ponytail", label: "Kuncir Kuda" }
   ],
-  // Warna rambut & kerudung (termasuk hitam, cokelat, burgundi, abu gelap)
   hairColors: ["#111827", "#271c19", "#4a2c18", "#7f1d1d", "#334155", "#d97706"],
-  // Warna baju (Hitam, Cokelat, Burgundi, Navy, Biru, Pink, Hijau, Ungu)
   shirts: ["#111827", "#4a2c18", "#7f1d1d", "#1e3a8a", "#3b82f6", "#ec4899", "#10b981", "#6d28d9"],
   accessories: [
     { id: "none", label: "Polos" },
@@ -347,22 +387,34 @@ function drawWardrobePreview() {
     name: player.name,
     x: 60, y: 62,
     dir: "down", walkFrame: 0, isMoving: false,
-    bubble: "", bubbleTimer: 0, state: "idle", hugTimer: 0,
+    bubble: "", bubbleTimer: 0, state: "idle", hugTimer: 0, sadTimer: 0,
     appearance: player.appearance
   };
   drawCharacterSprite(pCtx, previewAvatar, 1.35);
 }
 
 // ==========================================
-// LOGIKA PETA, PERJALANAN & INTERAKSI
+// LOGIKA PETA, GAMBAR BACKGROUND & INTERAKSI
 // ==========================================
+function getMapBgImage(src) {
+  if (!src) return null;
+  if (!mapImageCache[src]) {
+    const img = new Image();
+    img.src = src;
+    img.loaded = false;
+    img.onload = () => { img.loaded = true; };
+    mapImageCache[src] = img;
+  }
+  return mapImageCache[src].loaded ? mapImageCache[src] : null;
+}
+
 function loadMap(mapId, broadcast = true) {
   const map = WORLD_MAPS[mapId];
   if (!map) return;
   currentMapId = mapId;
   player.x = map.spawn.x;
   player.y = map.spawn.y;
-  partner.x = map.spawn.x + 45;
+  partner.x = map.spawn.x + 42;
   partner.y = map.spawn.y;
   partner.targetX = partner.x;
   partner.targetY = partner.y;
@@ -448,6 +500,8 @@ document.getElementById("chat-form").addEventListener("submit", e => {
 document.getElementById("btn-hug").addEventListener("click", () => {
   player.hugTimer = 90;
   partner.hugTimer = 90;
+  player.sadTimer = 0;
+  partner.sadTimer = 0;
   if (isPartnerConnected) {
     player.x = partner.x - 24;
     player.y = partner.y;
@@ -468,14 +522,14 @@ document.getElementById("btn-interact").addEventListener("click", () => {
   if (activeZone.actionType === "open_travel") {
     openTravelModal();
   } else {
-    const offset = myRole === "irfan" ? -20 : 20;
+    const offset = myRole === "irfan" ? -18 : 18;
     player.x = activeZone.x + activeZone.width / 2 + offset;
     player.y = activeZone.y + activeZone.height / 2;
     player.state = activeZone.actionType;
     player.dir = "down";
 
     if (!isPartnerConnected) {
-      partner.x = player.x + 40;
+      partner.x = player.x + 36;
       partner.y = player.y;
       partner.state = activeZone.actionType;
     }
@@ -527,8 +581,9 @@ function update() {
   player.isMoving = moved;
   if (moved) player.walkFrame += 0.25;
 
-  player.x = Math.max(25, Math.min(canvas.width - 25, player.x));
-  player.y = Math.max(45, Math.min(canvas.height - 30, player.y));
+  // Batas gerak di kanvas logis 360x520
+  player.x = Math.max(24, Math.min(LOGICAL_W - 24, player.x));
+  player.y = Math.max(45, Math.min(LOGICAL_H - 35, player.y));
 
   if (moved && isPartnerConnected && frameCount % 3 === 0) {
     sendPacket({
@@ -548,10 +603,10 @@ function update() {
     partner.x += pdx * 0.25;
     partner.y += pdy * 0.25;
   } else {
-    const dx = (player.x + 42) - partner.x;
+    const dx = (player.x + 40) - partner.x;
     const dy = player.y - partner.y;
     const dist = Math.hypot(dx, dy);
-    if (dist > 48 && player.state === "idle") {
+    if (dist > 46 && player.state === "idle") {
       partner.x += dx * 0.04;
       partner.y += dy * 0.04;
       partner.isMoving = true;
@@ -585,10 +640,12 @@ function update() {
   if (partner.bubbleTimer > 0) partner.bubbleTimer--;
   if (player.hugTimer > 0) player.hugTimer--;
   if (partner.hugTimer > 0) partner.hugTimer--;
+  if (player.sadTimer > 0) player.sadTimer--;
+  if (partner.sadTimer > 0) partner.sadTimer--;
 }
 
 // ==========================================
-// RENDERER KARAKTER CHIBI (TERMASUK TOPI BIRU & KERUDUNG)
+// RENDERER KARAKTER CHIBI (TERMASUK EKPRESI SEDIH)
 // ==========================================
 function drawCharacterSprite(targetCtx, av, scale = 1) {
   const app = av.appearance;
@@ -601,7 +658,7 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
   targetCtx.scale(scale, scale);
 
   // 1. Bayangan bawah kaki
-  targetCtx.fillStyle = "rgba(0,0,0,0.35)";
+  targetCtx.fillStyle = "rgba(0,0,0,0.45)";
   targetCtx.beginPath();
   targetCtx.ellipse(0, 18, 13, 5, 0, 0, Math.PI * 2);
   targetCtx.fill();
@@ -609,7 +666,6 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
   // 2. Lapisan Belakang Rambut / Kerudung
   targetCtx.fillStyle = app.hairColor;
   if (app.hairStyle === "hijab") {
-    // Kerudung melingkupi kepala hingga bahu/dada
     targetCtx.beginPath();
     targetCtx.arc(0, -18 - bounce, 14.5, Math.PI, 0);
     targetCtx.lineTo(15, 2 - bounce);
@@ -646,7 +702,7 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
   targetCtx.roundRect(-10, -6 - bounce, 20, 17, 6);
   targetCtx.fill();
 
-  // Lapisan Depan Kerudung Menutup Dada
+  // Lapisan Depan Kerudung
   if (app.hairStyle === "hijab") {
     targetCtx.fillStyle = app.hairColor;
     targetCtx.beginPath();
@@ -675,53 +731,89 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
   targetCtx.arc(12, armY + legSwing * 0.4, 3.5, 0, Math.PI * 2);
   targetCtx.fill();
 
-  // 6. Kepala (Wajah sedikit lebih mungil jika memakai kerudung agar bingkai hijab terlihat)
+  // 6. Kepala
   targetCtx.fillStyle = app.skin;
   targetCtx.beginPath();
   targetCtx.arc(0, -18 - bounce, app.hairStyle === "hijab" ? 10.5 : 12, 0, Math.PI * 2);
   targetCtx.fill();
 
-  // 7. Ekspresi Wajah
+  // 7. Ekspresi Wajah (Normal, Bahagia/Peluk, atau Sedih saat ditinggal keluar)
   const isBlinking = (frameCount % 140 > 134);
   if (av.dir !== "up") {
     const eyeOffsetX = av.dir === "left" ? -2.5 : av.dir === "right" ? 2.5 : 0;
 
-    targetCtx.fillStyle = "#0f172a";
-    if (isBlinking || av.hugTimer > 0) {
-      targetCtx.lineWidth = 1.6;
+    if (av.sadTimer > 0) {
+      // Ekspresi Mata Sedih & Air Mata
       targetCtx.strokeStyle = "#0f172a";
+      targetCtx.lineWidth = 1.5;
+      // Alis sedih miring
       targetCtx.beginPath();
-      targetCtx.arc(-3.8 + eyeOffsetX, -18 - bounce, 2.1, Math.PI, 0);
+      targetCtx.moveTo(-6 + eyeOffsetX, -20.5 - bounce);
+      targetCtx.lineTo(-2 + eyeOffsetX, -22 - bounce);
+      targetCtx.moveTo(6 + eyeOffsetX, -20.5 - bounce);
+      targetCtx.lineTo(2 + eyeOffsetX, -22 - bounce);
       targetCtx.stroke();
-      targetCtx.beginPath();
-      targetCtx.arc(3.8 + eyeOffsetX, -18 - bounce, 2.1, Math.PI, 0);
-      targetCtx.stroke();
-    } else {
-      targetCtx.beginPath();
-      targetCtx.arc(-3.8 + eyeOffsetX, -18 - bounce, 1.7, 0, Math.PI * 2);
-      targetCtx.arc(3.8 + eyeOffsetX, -18 - bounce, 1.7, 0, Math.PI * 2);
-      targetCtx.fill();
-    }
 
-    if (av.hugTimer > 0 || av.state === "eat") {
-      targetCtx.fillStyle = "rgba(244, 63, 94, 0.45)";
+      // Mata berkaca-kaca
+      targetCtx.fillStyle = "#0f172a";
       targetCtx.beginPath();
-      targetCtx.ellipse(-5.5 + eyeOffsetX, -15 - bounce, 2.3, 1.3, 0, 0, Math.PI * 2);
-      targetCtx.ellipse(5.5 + eyeOffsetX, -15 - bounce, 2.3, 1.3, 0, 0, Math.PI * 2);
+      targetCtx.arc(-3.8 + eyeOffsetX, -18 - bounce, 1.8, 0, Math.PI * 2);
+      targetCtx.arc(3.8 + eyeOffsetX, -18 - bounce, 1.8, 0, Math.PI * 2);
       targetCtx.fill();
-    }
 
-    targetCtx.fillStyle = "#be123c";
-    if (av.bubbleTimer > 0 && Math.floor(frameCount / 8) % 2 === 0) {
+      // Tetesan air mata biru muda
+      targetCtx.fillStyle = "#38bdf8";
+      const tearDrop = (frameCount % 20) * 0.25;
       targetCtx.beginPath();
-      targetCtx.arc(eyeOffsetX, -13 - bounce, 1.9, 0, Math.PI * 2);
+      targetCtx.arc(-5 + eyeOffsetX, -15 + tearDrop - bounce, 1.4, 0, Math.PI * 2);
+      targetCtx.arc(5 + eyeOffsetX, -15 + tearDrop - bounce, 1.4, 0, Math.PI * 2);
       targetCtx.fill();
-    } else {
+
+      // Mulut cemberut sedih (melengkung ke bawah)
       targetCtx.strokeStyle = "#7f1d1d";
-      targetCtx.lineWidth = 1.4;
+      targetCtx.lineWidth = 1.5;
       targetCtx.beginPath();
-      targetCtx.arc(eyeOffsetX, -14 - bounce, 2.4, 0.15 * Math.PI, 0.85 * Math.PI);
+      targetCtx.arc(eyeOffsetX, -11.5 - bounce, 2.5, Math.PI * 1.15, Math.PI * 1.85);
       targetCtx.stroke();
+    } else {
+      // Mata Normal / Bahagia
+      targetCtx.fillStyle = "#0f172a";
+      if (isBlinking || av.hugTimer > 0) {
+        targetCtx.lineWidth = 1.6;
+        targetCtx.strokeStyle = "#0f172a";
+        targetCtx.beginPath();
+        targetCtx.arc(-3.8 + eyeOffsetX, -18 - bounce, 2.1, Math.PI, 0);
+        targetCtx.stroke();
+        targetCtx.beginPath();
+        targetCtx.arc(3.8 + eyeOffsetX, -18 - bounce, 2.1, Math.PI, 0);
+        targetCtx.stroke();
+      } else {
+        targetCtx.beginPath();
+        targetCtx.arc(-3.8 + eyeOffsetX, -18 - bounce, 1.7, 0, Math.PI * 2);
+        targetCtx.arc(3.8 + eyeOffsetX, -18 - bounce, 1.7, 0, Math.PI * 2);
+        targetCtx.fill();
+      }
+
+      if (av.hugTimer > 0 || av.state === "eat") {
+        targetCtx.fillStyle = "rgba(244, 63, 94, 0.45)";
+        targetCtx.beginPath();
+        targetCtx.ellipse(-5.5 + eyeOffsetX, -15 - bounce, 2.3, 1.3, 0, 0, Math.PI * 2);
+        targetCtx.ellipse(5.5 + eyeOffsetX, -15 - bounce, 2.3, 1.3, 0, 0, Math.PI * 2);
+        targetCtx.fill();
+      }
+
+      targetCtx.fillStyle = "#be123c";
+      if (av.bubbleTimer > 0 && Math.floor(frameCount / 8) % 2 === 0) {
+        targetCtx.beginPath();
+        targetCtx.arc(eyeOffsetX, -13 - bounce, 1.9, 0, Math.PI * 2);
+        targetCtx.fill();
+      } else {
+        targetCtx.strokeStyle = "#7f1d1d";
+        targetCtx.lineWidth = 1.4;
+        targetCtx.beginPath();
+        targetCtx.arc(eyeOffsetX, -14 - bounce, 2.4, 0.15 * Math.PI, 0.85 * Math.PI);
+        targetCtx.stroke();
+      }
     }
 
     if (app.accessory === "glasses") {
@@ -736,24 +828,20 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
     }
   }
 
-  // 8. Rambut Depan / Topi Biru / Lipatan Kerudung Atas
+  // 8. Rambut Depan / Topi Biru / Kerudung Atas
   targetCtx.fillStyle = app.hairColor;
   if (app.hairStyle === "hijab") {
-    // Lipatan kerudung atas dahi
     targetCtx.beginPath();
     targetCtx.arc(0, -19.5 - bounce, 11.5, Math.PI * 1.05, Math.PI * 1.95);
     targetCtx.fill();
   } else if (app.hairStyle === "blue_cap") {
-    // Rambut samping sedikit terlihat
     targetCtx.beginPath();
     targetCtx.arc(0, -19 - bounce, 12.1, Math.PI, Math.PI * 2);
     targetCtx.fill();
-    // Mahkota Topi Biru
     targetCtx.fillStyle = "#2563eb";
     targetCtx.beginPath();
     targetCtx.arc(0, -21 - bounce, 12.6, Math.PI, 0);
     targetCtx.fill();
-    // Lidah Topi (Visor)
     targetCtx.fillStyle = "#1d4ed8";
     const visorOffset = av.dir === "left" ? -5 : av.dir === "right" ? 5 : 0;
     targetCtx.beginPath();
@@ -779,7 +867,6 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
     }
   }
 
-  // Aksesori Jepit Bintang
   if (app.accessory === "star_pin" && av.dir !== "up") {
     targetCtx.fillStyle = "#facc15";
     targetCtx.beginPath();
@@ -789,20 +876,26 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
 
   targetCtx.restore();
 
-  // 9. Nama & Speech Bubble
+  // 9. Label Nama & Speech Bubble
   if (scale === 1) {
-    targetCtx.fillStyle = "#e2e8f0";
-    targetCtx.font = "bold 11px sans-serif";
+    // Pill gelap tipis di bawah nama agar terbaca jelas di atas background peta gambar terang
+    targetCtx.fillStyle = "rgba(15, 23, 42, 0.72)";
+    targetCtx.beginPath();
+    targetCtx.roundRect(av.x - 22, av.y + 20, 44, 14, 7);
+    targetCtx.fill();
+
+    targetCtx.fillStyle = "#f8fafc";
+    targetCtx.font = "bold 10.5px sans-serif";
     targetCtx.textAlign = "center";
     targetCtx.fillText(av.name, av.x, av.y + 30);
 
     if (av.bubbleTimer > 0 && av.bubble) {
-      targetCtx.font = "12px sans-serif";
+      targetCtx.font = "11.5px sans-serif";
       const textWidth = targetCtx.measureText(av.bubble).width;
-      const boxW = Math.max(50, textWidth + 20);
-      const boxH = 28;
-      const bx = Math.max(8, Math.min(canvas.width - boxW - 8, av.x - boxW / 2));
-      const by = av.y - 72;
+      const boxW = Math.max(50, textWidth + 18);
+      const boxH = 26;
+      const bx = Math.max(8, Math.min(LOGICAL_W - boxW - 8, av.x - boxW / 2));
+      const by = av.y - 70;
 
       targetCtx.fillStyle = "#ffffff";
       targetCtx.beginPath();
@@ -816,7 +909,7 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
       targetCtx.fill();
 
       targetCtx.fillStyle = "#0f172a";
-      targetCtx.fillText(av.bubble, bx + boxW / 2, by + 18);
+      targetCtx.fillText(av.bubble, bx + boxW / 2, by + 17);
     }
   }
 }
@@ -826,46 +919,53 @@ function draw() {
 
   if (isTraveling) {
     ctx.fillStyle = "#0f172a";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-    // Pemandangan Jendela Kereta menyesuaikan tujuan
     ctx.fillStyle = targetMapId === "pantai" ? "#f97316" : targetMapId === "gunung" ? "#065f46" : "#1e293b";
-    ctx.fillRect(20, 80, canvas.width - 40, 160);
-    const treeX = (canvas.width - ((Date.now() * 0.35) % (canvas.width + 100)));
+    ctx.fillRect(20, 90, LOGICAL_W - 40, 170);
+    const treeX = (LOGICAL_W - ((Date.now() * 0.35) % (LOGICAL_W + 100)));
     ctx.fillStyle = targetMapId === "pantai" ? "#fde047" : "#10b981";
     ctx.beginPath();
-    ctx.arc(treeX, 190, 35, 0, Math.PI * 2);
+    ctx.arc(treeX, 200, 35, 0, Math.PI * 2);
     ctx.fill();
 
-    player.x = canvas.width / 2 - 22;
-    player.y = 260 + Math.sin(time * 8) * 1.5;
-    partner.x = canvas.width / 2 + 22;
-    partner.y = 260 + Math.sin(time * 8) * 1.5;
+    player.x = LOGICAL_W / 2 - 22;
+    player.y = 285 + Math.sin(time * 8) * 1.5;
+    partner.x = LOGICAL_W / 2 + 22;
+    partner.y = 285 + Math.sin(time * 8) * 1.5;
     drawCharacterSprite(ctx, player, 1);
     drawCharacterSprite(ctx, partner, 1);
 
     const progress = 1 - (travelTimer / travelTotal);
     ctx.fillStyle = "#334155";
-    ctx.fillRect(40, 330, canvas.width - 80, 12);
+    ctx.fillRect(35, 360, LOGICAL_W - 70, 12);
     ctx.fillStyle = "#6366f1";
-    ctx.fillRect(40, 330, (canvas.width - 80) * progress, 12);
+    ctx.fillRect(35, 360, (LOGICAL_W - 70) * progress, 12);
 
     ctx.fillStyle = "#fff";
-    ctx.font = "bold 14px sans-serif";
+    ctx.font = "bold 13px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`🚆 Menuju ${WORLD_MAPS[targetMapId].name}... (${Math.ceil(travelTimer / 60)}d)`, canvas.width / 2, 365);
+    ctx.fillText(`🚆 Menuju ${WORLD_MAPS[targetMapId].name}... (${Math.ceil(travelTimer / 60)}d)`, LOGICAL_W / 2, 395);
     return;
   }
 
   const map = WORLD_MAPS[currentMapId];
   ctx.fillStyle = map.bgColor;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-  if (map.onRender) map.onRender(ctx, canvas.width, canvas.height, time);
+  // 1. Jika peta punya gambar background ilustrasi (misal assets/kafe.jpg), tampilkan!
+  const bgImg = getMapBgImage(map.bgImage);
+  if (bgImg) {
+    ctx.drawImage(bgImg, 0, 0, LOGICAL_W, LOGICAL_H);
+  } else if (map.onRender) {
+    // Jika file gambar belum ada, gunakan gambar vektor bawaan peta
+    map.onRender(ctx, LOGICAL_W, LOGICAL_H, time);
+  }
 
+  // 2. Gambar Zona Interaksi (Semi-transparan elegan agar tidak menutupi keindahan gambar peta)
   if (map.zones) {
     map.zones.forEach(z => {
-      ctx.fillStyle = z.color + "28";
+      ctx.fillStyle = "rgba(15, 23, 42, 0.52)";
       ctx.strokeStyle = z.color;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -874,12 +974,13 @@ function draw() {
       ctx.stroke();
 
       ctx.fillStyle = "#fff";
-      ctx.font = "bold 11px sans-serif";
+      ctx.font = "bold 10.5px sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(z.label, z.x + z.width / 2, z.y + z.height / 2 + 4);
     });
   }
 
+  // 3. Y-Sorting Avatar
   if (partner.y < player.y) {
     drawCharacterSprite(ctx, partner, 1);
     drawCharacterSprite(ctx, player, 1);
@@ -888,6 +989,7 @@ function draw() {
     drawCharacterSprite(ctx, partner, 1);
   }
 
+  // 4. Partikel Hati Melayang
   floatingHearts.forEach((h, i) => {
     h.y += h.vy;
     h.alpha -= 0.015;
