@@ -1,24 +1,41 @@
 // ==========================================
-// MINI-GAME SANTAI BERDUA (MANCING & BINTANG)
+// MINI-GAME SANTAI BERDUA (LATAR KHUSUS)
+// 1. Mancing di Dermaga Danau
+// 2. Tangkap Bintang di Langit Malam
+// 3. Naik Motor Berdua (Top-Down)
 // ==========================================
 const activeMiniGame = {
-  type: null, // "fishing" | "stars" | null
+  type: null, // "fishing" | "stars" | "motorbike" | null
   myScore: 0,
   partnerScore: 0,
+
   // State Mancing
-  fishPhase: "idle", // "waiting" | "bite" | "caught"
+  fishPhase: "waiting", // "waiting" | "bite"
   fishTimer: 0,
-  lastCatch: null,
+  swimFish: [],
+
   // State Tangkap Bintang
   starTimer: 0,
-  stars: []
+  stars: [],
+
+  // State Naik Motor Berdua (Top-Down)
+  motoX: 180,
+  motoY: 355,
+  roadOffset: 0,
+  speed: 4.5,
+  potholes: [],      // Lubang jalan (datang dari atas)
+  slowBikes: [],     // Motor pelan di depan (bisa disalip)
+  fastBikes: [],     // Motor ngebut dari belakang (muncul dari bawah)
+  warnings: [],      // Peringatan lampu motor ngebut dari belakang
+  invulnTimer: 0,
+  distPoints: 0
 };
 
 const FISH_LOOT = [
   { name: "Ikan Badut Lucu", icon: "🐠", pts: 10 },
   { name: "Ikan Buntal Gemoy", icon: "🐡", pts: 15 },
   { name: "Gurita Pink", icon: "🐙", pts: 20 },
-  { name: "Kuda Laut Emas", icon: " seahorse", emoji: "🦄", pts: 25 },
+  { name: "Kuda Laut Emas", icon: "🦄", pts: 25 },
   { name: "Pari Biru Mini", icon: "🐟", pts: 15 },
   { name: "Kerang Mutiara", icon: "🦪", pts: 35 },
   { name: "Harta Karun VirSagi", icon: "💎", pts: 50 }
@@ -47,13 +64,41 @@ function startMiniGame(gameType, broadcast = true) {
 
   if (gameType === "fishing") {
     activeMiniGame.fishPhase = "waiting";
-    activeMiniGame.fishTimer = 90 + Math.floor(Math.random() * 140);
-    activeMiniGame.lastCatch = null;
-    if (typeof showToast === "function") showToast("🎣 Kail dilempar! Tunggu pelampung bergetar...");
+    activeMiniGame.fishTimer = 85 + Math.floor(Math.random() * 120);
+    activeMiniGame.swimFish = [
+      { x: 60, y: 170, vx: 0.7 },
+      { x: 270, y: 215, vx: -0.6 },
+      { x: 140, y: 120, vx: 0.5 }
+    ];
+    if (typeof player !== "undefined") {
+      player.x = 152;
+      player.y = 335;
+      player.dir = "up";
+    }
+    if (typeof showToast === "function") showToast("🎣 Berdiri di dermaga danau! Tunggu tanda ❗");
+
   } else if (gameType === "stars") {
-    activeMiniGame.starTimer = 30 * 60; // 30 detik
+    activeMiniGame.starTimer = 35 * 60; // 35 detik
     activeMiniGame.stars = [];
-    if (typeof showToast === "function") showToast("🌠 Tangkap bintang jatuh selama 30 detik!");
+    if (typeof player !== "undefined") {
+      player.x = 180;
+      player.y = 435;
+      player.dir = "up";
+    }
+    if (typeof showToast === "function") showToast("🌠 Tangkap bintang jatuh di bukit malam!");
+
+  } else if (gameType === "motorbike") {
+    activeMiniGame.motoX = 180;
+    activeMiniGame.motoY = 355;
+    activeMiniGame.roadOffset = 0;
+    activeMiniGame.speed = 4.5;
+    activeMiniGame.potholes = [];
+    activeMiniGame.slowBikes = [];
+    activeMiniGame.fastBikes = [];
+    activeMiniGame.warnings = [];
+    activeMiniGame.invulnTimer = 0;
+    activeMiniGame.distPoints = 0;
+    if (typeof showToast === "function") showToast("🛵 Gas berdua! Hindari lubang & motor ngebut!");
   }
 
   updateMiniGameHUD();
@@ -68,11 +113,21 @@ function stopMiniGame(broadcast = true) {
   const finishedType = activeMiniGame.type;
   activeMiniGame.type = null;
   activeMiniGame.stars = [];
+  activeMiniGame.potholes = [];
+  activeMiniGame.slowBikes = [];
+  activeMiniGame.fastBikes = [];
+  activeMiniGame.warnings = [];
   updateMiniGameHUD();
 
+  // Kembalikan posisi pemain ke titik spawn peta saat ini
+  if (typeof WORLD_MAPS !== "undefined" && typeof currentMapId !== "undefined" && WORLD_MAPS[currentMapId]) {
+    player.x = WORLD_MAPS[currentMapId].spawn.x;
+    player.y = WORLD_MAPS[currentMapId].spawn.y;
+  }
+
   if (typeof showToast === "function") {
-    const label = finishedType === "fishing" ? "Mancing" : "Tangkap Bintang";
-    showToast(`🏁 ${label} selesai! Skor: ${activeMiniGame.myScore}`);
+    const names = { fishing: "Mancing", stars: "Tangkap Bintang", motorbike: "Naik Motor" };
+    showToast(`🏁 ${names[finishedType] || "Mini-game"} selesai! Skor: ${activeMiniGame.myScore}`);
   }
 
   if (broadcast && typeof sendPacket === "function") {
@@ -85,23 +140,21 @@ function pullFishingRod() {
 
   if (activeMiniGame.fishPhase === "bite") {
     const catchItem = FISH_LOOT[Math.floor(Math.random() * FISH_LOOT.length)];
-    const icon = catchItem.emoji || catchItem.icon;
     activeMiniGame.myScore += catchItem.pts;
-    activeMiniGame.lastCatch = catchItem;
     activeMiniGame.fishPhase = "waiting";
-    activeMiniGame.fishTimer = 90 + Math.floor(Math.random() * 140);
+    activeMiniGame.fishTimer = 85 + Math.floor(Math.random() * 120);
 
     if (typeof player !== "undefined") {
-      player.bubble = `Dapat ${icon} ${catchItem.name}! (+${catchItem.pts})`;
+      player.bubble = `Dapat ${catchItem.icon} ${catchItem.name}! (+${catchItem.pts})`;
       player.bubbleTimer = 260;
       if (typeof spawnHearts === "function") spawnHearts(player.x, player.y - 30);
       if (typeof appendChatLog === "function") {
-        appendChatLog(player.name, `Menangkap ${icon} ${catchItem.name} (+${catchItem.pts} poin)`, false);
+        appendChatLog(player.name, `Menangkap ${catchItem.icon} ${catchItem.name} (+${catchItem.pts} poin)`, false);
       }
     }
     if (typeof playPopSound === "function") playPopSound(860);
     if (typeof sendPacket === "function") {
-      sendPacket({ type: "mg_score", score: activeMiniGame.myScore, catchText: `${icon} ${catchItem.name}` });
+      sendPacket({ type: "mg_score", score: activeMiniGame.myScore, catchText: `${catchItem.icon} ${catchItem.name}` });
     }
   } else {
     if (typeof showToast === "function") showToast("Belum ada ikan yang nyangkut, tunggu tanda ❗");
@@ -146,10 +199,14 @@ function updateMiniGameHUD() {
   hud.style.display = "flex";
   const pName = typeof player !== "undefined" ? player.name : "Kamu";
   const ptName = typeof partner !== "undefined" ? partner.name : "Pasangan";
-  const timeInfo = activeMiniGame.type === "stars" ? ` • ⏱️ ${Math.ceil(activeMiniGame.starTimer / 60)}d` : "";
 
-  document.getElementById("mg-score-text").textContent =
-    `${pName}: ${activeMiniGame.myScore} | ${ptName}: ${activeMiniGame.partnerScore}${timeInfo}`;
+  if (activeMiniGame.type === "motorbike") {
+    document.getElementById("mg-score-text").textContent = `🛵 Jarak & Salip: ${activeMiniGame.myScore}m`;
+  } else {
+    const timeInfo = activeMiniGame.type === "stars" ? ` • ⏱️ ${Math.ceil(activeMiniGame.starTimer / 60)}d` : "";
+    document.getElementById("mg-score-text").textContent =
+      `${pName}: ${activeMiniGame.myScore} | ${ptName}: ${activeMiniGame.partnerScore}${timeInfo}`;
+  }
 
   if (actionBtn) {
     if (activeMiniGame.type === "fishing") {
@@ -162,40 +219,60 @@ function updateMiniGameHUD() {
   }
 }
 
+// ==========================================
+// UPDATE LOGIKA TIAP MINI-GAME
+// ==========================================
 function updateMiniGameLogic() {
   if (!activeMiniGame.type) return;
 
+  // --- 1. LOGIKA MANCING DI DERMAGA ---
   if (activeMiniGame.type === "fishing") {
+    // Batasi gerak pemain di area dermaga kayu bawah
+    if (typeof player !== "undefined") {
+      player.x = Math.max(85, Math.min(275, player.x));
+      player.y = Math.max(305, Math.min(440, player.y));
+      player.dir = "up";
+    }
+
+    // Gerakkan bayangan ikan di danau
+    activeMiniGame.swimFish.forEach(f => {
+      f.x += f.vx;
+      if (f.x < 30 || f.x > 330) f.vx *= -1;
+    });
+
     activeMiniGame.fishTimer--;
     if (activeMiniGame.fishPhase === "waiting" && activeMiniGame.fishTimer <= 0) {
       activeMiniGame.fishPhase = "bite";
-      activeMiniGame.fishTimer = 95; // Waktu reaksi ~1.6 detik
+      activeMiniGame.fishTimer = 95;
       if (typeof playPopSound === "function") playPopSound(920);
       updateMiniGameHUD();
     } else if (activeMiniGame.fishPhase === "bite" && activeMiniGame.fishTimer <= 0) {
-      // Ikan lepas jika telat ditarik
       activeMiniGame.fishPhase = "waiting";
-      activeMiniGame.fishTimer = 100 + Math.floor(Math.random() * 120);
+      activeMiniGame.fishTimer = 95 + Math.floor(Math.random() * 120);
       if (typeof showToast === "function") showToast("Yah, ikannya lepas! Coba lagi 🎣");
       updateMiniGameHUD();
     }
+
+  // --- 2. LOGIKA TANGKAP BINTANG ---
   } else if (activeMiniGame.type === "stars") {
+    if (typeof player !== "undefined") {
+      player.y = Math.max(365, Math.min(475, player.y));
+    }
+
     activeMiniGame.starTimer--;
     if (activeMiniGame.starTimer % 12 === 0) updateMiniGameHUD();
 
-    // Munculkan bintang jatuh baru
-    if (Math.random() < 0.08) {
-      const isSpecial = Math.random() < 0.22;
+    if (Math.random() < 0.085) {
+      const isSpecial = Math.random() < 0.24;
       activeMiniGame.stars.push({
         x: 28 + Math.random() * 304,
-        y: 30,
-        vy: 1.7 + Math.random() * 1.4,
+        y: 25,
+        vy: 1.8 + Math.random() * 1.4,
         pts: isSpecial ? 25 : 10,
         icon: isSpecial ? "🌟" : "⭐"
       });
     }
 
-    // Update posisi & cek tangkapan avatar
     for (let i = activeMiniGame.stars.length - 1; i >= 0; i--) {
       const st = activeMiniGame.stars[i];
       st.y += st.vy;
@@ -209,7 +286,7 @@ function updateMiniGameLogic() {
           sendPacket({ type: "mg_score", score: activeMiniGame.myScore });
         }
         updateMiniGameHUD();
-      } else if (typeof partner !== "undefined" && Math.hypot(st.x - partner.x, st.y - (partner.y - 10)) < 28) {
+      } else if (typeof isPartnerConnected !== "undefined" && isPartnerConnected && Math.hypot(st.x - partner.x, st.y - (partner.y - 10)) < 28) {
         caught = true;
       }
 
@@ -221,51 +298,457 @@ function updateMiniGameLogic() {
     if (activeMiniGame.starTimer <= 0) {
       stopMiniGame(true);
     }
+
+  // --- 3. LOGIKA NAIK MOTOR BERDUA (TOP-DOWN) ---
+  } else if (activeMiniGame.type === "motorbike") {
+    // Kontrol motor pakai D-Pad / Keyboard
+    if (typeof keys !== "undefined") {
+      if (keys.left) activeMiniGame.motoX -= 3.6;
+      if (keys.right) activeMiniGame.motoX += 3.6;
+      if (keys.up) activeMiniGame.speed = Math.min(7.2, activeMiniGame.speed + 0.08);
+      else if (keys.down) activeMiniGame.speed = Math.max(2.6, activeMiniGame.speed - 0.1);
+      else activeMiniGame.speed += (4.5 - activeMiniGame.speed) * 0.04;
+    }
+
+    // Batas aspal jalan (x: 78 s/d 282)
+    activeMiniGame.motoX = Math.max(78, Math.min(282, activeMiniGame.motoX));
+    activeMiniGame.roadOffset = (activeMiniGame.roadOffset + activeMiniGame.speed) % 48;
+
+    if (activeMiniGame.invulnTimer > 0) activeMiniGame.invulnTimer--;
+
+    // Tambah skor jarak berkendara
+    activeMiniGame.distPoints += activeMiniGame.speed * 0.05;
+    if (Math.floor(activeMiniGame.distPoints) > activeMiniGame.myScore) {
+      activeMiniGame.myScore = Math.floor(activeMiniGame.distPoints);
+      if (activeMiniGame.myScore % 10 === 0) updateMiniGameHUD();
+    }
+
+    // A. Munculkan Lubang Jalan (datang dari depan/atas)
+    if (Math.random() < 0.022) {
+      const lanes = [95, 145, 215, 265];
+      const lx = lanes[Math.floor(Math.random() * lanes.length)];
+      activeMiniGame.potholes.push({ x: lx, y: -25, r: 14 });
+    }
+
+    // B. Munculkan Motor Pelan di Depan (melaju searah ke atas tapi lebih pelan -> tersalip turun ke bawah)
+    if (Math.random() < 0.015 && activeMiniGame.slowBikes.length < 2) {
+      const lanes = [100, 150, 210, 260];
+      const lx = lanes[Math.floor(Math.random() * lanes.length)];
+      const colors = ["#10b981", "#f59e0b", "#8b5cf6", "#06b6d4"];
+      activeMiniGame.slowBikes.push({
+        x: lx,
+        y: -45,
+        ownSpeed: 2.0, // Lebih lambat dari kecepatan kita (4.5)
+        color: colors[Math.floor(Math.random() * colors.length)],
+        overtaken: false
+      });
+    }
+
+    // C. Munculkan Motor Ngebut dari Belakang (peringatan ⚠️ di bawah dulu, lalu melesat dari bawah ke atas!)
+    if (Math.random() < 0.012 && activeMiniGame.warnings.length === 0 && activeMiniGame.fastBikes.length < 2) {
+      const lanes = [95, 150, 210, 265];
+      const lx = lanes[Math.floor(Math.random() * lanes.length)];
+      activeMiniGame.warnings.push({ x: lx, timer: 55 }); // ~0.9 detik peringatan lampu belakang
+    }
+
+    // Update Peringatan -> Jadi Motor Ngebut dari Belakang
+    for (let i = activeMiniGame.warnings.length - 1; i >= 0; i--) {
+      const w = activeMiniGame.warnings[i];
+      w.timer--;
+      if (w.timer <= 0) {
+        activeMiniGame.fastBikes.push({
+          x: w.x,
+          y: 555,
+          ownSpeed: 8.6, // Jauh lebih cepat dari motor kita, menyalip dari belakang
+          color: "#ef4444"
+        });
+        if (typeof playPopSound === "function") playPopSound(760);
+        activeMiniGame.warnings.splice(i, 1);
+      }
+    }
+
+    // Update & Cek Tabrakan Lubang Jalan
+    for (let i = activeMiniGame.potholes.length - 1; i >= 0; i--) {
+      const p = activeMiniGame.potholes[i];
+      p.y += activeMiniGame.speed;
+
+      if (activeMiniGame.invulnTimer === 0 && Math.hypot(p.x - activeMiniGame.motoX, p.y - activeMiniGame.motoY) < 22) {
+        activeMiniGame.invulnTimer = 75;
+        activeMiniGame.distPoints = Math.max(0, activeMiniGame.distPoints - 15);
+        activeMiniGame.myScore = Math.floor(activeMiniGame.distPoints);
+        updateMiniGameHUD();
+        if (typeof showToast === "function") showToast("💥 Kejeblos lubang jalan! Hati-hati sayang!");
+        if (typeof playPopSound === "function") playPopSound(220);
+      }
+
+      if (p.y > 550) activeMiniGame.potholes.splice(i, 1);
+    }
+
+    // Update Motor Pelan di Depan (Bisa Disalip!)
+    for (let i = activeMiniGame.slowBikes.length - 1; i >= 0; i--) {
+      const sb = activeMiniGame.slowBikes[i];
+      sb.y += (activeMiniGame.speed - sb.ownSpeed);
+
+      // Cek berhasil menyalip motor pelan
+      if (!sb.overtaken && sb.y > activeMiniGame.motoY + 25) {
+        sb.overtaken = true;
+        activeMiniGame.distPoints += 15;
+        activeMiniGame.myScore = Math.floor(activeMiniGame.distPoints);
+        updateMiniGameHUD();
+        if (typeof spawnHearts === "function") spawnHearts(activeMiniGame.motoX, activeMiniGame.motoY - 25);
+        if (typeof showToast === "function") showToast("💨 Berhasil nyalip motor di depan! (+15m)");
+        if (typeof playPopSound === "function") playPopSound(820);
+      }
+
+      // Cek serempetan dengan motor pelan
+      if (activeMiniGame.invulnTimer === 0 && Math.abs(sb.x - activeMiniGame.motoX) < 22 && Math.abs(sb.y - activeMiniGame.motoY) < 34) {
+        activeMiniGame.invulnTimer = 75;
+        activeMiniGame.distPoints = Math.max(0, activeMiniGame.distPoints - 15);
+        activeMiniGame.myScore = Math.floor(activeMiniGame.distPoints);
+        updateMiniGameHUD();
+        if (typeof showToast === "function") showToast("⚠️ Keserempet motor depan! Pelan-pelan!");
+        if (typeof playPopSound === "function") playPopSound(240);
+      }
+
+      if (sb.y > 560 || sb.y < -120) activeMiniGame.slowBikes.splice(i, 1);
+    }
+
+    // Update Motor Ngebut dari Belakang
+    for (let i = activeMiniGame.fastBikes.length - 1; i >= 0; i--) {
+      const fb = activeMiniGame.fastBikes[i];
+      fb.y -= (fb.ownSpeed - activeMiniGame.speed);
+
+      if (activeMiniGame.invulnTimer === 0 && Math.abs(fb.x - activeMiniGame.motoX) < 22 && Math.abs(fb.y - activeMiniGame.motoY) < 34) {
+        activeMiniGame.invulnTimer = 75;
+        activeMiniGame.distPoints = Math.max(0, activeMiniGame.distPoints - 20);
+        activeMiniGame.myScore = Math.floor(activeMiniGame.distPoints);
+        updateMiniGameHUD();
+        if (typeof showToast === "function") showToast("🚨 Awas motor ngebut dari belakang!");
+        if (typeof playPopSound === "function") playPopSound(200);
+      }
+
+      if (fb.y < -70) activeMiniGame.fastBikes.splice(i, 1);
+    }
   }
+}
+
+// ==========================================
+// RENDERER LATAR KHUSUS TIAP MINI-GAME
+// ==========================================
+function drawMiniGameBackground(targetCtx, W, H, time) {
+  if (!activeMiniGame.type) return false;
+
+  // --- LATAR 1: DERMAGA KAYU & DANAU BIRU (MANCING) ---
+  if (activeMiniGame.type === "fishing") {
+    // Langit senja lembut di atas danau
+    const sky = targetCtx.createLinearGradient(0, 0, 0, 95);
+    sky.addColorStop(0, "#1e3a8a");
+    sky.addColorStop(1, "#38bdf8");
+    targetCtx.fillStyle = sky;
+    targetCtx.fillRect(0, 0, W, 95);
+
+    // Pepohonan siluet di seberang danau
+    targetCtx.fillStyle = "#064e3b";
+    for (let tx = 0; tx < W + 40; tx += 36) {
+      targetCtx.beginPath();
+      targetCtx.arc(tx, 92, 22, 0, Math.PI * 2);
+      targetCtx.fill();
+    }
+
+    // Air Danau Biru Jernih
+    const water = targetCtx.createLinearGradient(0, 95, 0, H);
+    water.addColorStop(0, "#0284c7");
+    water.addColorStop(0.5, "#0369a1");
+    water.addColorStop(1, "#0c4a6e");
+    targetCtx.fillStyle = water;
+    targetCtx.fillRect(0, 95, W, H - 95);
+
+    // Kilau gelombang air
+    targetCtx.strokeStyle = "rgba(186, 230, 253, 0.25)";
+    targetCtx.lineWidth = 1.5;
+    for (let wy = 115; wy < 280; wy += 28) {
+      const shift = Math.sin(time * 2 + wy) * 12;
+      targetCtx.beginPath();
+      targetCtx.moveTo(40 + shift, wy);
+      targetCtx.lineTo(120 + shift, wy);
+      targetCtx.moveTo(210 - shift, wy + 10);
+      targetCtx.lineTo(295 - shift, wy + 10);
+      targetCtx.stroke();
+    }
+
+    // Bayangan ikan berenang di bawah permukaan danau
+    targetCtx.fillStyle = "rgba(7, 89, 133, 0.65)";
+    activeMiniGame.swimFish.forEach(f => {
+      targetCtx.beginPath();
+      targetCtx.ellipse(f.x, f.y, 12, 5, 0, 0, Math.PI * 2);
+      targetCtx.fill();
+    });
+
+    // Dermaga Kayu di bagian bawah tempat Irfan & Desy berdiri
+    targetCtx.fillStyle = "#78350f";
+    targetCtx.fillRect(72, 285, 216, H - 285);
+    targetCtx.strokeStyle = "#451a03";
+    targetCtx.lineWidth = 2;
+    for (let py = 295; py < H; py += 18) {
+      targetCtx.beginPath();
+      targetCtx.moveTo(72, py);
+      targetCtx.lineTo(288, py);
+      targetCtx.stroke();
+    }
+    // Tiang pancang dermaga
+    targetCtx.fillStyle = "#451a03";
+    targetCtx.fillRect(68, 280, 10, 26);
+    targetCtx.fillRect(282, 280, 10, 26);
+
+    return true;
+  }
+
+  // --- LATAR 2: LANGIT MALAM & BUKIT (TANGKAP BINTANG) ---
+  if (activeMiniGame.type === "stars") {
+    const night = targetCtx.createLinearGradient(0, 0, 0, H);
+    night.addColorStop(0, "#050714");
+    night.addColorStop(0.55, "#1e1b4b");
+    night.addColorStop(1, "#312e81");
+    targetCtx.fillStyle = night;
+    targetCtx.fillRect(0, 0, W, H);
+
+    // Bintang latar berkelap-kelip
+    targetCtx.fillStyle = "rgba(255, 255, 255, 0.7)";
+    for (let i = 0; i < 32; i++) {
+      const sx = (i * 53) % W;
+      const sy = 25 + ((i * 37) % 320);
+      const r = (Math.sin(time * 3 + i) + 1.5) * 0.8;
+      targetCtx.beginPath();
+      targetCtx.arc(sx, sy, r, 0, Math.PI * 2);
+      targetCtx.fill();
+    }
+
+    // Bulan Sabit
+    targetCtx.fillStyle = "#fef08a";
+    targetCtx.beginPath();
+    targetCtx.arc(295, 78, 22, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.fillStyle = "#111336";
+    targetCtx.beginPath();
+    targetCtx.arc(286, 72, 20, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // Bukit Rumput Malam di bawah
+    targetCtx.fillStyle = "#0f172a";
+    targetCtx.beginPath();
+    targetCtx.moveTo(0, 385);
+    targetCtx.quadraticCurveTo(W / 2, 345, W, 385);
+    targetCtx.lineTo(W, H);
+    targetCtx.lineTo(0, H);
+    targetCtx.fill();
+
+    return true;
+  }
+
+  // --- LATAR 3: JALAN RAYA TOP-DOWN (NAIK MOTOR BERDUA) ---
+  if (activeMiniGame.type === "motorbike") {
+    // Rumput / Sawah hijau di sisi kiri & kanan jalan
+    targetCtx.fillStyle = "#14532d";
+    targetCtx.fillRect(0, 0, W, H);
+
+    // Pepohonan pinggir jalan bergerak ke bawah
+    for (let ty = -48 + activeMiniGame.roadOffset; ty < H + 48; ty += 96) {
+      targetCtx.fillStyle = "#166534";
+      targetCtx.beginPath();
+      targetCtx.arc(26, ty, 18, 0, Math.PI * 2);
+      targetCtx.arc(W - 26, ty + 48, 18, 0, Math.PI * 2);
+      targetCtx.fill();
+    }
+
+    // Bahu Jalan & Aspal Jalan Raya
+    targetCtx.fillStyle = "#94a3b8";
+    targetCtx.fillRect(54, 0, W - 108, H);
+    targetCtx.fillStyle = "#1e293b";
+    targetCtx.fillRect(60, 0, W - 120, H);
+
+    // Garis Marka Jalan Putus-putus (Tengah & Pembagi Lajur)
+    targetCtx.fillStyle = "#facc15";
+    for (let my = -48 + activeMiniGame.roadOffset; my < H; my += 48) {
+      targetCtx.fillRect(W / 2 - 2, my, 4, 24);
+    }
+    targetCtx.fillStyle = "rgba(255,255,255,0.35)";
+    for (let my = -48 + activeMiniGame.roadOffset; my < H; my += 48) {
+      targetCtx.fillRect(120, my, 2, 20);
+      targetCtx.fillRect(240, my, 2, 20);
+    }
+
+    return true;
+  }
+
+  return false;
+}
+
+// ==========================================
+// RENDERER OBJEK & MOTOR TOP-DOWN
+// ==========================================
+function drawTopDownMotorbike(targetCtx, x, y, bodyColor, isCouple = false) {
+  targetCtx.save();
+  targetCtx.translate(x, y);
+
+  // Bayangan motor
+  targetCtx.fillStyle = "rgba(0,0,0,0.4)";
+  targetCtx.beginPath();
+  targetCtx.ellipse(0, 2, 11, 22, 0, 0, Math.PI * 2);
+  targetCtx.fill();
+
+  // Roda depan & belakang
+  targetCtx.fillStyle = "#090d16";
+  targetCtx.fillRect(-3, -22, 6, 10);
+  targetCtx.fillRect(-3, 13, 6, 10);
+
+  // Bodi motor
+  targetCtx.fillStyle = bodyColor;
+  targetCtx.beginPath();
+  targetCtx.roundRect(-7, -15, 14, 30, 6);
+  targetCtx.fill();
+
+  // Setang motor
+  targetCtx.strokeStyle = "#cbd5e1";
+  targetCtx.lineWidth = 2.5;
+  targetCtx.beginPath();
+  targetCtx.moveTo(-11, -10);
+  targetCtx.lineTo(11, -10);
+  targetCtx.stroke();
+
+  // Sorot lampu depan
+  targetCtx.fillStyle = "rgba(254, 240, 138, 0.25)";
+  targetCtx.beginPath();
+  targetCtx.moveTo(-4, -20);
+  targetCtx.lineTo(-16, -52);
+  targetCtx.lineTo(16, -52);
+  targetCtx.lineTo(4, -20);
+  targetCtx.fill();
+
+  if (isCouple) {
+    // Pengendara depan (Irfan - Helm/Topi Biru)
+    targetCtx.fillStyle = "#1e3a8a";
+    targetCtx.beginPath();
+    targetCtx.arc(0, -4, 7.5, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.fillStyle = "#2563eb";
+    targetCtx.beginPath();
+    targetCtx.arc(0, -5, 6.5, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // Pembonceng belakang (Desy - Kerudung/Helm Burgundi memeluk dari belakang)
+    targetCtx.fillStyle = "#7f1d1d";
+    targetCtx.beginPath();
+    targetCtx.arc(0, 8, 7.5, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.fillStyle = "#111827";
+    targetCtx.beginPath();
+    targetCtx.arc(0, 8, 6.2, 0, Math.PI * 2);
+    targetCtx.fill();
+  } else {
+    // Pengendara motor lain (1 orang)
+    targetCtx.fillStyle = "#334155";
+    targetCtx.beginPath();
+    targetCtx.arc(0, 0, 7, 0, Math.PI * 2);
+    targetCtx.fill();
+  }
+
+  targetCtx.restore();
 }
 
 function drawMiniGameOverlay(targetCtx) {
   if (!activeMiniGame.type) return;
 
+  // --- OVERLAY MANCING ---
   if (activeMiniGame.type === "fishing" && typeof player !== "undefined") {
-    // Gambar tali pancing & pelampung di depan avatar
-    const dirX = player.dir === "left" ? -38 : player.dir === "right" ? 38 : 0;
-    const dirY = player.dir === "up" ? -42 : 42;
-    const bobberX = Math.max(20, Math.min(340, player.x + dirX));
-    const bobberY = Math.max(55, Math.min(485, player.y + dirY));
+    const bobberX = player.x;
+    const bobberY = 205;
     const shake = activeMiniGame.fishPhase === "bite" ? Math.sin(Date.now() * 0.05) * 4 : Math.sin(Date.now() * 0.005) * 1.5;
 
-    // Joran & Tali
-    targetCtx.strokeStyle = "#cbd5e1";
+    // Tali pancing ke danau
+    targetCtx.strokeStyle = "#e2e8f0";
     targetCtx.lineWidth = 1.4;
     targetCtx.beginPath();
-    targetCtx.moveTo(player.x + 8, player.y - 6);
-    targetCtx.quadraticCurveTo((player.x + bobberX) / 2, player.y - 25, bobberX, bobberY + shake);
+    targetCtx.moveTo(player.x + 8, player.y - 12);
+    targetCtx.quadraticCurveTo(player.x + 14, 250, bobberX, bobberY + shake);
     targetCtx.stroke();
 
     // Riak air pelampung
-    targetCtx.strokeStyle = "rgba(125, 211, 252, 0.65)";
+    targetCtx.strokeStyle = "rgba(224, 242, 254, 0.75)";
     targetCtx.beginPath();
-    targetCtx.ellipse(bobberX, bobberY + 3, 10 + Math.abs(shake), 4, 0, 0, Math.PI * 2);
+    targetCtx.ellipse(bobberX, bobberY + 3, 12 + Math.abs(shake), 4.5, 0, 0, Math.PI * 2);
     targetCtx.stroke();
 
-    // Pelampung merah-putih
+    // Pelampung merah
     targetCtx.fillStyle = "#ef4444";
     targetCtx.beginPath();
-    targetCtx.arc(bobberX, bobberY + shake, 4.5, 0, Math.PI * 2);
+    targetCtx.arc(bobberX, bobberY + shake, 5, 0, Math.PI * 2);
     targetCtx.fill();
 
     if (activeMiniGame.fishPhase === "bite") {
       targetCtx.fillStyle = "#facc15";
-      targetCtx.font = "bold 16px sans-serif";
+      targetCtx.font = "bold 18px sans-serif";
       targetCtx.textAlign = "center";
-      targetCtx.fillText("❗", bobberX, bobberY - 12);
+      targetCtx.fillText("❗", bobberX, bobberY - 14);
     }
+
+  // --- OVERLAY TANGKAP BINTANG ---
   } else if (activeMiniGame.type === "stars") {
     activeMiniGame.stars.forEach(st => {
-      targetCtx.font = st.pts > 10 ? "20px sans-serif" : "16px sans-serif";
+      targetCtx.font = st.pts > 10 ? "21px sans-serif" : "17px sans-serif";
       targetCtx.textAlign = "center";
       targetCtx.fillText(st.icon, st.x, st.y);
     });
+
+  // --- OVERLAY NAIK MOTOR BERDUA ---
+  } else if (activeMiniGame.type === "motorbike") {
+    // 1. Gambar Lubang Jalan
+    activeMiniGame.potholes.forEach(p => {
+      targetCtx.fillStyle = "#090d16";
+      targetCtx.beginPath();
+      targetCtx.ellipse(p.x, p.y, p.r, p.r * 0.75, 0, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.strokeStyle = "#475569";
+      targetCtx.lineWidth = 1.5;
+      targetCtx.stroke();
+    });
+
+    // 2. Gambar Motor Pelan di Depan (yang bisa disalip)
+    activeMiniGame.slowBikes.forEach(sb => {
+      drawTopDownMotorbike(targetCtx, sb.x, sb.y, sb.color, false);
+    });
+
+    // 3. Gambar Motor Ngebut dari Belakang
+    activeMiniGame.fastBikes.forEach(fb => {
+      drawTopDownMotorbike(targetCtx, fb.x, fb.y, fb.color, false);
+    });
+
+    // 4. Gambar Peringatan Motor Ngebut dari Belakang di Bawah Layar
+    activeMiniGame.warnings.forEach(w => {
+      if (Math.floor(Date.now() / 100) % 2 === 0) {
+        targetCtx.fillStyle = "rgba(239, 68, 68, 0.9)";
+        targetCtx.beginPath();
+        targetCtx.roundRect(w.x - 16, 476, 32, 24, 8);
+        targetCtx.fill();
+        targetCtx.fillStyle = "#fff";
+        targetCtx.font = "bold 12px sans-serif";
+        targetCtx.textAlign = "center";
+        targetCtx.fillText("⚠️⬆️", w.x, 492);
+      }
+    });
+
+    // 5. Gambar Motor Irfan & Desy Berboncengan (berkedip jika baru kena rintangan)
+    if (activeMiniGame.invulnTimer === 0 || Math.floor(Date.now() / 80) % 2 === 0) {
+      drawTopDownMotorbike(targetCtx, activeMiniGame.motoX, activeMiniGame.motoY, "#3b82f6", true);
+
+      // Label kecil di atas motor kalian
+      targetCtx.fillStyle = "rgba(15, 23, 42, 0.75)";
+      targetCtx.beginPath();
+      targetCtx.roundRect(activeMiniGame.motoX - 34, activeMiniGame.motoY + 24, 68, 14, 7);
+      targetCtx.fill();
+      targetCtx.fillStyle = "#f8fafc";
+      targetCtx.font = "bold 9.5px sans-serif";
+      targetCtx.textAlign = "center";
+      targetCtx.fillText("Irfan & Desy", activeMiniGame.motoX, activeMiniGame.motoY + 34);
+    }
   }
 }
