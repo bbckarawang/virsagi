@@ -14,7 +14,7 @@ let targetMapId = "";
 const mapImageCache = {};
 
 // ==========================================
-// VARIABEL MULTIPLAYER PEERJS (DYNAMIC ID + CLOUD DISCOVERY)
+// SISTEM KONEKSI ANTI-GAGAL (P2P + TURN + CLOUD PRESENCE FALLBACK)
 // ==========================================
 const SIGNALING_NPOINT_URL = "https://api.npoint.io/06278a986aee142dc219";
 
@@ -23,11 +23,15 @@ let conn = null;
 let pendingConn = null;
 let myRole = "irfan";
 let myActivePeerId = "";
-let isPartnerConnected = false;
-let reconnectInterval = null;
+let isPeerDirectConnected = false; // Status jalur P2P langsung
+let isPartnerOnlineCloud = false;  // Status kehadiran pasangan via Cloud
+let isPartnerConnected = false;    // Gabungan: true jika P2P ATAU Cloud Presence aktif
+let cloudSyncLoop = null;
 let heartbeatInterval = null;
 let lastPartnerPong = 0;
 let lastDialAttempt = 0;
+let lastSeenPartnerChat = "";
+let isCloudBusy = false;
 
 // Preset Tampilan Default Irfan & Desy
 const DEFAULT_APPEARANCE = {
@@ -210,12 +214,12 @@ function useFoodDrinkItem(item, broadcast = true) {
 // NOTIFIKASI BESAR SAAT KELUAR & EMOT SEDIH
 // ==========================================
 function triggerPartnerLeftAlert(partnerName, isNetworkDrop = false) {
-  player.sadTimer = 260;
+  player.sadTimer = 240;
   document.getElementById("leave-title").textContent = isNetworkDrop
-    ? `Koneksi ${partnerName} Terputus`
+    ? `Sinyal ${partnerName} Terputus`
     : `${partnerName} Keluar dari Virsagiland`;
   document.getElementById("leave-desc").textContent = isNetworkDrop
-    ? `Menyambungkan ${partnerName} kembali secara otomatis...`
+    ? `Menunggu ${partnerName} kembali tersambung...`
     : `Yah, ${partnerName} baru saja pamit dari Virsagiland...`;
   const banner = document.getElementById("leave-banner");
   banner.classList.add("show");
@@ -223,7 +227,7 @@ function triggerPartnerLeftAlert(partnerName, isNetworkDrop = false) {
 
   setTimeout(() => {
     banner.classList.remove("show");
-  }, 3400);
+  }, 3200);
 }
 
 function openExitModal() {
@@ -235,15 +239,15 @@ function closeExitModal() {
 function confirmExitWorld() {
   saveSessionProgress();
   sendPacket({ type: "leave", name: player.name });
-  publishMyPeerId(""); // Hapus status online di cloud saat benar-benar keluar
+  syncCloudPresence(true); // Tandai offline di cloud
 
   setTimeout(() => {
-    if (reconnectInterval) clearInterval(reconnectInterval);
+    if (cloudSyncLoop) clearInterval(cloudSyncLoop);
     if (heartbeatInterval) clearInterval(heartbeatInterval);
     if (conn && conn.open) conn.close();
     if (peer) peer.destroy();
     window.location.href = "../index.html";
-  }, 200);
+  }, 220);
 }
 
 window.addEventListener("beforeunload", () => {
@@ -251,70 +255,126 @@ window.addEventListener("beforeunload", () => {
   sendPacket({ type: "leave", name: player.name });
 });
 
-window.addEventListener("pagehide", () => {
-  saveSessionProgress();
-  sendPacket({ type: "leave", name: player.name });
-});
-
-// Deteksi otomatis saat HP berpindah jaringan (Seluler <-> Wi-Fi) atau layar dibuka kembali
 window.addEventListener("online", () => {
   if (!myRole) return;
-  showToast("🌐 Jaringan aktif, menyambung ulang...");
+  showToast("🌐 Jaringan aktif kembali!");
   forceResetAndReconnect();
 });
 
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && myRole && !isPartnerConnected) {
-    discoverAndConnectPartner();
-  }
-});
+// ==========================================
+// SINKRONISASI PRESENCE & POSISI VIA CLOUD (ANTI RACE-CONDITION)
+// ==========================================
+async function syncCloudPresence(isLeaving = false) {
+  if (!myRole || isCloudBusy) return;
+  isCloudBusy = true;
 
-// ==========================================
-// SISTEM PENEMUAN PEER VIA CLOUD + ANTI-TABRAKAN
-// ==========================================
-async function publishMyPeerId(peerIdToSave) {
-  if (!myRole) return;
+  const partnerRole = myRole === "irfan" ? "desy" : "irfan";
+
   try {
     const res = await fetch(`${SIGNALING_NPOINT_URL}?t=${Date.now()}`, { cache: "no-store" });
-    const currentData = res.ok ? await res.json() : {};
-    const peers = (currentData && typeof currentData.activePeers === "object") ? currentData.activePeers : {};
-    peers[myRole] = {
-      id: peerIdToSave,
+    const data = res.ok ? await res.json() : {};
+    const peers = (data && typeof data.activePeers === "object") ? data.activePeers : {};
+
+    // 1. Cek status kehadiran pasangan dari Cloud (dianggap online jika aktif dalam 18 detik terakhir)
+    const pInfo = peers[partnerRole];
+    const partnerFresh = pInfo && pInfo.online && (Date.now() - pInfo.updatedAt < 18000);
+
+    if (partnerFresh) {
+      if (!isPartnerOnlineCloud) {
+        isPartnerOnlineCloud = true;
+        refreshOverallStatus();
+        if (!isPeerDirectConnected) {
+          showToast(`🟢 ${partner.name} sudah masuk ke Virsagiland!`);
+          playPopSound(780);
+          spawnHearts(player.x, player.y - 25);
+        }
+      }
+
+      // Jika jalur P2P langsung belum tembus (misal beda operator seluler), gunakan data Cloud sebagai jembatan real-time!
+      if (!isPeerDirectConnected) {
+        if (typeof pInfo.x === "number" && typeof pInfo.y === "number") {
+          partner.targetX = pInfo.x;
+          partner.targetY = pInfo.y;
+          partner.dir = pInfo.dir || "down";
+          partner.state = pInfo.state || "idle";
+          if (Math.hypot(partner.x - pInfo.x, partner.y - pInfo.y) > 90) {
+            partner.x = pInfo.x;
+            partner.y = pInfo.y;
+          }
+        }
+        if (pInfo.appearance) {
+          partner.appearance = { ...partner.appearance, ...pInfo.appearance };
+        }
+        if (pInfo.chat && pInfo.chatId && pInfo.chatId !== lastSeenPartnerChat) {
+          lastSeenPartnerChat = pInfo.chatId;
+          partner.bubble = pInfo.chat;
+          partner.bubbleTimer = 540;
+          appendChatLog(partner.name, pInfo.chat, true);
+          playPopSound(720);
+        }
+        if (pInfo.mapId && pInfo.mapId !== currentMapId && !isTraveling) {
+          loadMap(pInfo.mapId, false, true);
+        }
+      }
+
+      // Coba sambungkan jalur P2P langsung jika ID pasangan tersedia & belum P2P
+      if (!isPeerDirectConnected && pInfo.id && (Date.now() - lastDialAttempt > 5000)) {
+        // Hanya Irfan yang melakukan dial agar tidak tabrakan panggilan dua arah
+        if (myRole === "irfan") {
+          dialPartnerPeer(pInfo.id);
+        }
+      }
+    } else if (isPartnerOnlineCloud) {
+      isPartnerOnlineCloud = false;
+      isPeerDirectConnected = false;
+      refreshOverallStatus();
+      triggerPartnerLeftAlert(partner.name, false);
+    }
+
+    // 2. Tulis status terbaru saya ke Cloud (hanya memperbarui slot milik saya sendiri!)
+    peers[myRole] = isLeaving ? {
+      online: false,
+      id: "",
+      updatedAt: 0
+    } : {
+      online: true,
+      id: myActivePeerId,
+      mapId: currentMapId,
+      x: Math.round(player.x),
+      y: Math.round(player.y),
+      dir: player.dir,
+      state: player.state,
+      appearance: player.appearance,
+      chat: player.bubbleTimer > 0 ? player.bubble : "",
+      chatId: player.bubbleTimer > 0 ? (player.bubble + "_" + Math.floor(Date.now() / 15000)) : "",
       updatedAt: Date.now()
     };
-    const updatedPayload = { ...currentData, activePeers: peers };
+
+    const updatedPayload = { ...data, activePeers: peers };
     await fetch(SIGNALING_NPOINT_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(updatedPayload)
     });
   } catch (e) {}
+  finally {
+    isCloudBusy = false;
+  }
 }
 
-async function discoverAndConnectPartner() {
-  if (!peer || peer.destroyed || isPartnerConnected) return;
-  // Beri waktu 4.5 detik bagi percobaan koneksi sebelumnya menyelesaikan negosiasi ICE (Wi-Fi <-> Seluler)
-  if (Date.now() - lastDialAttempt < 4500) return;
-
-  const partnerRole = myRole === "irfan" ? "desy" : "irfan";
-  try {
-    const res = await fetch(`${SIGNALING_NPOINT_URL}?t=${Date.now()}`, { cache: "no-store" });
-    if (!res.ok) return;
-    const data = await res.json();
-    const partnerEntry = data && data.activePeers && data.activePeers[partnerRole];
-
-    if (partnerEntry && partnerEntry.id && (Date.now() - partnerEntry.updatedAt < 180000)) {
-      // Cegah kedua HP menelpon bersamaan di detik yang persis sama (Irfan lebih cepat 0.8s, Desy menyusul)
-      if (myRole === "desy" && (Date.now() - partnerEntry.updatedAt < 1500)) {
-        return;
-      }
-      dialPartnerPeer(partnerEntry.id);
-    }
-  } catch (e) {}
+function refreshOverallStatus() {
+  isPartnerConnected = isPeerDirectConnected || isPartnerOnlineCloud;
+  if (isPeerDirectConnected) {
+    updateConnectionUI(true, `🟢 ${partner.name} (P2P)`);
+  } else if (isPartnerOnlineCloud) {
+    updateConnectionUI(true, `🟢 ${partner.name} (Online)`);
+  } else {
+    updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
+  }
 }
 
 function dialPartnerPeer(targetPeerId) {
-  if (!peer || peer.destroyed || isPartnerConnected || !targetPeerId) return;
+  if (!peer || peer.destroyed || isPeerDirectConnected || !targetPeerId) return;
   lastDialAttempt = Date.now();
 
   if (pendingConn) {
@@ -335,11 +395,11 @@ function dialPartnerPeer(targetPeerId) {
 }
 
 function forceResetAndReconnect() {
-  isPartnerConnected = false;
+  isPeerDirectConnected = false;
   lastDialAttempt = 0;
   if (pendingConn) { try { pendingConn.close(); } catch (e) {} pendingConn = null; }
   if (conn) { try { conn.close(); } catch (e) {} conn = null; }
-  updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
+  refreshOverallStatus();
   initMultiplayer(myRole, true);
 }
 
@@ -347,7 +407,7 @@ function initMultiplayer(role, isAutoRetry = false) {
   myRole = role;
   document.getElementById("login-overlay").style.display = "none";
 
-  if (reconnectInterval) clearInterval(reconnectInterval);
+  if (cloudSyncLoop) clearInterval(cloudSyncLoop);
   if (heartbeatInterval) clearInterval(heartbeatInterval);
   if (pendingConn) { try { pendingConn.close(); } catch (e) {} pendingConn = null; }
   if (conn) { try { conn.close(); } catch (e) {} conn = null; }
@@ -379,68 +439,63 @@ function initMultiplayer(role, isAutoRetry = false) {
     badge.style.cursor = "pointer";
     badge.title = "Ketuk untuk segarkan koneksi";
     badge.onclick = () => {
-      showToast(`🔄 Menyambungkan ulang ke ${partner.name}...`);
-      forceResetAndReconnect();
+      showToast(`🔄 Menyegarkan koneksi dengan ${partner.name}...`);
+      syncCloudPresence(false);
     };
   }
 
-  // ID selalu unik tiap sesi/refresh sehingga TIDAK PERNAH terkena error unavailable-id!
   const uniqueSuffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   myActivePeerId = `virsagiland26-${role}-${uniqueSuffix}`;
 
+  // Tambahkan Server TURN Publik agar bisa menembus jaringan Seluler <-> Wi-Fi
   peer = new Peer(myActivePeerId, {
     debug: 0,
     config: {
       iceServers: [
         { urls: "stun:stun.l.google.com:19302" },
         { urls: "stun:stun1.l.google.com:19302" },
-        { urls: "stun:stun2.l.google.com:19302" },
-        { urls: "stun:stun.cloudflare.com:3478" },
-        { urls: "stun:global.stun.twilio.com:3478" }
+        { urls: "stun:stun.relay.metered.ca:80" },
+        {
+          urls: "turn:global.relay.metered.ca:80",
+          username: "e8dd65b92f62d3e365b807c9",
+          credential: "uWdWNmkhvyqTEAcO"
+        },
+        {
+          urls: "turn:global.relay.metered.ca:443?transport=tcp",
+          username: "e8dd65b92f62d3e365b807c9",
+          credential: "uWdWNmkhvyqTEAcO"
+        }
       ],
       iceCandidatePoolSize: 10
     }
   });
 
-  peer.on("open", async (id) => {
+  peer.on("open", (id) => {
     myActivePeerId = id;
-    updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
+    refreshOverallStatus();
+    syncCloudPresence(false);
 
-    // Daftarkan ID sesi baru ini ke cloud agar pasangan langsung menemukannya
-    await publishMyPeerId(id);
-    discoverAndConnectPartner();
+    // Loop sinkronisasi Cloud setiap 2.2 detik (menggerakkan avatar & menyalakan indikator hijau)
+    cloudSyncLoop = setInterval(() => {
+      syncCloudPresence(false);
+    }, 2200);
 
-    // Cek berkala tiap 3 detik jika belum terhubung + perbarui heartbeat kehadiran di cloud
-    let tickCount = 0;
-    reconnectInterval = setInterval(() => {
-      tickCount++;
-      if (!isPartnerConnected) {
-        discoverAndConnectPartner();
-      }
-      if (tickCount % 15 === 0) {
-        publishMyPeerId(myActivePeerId);
-      }
-    }, 3000);
-
-    // Heartbeat (Ping-Pong) tiap 2 detik untuk mendeteksi putus jaringan secara instan
+    // Heartbeat P2P langsung tiap 2 detik
     heartbeatInterval = setInterval(() => {
-      if (isPartnerConnected && conn && conn.open) {
+      if (isPeerDirectConnected && conn && conn.open) {
         sendPacket({ type: "ping", t: Date.now() });
         if (Date.now() - lastPartnerPong > 5500) {
-          isPartnerConnected = false;
+          isPeerDirectConnected = false;
           try { conn.close(); } catch (e) {}
           conn = null;
-          updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
-          triggerPartnerLeftAlert(partner.name, true);
-          discoverAndConnectPartner();
+          refreshOverallStatus();
         }
       }
     }, 2000);
   });
 
   peer.on("connection", (incomingConn) => {
-    // Jika sudah ada koneksi aktif yang sehat, tolak duplikat; jika koneksi lama mati, terima yang baru!
-    if (isPartnerConnected && conn && conn.open && (Date.now() - lastPartnerPong < 4500)) {
+    if (isPeerDirectConnected && conn && conn.open && (Date.now() - lastPartnerPong < 4500)) {
       try { incomingConn.close(); } catch (e) {}
       return;
     }
@@ -452,17 +507,10 @@ function initMultiplayer(role, isAutoRetry = false) {
       try { peer.reconnect(); } catch (e) {}
     }
   });
-
-  peer.on("error", () => {
-    setTimeout(() => {
-      if (!isPartnerConnected) forceResetAndReconnect();
-    }, 1500);
-  });
 }
 
 function setupConnection(connection) {
   connection.on("open", () => {
-    // Tutup koneksi lama jika ada
     if (conn && conn !== connection) {
       try { conn.close(); } catch (e) {}
     }
@@ -472,15 +520,16 @@ function setupConnection(connection) {
 
     conn = connection;
     pendingConn = null;
-    isPartnerConnected = true;
+    isPeerDirectConnected = true;
+    isPartnerOnlineCloud = true;
     lastPartnerPong = Date.now();
     player.sadTimer = 0;
     partner.sadTimer = 0;
     document.getElementById("leave-banner").classList.remove("show");
 
     spawnHearts(player.x, player.y - 25);
-    updateConnectionUI(true, `🟢 ${partner.name}`);
-    showToast(`✨ ${partner.name} terhubung!`);
+    refreshOverallStatus();
+    showToast(`✨ ${partner.name} terhubung langsung!`);
     playPopSound(780);
 
     sendPacket({
@@ -500,16 +549,10 @@ function setupConnection(connection) {
 
   connection.on("close", () => {
     if (conn === connection) {
-      isPartnerConnected = false;
+      isPeerDirectConnected = false;
       conn = null;
-      updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
-      triggerPartnerLeftAlert(partner.name, true);
-      setTimeout(() => discoverAndConnectPartner(), 1200);
+      refreshOverallStatus();
     }
-  });
-
-  connection.on("error", () => {
-    if (pendingConn === connection) pendingConn = null;
   });
 }
 
@@ -611,9 +654,10 @@ function handleIncomingData(data) {
       break;
 
     case "leave":
-      isPartnerConnected = false;
+      isPeerDirectConnected = false;
+      isPartnerOnlineCloud = false;
       if (conn) { try { conn.close(); } catch (e) {} conn = null; }
-      updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
+      refreshOverallStatus();
       triggerPartnerLeftAlert(data.name || partner.name, false);
       break;
 
@@ -626,6 +670,7 @@ function handleIncomingData(data) {
 
 function updateConnectionUI(online, text) {
   const badge = document.getElementById("conn-status");
+  if (!badge) return;
   badge.textContent = text;
   badge.className = "badge " + (online ? "online" : "offline");
 }
@@ -674,6 +719,7 @@ function saveAndCloseWardrobe() {
   document.getElementById("wardrobe-modal").classList.remove("active");
   localStorage.setItem("virsagi_avatar_v2_" + myRole, JSON.stringify(player.appearance));
   sendPacket({ type: "appearance", appearance: player.appearance });
+  syncCloudPresence(false);
   showToast("✨ Gaya avatar disimpan!");
   playPopSound(750);
 }
@@ -797,6 +843,7 @@ function loadMap(mapId, broadcast = true, silent = false) {
 
   if (broadcast) {
     sendPacket({ type: "sync_state", mapId: currentMapId, x: player.x, y: player.y, dir: player.dir, appearance: player.appearance });
+    syncCloudPresence(false);
   }
 }
 
@@ -871,9 +918,10 @@ document.getElementById("chat-form").addEventListener("submit", e => {
   playPopSound(580);
 
   sendPacket({ type: "chat", text: msg });
+  syncCloudPresence(false);
 });
 
-// Peluk pasangan (hanya aktif saat pasangan online & jarak < 65px)
+// Peluk pasangan (aktif jika P2P ATAU Cloud Online dan jarak < 65px)
 document.getElementById("btn-hug").addEventListener("click", () => {
   if (!isPartnerConnected) return;
   const dist = Math.hypot(player.x - partner.x, player.y - partner.y);
@@ -973,7 +1021,7 @@ function update() {
     saveSessionProgress();
   }
 
-  if (moved && isPartnerConnected && frameCount % 3 === 0) {
+  if (moved && isPeerDirectConnected && frameCount % 3 === 0) {
     sendPacket({
       type: "move",
       x: Math.round(player.x),
@@ -988,8 +1036,8 @@ function update() {
     const pdy = partner.targetY - partner.y;
     partner.isMoving = Math.hypot(pdx, pdy) > 1.5;
     if (partner.isMoving) partner.walkFrame += 0.25;
-    partner.x += pdx * 0.25;
-    partner.y += pdy * 0.25;
+    partner.x += pdx * 0.22;
+    partner.y += pdy * 0.22;
   }
 
   const distToPartner = Math.hypot(player.x - partner.x, player.y - partner.y);
@@ -1114,7 +1162,6 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
   targetCtx.roundRect(-10, -6 - bounce, 20, 17, 6);
   targetCtx.fill();
 
-  // Detail Model Baju dari EXTRA_WARDROBE
   const outfit = app.outfitStyle || "casual";
   if (outfit === "hoodie") {
     targetCtx.strokeStyle = "rgba(255,255,255,0.45)";
@@ -1141,7 +1188,6 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
     targetCtx.fill();
   }
 
-  // Lapisan Depan Kerudung
   if (app.hairStyle === "hijab") {
     targetCtx.fillStyle = app.hairColor;
     targetCtx.beginPath();
@@ -1153,7 +1199,6 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
     targetCtx.fill();
   }
 
-  // Aksesori Syal
   if (app.accessory === "scarf") {
     targetCtx.fillStyle = "#f43f5e";
     targetCtx.beginPath();
@@ -1393,7 +1438,6 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
     }
   }
 
-  // Aksesori Kepala Ekstra
   if (app.accessory === "star_pin" && av.dir !== "up") {
     targetCtx.fillStyle = "#facc15";
     targetCtx.beginPath();
@@ -1423,7 +1467,6 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
     targetCtx.fillRect(10.5, -22 - bounce, 3.5, 7);
   }
 
-  // Makanan / Minuman yang Dipegang di Tangan Avatar
   if (av.heldItem && av.heldTimer > 0) {
     const bobFood = Math.sin(frameCount * 0.15) * 1.5;
     targetCtx.font = "15px sans-serif";
