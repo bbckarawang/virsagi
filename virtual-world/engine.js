@@ -1,7 +1,6 @@
 const canvas = document.getElementById("worldCanvas");
 const ctx = canvas.getContext("2d");
 
-// Ukuran logis kanvas portrait tetap (360x520) agar koordinat akurat di semua HP
 const LOGICAL_W = 360;
 const LOGICAL_H = 520;
 
@@ -12,10 +11,9 @@ let travelTimer = 0;
 let travelTotal = 0;
 let targetMapId = "";
 
-// Cache gambar background peta
 const mapImageCache = {};
 
-// Variabel Multiplayer PeerJS
+// Variabel Multiplayer PeerJS (Dioptimalkan untuk Jaringan Seluler / LDR)
 let peer = null;
 let conn = null;
 let myRole = "irfan";
@@ -38,7 +36,7 @@ const DEFAULT_APPEARANCE = {
     hairStyle: "hijab",
     hairColor: "#111827",
     outfitStyle: "casual",
-    shirtColor: "#7f1d1d", // Burgundi
+    shirtColor: "#7f1d1d",
     pantsColor: "#111827",
     accessory: "star_pin"
   }
@@ -46,7 +44,7 @@ const DEFAULT_APPEARANCE = {
 
 const player = {
   name: "Irfan",
-  x: 160, y: 260, speed: 3,
+  x: 180, y: 270, speed: 3,
   dir: "down", walkFrame: 0, isMoving: false,
   bubble: "", bubbleTimer: 0, state: "idle",
   hugTimer: 0, sadTimer: 0,
@@ -57,8 +55,8 @@ const player = {
 
 const partner = {
   name: "Desy",
-  x: 205, y: 260,
-  targetX: 205, targetY: 260,
+  x: 205, y: 270,
+  targetX: 205, targetY: 270,
   dir: "down", walkFrame: 0, isMoving: false,
   bubble: "", bubbleTimer: 0, state: "idle",
   hugTimer: 0, sadTimer: 0,
@@ -153,7 +151,7 @@ function closeFoodModal() {
 function useFoodDrinkItem(item, broadcast = true) {
   closeFoodModal();
   player.heldItem = item;
-  player.heldTimer = 1200; // Dipegang selama 20 detik
+  player.heldTimer = 1200;
   player.state = "eat";
   player.bubble = item.msg;
   player.bubbleTimer = 360;
@@ -171,13 +169,8 @@ function useFoodDrinkItem(item, broadcast = true) {
 // ==========================================
 function triggerPartnerLeftAlert(partnerName) {
   player.sadTimer = 360;
-  partner.sadTimer = 360;
-  partner.bubble = "Aku pamit keluar dulu ya... 🥺";
-  partner.bubbleTimer = 360;
-  appendChatLog(partnerName, "Aku pamit keluar dulu ya... 🥺", true);
-
-  document.getElementById("leave-title").textContent = `${partnerName} Keluar dari Virtual World`;
-  document.getElementById("leave-desc").textContent = `Yah, ${partnerName} baru saja menutup dunia virtual...`;
+  document.getElementById("leave-title").textContent = `${partnerName} Keluar dari Virsagiland`;
+  document.getElementById("leave-desc").textContent = `Yah, ${partnerName} baru saja pamit dari Virsagiland...`;
   const banner = document.getElementById("leave-banner");
   banner.classList.add("show");
   playPopSound(320);
@@ -209,7 +202,7 @@ window.addEventListener("beforeunload", () => {
 });
 
 // ==========================================
-// SISTEM MULTIPLAYER PEERJS (2 HP REAL-TIME)
+// SISTEM MULTIPLAYER PEERJS (STUN + TURN LDR)
 // ==========================================
 function initMultiplayer(role) {
   myRole = role;
@@ -229,35 +222,76 @@ function initMultiplayer(role) {
     partner.appearance = { ...DEFAULT_APPEARANCE.irfan };
   }
 
-  const myPeerId = "virsagi-world-2026-" + role;
-  const partnerPeerId = "virsagi-world-2026-" + (role === "irfan" ? "desy" : "irfan");
+  const myPeerId = "virsagiland-2026-" + role;
+  const partnerPeerId = "virsagiland-2026-" + (role === "irfan" ? "desy" : "irfan");
 
-  peer = new Peer(myPeerId);
+  // Konfigurasi STUN & TURN agar tembus jaringan seluler / beda provider (LDR)
+  peer = new Peer(myPeerId, {
+    debug: 1,
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+        { urls: "stun:stun.relay.metered.ca:80" },
+        {
+          urls: "turn:global.relay.metered.ca:80",
+          username: "e8dd65b92f6dde431c082a96",
+          credential: "3u1M96/77Z7B0b9N"
+        },
+        {
+          urls: "turn:global.relay.metered.ca:443",
+          username: "e8dd65b92f6dde431c082a96",
+          credential: "3u1M96/77Z7B0b9N"
+        }
+      ]
+    }
+  });
 
   peer.on("open", () => {
-    updateConnectionUI(false, `🟡 Menunggu...`);
+    updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
     connectToPartner(partnerPeerId);
 
+    // Cek ulang koneksi tiap 3.5 detik jika belum terhubung (tanpa menimpa koneksi aktif)
     reconnectInterval = setInterval(() => {
-      if (!isPartnerConnected) {
+      if (!isPartnerConnected && (!conn || !conn.open)) {
         connectToPartner(partnerPeerId);
       }
-    }, 3000);
+    }, 3500);
   });
 
   peer.on("connection", (incomingConn) => {
+    // Jika sudah terhubung stabil, abaikan duplikat
+    if (isPartnerConnected && conn && conn.open) {
+      incomingConn.close();
+      return;
+    }
     setupConnection(incomingConn);
   });
 
+  peer.on("disconnected", () => {
+    if (peer && !peer.destroyed) {
+      peer.reconnect();
+    }
+  });
+
   peer.on("error", (err) => {
-    if (err.type !== "peer-unavailable") console.warn("PeerJS info:", err.type);
+    if (err.type === "unavailable-id") {
+      // Jika ID lama nyangkut karena refresh cepat, buat ulang setelah 1.5 detik
+      setTimeout(() => {
+        if (!isPartnerConnected) initMultiplayer(role);
+      }, 1500);
+    }
   });
 }
 
 function connectToPartner(partnerPeerId) {
+  if (!peer || peer.destroyed || isPartnerConnected) return;
   if (conn && conn.open) return;
-  const outgoingConn = peer.connect(partnerPeerId, { reliable: true });
-  setupConnection(outgoingConn);
+
+  try {
+    const outgoingConn = peer.connect(partnerPeerId, { reliable: true });
+    if (outgoingConn) setupConnection(outgoingConn);
+  } catch (e) {}
 }
 
 function setupConnection(connection) {
@@ -269,8 +303,15 @@ function setupConnection(connection) {
     partner.sadTimer = 0;
     document.getElementById("leave-banner").classList.remove("show");
 
+    // Munculkan posisi awal pasangan di dekat pemain saat baru bergabung
+    partner.x = Math.min(LOGICAL_W - 30, player.x + 38);
+    partner.y = player.y;
+    partner.targetX = partner.x;
+    partner.targetY = partner.y;
+    spawnHearts(partner.x, partner.y - 25);
+
     updateConnectionUI(true, `🟢 ${partner.name}`);
-    showToast(`✨ ${partner.name} bergabung di dunia virtual!`);
+    showToast(`✨ ${partner.name} masuk ke Virsagiland!`);
     playPopSound(780);
 
     sendPacket({
@@ -289,9 +330,14 @@ function setupConnection(connection) {
   conn.on("close", () => {
     if (isPartnerConnected) {
       isPartnerConnected = false;
-      updateConnectionUI(false, `🟡 ${partner.name} keluar`);
+      conn = null;
+      updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
       triggerPartnerLeftAlert(partner.name);
     }
+  });
+
+  conn.on("error", () => {
+    conn = null;
   });
 }
 
@@ -317,6 +363,10 @@ function handleIncomingData(data) {
     case "sync_state":
       partner.targetX = data.x;
       partner.targetY = data.y;
+      if (Math.hypot(partner.x - data.x, partner.y - data.y) > 120) {
+        partner.x = data.x;
+        partner.y = data.y;
+      }
       if (data.appearance) partner.appearance = { ...partner.appearance, ...data.appearance };
       if (data.mapId && data.mapId !== currentMapId && !isTraveling) {
         loadMap(data.mapId, false);
@@ -378,8 +428,13 @@ function handleIncomingData(data) {
 
     case "leave":
       isPartnerConnected = false;
-      updateConnectionUI(false, `🟡 ${partner.name} keluar`);
+      conn = null;
+      updateConnectionUI(false, `🟡 Menunggu ${partner.name}`);
       triggerPartnerLeftAlert(data.name || partner.name);
+      break;
+
+    default:
+      if (typeof handleMiniGamePacket === "function") handleMiniGamePacket(data);
       break;
   }
 }
@@ -391,7 +446,7 @@ function updateConnectionUI(online, text) {
 }
 
 // ==========================================
-// LEMARI KUSTOMISASI AVATAR (TERMASUK ITEMS.JS)
+// LEMARI KUSTOMISASI AVATAR (TERMASUK BATAL)
 // ==========================================
 const CUSTOM_OPTIONS = {
   skins: ["#fde68a", "#f5cba7", "#e0ac69", "#c68642"],
@@ -413,13 +468,24 @@ const CUSTOM_OPTIONS = {
   ]
 };
 
+let savedAppearanceBackup = null;
+
 function openWardrobeModal() {
+  savedAppearanceBackup = JSON.parse(JSON.stringify(player.appearance));
   renderWardrobeUI();
   document.getElementById("wardrobe-modal").classList.add("active");
   drawWardrobePreview();
 }
 
+function closeWardrobeModal() {
+  if (savedAppearanceBackup) {
+    player.appearance = savedAppearanceBackup;
+  }
+  document.getElementById("wardrobe-modal").classList.remove("active");
+}
+
 function saveAndCloseWardrobe() {
+  savedAppearanceBackup = null;
   document.getElementById("wardrobe-modal").classList.remove("active");
   localStorage.setItem("virsagi_avatar_v2_" + myRole, JSON.stringify(player.appearance));
   sendPacket({ type: "appearance", appearance: player.appearance });
@@ -461,7 +527,6 @@ function renderWardrobeUI() {
     hcRow.appendChild(s);
   });
 
-  // Model Baju (dari EXTRA_WARDROBE di items.js)
   const outfitRow = document.getElementById("opt-outfit-style");
   if (outfitRow && hasExtra) {
     outfitRow.innerHTML = "";
@@ -474,7 +539,6 @@ function renderWardrobeUI() {
     });
   }
 
-  // Warna Baju (Gabungan default + EXTRA_WARDROBE)
   const allShirts = [...CUSTOM_OPTIONS.shirts, ...(hasExtra ? EXTRA_WARDROBE.extraShirts : [])];
   const shirtRow = document.getElementById("opt-shirt");
   shirtRow.innerHTML = "";
@@ -486,7 +550,6 @@ function renderWardrobeUI() {
     shirtRow.appendChild(s);
   });
 
-  // Aksesori (Gabungan default + EXTRA_WARDROBE)
   const allAcc = [...CUSTOM_OPTIONS.accessories, ...(hasExtra ? EXTRA_WARDROBE.extraAccessories : [])];
   const accRow = document.getElementById("opt-acc");
   accRow.innerHTML = "";
@@ -537,7 +600,7 @@ function loadMap(mapId, broadcast = true) {
   currentMapId = mapId;
   player.x = map.spawn.x;
   player.y = map.spawn.y;
-  partner.x = map.spawn.x + 42;
+  partner.x = map.spawn.x + 38;
   partner.y = map.spawn.y;
   partner.targetX = partner.x;
   partner.targetY = partner.y;
@@ -624,8 +687,9 @@ document.getElementById("chat-form").addEventListener("submit", e => {
   sendPacket({ type: "chat", text: msg });
 });
 
-// Peluk pasangan (hanya aktif saat jarak < 65px)
+// Peluk pasangan (hanya aktif saat pasangan online & jarak < 65px)
 document.getElementById("btn-hug").addEventListener("click", () => {
+  if (!isPartnerConnected) return;
   const dist = Math.hypot(player.x - partner.x, player.y - partner.y);
   if (dist >= 65) {
     showToast("Dekati pasanganmu dulu untuk memeluk 🤗");
@@ -638,10 +702,8 @@ document.getElementById("btn-hug").addEventListener("click", () => {
   partner.sadTimer = 0;
   player.dir = player.x <= partner.x ? "right" : "left";
 
-  if (isPartnerConnected) {
-    sendPacket({ type: "move", x: player.x, y: player.y, dir: player.dir, state: "hug" });
-    sendPacket({ type: "hug" });
-  }
+  sendPacket({ type: "move", x: player.x, y: player.y, dir: player.dir, state: "hug" });
+  sendPacket({ type: "hug" });
   spawnHearts((player.x + partner.x) / 2, player.y - 30);
   showToast("🤗 Berpelukan hangat!");
   playPopSound(780);
@@ -658,14 +720,8 @@ document.getElementById("btn-interact").addEventListener("click", () => {
     player.state = activeZone.actionType;
     player.dir = "down";
 
-    if (!isPartnerConnected) {
-      partner.x = player.x + 36;
-      partner.y = player.y;
-      partner.state = activeZone.actionType;
-    }
-
     spawnHearts(player.x, player.y - 30);
-    showToast(activeZone.message || "Beraktivitas bersama!");
+    showToast(activeZone.message || "Beraktivitas santai!");
     playPopSound(680);
 
     sendPacket({
@@ -730,6 +786,7 @@ function update() {
     });
   }
 
+  // Update pergerakan pasangan hanya jika pasangan sudah terhubung
   if (isPartnerConnected) {
     const pdx = partner.targetX - partner.x;
     const pdy = partner.targetY - partner.y;
@@ -737,26 +794,13 @@ function update() {
     if (partner.isMoving) partner.walkFrame += 0.25;
     partner.x += pdx * 0.25;
     partner.y += pdy * 0.25;
-  } else {
-    const dx = (player.x + 40) - partner.x;
-    const dy = player.y - partner.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist > 46 && player.state === "idle") {
-      partner.x += dx * 0.04;
-      partner.y += dy * 0.04;
-      partner.isMoving = true;
-      partner.walkFrame += 0.2;
-      partner.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
-    } else {
-      partner.isMoving = false;
-    }
   }
 
-  // Tombol Peluk hanya muncul saat jarak berdekatan (< 65px)
+  // Tombol Peluk hanya muncul saat pasangan sudah bergabung DAN berdekatan (< 65px)
   const distToPartner = Math.hypot(player.x - partner.x, player.y - partner.y);
   const btnHug = document.getElementById("btn-hug");
   if (btnHug) {
-    btnHug.style.display = distToPartner < 65 ? "inline-flex" : "none";
+    btnHug.style.display = (isPartnerConnected && distToPartner < 65) ? "inline-flex" : "none";
   }
 
   const map = WORLD_MAPS[currentMapId];
@@ -812,6 +856,8 @@ function update() {
       if (partner.state === "eat") partner.state = "idle";
     }
   }
+
+  if (typeof updateMiniGameLogic === "function") updateMiniGameLogic();
 }
 
 // ==========================================
@@ -1151,7 +1197,7 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
     }
   }
 
-  // Aksesori Kepala Ekstra (Jepit Bintang, Bando Kucing, Mahkota Bunga, Headset)
+  // Aksesori Kepala Ekstra
   if (app.accessory === "star_pin" && av.dir !== "up") {
     targetCtx.fillStyle = "#facc15";
     targetCtx.beginPath();
@@ -1352,15 +1398,21 @@ function drawTrainInteriorScene(time) {
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  player.x = LOGICAL_W / 2 - 26;
-  player.y = 266 + trainShake;
-  player.dir = "down";
-  partner.x = LOGICAL_W / 2 + 26;
-  partner.y = 266 + trainShake;
-  partner.dir = "down";
-
-  drawCharacterSprite(ctx, player, 1);
-  drawCharacterSprite(ctx, partner, 1);
+  if (isPartnerConnected) {
+    player.x = LOGICAL_W / 2 - 26;
+    player.y = 266 + trainShake;
+    player.dir = "down";
+    partner.x = LOGICAL_W / 2 + 26;
+    partner.y = 266 + trainShake;
+    partner.dir = "down";
+    drawCharacterSprite(ctx, player, 1);
+    drawCharacterSprite(ctx, partner, 1);
+  } else {
+    player.x = LOGICAL_W / 2;
+    player.y = 266 + trainShake;
+    player.dir = "down";
+    drawCharacterSprite(ctx, player, 1);
+  }
 
   ctx.fillStyle = "#92400e";
   ctx.beginPath();
@@ -1436,13 +1488,20 @@ function draw() {
     });
   }
 
-  if (partner.y < player.y) {
-    drawCharacterSprite(ctx, partner, 1);
-    drawCharacterSprite(ctx, player, 1);
+  // Gambar pasangan HANYA jika pasangan sudah online & bergabung
+  if (isPartnerConnected) {
+    if (partner.y < player.y) {
+      drawCharacterSprite(ctx, partner, 1);
+      drawCharacterSprite(ctx, player, 1);
+    } else {
+      drawCharacterSprite(ctx, player, 1);
+      drawCharacterSprite(ctx, partner, 1);
+    }
   } else {
     drawCharacterSprite(ctx, player, 1);
-    drawCharacterSprite(ctx, partner, 1);
   }
+
+  if (typeof drawMiniGameOverlay === "function") drawMiniGameOverlay(ctx);
 
   floatingHearts.forEach((h, i) => {
     h.y += h.vy;
