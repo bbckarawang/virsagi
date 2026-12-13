@@ -1,5 +1,5 @@
 // ==========================================
-// TAHAP 4: MALL / ARCADE + MESIN CAPIT + RAK PAJANGAN BONEKA
+// TAHAP 4: MALL / ARCADE + MESIN CAPIT + RAK PAJANGAN BONEKA (REVISI FULL)
 // ==========================================
 
 const PLUSHIE_CATALOG = [
@@ -164,7 +164,7 @@ function injectClawMachineUI() {
       <small style="color:#94a3b8;margin-top:2px;">Hasil tangkapan mesin capit Irfan & Desy di Mall</small>
       <div id="plushie-shelf-grid" style="overflow-y:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;max-height:260px;"></div>
       <div style="font-size:11px;color:#fde68a;text-align:center;">
-        💡 Boneka yang didapat otomatis terpajang di rak kayu Rumah Virsagi!
+        💡 Klik tanda ✕ pada boneka jika ingin melepasnya dari rak
       </div>
     </div>
   `;
@@ -241,7 +241,6 @@ function dropClawNow() {
 }
 
 function updateClawPhysics() {
-  // 1. Fisika ayunan pendulum capit (berayun saat digerakkan kiri/kanan)
   const springK = 0.045;
   const damping = 0.92;
   const accelAngular = -springK * clawState.swayAngle - clawState.vx * 0.008;
@@ -258,7 +257,6 @@ function updateClawPhysics() {
     clawState.vx *= 0.85;
   }
 
-  // Posisi ujung capit memperhitungkan ayunan pendulum
   const tipX = clawState.clawX + Math.sin(clawState.swayAngle) * 24;
   const tipY = clawState.clawY + Math.cos(clawState.swayAngle) * 24;
 
@@ -270,7 +268,6 @@ function updateClawPhysics() {
   } else if (clawState.phase === "grabbing") {
     clawState.gripClose = Math.min(1, clawState.gripClose + 0.08);
     if (clawState.gripClose >= 1) {
-      // Cek boneka terdekat dari ujung capit
       let closestIdx = -1;
       let closestDist = 26;
       clawState.machineDolls.forEach((doll, idx) => {
@@ -282,7 +279,6 @@ function updateClawPhysics() {
       });
 
       if (closestIdx !== -1) {
-        // Peluang cengkeraman kuat berdasarkan seberapa pas posisi capit
         const gripChance = closestDist < 12 ? 0.88 : 0.58;
         if (Math.random() < gripChance) {
           clawState.grabbedDoll = clawState.machineDolls.splice(closestIdx, 1)[0];
@@ -313,7 +309,6 @@ function updateClawPhysics() {
       }
     }
   } else if (clawState.phase === "returning") {
-    // Bawa boneka ke lubang hadiah di sisi kiri (x = 44)
     if (clawState.clawX > 44) {
       clawState.clawX -= 2.4;
       if (clawState.grabbedDoll) {
@@ -334,17 +329,19 @@ async function onClawPrizeWon(doll) {
   if (!doll) return;
   const catcherName = typeof player !== "undefined" ? player.name : "Irfan";
   const today = new Date().toISOString().slice(0, 10);
+  const uniquePlushId = "plush_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
 
   if (typeof houseCloudData !== "undefined") {
     if (!Array.isArray(houseCloudData.plushies)) houseCloudData.plushies = [];
-    houseCloudData.plushies.unshift({
-      id: doll.id,
+    const newPlushie = {
+      id: uniquePlushId,
       icon: doll.icon,
       name: doll.name,
       rarity: doll.rarity,
       caughtBy: catcherName,
       date: today
-    });
+    };
+    houseCloudData.plushies.unshift(newPlushie);
     updateClawCountLabel();
     if (typeof saveHouseCloudData === "function") {
       await saveHouseCloudData(`🎉 ${doll.icon} ${doll.name} masuk ke Rak Pajangan Rumah!`);
@@ -352,7 +349,7 @@ async function onClawPrizeWon(doll) {
     if (typeof sendPacket === "function") {
       sendPacket({
         type: "claw_won",
-        doll: { icon: doll.icon, name: doll.name, caughtBy: catcherName }
+        doll: newPlushie
       });
     }
   }
@@ -371,20 +368,17 @@ function renderClawCanvas() {
   const g = c.getContext("2d");
   const W = c.width, H = c.height;
 
-  // Latar kaca mesin arcade neon
   const bg = g.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, "#1e1b4b");
   bg.addColorStop(1, "#0f172a");
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
 
-  // Rel besi atas
   g.fillStyle = "#64748b";
   g.fillRect(24, 24, W - 48, 8);
   g.fillStyle = "#ec4899";
   g.fillRect(24, 20, W - 48, 4);
 
-  // Kotak lubang hadiah (Drop Chute) di kiri bawah
   g.fillStyle = "#334155";
   g.fillRect(16, 175, 52, 95);
   g.strokeStyle = "#f472b6";
@@ -395,11 +389,9 @@ function renderClawCanvas() {
   g.textAlign = "center";
   g.fillText("HADIAH", 42, 222);
 
-  // Lantai kaca tumpukan boneka
   g.fillStyle = "#1e293b";
   g.fillRect(68, 245, W - 84, 25);
 
-  // Gambar semua boneka di dalam mesin
   clawState.machineDolls.forEach(doll => {
     g.save();
     g.translate(doll.x, doll.y);
@@ -416,17 +408,14 @@ function renderClawCanvas() {
     g.restore();
   });
 
-  // Gambar tali & capit pendulum
   const tipX = clawState.clawX + Math.sin(clawState.swayAngle) * 24;
   const tipY = clawState.clawY + Math.cos(clawState.swayAngle) * 24;
 
-  // Kereta rel atas
   g.fillStyle = "#f43f5e";
   g.beginPath();
   g.roundRect(clawState.clawX - 14, 18, 28, 16, 5);
   g.fill();
 
-  // Kabel baja capit
   g.strokeStyle = "#cbd5e1";
   g.lineWidth = 3;
   g.beginPath();
@@ -434,7 +423,6 @@ function renderClawCanvas() {
   g.lineTo(tipX, tipY);
   g.stroke();
 
-  // Kepala capit & 2 lengan pencengkeram
   g.save();
   g.translate(tipX, tipY);
   g.rotate(-clawState.swayAngle * 0.6);
@@ -444,28 +432,24 @@ function renderClawCanvas() {
   g.lineWidth = 4;
   g.lineCap = "round";
 
-  // Lengan kiri
   g.beginPath();
   g.moveTo(-4, 2);
   g.lineTo(-15 * Math.cos(openAngle), 14);
   g.lineTo(-6, 24);
   g.stroke();
 
-  // Lengan kanan
   g.beginPath();
   g.moveTo(4, 2);
   g.lineTo(15 * Math.cos(openAngle), 14);
   g.lineTo(6, 24);
   g.stroke();
 
-  // Poros tengah capit
   g.fillStyle = "#facc15";
   g.beginPath();
   g.arc(0, 0, 6, 0, Math.PI * 2);
   g.fill();
   g.restore();
 
-  // Boneka yang sedang terangkat
   if (clawState.grabbedDoll) {
     g.font = "30px sans-serif";
     g.textAlign = "center";
@@ -489,7 +473,6 @@ function injectPlushieShelfIntoHouse() {
   const zones = WORLD_MAPS["rumah"].zones;
   const exists = zones.some(z => z.actionType === "house_plushies");
   if (!exists) {
-    // Ditempatkan rapi di dinding/lantai kiri bawah (sebelah kiri keset WELCOME)
     zones.push({
       x: 34, y: 266, width: 78, height: 54,
       label: "🧸 Rak Boneka",
@@ -499,14 +482,12 @@ function injectPlushieShelfIntoHouse() {
   }
 }
 
-// Gambar rak kayu & boneka-boneka koleksi langsung di dalam Rumah Virsagi
 function drawHousePlushieShelf(ctx) {
   if (typeof currentMapId === "undefined" || currentMapId !== "rumah") return;
 
   const shelfX = 36, shelfY = 268, shelfW = 74, shelfH = 48;
 
   ctx.save();
-  // Rangka rak kayu 2 tingkat
   ctx.fillStyle = "#78350f";
   ctx.beginPath();
   ctx.roundRect(shelfX, shelfY, shelfW, shelfH, 6);
@@ -515,11 +496,9 @@ function drawHousePlushieShelf(ctx) {
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Sekat papan tengah
   ctx.fillStyle = "#92400e";
   ctx.fillRect(shelfX + 3, shelfY + 22, shelfW - 6, 4);
 
-  // Pajang hingga 6 boneka terbaru di atas rak
   const plushies = (typeof houseCloudData !== "undefined" && Array.isArray(houseCloudData.plushies))
     ? houseCloudData.plushies
     : [];
@@ -544,8 +523,13 @@ function drawHousePlushieShelf(ctx) {
   ctx.restore();
 }
 
-function openPlushieShelfModal() {
+async function openPlushieShelfModal(fetchLatest = true) {
   injectClawMachineUI();
+  document.getElementById("virsagi-shelf-modal").style.display = "flex";
+  if (fetchLatest && typeof loadHouseCloudData === "function") {
+    await loadHouseCloudData();
+  }
+
   const grid = document.getElementById("plushie-shelf-grid");
   const plushies = (typeof houseCloudData !== "undefined" && Array.isArray(houseCloudData.plushies))
     ? houseCloudData.plushies
@@ -557,15 +541,30 @@ function openPlushieShelfModal() {
     </div>`;
   } else {
     grid.innerHTML = plushies.map(p => `
-      <div style="background:#0f172a;border:1px solid #334155;border-radius:12px;padding:8px 4px;text-align:center;">
+      <div style="position:relative;background:#0f172a;border:1px solid #334155;border-radius:12px;padding:8px 4px;text-align:center;">
+        <button onclick="deletePlushieFromShelf('${p.id}')"
+          style="position:absolute;top:4px;right:5px;background:none;border:none;color:#f87171;font-size:11px;font-weight:bold;cursor:pointer;"
+          title="Hapus dari rak">✕</button>
         <div style="font-size:26px;">${p.icon}</div>
         <div style="font-size:10.5px;font-weight:bold;color:#f8fafc;margin-top:2px;">${p.name}</div>
         <div style="font-size:9px;color:#f472b6;">${p.rarity || "Lucu"} • ${p.caughtBy || ""}</div>
       </div>
     `).join("");
   }
+}
 
-  document.getElementById("virsagi-shelf-modal").style.display = "flex";
+async function deletePlushieFromShelf(plushieId) {
+  if (typeof deletedIds !== "undefined") {
+    deletedIds.add(plushieId);
+    localStorage.setItem("virsagi_deleted_ids", JSON.stringify(Array.from(deletedIds)));
+  }
+  if (typeof houseCloudData !== "undefined" && Array.isArray(houseCloudData.plushies)) {
+    houseCloudData.plushies = houseCloudData.plushies.filter(p => p.id !== plushieId);
+    openPlushieShelfModal(false);
+    if (typeof saveHouseCloudData === "function") {
+      await saveHouseCloudData("🗑️ Boneka dilepas dari rak");
+    }
+  }
 }
 
 function closePlushieShelfModal() {
@@ -583,7 +582,7 @@ function handleClawZoneAction(zone) {
     return true;
   }
   if (zone.actionType === "house_plushies") {
-    openPlushieShelfModal();
+    openPlushieShelfModal(true);
     return true;
   }
   return false;
@@ -592,7 +591,12 @@ function handleClawZoneAction(zone) {
 function handleClawPacket(data) {
   if (!data || !data.type) return false;
   if (data.type === "claw_won" && data.doll) {
-    if (typeof loadHouseCloudData === "function") loadHouseCloudData();
+    if (typeof houseCloudData !== "undefined") {
+      if (!Array.isArray(houseCloudData.plushies)) houseCloudData.plushies = [];
+      if (typeof smartMergeHouseData === "function") {
+        smartMergeHouseData({ plushies: [data.doll] });
+      }
+    }
     if (typeof showToast === "function") {
       showToast(`🧸 ${data.doll.caughtBy} dapat ${data.doll.icon} ${data.doll.name} di Mall!`);
     }
