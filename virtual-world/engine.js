@@ -48,6 +48,7 @@ const player = {
   dir: "down", walkFrame: 0, isMoving: false,
   bubble: "", bubbleTimer: 0, state: "idle",
   hugTimer: 0, sadTimer: 0,
+  emote: "none", emoteTimer: 0,
   appearance: { ...DEFAULT_APPEARANCE.irfan }
 };
 
@@ -58,6 +59,7 @@ const partner = {
   dir: "down", walkFrame: 0, isMoving: false,
   bubble: "", bubbleTimer: 0, state: "idle",
   hugTimer: 0, sadTimer: 0,
+  emote: "none", emoteTimer: 0,
   appearance: { ...DEFAULT_APPEARANCE.desy }
 };
 
@@ -86,13 +88,48 @@ function showToast(text) {
 }
 
 // ==========================================
+// MINI CHAT LOG & EKSPRESI AVATAR
+// ==========================================
+function appendChatLog(senderName, text, isPartner = false) {
+  const box = document.getElementById("chat-history-overlay");
+  if (!box) return;
+  const item = document.createElement("div");
+  item.className = "chat-log-item" + (isPartner ? " partner" : "");
+  item.innerHTML = `<strong>${senderName}:</strong> ${text}`;
+  box.appendChild(item);
+  while (box.children.length > 3) box.removeChild(box.firstChild);
+  setTimeout(() => { if (item.parentNode) item.remove(); }, 15000);
+}
+
+function toggleEmoteBar() {
+  const bar = document.getElementById("emote-bar");
+  if (!bar) return;
+  bar.style.display = bar.style.display === "flex" ? "none" : "flex";
+}
+
+function triggerEmote(emoteType, broadcast = true) {
+  const bar = document.getElementById("emote-bar");
+  if (bar) bar.style.display = "none";
+
+  player.emote = emoteType;
+  player.emoteTimer = emoteType === "sleep" ? 900 : 260; // Tidur tahan 15 detik atau sampai bergerak
+  if (emoteType === "kiss") spawnHearts(player.x, player.y - 30);
+  playPopSound(emoteType === "kiss" ? 840 : 620);
+
+  if (broadcast) {
+    sendPacket({ type: "emote", emote: emoteType });
+  }
+}
+
+// ==========================================
 // NOTIFIKASI BESAR SAAT KELUAR & EMOT SEDIH
 // ==========================================
 function triggerPartnerLeftAlert(partnerName) {
-  player.sadTimer = 360;  // Avatar kita sedih selama 6 detik
-  partner.sadTimer = 360; // Avatar pasangan sedih selama 6 detik
+  player.sadTimer = 360;
+  partner.sadTimer = 360;
   partner.bubble = "Aku pamit keluar dulu ya... 🥺";
-  partner.bubbleTimer = 240;
+  partner.bubbleTimer = 360;
+  appendChatLog(partnerName, "Aku pamit keluar dulu ya... 🥺", true);
 
   document.getElementById("leave-title").textContent = `${partnerName} Keluar dari Virtual World`;
   document.getElementById("leave-desc").textContent = `Yah, ${partnerName} baru saja menutup dunia virtual...`;
@@ -226,6 +263,10 @@ function handleIncomingData(data) {
       partner.targetY = data.y;
       partner.dir = data.dir || "down";
       partner.state = data.state || "idle";
+      if (partner.emote === "sleep") {
+        partner.emote = "none";
+        partner.emoteTimer = 0;
+      }
       break;
 
     case "sync_state":
@@ -244,8 +285,16 @@ function handleIncomingData(data) {
 
     case "chat":
       partner.bubble = data.text;
-      partner.bubbleTimer = 260;
+      partner.bubbleTimer = 540; // 9 detik
+      appendChatLog(partner.name, data.text, true);
       playPopSound(720);
+      break;
+
+    case "emote":
+      partner.emote = data.emote;
+      partner.emoteTimer = data.emote === "sleep" ? 900 : 260;
+      if (data.emote === "kiss") spawnHearts(partner.x, partner.y - 30);
+      playPopSound(680);
       break;
 
     case "hug":
@@ -385,7 +434,8 @@ function drawWardrobePreview() {
     name: player.name,
     x: 60, y: 62,
     dir: "down", walkFrame: 0, isMoving: false,
-    bubble: "", bubbleTimer: 0, state: "idle", hugTimer: 0, sadTimer: 0,
+    bubble: "", bubbleTimer: 0, state: "idle",
+    hugTimer: 0, sadTimer: 0, emote: "none", emoteTimer: 0,
     appearance: player.appearance
   };
   drawCharacterSprite(pCtx, previewAvatar, 1.35);
@@ -436,8 +486,10 @@ function startTravel(destId, seconds, broadcast = true) {
   targetMapId = destId;
   travelTotal = seconds * 60;
   travelTimer = travelTotal;
+  player.emote = "none";
+  player.emoteTimer = 0;
   player.bubble = "Berangkat! 🚆";
-  player.bubbleTimer = 150;
+  player.bubbleTimer = 180;
   playPopSound(660);
 
   if (broadcast) {
@@ -470,6 +522,7 @@ document.querySelectorAll(".dpad button").forEach(btn => {
 });
 
 window.addEventListener("keydown", e => {
+  if (document.activeElement && document.activeElement.id === "chat-input") return;
   if (e.key === "ArrowUp") keys.up = true;
   if (e.key === "ArrowDown") keys.down = true;
   if (e.key === "ArrowLeft") keys.left = true;
@@ -488,29 +541,33 @@ document.getElementById("chat-form").addEventListener("submit", e => {
   const msg = input.value.trim();
   if (!msg) return;
   player.bubble = msg;
-  player.bubbleTimer = 260;
+  player.bubbleTimer = 540; // 9 detik
+  appendChatLog(player.name, msg, false);
   input.value = "";
   playPopSound(580);
 
   sendPacket({ type: "chat", text: msg });
 });
 
+// Peluk pasangan (hanya aktif saat jarak < 65px, tanpa loncat dari jauh)
 document.getElementById("btn-hug").addEventListener("click", () => {
+  const dist = Math.hypot(player.x - partner.x, player.y - partner.y);
+  if (dist >= 65) {
+    showToast("Dekati pasanganmu dulu untuk memeluk 🤗");
+    return;
+  }
+
   player.hugTimer = 90;
   partner.hugTimer = 90;
   player.sadTimer = 0;
   partner.sadTimer = 0;
+  player.dir = player.x <= partner.x ? "right" : "left";
+
   if (isPartnerConnected) {
-    player.x = partner.x - 24;
-    player.y = partner.y;
-    player.dir = "right";
-    sendPacket({ type: "move", x: player.x, y: player.y, dir: "right", state: "hug" });
+    sendPacket({ type: "move", x: player.x, y: player.y, dir: player.dir, state: "hug" });
     sendPacket({ type: "hug" });
-  } else {
-    partner.x = player.x + 24;
-    partner.y = player.y;
   }
-  spawnHearts(player.x + 12, player.y - 30);
+  spawnHearts((player.x + partner.x) / 2, player.y - 30);
   showToast("🤗 Berpelukan hangat!");
   playPopSound(780);
 });
@@ -577,7 +634,13 @@ function update() {
   if (keys.right) { player.x += player.speed; player.dir = "right"; moved = true; }
 
   player.isMoving = moved;
-  if (moved) player.walkFrame += 0.25;
+  if (moved) {
+    player.walkFrame += 0.25;
+    if (player.emote === "sleep") {
+      player.emote = "none";
+      player.emoteTimer = 0;
+    }
+  }
 
   player.x = Math.max(24, Math.min(LOGICAL_W - 24, player.x));
   player.y = Math.max(45, Math.min(LOGICAL_H - 35, player.y));
@@ -614,6 +677,13 @@ function update() {
     }
   }
 
+  // Tombol Peluk hanya muncul saat jarak berdekatan (< 65px)
+  const distToPartner = Math.hypot(player.x - partner.x, player.y - partner.y);
+  const btnHug = document.getElementById("btn-hug");
+  if (btnHug) {
+    btnHug.style.display = distToPartner < 65 ? "inline-flex" : "none";
+  }
+
   const map = WORLD_MAPS[currentMapId];
   activeZone = null;
   if (map && map.zones) {
@@ -633,16 +703,30 @@ function update() {
     btnInteract.style.display = "none";
   }
 
-  if (player.bubbleTimer > 0) player.bubbleTimer--;
-  if (partner.bubbleTimer > 0) partner.bubbleTimer--;
+  // Jeda hitung mundur bubble chat jika kolom ketik sedang dibuka
+  const isTypingChat = document.activeElement && document.activeElement.id === "chat-input";
+  if (!isTypingChat) {
+    if (player.bubbleTimer > 0) player.bubbleTimer--;
+    if (partner.bubbleTimer > 0) partner.bubbleTimer--;
+  }
+
   if (player.hugTimer > 0) player.hugTimer--;
   if (partner.hugTimer > 0) partner.hugTimer--;
   if (player.sadTimer > 0) player.sadTimer--;
   if (partner.sadTimer > 0) partner.sadTimer--;
+
+  if (player.emoteTimer > 0) {
+    player.emoteTimer--;
+    if (player.emoteTimer === 0) player.emote = "none";
+  }
+  if (partner.emoteTimer > 0) {
+    partner.emoteTimer--;
+    if (partner.emoteTimer === 0) partner.emote = "none";
+  }
 }
 
 // ==========================================
-// RENDERER KARAKTER CHIBI (TERMASUK EKPRESI SEDIH)
+// RENDERER KARAKTER CHIBI (EKSPRESI HIDUP)
 // ==========================================
 function drawCharacterSprite(targetCtx, av, scale = 1) {
   const app = av.appearance;
@@ -734,12 +818,99 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
   targetCtx.arc(0, -18 - bounce, app.hairStyle === "hijab" ? 10.5 : 12, 0, Math.PI * 2);
   targetCtx.fill();
 
-  // 7. Ekspresi Wajah
+  // 7. Ekspresi Wajah Hidup (Tidur, Cium, Tertawa, Menangis, Menyeringai)
   const isBlinking = (frameCount % 140 > 134);
   if (av.dir !== "up") {
     const eyeOffsetX = av.dir === "left" ? -2.5 : av.dir === "right" ? 2.5 : 0;
+    const activeEmote = av.sadTimer > 0 ? "cry" : (av.emoteTimer > 0 ? av.emote : "normal");
 
-    if (av.sadTimer > 0) {
+    if (activeEmote === "sleep") {
+      targetCtx.strokeStyle = "#0f172a";
+      targetCtx.lineWidth = 1.5;
+      targetCtx.beginPath();
+      targetCtx.arc(-3.8 + eyeOffsetX, -18 - bounce, 2.2, 0, Math.PI);
+      targetCtx.stroke();
+      targetCtx.beginPath();
+      targetCtx.arc(3.8 + eyeOffsetX, -18 - bounce, 2.2, 0, Math.PI);
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = "#be123c";
+      targetCtx.beginPath();
+      targetCtx.arc(eyeOffsetX, -13 - bounce, 1.3, 0, Math.PI * 2);
+      targetCtx.fill();
+
+      const zFloat = (frameCount % 60) * 0.35;
+      targetCtx.fillStyle = "#e0e7ff";
+      targetCtx.font = "bold 10px sans-serif";
+      targetCtx.fillText("z", 12, -26 - zFloat);
+      targetCtx.font = "bold 12px sans-serif";
+      targetCtx.fillText("Z", 18, -34 - zFloat);
+
+    } else if (activeEmote === "kiss") {
+      targetCtx.strokeStyle = "#0f172a";
+      targetCtx.lineWidth = 1.6;
+      targetCtx.beginPath();
+      targetCtx.arc(-3.8 + eyeOffsetX, -18 - bounce, 2.1, Math.PI, 0);
+      targetCtx.stroke();
+      targetCtx.beginPath();
+      targetCtx.arc(3.8 + eyeOffsetX, -18 - bounce, 2.1, Math.PI, 0);
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = "rgba(244, 63, 94, 0.55)";
+      targetCtx.beginPath();
+      targetCtx.ellipse(-5.5 + eyeOffsetX, -15 - bounce, 2.5, 1.4, 0, 0, Math.PI * 2);
+      targetCtx.ellipse(5.5 + eyeOffsetX, -15 - bounce, 2.5, 1.4, 0, 0, Math.PI * 2);
+      targetCtx.fill();
+
+      targetCtx.fillStyle = "#e11d48";
+      targetCtx.beginPath();
+      targetCtx.arc(eyeOffsetX, -13 - bounce, 1.8, 0, Math.PI * 2);
+      targetCtx.fill();
+
+      const kissFloat = (frameCount % 45) * 0.4;
+      targetCtx.font = "11px sans-serif";
+      targetCtx.fillText("💋", 10, -24 - kissFloat);
+
+    } else if (activeEmote === "laugh") {
+      const laughShake = Math.sin(frameCount * 0.8) * 0.8;
+      targetCtx.strokeStyle = "#0f172a";
+      targetCtx.lineWidth = 1.7;
+      targetCtx.beginPath();
+      targetCtx.arc(-3.8 + eyeOffsetX, -18.5 - bounce + laughShake, 2.2, Math.PI, 0);
+      targetCtx.stroke();
+      targetCtx.beginPath();
+      targetCtx.arc(3.8 + eyeOffsetX, -18.5 - bounce + laughShake, 2.2, Math.PI, 0);
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = "#be123c";
+      targetCtx.beginPath();
+      targetCtx.arc(eyeOffsetX, -14.5 - bounce + laughShake, 3.2, 0, Math.PI);
+      targetCtx.fill();
+
+    } else if (activeEmote === "smirk") {
+      targetCtx.strokeStyle = "#0f172a";
+      targetCtx.lineWidth = 1.4;
+      targetCtx.beginPath();
+      targetCtx.moveTo(-6 + eyeOffsetX, -21 - bounce);
+      targetCtx.lineTo(-2 + eyeOffsetX, -21 - bounce);
+      targetCtx.moveTo(2 + eyeOffsetX, -21 - bounce);
+      targetCtx.lineTo(6.5 + eyeOffsetX, -23 - bounce);
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = "#0f172a";
+      targetCtx.beginPath();
+      targetCtx.arc(-3.8 + eyeOffsetX, -18 - bounce, 1.7, 0, Math.PI * 2);
+      targetCtx.arc(3.8 + eyeOffsetX, -18 - bounce, 1.7, 0, Math.PI * 2);
+      targetCtx.fill();
+
+      targetCtx.strokeStyle = "#7f1d1d";
+      targetCtx.lineWidth = 1.5;
+      targetCtx.beginPath();
+      targetCtx.moveTo(-2 + eyeOffsetX, -13.5 - bounce);
+      targetCtx.quadraticCurveTo(2 + eyeOffsetX, -12.5 - bounce, 5 + eyeOffsetX, -15.5 - bounce);
+      targetCtx.stroke();
+
+    } else if (activeEmote === "cry") {
       targetCtx.strokeStyle = "#0f172a";
       targetCtx.lineWidth = 1.5;
       targetCtx.beginPath();
@@ -756,10 +927,10 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
       targetCtx.fill();
 
       targetCtx.fillStyle = "#38bdf8";
-      const tearDrop = (frameCount % 20) * 0.25;
+      const tearDrop = (frameCount % 20) * 0.3;
       targetCtx.beginPath();
-      targetCtx.arc(-5 + eyeOffsetX, -15 + tearDrop - bounce, 1.4, 0, Math.PI * 2);
-      targetCtx.arc(5 + eyeOffsetX, -15 + tearDrop - bounce, 1.4, 0, Math.PI * 2);
+      targetCtx.arc(-5 + eyeOffsetX, -15 + tearDrop - bounce, 1.5, 0, Math.PI * 2);
+      targetCtx.arc(5 + eyeOffsetX, -15 + tearDrop - bounce, 1.5, 0, Math.PI * 2);
       targetCtx.fill();
 
       targetCtx.strokeStyle = "#7f1d1d";
@@ -767,6 +938,7 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
       targetCtx.beginPath();
       targetCtx.arc(eyeOffsetX, -11.5 - bounce, 2.5, Math.PI * 1.15, Math.PI * 1.85);
       targetCtx.stroke();
+
     } else {
       targetCtx.fillStyle = "#0f172a";
       if (isBlinking || av.hugTimer > 0) {
@@ -910,23 +1082,19 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
 function drawTrainInteriorScene(time) {
   const now = Date.now();
 
-  // 1. Dinding Interior Gerbong Kereta
   ctx.fillStyle = "#171c2e";
   ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-  // Panel kayu hangat dinding atas & bawah
   ctx.fillStyle = "#261d1b";
   ctx.fillRect(0, 0, LOGICAL_W, 65);
   ctx.fillRect(0, 265, LOGICAL_W, LOGICAL_H - 265);
 
-  // Rak Bagasi Atas
   ctx.strokeStyle = "#94a3b8";
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(20, 42); ctx.lineTo(LOGICAL_W - 20, 42);
   ctx.stroke();
 
-  // Koper kecil di rak atas
   ctx.fillStyle = "#b45309";
   ctx.beginPath();
   ctx.roundRect(52, 22, 38, 19, 4);
@@ -936,14 +1104,12 @@ function drawTrainInteriorScene(time) {
   ctx.roundRect(265, 24, 34, 17, 4);
   ctx.fill();
 
-  // 2. Bingkai Jendela Besar Kereta
   const winX = 24, winY = 68, winW = LOGICAL_W - 48, winH = 188;
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(winX, winY, winW, winH, 16);
   ctx.clip();
 
-  // Langit Latar Menyesuaikan Tujuan
   const skyGrad = ctx.createLinearGradient(0, winY, 0, winY + winH);
   if (targetMapId === "pantai") {
     skyGrad.addColorStop(0, "#311042");
@@ -963,7 +1129,6 @@ function drawTrainInteriorScene(time) {
   ctx.fillStyle = skyGrad;
   ctx.fillRect(winX, winY, winW, winH);
 
-  // Bintang Berkelip
   ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
   for (let s = 0; s < 14; s++) {
     const sx = winX + ((s * 47) % winW);
@@ -974,13 +1139,11 @@ function drawTrainInteriorScene(time) {
     ctx.fill();
   }
 
-  // Matahari / Bulan
   ctx.fillStyle = targetMapId === "gunung" ? "#fef08a" : "#fde047";
   ctx.beginPath();
   ctx.arc(winX + winW - 58, winY + 46, 18, 0, Math.PI * 2);
   ctx.fill();
 
-  // Layer 1 Parallax: Pegunungan Jauh
   const hillOffset = (now * 0.04) % 180;
   ctx.fillStyle = targetMapId === "pantai" ? "#0369a1" : "#1e293b";
   for (let hx = winX - 180; hx < winX + winW + 180; hx += 180) {
@@ -991,11 +1154,9 @@ function drawTrainInteriorScene(time) {
     ctx.fill();
   }
 
-  // Layer 2 Parallax: Hamparan Tanah / Laut
   ctx.fillStyle = targetMapId === "pantai" ? "#0284c7" : "#064e3b";
   ctx.fillRect(winX, winY + 138, winW, 50);
 
-  // Layer 3 Parallax: Pohon Melintas Cepat
   const fastOffset = (now * 0.28) % 130;
   for (let tx = winX - 130; tx < winX + winW + 130; tx += 130) {
     const px = tx - fastOffset;
@@ -1007,7 +1168,6 @@ function drawTrainInteriorScene(time) {
     ctx.fill();
   }
 
-  // Kilau Kaca Jendela
   ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
   ctx.beginPath();
   ctx.moveTo(winX + 40, winY);
@@ -1018,21 +1178,18 @@ function drawTrainInteriorScene(time) {
 
   ctx.restore();
 
-  // Bingkai Jendela
   ctx.strokeStyle = "#78350f";
   ctx.lineWidth = 6;
   ctx.beginPath();
   ctx.roundRect(winX, winY, winW, winH, 16);
   ctx.stroke();
 
-  // Tirai Jendela Kiri & Kanan
   ctx.fillStyle = "#7f1d1d";
   ctx.beginPath();
   ctx.roundRect(winX + 2, winY + 2, 18, winH - 4, [12, 0, 14, 12]);
   ctx.roundRect(winX + winW - 20, winY + 2, 18, winH - 4, [0, 12, 12, 14]);
   ctx.fill();
 
-  // 3. Kursi Kereta Empuk & Kedua Avatar Duduk Berdampingan
   const trainShake = Math.sin(time * 12) * 1.4;
 
   ctx.fillStyle = "#312e81";
@@ -1053,7 +1210,6 @@ function drawTrainInteriorScene(time) {
   drawCharacterSprite(ctx, player, 1);
   drawCharacterSprite(ctx, partner, 1);
 
-  // Meja Lipat Kereta & 2 Cangkir Minuman
   ctx.fillStyle = "#92400e";
   ctx.beginPath();
   ctx.roundRect(LOGICAL_W / 2 - 52, 294 + trainShake, 104, 14, 6);
@@ -1062,7 +1218,6 @@ function drawTrainInteriorScene(time) {
   ctx.fillRect(LOGICAL_W / 2 - 22, 286 + trainShake, 8, 8);
   ctx.fillRect(LOGICAL_W / 2 + 14, 286 + trainShake, 8, 8);
 
-  // 4. Panel Progress Perjalanan
   const progress = 1 - (travelTimer / travelTotal);
   ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
   ctx.beginPath();
@@ -1105,7 +1260,6 @@ function draw() {
   ctx.fillStyle = map.bgColor;
   ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-  // 1. Jika peta punya gambar background ilustrasi, tampilkan
   const bgImg = getMapBgImage(map.bgImage);
   if (bgImg) {
     ctx.drawImage(bgImg, 0, 0, LOGICAL_W, LOGICAL_H);
@@ -1113,7 +1267,6 @@ function draw() {
     map.onRender(ctx, LOGICAL_W, LOGICAL_H, time);
   }
 
-  // 2. Gambar Zona Interaksi
   if (map.zones) {
     map.zones.forEach(z => {
       ctx.fillStyle = "rgba(15, 23, 42, 0.52)";
@@ -1131,7 +1284,6 @@ function draw() {
     });
   }
 
-  // 3. Y-Sorting Avatar
   if (partner.y < player.y) {
     drawCharacterSprite(ctx, partner, 1);
     drawCharacterSprite(ctx, player, 1);
@@ -1140,7 +1292,6 @@ function draw() {
     drawCharacterSprite(ctx, partner, 1);
   }
 
-  // 4. Partikel Hati Melayang
   floatingHearts.forEach((h, i) => {
     h.y += h.vy;
     h.alpha -= 0.015;
