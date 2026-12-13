@@ -354,7 +354,6 @@ function initMultiplayer(role, isAutoRetry = false) {
       updateConnectionUI(isPartnerConnected, isPartnerConnected ? `🟢 ${partner.name}` : `🟡 Menunggu ${partner.name}`);
       mqttClient.subscribe(partnerTopic, { qos: 0 });
 
-      // Langsung kabari pasangan bahwa saya sudah masuk & minta posisi pasangan
       sendPacket({
         type: "hello_sync",
         mapId: currentMapId,
@@ -377,7 +376,6 @@ function initMultiplayer(role, isAutoRetry = false) {
       updateConnectionUI(false, `🟡 Menyambung ulang...`);
     });
 
-    // Heartbeat ringan setiap 2.5 detik agar status hijau selalu akurat
     heartbeatInterval = setInterval(() => {
       if (mqttClient && mqttClient.connected) {
         sendPacket({
@@ -435,7 +433,6 @@ function handleIncomingData(data) {
 
   switch (data.type) {
     case "hello_sync":
-      // Pasangan baru masuk atau refresh -> balas dengan posisi kita saat ini
       sendPacket({
         type: "sync_state",
         mapId: currentMapId,
@@ -444,7 +441,6 @@ function handleIncomingData(data) {
         dir: player.dir,
         appearance: player.appearance
       });
-      // Lalu terapkan data posisi pasangan
       applyPartnerSyncState(data);
       break;
 
@@ -526,6 +522,7 @@ function handleIncomingData(data) {
 
     default:
       if (typeof handleHousePacket === "function" && handleHousePacket(data)) break;
+      if (typeof handleKoiPondPacket === "function" && handleKoiPondPacket(data)) break;
       if (typeof handleMiniGamePacket === "function") handleMiniGamePacket(data);
       break;
   }
@@ -830,6 +827,8 @@ document.getElementById("btn-interact").addEventListener("click", () => {
     openTravelModal();
   } else if (typeof handleHouseZoneAction === "function" && handleHouseZoneAction(activeZone)) {
     return;
+  } else if (typeof handleKoiZoneAction === "function" && handleKoiZoneAction(activeZone)) {
+    return;
   } else {
     const offset = myRole === "irfan" ? -18 : 18;
     player.x = activeZone.x + activeZone.width / 2 + offset;
@@ -982,6 +981,7 @@ function update() {
   }
 
   if (typeof updateHouseFeatures === "function") updateHouseFeatures();
+  if (typeof updateKoiPond === "function") updateKoiPond();
   if (typeof updateMiniGameLogic === "function") updateMiniGameLogic();
 }
 
@@ -992,7 +992,7 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
   const app = av.appearance;
   const bounce = av.isMoving ? Math.abs(Math.sin(av.walkFrame)) * 2.5 : 0;
   const legSwing = av.isMoving ? Math.sin(av.walkFrame) * 4 : 0;
-  const isSitting = av.state === "sit" || av.state === "eat" || av.state === "ride" || isTraveling;
+  const isSitting = av.state === "sit" || av.state === "eat" || av.state === "ride" || av.state === "swim" || isTraveling;
 
   targetCtx.save();
   targetCtx.translate(av.x, av.y);
@@ -1433,7 +1433,7 @@ function drawTrainInteriorScene(time) {
     skyGrad.addColorStop(0, "#311042");
     skyGrad.addColorStop(0.55, "#db2777");
     skyGrad.addColorStop(1, "#f97316");
-  } else if (targetMapId === "aquarium") {
+  } else if (targetMapId === "aquarium" || targetMapId === "danau_koi") {
     skyGrad.addColorStop(0, "#0284c7");
     skyGrad.addColorStop(1, "#082f49");
   } else if (targetMapId === "gunung" || targetMapId === "dufan") {
