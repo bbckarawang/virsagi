@@ -7,6 +7,7 @@
   <title>VirSagi Cosmic Widget ✨</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     :root {
       --bg-void: #0b0d17;
@@ -118,7 +119,6 @@
       align-items: center;
       justify-content: space-between;
       margin-bottom: 8px;
-      gap: 6px;
     }
 
     .card-label {
@@ -132,12 +132,6 @@
       gap: 6px;
     }
 
-    .card-top-right {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
     .status-chip {
       font-size: 0.68rem;
       font-weight: 700;
@@ -145,7 +139,6 @@
       border-radius: 999px;
       background: rgba(148, 163, 184, 0.14);
       color: #cbd5e1;
-      white-space: nowrap;
     }
 
     .status-chip.live {
@@ -166,13 +159,35 @@
       border: 1px solid rgba(56, 189, 248, 0.35);
     }
 
-    /* 1. MEET CARD (Hanya 2 Tombol: Ketemu & Pisah) */
+    /* 1. MEET CARD */
     .meet-duration {
       font-size: 0.78rem;
       font-weight: 700;
       color: #e2e8f0;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       min-height: 18px;
+    }
+
+    .meet-note-input {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 7px 10px;
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 0.74rem;
+      margin-bottom: 8px;
+      outline: none;
+      user-select: text;
+    }
+
+    .meet-note-input::placeholder {
+      color: #64748b;
+    }
+
+    .meet-note-input:focus {
+      border-color: rgba(52, 211, 153, 0.5);
     }
 
     .meet-btns {
@@ -282,12 +297,12 @@
       margin-top: 2px;
     }
 
-    /* 3. VIRSAGILAND KOTAK PESAN (Hanya Baca) */
+    /* 3. VIRSAGILAND KOTAK PESAN */
     .mailbox-list {
       display: flex;
       flex-direction: column;
       gap: 7px;
-      max-height: 185px;
+      max-height: 195px;
       overflow-y: auto;
       padding-right: 2px;
     }
@@ -327,6 +342,7 @@
       color: #f1f5f9;
       white-space: pre-line;
       word-break: break-word;
+      user-select: text;
     }
 
     .empty-state {
@@ -378,22 +394,20 @@
       </div>
     </div>
 
-    <!-- 1. MENU MEET: HANYA 2 TOMBOL (KETEMU & PISAH) -->
+    <!-- 1. MENU MEET: KETEMU & PISAH -->
     <div class="w-card">
       <div class="card-top">
         <div class="card-label">💞 Meet Tracker</div>
-        <div class="card-top-right">
-          <a class="mini-link" style="margin-top:0;" href="https://bbckarawang.github.io/virsagi/fitur/connection.html" target="_blank">Buka →</a>
-          <span class="status-chip" id="meetBadge">Memuat...</span>
-        </div>
+        <span class="status-chip" id="meetBadge">Memuat...</span>
       </div>
       <div class="meet-duration" id="meetInfoText">Menghitung status pertemuan...</div>
+      <input type="text" id="meetNoteInput" class="meet-note-input" maxlength="120" placeholder="Catatan pertemuan (opsional, misal: Ngopi bareng)..." />
       <div class="meet-btns">
-        <button type="button" class="btn-meet btn-ketemu" id="btnKetemu" onclick="handleMeetAction('ketemu')">
+        <button type="button" class="btn-meet btn-ketemu" id="btnKetemu" onclick="handleMeetAction('BERTEMU')">
           <span>🤝</span>
           <span>Ketemu</span>
         </button>
-        <button type="button" class="btn-meet btn-pisah" id="btnPisah" onclick="handleMeetAction('pisah')">
+        <button type="button" class="btn-meet btn-pisah" id="btnPisah" onclick="handleMeetAction('TERPISAH')">
           <span>👋</span>
           <span>Pisah</span>
         </button>
@@ -402,7 +416,6 @@
 
     <!-- 2. A-CARE-RIUM (STATUS LAPAR FANSI) & GREENHOUSE (PENGINGAT SIRAM) -->
     <div class="dual-grid">
-      <!-- Fansi Hunger Only -->
       <div class="w-card mini-stat-box">
         <div class="card-top" style="margin-bottom:4px;">
           <div class="card-label">🐟 Fansi</div>
@@ -421,7 +434,6 @@
         <a class="mini-link" href="https://bbckarawang.github.io/virsagi/fitur/aquarium.html" target="_blank">Buka A-care-rium →</a>
       </div>
 
-      <!-- Greenhouse Watering Reminder Only -->
       <div class="w-card mini-stat-box">
         <div class="card-top" style="margin-bottom:4px;">
           <div class="card-label">🌻 Siram</div>
@@ -437,18 +449,15 @@
         <div class="progress-track">
           <div class="progress-fill" id="plantBar" style="width: 0%; background: var(--sky);"></div>
         </div>
-        <a class="mini-link" href="https://bbckarawang.github.io/virsagi/greenhouse.html" target="_blank">Buka Greenhouse →</a>
+        <a class="mini-link" href="https://bbckarawang.github.io/virsagi/greenhouse.html" target="_blank">Buka Care-lendar →</a>
       </div>
     </div>
 
-    <!-- 3. VIRSAGILAND: BACA KOTAK PESAN SAJA -->
+    <!-- 3. VIRSAGILAND: KOTAK PESAN -->
     <div class="w-card">
       <div class="card-top">
         <div class="card-label">💌 Kotak Pesan VirSagiland</div>
-        <div class="card-top-right">
-          <a class="mini-link" style="margin-top:0;" href="https://bbckarawang.github.io/virsagi/virtual-world/index.html" target="_blank">Masuk →</a>
-          <span class="status-chip" id="mailCountBadge">0 pesan</span>
-        </div>
+        <span class="status-chip" id="mailCountBadge">0 surat</span>
       </div>
       <div class="mailbox-list" id="mailboxList">
         <div class="empty-state">Memuat pesan dari VirSagiland...</div>
@@ -458,26 +467,35 @@
 
   <script>
     // =========================================================================
-    // ENDPOINT ASLI MASING-MASING MODUL VIRSAGI
+    // ENDPOINT ASLI DARI MASING-MASING MODUL VIRSAGI
     // =========================================================================
     const MEET_API_URL = "https://script.google.com/macros/s/AKfycbyhtM35HtjDwUgg3X8OtmDFT_Q9Rdsw_4Dtx8EgctGy2PdzcJTE0ioNz4ShmFF07alG/exec";
-    const ACARERIUM_API_URL = "https://script.google.com/macros/s/AKfycbzoCtaFdkPY_X6DZHFEL38dD2bvTIfMf0hILEAnrXzQcqh8J-s2JrB1-2Dk42ypIivq/exec";
+    const ACARERIUM_API_URL = "https://script.google.com/macros/s/AKfycbw_jaTY7_ITivXfI5qxY8dv_okQCSji4Qol-HB3ooeF8KmiJM3rjEAejrmdznk9RqfM/exec";
     const GREENHOUSE_API_URL = "https://script.google.com/macros/s/AKfycbzoCtaFdkPY_X6DZHFEL38dD2bvTIfMf0hILEAnrXzQcqh8J-s2JrB1-2Dk42ypIivq/exec";
+    const GREENHOUSE_NPOINT_URL = "https://api.npoint.io/698df124e338bfb7872d";
     const VIRSAGILAND_NPOINT_URL = "https://api.npoint.io/06278a986aee142dc219";
 
+    // Topic MQTT yang sama persis dengan house_6.js & engine_6.js
+    const MQTT_BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
+    const MQTT_HOUSE_STATE_TOPIC = "virsagiland26/karawang/room1/house_state_v2";
+    const MQTT_ROOM_WILDCARD = "virsagiland26/karawang/room1/+";
+
     const ROLE_KEY = "virsagi_widget_role";
-    const MEET_CACHE_KEY = "virsagi_meet_cache_v1";
+    const MEET_CACHE_KEY = "genggaman_cache";
     const WATER_STORAGE_KEY = "virsagi_greenhouse_watering_v1";
     const WILT_MS = 24 * 60 * 60 * 1000;
 
-    let currentRole = localStorage.getItem(ROLE_KEY) || "Virgo"; // "Virgo" (Irfan) atau "Sagittarius" (Desy)
+    let currentRole = localStorage.getItem(ROLE_KEY) || "Virgo";
     let meetState = {
-      isMeeting: false,
-      startTime: null,
-      lastEndTime: null
+      status: "TERPISAH",
+      timestamp: new Date().toISOString(),
+      skorErat: 1,
+      totalPertemuan: 0
     };
     let isSubmittingMeet = false;
-    let meetTimerInterval = null;
+
+    let mailboxStore = [];
+    let deletedMailIds = new Set(JSON.parse(localStorage.getItem("virsagi_deleted_ids") || "[]"));
 
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -506,12 +524,10 @@
       showToast(`Mode akun: ${currentRole === "Virgo" ? "Irfan (Virgo)" : "Desy (Sagittarius)"}`);
     }
 
-    // =========================================================================
-    // 1. MENU MEET (TANPA KETERANGAN WIB, HANYA 2 TOMBOL: KETEMU & PISAH)
-    // =========================================================================
+    // Format waktu tanpa keterangan WIB
     function formatTimeNoTZ(isoOrDate) {
       if (!isoOrDate) return "-";
-      const str = String(isoOrDate);
+      const str = String(isoOrDate).trim();
       if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
         const [y, m, d] = str.split("-");
         const dt = new Date(Number(y), Number(m) - 1, Number(d));
@@ -527,173 +543,141 @@
 
     function formatDuration(ms) {
       if (ms < 0) ms = 0;
-      const totalMins = Math.floor(ms / 60000);
-      const hrs = Math.floor(totalMins / 60);
+      const totalMins = Math.max(1, Math.floor(ms / 60000));
+      const days = Math.floor(totalMins / (60 * 24));
+      const hrs = Math.floor((totalMins % (60 * 24)) / 60);
       const mins = totalMins % 60;
-      if (hrs > 0) return `${hrs} jam ${mins} menit`;
+      if (days > 0) return `${days} hari ${hrs} jam`;
+      if (hrs > 0) return mins > 0 ? `${hrs} jam ${mins} menit` : `${hrs} jam`;
       return `${mins} menit`;
     }
 
+    // =========================================================================
+    // 1. MENU MEET (SINKRON DENGAN 01 CODE GS MEET-CONNECTION.JS)
+    // =========================================================================
     function renderMeetUI() {
       const badge = document.getElementById("meetBadge");
       const info = document.getElementById("meetInfoText");
       const btnKetemu = document.getElementById("btnKetemu");
       const btnPisah = document.getElementById("btnPisah");
+      const noteInput = document.getElementById("meetNoteInput");
 
-      if (meetState.isMeeting && meetState.startTime) {
-        badge.textContent = "Sedang Bersama 💚";
+      const isTogether = meetState.status === "BERTEMU";
+      const startMs = new Date(meetState.timestamp).getTime();
+      const elapsed = isNaN(startMs) ? 0 : Math.max(0, Date.now() - startMs);
+
+      if (isTogether) {
+        badge.textContent = `Bersama • Lv.${meetState.skorErat || 1} 💚`;
         badge.className = "status-chip live";
-        btnKetemu.disabled = true || isSubmittingMeet;
-        btnPisah.disabled = false || isSubmittingMeet;
-
-        const elapsed = Date.now() - new Date(meetState.startTime).getTime();
-        info.textContent = `Ketemu ${formatTimeNoTZ(meetState.startTime)} • Durasi ${formatDuration(elapsed)}`;
+        btnKetemu.disabled = true;
+        btnPisah.disabled = isSubmittingMeet;
+        noteInput.placeholder = "Catatan saat pisah (kosongkan = Pulang / Berpisah)...";
+        info.textContent = `Ketemu ${formatTimeNoTZ(meetState.timestamp)} • Durasi ${formatDuration(elapsed)}`;
       } else {
-        badge.textContent = "Sedang Berpisah";
+        badge.textContent = `Berpisah • Ke-${meetState.totalPertemuan || 0}`;
         badge.className = "status-chip";
-        btnKetemu.disabled = false || isSubmittingMeet;
-        btnPisah.disabled = true || isSubmittingMeet;
-
-        if (meetState.lastEndTime) {
-          info.textContent = `Terakhir pisah ${formatTimeNoTZ(meetState.lastEndTime)}`;
-        } else {
-          info.textContent = "Siap mencatat pertemuan berikutnya ✨";
-        }
+        btnKetemu.disabled = isSubmittingMeet;
+        btnPisah.disabled = true;
+        noteInput.placeholder = "Tulis momen pertemuan (misal: Madang di resinda)...";
+        info.textContent = `Terpisah ${formatDuration(elapsed)} (sejak ${formatTimeNoTZ(meetState.timestamp)})`;
       }
-    }
-
-    function parseMeetResponse(json) {
-      const data = (json && json.data) ? json.data : json;
-      if (!data || typeof data !== "object") return null;
-
-      // Mendukung berbagai format response dari Code.gs Meet
-      if (Array.isArray(data.sessions) && data.sessions.length > 0) {
-        const latest = data.sessions[data.sessions.length - 1];
-        const hasEnd = Boolean(latest.endTime || latest.end || latest.pisah || latest.waktuPisah);
-        return {
-          isMeeting: !hasEnd,
-          startTime: latest.startTime || latest.start || latest.ketemu || latest.waktuKetemu || null,
-          lastEndTime: latest.endTime || latest.end || latest.pisah || latest.waktuPisah || null
-        };
-      }
-
-      if (Array.isArray(data.history) && data.history.length > 0) {
-        const latest = data.history[0];
-        const isMeet = /ketemu|meet|start|mulai/i.test(String(latest.status || latest.action || latest.tipe || ""));
-        return {
-          isMeeting: isMeet,
-          startTime: isMeet ? (latest.timestamp || latest.waktu || latest.startTime) : null,
-          lastEndTime: !isMeet ? (latest.timestamp || latest.waktu || latest.endTime) : null
-        };
-      }
-
-      const active = Boolean(
-        data.isMeeting ||
-        data.inSession ||
-        /meeting|ketemu|bersama|active/i.test(String(data.status || data.state || ""))
-      );
-      return {
-        isMeeting: active,
-        startTime: data.startTime || data.ketemuAt || data.waktuKetemu || (data.activeSession && data.activeSession.start) || null,
-        lastEndTime: data.lastEndTime || data.pisahAt || data.waktuPisah || null
-      };
     }
 
     async function loadMeetData() {
       try {
         const cached = JSON.parse(localStorage.getItem(MEET_CACHE_KEY) || "null");
-        if (cached) {
-          meetState = cached;
+        if (cached && cached.status) {
+          meetState = { ...meetState, ...cached };
           renderMeetUI();
         }
       } catch (e) {}
 
-      // Coba beberapa nama action GET umum pada Apps Script Meet
-      const actions = ["getStatus", "getDashboard", "getData", ""];
-      for (const act of actions) {
-        try {
-          const url = act
-            ? `${MEET_API_URL}?action=${act}&_t=${Date.now()}`
-            : `${MEET_API_URL}?_t=${Date.now()}`;
-          const res = await fetch(url);
-          if (!res.ok) continue;
-          const json = await res.json();
-          const parsed = parseMeetResponse(json);
-          if (parsed && (parsed.startTime || parsed.lastEndTime || typeof parsed.isMeeting === "boolean")) {
-            meetState = {
-              isMeeting: parsed.isMeeting,
-              startTime: parsed.startTime || meetState.startTime,
-              lastEndTime: parsed.lastEndTime || meetState.lastEndTime
-            };
-            localStorage.setItem(MEET_CACHE_KEY, JSON.stringify(meetState));
-            renderMeetUI();
-            return;
-          }
-        } catch (e) {}
-      }
-      renderMeetUI();
-    }
-
-    async function handleMeetAction(type) {
-      if (isSubmittingMeet) return;
-      isSubmittingMeet = true;
-
-      const nowIso = new Date().toISOString();
-      const actor = currentRole === "Virgo" ? "Irfan" : "Desy";
-
-      if (type === "ketemu") {
-        meetState.isMeeting = true;
-        meetState.startTime = nowIso;
-        showToast("💚 Mengirim status: Ketemu...");
-      } else {
-        meetState.isMeeting = false;
-        meetState.lastEndTime = nowIso;
-        showToast("👋 Mengirim status: Pisah...");
-      }
-
-      localStorage.setItem(MEET_CACHE_KEY, JSON.stringify(meetState));
-      renderMeetUI();
-
-      const payloadObj = {
-        action: type,
-        type: type,
-        status: type === "ketemu" ? "Ketemu" : "Pisah",
-        actor: actor,
-        user: actor,
-        timestamp: nowIso
-      };
-
       try {
-        // Kirim via POST (doPost Apps Script)
-        await fetch(MEET_API_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(payloadObj)
-        });
-
-        // Sekaligus panggil GET fallback bila Apps Script menangani aksi lewat doGet(?action=ketemu/pisah)
-        const qs = new URLSearchParams({
-          action: type,
-          actor: actor,
-          timestamp: nowIso,
-          _t: String(Date.now())
-        });
-        fetch(`${MEET_API_URL}?${qs.toString()}`, { mode: "no-cors" }).catch(() => {});
-
-        showToast(type === "ketemu" ? "💚 Tercatat: Sedang Ketemu!" : "👋 Tercatat: Sudah Pisah!");
+        const res = await fetch(`${MEET_API_URL}?t=${Date.now()}`, { cache: "no-store" });
+        const json = await res.json();
+        if (json && json.status) {
+          meetState = {
+            status: json.status === "BERTEMU" ? "BERTEMU" : "TERPISAH",
+            timestamp: json.timestamp || new Date().toISOString(),
+            skorErat: Number(json.skorErat) || 1,
+            totalPertemuan: Number(json.totalPertemuan) || 0
+          };
+          localStorage.setItem(MEET_CACHE_KEY, JSON.stringify(meetState));
+          renderMeetUI();
+        }
       } catch (e) {
-        showToast("⚠️ Tersimpan lokal, gagal sinkron jaringan");
-      } finally {
-        isSubmittingMeet = false;
         renderMeetUI();
       }
     }
 
+    async function handleMeetAction(targetStatus) {
+      if (isSubmittingMeet) return;
+      if (meetState.status === targetStatus) {
+        showToast("Kan tadi udah? 😜");
+        return;
+      }
+
+      isSubmittingMeet = true;
+      renderMeetUI();
+
+      const noteEl = document.getElementById("meetNoteInput");
+      const customNote = noteEl.value.trim();
+      const nowIso = new Date().toISOString();
+
+      let payload;
+      if (targetStatus === "BERTEMU") {
+        const pastMs = new Date(meetState.timestamp).getTime();
+        const hoursApart = isNaN(pastMs) ? 0 : Math.round(((Date.now() - pastMs) / 3600000) * 10) / 10;
+
+        meetState.status = "BERTEMU";
+        meetState.timestamp = nowIso;
+        meetState.skorErat = 1;
+        meetState.totalPertemuan = (Number(meetState.totalPertemuan) || 0) + 1;
+
+        payload = {
+          status: "BERTEMU",
+          skorErat: 1,
+          durasiRinduJam: hoursApart,
+          catatan: customNote || "Ketemu"
+        };
+        showToast("💚 Tercatat: Sedang Ketemu!");
+      } else {
+        const currentSkor = Number(meetState.skorErat) || 1;
+        meetState.status = "TERPISAH";
+        meetState.timestamp = nowIso;
+
+        payload = {
+          status: "TERPISAH",
+          skorErat: currentSkor,
+          durasiRinduJam: 0,
+          catatan: customNote || "Pulang / Berpisah"
+        };
+        showToast("👋 Tercatat: Pulang / Berpisah!");
+      }
+
+      noteEl.value = "";
+      localStorage.setItem(MEET_CACHE_KEY, JSON.stringify(meetState));
+      renderMeetUI();
+
+      try {
+        await fetch(MEET_API_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      } catch (e) {}
+
+      setTimeout(() => {
+        isSubmittingMeet = false;
+        renderMeetUI();
+      }, 1200);
+    }
+
     // =========================================================================
-    // 2. MENU A-CARE-RIUM (HANYA STATUS LAPAR FANSI)
+    // 2. MENU A-CARE-RIUM (SINKRON DENGAN GET_AQUARIUM)
     // =========================================================================
-    function renderFansiHunger(hungerVal) {
+    function renderFansiHunger(hungerVal, feedsToday = null) {
       const hunger = Math.max(0, Math.min(100, Math.round(Number(hungerVal) || 0)));
       const badge = document.getElementById("fansiBadge");
       const emoji = document.getElementById("fansiEmoji");
@@ -703,24 +687,25 @@
 
       badge.textContent = `${hunger}%`;
       bar.style.width = `${hunger}%`;
+      const mealInfo = feedsToday !== null ? ` • ${feedsToday}/3 makan` : "";
 
       if (hunger <= 30) {
         badge.className = "status-chip alert";
         emoji.textContent = "🥺";
         stateText.textContent = "Fansi Lapar!";
-        subText.textContent = "Segera beri makan ya";
+        subText.textContent = `Segera beri makan${mealInfo}`;
         bar.style.background = "var(--sagi)";
       } else if (hunger <= 65) {
         badge.className = "status-chip";
         emoji.textContent = "🐡";
         stateText.textContent = "Mulai Laper";
-        subText.textContent = "Jadwal makan mendekat";
+        subText.textContent = `Jadwal makan dekat${mealInfo}`;
         bar.style.background = "var(--gold)";
       } else {
         badge.className = "status-chip live";
         emoji.textContent = "🐠";
         stateText.textContent = "Kenyang & Aktif";
-        subText.textContent = "Fansi berenang riang";
+        subText.textContent = `Berenang riang${mealInfo}`;
         bar.style.background = "var(--virgo)";
       }
     }
@@ -729,37 +714,32 @@
       try {
         const cached = JSON.parse(localStorage.getItem("acarerium_state_cache") || "null");
         if (cached && typeof cached.hunger !== "undefined") {
-          renderFansiHunger(cached.hunger);
+          renderFansiHunger(cached.hunger, cached.feedsToday ?? null);
         }
       } catch (e) {}
 
       try {
-        const res = await fetch(`${ACARERIUM_API_URL}?action=getDashboard&_t=${Date.now()}`);
+        const res = await fetch(`${ACARERIUM_API_URL}?action=get_aquarium&_t=${Date.now()}`, {
+          cache: "no-store"
+        });
         const json = await res.json();
-        const data = (json && json.data) ? json.data : json;
-        if (data) {
-          const fish = data.fish || data.fansi || data;
-          let hunger = typeof fish.hunger !== "undefined" ? Number(fish.hunger) : 80;
-          const lastFed = fish.lastFed || fish.lastFeed || data.lastFed;
-          if (lastFed) {
-            const elapsedHours = (Date.now() - new Date(lastFed).getTime()) / (1000 * 60 * 60);
-            if (!isNaN(elapsedHours) && elapsedHours > 0) {
-              const decay = Math.floor(elapsedHours * 11);
-              hunger = Math.max(0, Math.min(100, hunger - decay));
-            }
-          }
-          localStorage.setItem("acarerium_state_cache", JSON.stringify({ hunger }));
-          renderFansiHunger(hunger);
+        const data = json.data || json;
+        if (data && typeof data.hunger !== "undefined") {
+          const hunger = Number(data.hunger);
+          const feedsToday = typeof data.feeds_today !== "undefined" ? Number(data.feeds_today) : null;
+          localStorage.setItem("acarerium_state_cache", JSON.stringify({ hunger, feedsToday }));
+          renderFansiHunger(hunger, feedsToday);
         }
       } catch (e) {
         if (document.getElementById("fansiBadge").textContent === "--%") {
-          renderFansiHunger(75);
+          document.getElementById("fansiStateText").textContent = "Offline";
+          document.getElementById("fansiSubText").textContent = "Ketuk ↻ untuk cek";
         }
       }
     }
 
     // =========================================================================
-    // 3. GREENHOUSE CARE-LENDAR (PENGINGAT SIRAM TANAMAN)
+    // 3. GREENHOUSE CARE-LENDAR (SINKRON DENGAN GREENHOUSE.HTML & NPOINT WATERING)
     // =========================================================================
     function renderGreenhouseReminder(plants) {
       const badge = document.getElementById("plantBadge");
@@ -788,9 +768,9 @@
 
       plants.forEach((plant, idx) => {
         const key = `${plant.gen || "g"}_${idx}_${plant.nama || "plant"}`;
-        const lastWatered = wateringLog[key] || Date.now();
-        const diff = Date.now() - lastWatered;
-        if (diff >= WILT_MS) {
+        const lastWatered = Number(wateringLog[key] || 0);
+        const diff = lastWatered ? (Date.now() - lastWatered) : WILT_MS;
+        if (!lastWatered || diff >= WILT_MS) {
           thirstyCount++;
           minFreshnessPct = 0;
         } else {
@@ -806,7 +786,7 @@
         badge.className = "status-chip water";
         emoji.textContent = "🥀";
         stateText.textContent = "Waktunya Siram!";
-        subText.textContent = `${thirstyCount} dari ${plants.length} pot layu`;
+        subText.textContent = `${thirstyCount} dari ${plants.length} pot haus`;
         bar.style.background = "var(--sky)";
       } else {
         badge.textContent = `${plants.length} pot`;
@@ -819,15 +799,37 @@
     }
 
     async function loadGreenhouseData() {
+      let plants = [];
       try {
         const cached = JSON.parse(localStorage.getItem("carelendar_cosmic_cache") || "null");
         if (cached && Array.isArray(cached.greenhouse)) {
-          renderGreenhouseReminder(cached.greenhouse);
+          plants = cached.greenhouse;
+          renderGreenhouseReminder(plants);
         }
       } catch (e) {}
 
+      // 1. Ambil log penyiraman terbaru dari bin npoint.io khusus Watering
       try {
-        const res = await fetch(`${GREENHOUSE_API_URL}?action=getDashboard&_t=${Date.now()}`);
+        const npRes = await fetch(`${GREENHOUSE_NPOINT_URL}?t=${Date.now()}`, { cache: "no-store" });
+        if (npRes.ok) {
+          const npData = await npRes.json();
+          if (npData && npData.wateringLog && typeof npData.wateringLog === "object") {
+            const localLog = JSON.parse(localStorage.getItem(WATER_STORAGE_KEY) || "{}");
+            const mergedLog = { ...localLog };
+            Object.keys(npData.wateringLog).forEach((k) => {
+              mergedLog[k] = Math.max(Number(localLog[k]) || 0, Number(npData.wateringLog[k]) || 0);
+            });
+            localStorage.setItem(WATER_STORAGE_KEY, JSON.stringify(mergedLog));
+            if (plants.length) renderGreenhouseReminder(plants);
+          }
+        }
+      } catch (e) {}
+
+      // 2. Ambil daftar tanaman panen dari Google Apps Script
+      try {
+        const res = await fetch(`${GREENHOUSE_API_URL}?action=getDashboard&_t=${Date.now()}`, {
+          cache: "no-store"
+        });
         const json = await res.json();
         if (json.status === "success" && json.data && Array.isArray(json.data.greenhouse)) {
           localStorage.setItem("carelendar_cosmic_cache", JSON.stringify(json.data));
@@ -841,27 +843,66 @@
     }
 
     // =========================================================================
-    // 4. VIRSAGILAND (HANYA BACA KOTAK PESAN DARI HOUSE_2.JS)
+    // 4. VIRSAGILAND KOTAK PESAN (SMART MERGE CLOUD NPOINT + RETAINED MQTT)
     // =========================================================================
-    function renderMailbox(messages) {
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function mergeMailboxFromSource(incomingMailbox, incomingDeleted = []) {
+      if (Array.isArray(incomingDeleted)) {
+        incomingDeleted.forEach(id => deletedMailIds.add(id));
+        localStorage.setItem("virsagi_deleted_ids", JSON.stringify(Array.from(deletedMailIds)));
+      }
+
+      if (!Array.isArray(incomingMailbox)) return;
+
+      const map = new Map();
+      mailboxStore.forEach(m => {
+        if (!deletedMailIds.has(m.id)) map.set(m.id, m);
+      });
+
+      incomingMailbox.forEach((m, idx) => {
+        const id = m.id || `mail_${m.date || "0"}_${idx}_${(m.text || "").slice(0, 12)}`;
+        if (deletedMailIds.has(id)) return;
+        map.set(id, { ...m, id });
+      });
+
+      mailboxStore = Array.from(map.values()).sort((a, b) => {
+        const da = String(a.date || "");
+        const db = String(b.date || "");
+        if (db !== da) return db.localeCompare(da);
+        return String(b.id).localeCompare(String(a.id));
+      });
+
+      renderMailbox();
+    }
+
+    function renderMailbox() {
       const listEl = document.getElementById("mailboxList");
       const countBadge = document.getElementById("mailCountBadge");
 
-      if (!Array.isArray(messages) || messages.length === 0) {
-        countBadge.textContent = "0 pesan";
+      const validMsgs = mailboxStore.filter(m => !m.id || !deletedMailIds.has(m.id));
+
+      if (validMsgs.length === 0) {
+        countBadge.textContent = "0 surat";
         listEl.innerHTML = `<div class="empty-state">Kotak surat Rumah Virsagi masih kosong 📭</div>`;
         return;
       }
 
-      const latest = messages.slice(0, 15);
-      countBadge.textContent = `${messages.length} surat`;
+      const latest = validMsgs.slice(0, 15);
+      countBadge.textContent = `${validMsgs.length} surat`;
 
       listEl.innerHTML = latest.map((m) => {
         const senderRaw = m.from || m.sender || m.author || "Pasangan";
         const isSagi = /desy|sagi/i.test(senderRaw);
         const senderLabel = isSagi ? "♐ Desy" : "♍ Irfan";
         const senderClass = isSagi ? "sagi" : "virgo";
-        const timeStr = m.date || m.time || m.timestamp ? formatTimeNoTZ(m.date || m.time || m.timestamp) : "";
+        const timeStr = (m.date || m.time || m.timestamp) ? formatTimeNoTZ(m.date || m.time || m.timestamp) : "";
         const bodyText = escapeHtml(m.text || m.message || m.body || m.pesan || "");
 
         return `
@@ -876,19 +917,37 @@
       }).join("");
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+    function initMailboxMqttSync() {
+      if (typeof mqtt === "undefined") return;
+      try {
+        const client = mqtt.connect(MQTT_BROKER_URL, {
+          clientId: `virsagi_widget_${Date.now().toString(36)}`,
+          clean: true,
+          connectTimeout: 5000,
+          reconnectPeriod: 3000
+        });
+
+        client.on("connect", () => {
+          client.subscribe(MQTT_HOUSE_STATE_TOPIC, { qos: 1 });
+          client.subscribe(MQTT_ROOM_WILDCARD, { qos: 0 });
+        });
+
+        client.on("message", (topic, message) => {
+          try {
+            const data = JSON.parse(message.toString());
+            if (data && (Array.isArray(data.mailbox) || Array.isArray(data.deletedIds))) {
+              mergeMailboxFromSource(data.mailbox || [], data.deletedIds || []);
+            }
+          } catch (e) {}
+        });
+      } catch (e) {}
     }
 
     async function loadMailboxData() {
       try {
         const cached = JSON.parse(localStorage.getItem("virsagi_house_backup") || "null");
-        if (cached && Array.isArray(cached.mailbox) && cached.mailbox.length > 0) {
-          renderMailbox(cached.mailbox);
+        if (cached && Array.isArray(cached.mailbox)) {
+          mergeMailboxFromSource(cached.mailbox, cached.deletedIds || []);
         }
       } catch (e) {}
 
@@ -899,15 +958,13 @@
         });
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
-        const msgs = (data && Array.isArray(data.mailbox)) ? data.mailbox : [];
         if (data) {
           localStorage.setItem("virsagi_house_backup", JSON.stringify(data));
+          mergeMailboxFromSource(data.mailbox || [], data.deletedIds || []);
         }
-        renderMailbox(msgs);
       } catch (e) {
-        if (document.getElementById("mailCountBadge").textContent === "0 pesan") {
-          document.getElementById("mailboxList").innerHTML =
-            `<div class="empty-state">Gagal memuat kotak surat. Ketuk ↻ untuk coba lagi.</div>`;
+        if (mailboxStore.length === 0) {
+          renderMailbox();
         }
       }
     }
@@ -937,9 +994,10 @@
 
     window.addEventListener("DOMContentLoaded", () => {
       updateRoleUI();
+      initMailboxMqttSync();
       refreshAll(false);
-      meetTimerInterval = setInterval(() => {
-        if (meetState.isMeeting) renderMeetUI();
+      setInterval(() => {
+        renderMeetUI();
       }, 30000);
     });
   </script>
