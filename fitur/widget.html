@@ -483,7 +483,7 @@
     const ROLE_KEY = "virsagi_widget_role";
     const MEET_CACHE_KEY = "genggaman_cache";
     const WATER_STORAGE_KEY = "virsagi_greenhouse_watering_v1";
-    const WILT_MS = 24 * 60 * 60 * 1000;
+    const WILT_MS = 12 * 60 * 60 * 1000;
 
     let currentRole = localStorage.getItem(ROLE_KEY) || "Virgo";
     let meetState = {
@@ -764,36 +764,41 @@
       } catch (e) {}
 
       let thirstyCount = 0;
+      let totalPct = 0;
       let minFreshnessPct = 100;
 
       plants.forEach((plant, idx) => {
         const key = `${plant.gen || "g"}_${idx}_${plant.nama || "plant"}`;
         const lastWatered = Number(wateringLog[key] || 0);
-        const diff = lastWatered ? (Date.now() - lastWatered) : WILT_MS;
-        if (!lastWatered || diff >= WILT_MS) {
-          thirstyCount++;
-          minFreshnessPct = 0;
-        } else {
-          const pct = Math.max(5, Math.round(((WILT_MS - diff) / WILT_MS) * 100));
-          if (pct < minFreshnessPct) minFreshnessPct = pct;
-        }
+        const diff = lastWatered ? Math.max(0, Date.now() - lastWatered) : WILT_MS;
+        const pct = lastWatered ? Math.max(0, Math.round((1 - diff / WILT_MS) * 100)) : 0;
+
+        totalPct += pct;
+        if (pct < minFreshnessPct) minFreshnessPct = pct;
+        if (pct <= 25) thirstyCount++;
       });
 
-      bar.style.width = `${thirstyCount > 0 ? 20 : minFreshnessPct}%`;
+      const avgPct = Math.round(totalPct / plants.length);
+      badge.textContent = `${minFreshnessPct}%`;
+      bar.style.width = `${minFreshnessPct}%`;
 
-      if (thirstyCount > 0) {
-        badge.textContent = `${thirstyCount} haus`;
-        badge.className = "status-chip water";
+      if (minFreshnessPct === 0) {
+        badge.className = "status-chip alert";
         emoji.textContent = "🥀";
+        stateText.textContent = "Layu (0%)!";
+        subText.textContent = `${thirstyCount} pot butuh disiram`;
+        bar.style.background = "var(--sagi)";
+      } else if (thirstyCount > 0) {
+        badge.className = "status-chip water";
+        emoji.textContent = "💧";
         stateText.textContent = "Waktunya Siram!";
         subText.textContent = `${thirstyCount} dari ${plants.length} pot haus`;
         bar.style.background = "var(--sky)";
       } else {
-        badge.textContent = `${plants.length} pot`;
         badge.className = "status-chip live";
         emoji.textContent = "🌻";
         stateText.textContent = "Semua Segar";
-        subText.textContent = `Kelembapan ${minFreshnessPct}% terjaga`;
+        subText.textContent = `Rata-rata lembap ${avgPct}%`;
         bar.style.background = "var(--virgo)";
       }
     }
