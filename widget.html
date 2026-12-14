@@ -4,11 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b0d17" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="VirSagi Widget" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>VirSagi Cosmic Widget ✨</title>
-  <link id="pwaManifest" rel="manifest" href="" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
@@ -407,11 +406,11 @@
       <div class="meet-duration" id="meetInfoText">Menghitung status pertemuan...</div>
       <input type="text" id="meetNoteInput" class="meet-note-input" maxlength="120" placeholder="Catatan pertemuan (opsional, misal: Ngopi bareng)..." />
       <div class="meet-btns">
-        <button type="button" class="btn-meet btn-ketemu" id="btnKetemu" onclick="handleMeetAction('BERTEMU')">
+        <button type="button" class="btn-meet btn-ketemu" id="btnKetemu" onclick="handleMeetAction('BERTEMU')" disabled>
           <span>🤝</span>
           <span>Ketemu</span>
         </button>
-        <button type="button" class="btn-meet btn-pisah" id="btnPisah" onclick="handleMeetAction('TERPISAH')">
+        <button type="button" class="btn-meet btn-pisah" id="btnPisah" onclick="handleMeetAction('TERPISAH')" disabled>
           <span>👋</span>
           <span>Pisah</span>
         </button>
@@ -441,7 +440,7 @@
       <div class="w-card mini-stat-box">
         <div class="card-top" style="margin-bottom:4px;">
           <div class="card-label">🌻 Siram</div>
-          <span class="status-chip" id="plantBadge">--%</span>
+          <span class="status-chip" id="plantBadge">--</span>
         </div>
         <div class="mini-main">
           <div class="mini-emoji" id="plantEmoji">🪴</div>
@@ -453,7 +452,7 @@
         <div class="progress-track">
           <div class="progress-fill" id="plantBar" style="width: 0%; background: var(--sky);"></div>
         </div>
-        <a class="mini-link" href="https://bbckarawang.github.io/virsagi/greenhouse.html" target="_blank">Buka Greenhouse →</a>
+        <a class="mini-link" href="https://bbckarawang.github.io/virsagi/greenhouse.html" target="_blank">Buka Care-lendar →</a>
       </div>
     </div>
 
@@ -471,27 +470,6 @@
 
   <script>
     // =========================================================================
-    // MANIFEST PWA STANDALONE AGAR BISA DI-MINIMIZE JADI FLOATING BUBBLE
-    // =========================================================================
-    (function setupDynamicManifest() {
-      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#0b0d17"/><circle cx="96" cy="96" r="76" fill="none" stroke="#34d399" stroke-width="6"/><text x="96" y="114" font-size="76" text-anchor="middle">✨</text></svg>`;
-      const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgIcon);
-      const manifest = {
-        name: "VirSagi Quick Widget",
-        short_name: "VirSagi",
-        start_url: window.location.href.split("?")[0],
-        display: "standalone",
-        background_color: "#0b0d17",
-        theme_color: "#0b0d17",
-        icons: [{ src: iconUrl, sizes: "192x192", type: "image/svg+xml" }]
-      };
-      const linkEl = document.getElementById("pwaManifest");
-      if (linkEl) {
-        linkEl.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
-      }
-    })();
-
-    // =========================================================================
     // ENDPOINT ASLI DARI MASING-MASING MODUL VIRSAGI
     // =========================================================================
     const MEET_API_URL = "https://script.google.com/macros/s/AKfycbyhtM35HtjDwUgg3X8OtmDFT_Q9Rdsw_4Dtx8EgctGy2PdzcJTE0ioNz4ShmFF07alG/exec";
@@ -500,12 +478,13 @@
     const GREENHOUSE_NPOINT_URL = "https://api.npoint.io/698df124e338bfb7872d";
     const VIRSAGILAND_NPOINT_URL = "https://api.npoint.io/06278a986aee142dc219";
 
+    // Topic MQTT yang sama persis dengan house_6.js & engine_6.js
     const MQTT_BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
     const MQTT_HOUSE_STATE_TOPIC = "virsagiland26/karawang/room1/house_state_v2";
     const MQTT_ROOM_WILDCARD = "virsagiland26/karawang/room1/+";
 
     const ROLE_KEY = "virsagi_widget_role";
-    const WILT_CYCLE_MS = 12 * 60 * 60 * 1000; // Siklus 12 jam (pagi & malam)
+    const WILT_MS = 12 * 60 * 60 * 1000;
 
     let currentRole = localStorage.getItem(ROLE_KEY) || "Virgo";
     let meetState = {
@@ -514,13 +493,27 @@
       skorErat: 1,
       totalPertemuan: 0
     };
+    let meetReady = false;
     let isSubmittingMeet = false;
-    let meetLoadedFromServer = false;
 
-    let cachedPlants = [];
+    let livePlants = [];
     let liveWateringLog = {};
     let mailboxStore = [];
     let deletedMailIds = new Set();
+
+    // Helper fetch anti-cache agar 100% segar seperti Incognito
+    function fetchFresh(url) {
+      const sep = url.includes("?") ? "&" : "?";
+      const bust = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      return fetch(`${url}${sep}_nocache=${bust}`, {
+        method: "GET",
+        cache: "no-store",
+        headers: {
+          "Cache-Control": "no-cache, no-store, must-revalidate",
+          "Pragma": "no-cache"
+        }
+      });
+    }
 
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -578,10 +571,10 @@
     }
 
     // =========================================================================
-    // 1. MENU MEET (LANGSUNG DARI SERVER, ANTI CACHE LAMA)
+    // 1. MENU MEET (LANGSUNG DARI SERVER TANPA CACHE LOKAL)
     // =========================================================================
     function renderMeetUI() {
-      if (!meetLoadedFromServer) return;
+      if (!meetReady) return;
       const badge = document.getElementById("meetBadge");
       const info = document.getElementById("meetInfoText");
       const btnKetemu = document.getElementById("btnKetemu");
@@ -611,7 +604,7 @@
 
     async function loadMeetData() {
       try {
-        const res = await fetch(`${MEET_API_URL}?_nocache=${Date.now()}`, { cache: "no-store" });
+        const res = await fetchFresh(MEET_API_URL);
         const json = await res.json();
         if (json && json.status) {
           meetState = {
@@ -620,18 +613,19 @@
             skorErat: Number(json.skorErat) || 1,
             totalPertemuan: Number(json.totalPertemuan) || 0
           };
-          meetLoadedFromServer = true;
+          meetReady = true;
           renderMeetUI();
         }
       } catch (e) {
-        if (!meetLoadedFromServer) {
+        if (!meetReady) {
           document.getElementById("meetBadge").textContent = "Offline";
+          document.getElementById("meetInfoText").textContent = "Gagal memuat status pertemuan";
         }
       }
     }
 
     async function handleMeetAction(targetStatus) {
-      if (isSubmittingMeet) return;
+      if (isSubmittingMeet || !meetReady) return;
       if (meetState.status === targetStatus) {
         showToast("Kan tadi udah? 😜");
         return;
@@ -675,7 +669,6 @@
         showToast("👋 Tercatat: Pulang / Berpisah!");
       }
 
-      meetLoadedFromServer = true;
       noteEl.value = "";
       renderMeetUI();
 
@@ -688,14 +681,14 @@
         });
       } catch (e) {}
 
-      setTimeout(() => {
+      setTimeout(async () => {
         isSubmittingMeet = false;
-        renderMeetUI();
-      }, 1200);
+        await loadMeetData();
+      }, 1500);
     }
 
     // =========================================================================
-    // 2. MENU A-CARE-RIUM (LANGSUNG DARI SERVER)
+    // 2. MENU A-CARE-RIUM (LANGSUNG DARI SERVER TANPA CACHE LOKAL)
     // =========================================================================
     function renderFansiHunger(hungerVal, feedsToday = null) {
       const hunger = Math.max(0, Math.min(100, Math.round(Number(hungerVal) || 0)));
@@ -732,9 +725,7 @@
 
     async function loadFansiData() {
       try {
-        const res = await fetch(`${ACARERIUM_API_URL}?action=get_aquarium&_nocache=${Date.now()}`, {
-          cache: "no-store"
-        });
+        const res = await fetchFresh(`${ACARERIUM_API_URL}?action=get_aquarium`);
         const json = await res.json();
         const data = json.data || json;
         if (data && typeof data.hunger !== "undefined") {
@@ -751,7 +742,7 @@
     }
 
     // =========================================================================
-    // 3. GREENHOUSE V2 (SIKLUS 12 JAM PAGI & MALAM DARI NPOINT WATERING)
+    // 3. GREENHOUSE CARE-LENDAR (LANGSUNG DARI SERVER & NPOINT WATERING)
     // =========================================================================
     function renderGreenhouseReminder(plants) {
       const badge = document.getElementById("plantBadge");
@@ -777,8 +768,8 @@
       plants.forEach((plant, idx) => {
         const key = `${plant.gen || "g"}_${idx}_${plant.nama || "plant"}`;
         const lastWatered = Number(liveWateringLog[key] || 0);
-        const diff = lastWatered ? Math.max(0, Date.now() - lastWatered) : WILT_CYCLE_MS;
-        const pct = lastWatered ? Math.max(0, Math.round((1 - diff / WILT_CYCLE_MS) * 100)) : 0;
+        const diff = lastWatered ? Math.max(0, Date.now() - lastWatered) : WILT_MS;
+        const pct = lastWatered ? Math.max(0, Math.round((1 - diff / WILT_MS) * 100)) : 0;
 
         totalPct += pct;
         if (pct < minFreshnessPct) minFreshnessPct = pct;
@@ -813,27 +804,29 @@
     async function loadGreenhouseData() {
       try {
         const [npRes, gasRes] = await Promise.allSettled([
-          fetch(`${GREENHOUSE_NPOINT_URL}?_nocache=${Date.now()}`, { cache: "no-store" }),
-          fetch(`${GREENHOUSE_API_URL}?action=getDashboard&_nocache=${Date.now()}`, { cache: "no-store" })
+          fetchFresh(GREENHOUSE_NPOINT_URL),
+          fetchFresh(`${GREENHOUSE_API_URL}?action=getDashboard`)
         ]);
 
         if (npRes.status === "fulfilled" && npRes.value.ok) {
           const npData = await npRes.value.json();
           if (npData && npData.wateringLog && typeof npData.wateringLog === "object") {
             liveWateringLog = npData.wateringLog;
+          } else {
+            liveWateringLog = {};
           }
         }
 
         if (gasRes.status === "fulfilled" && gasRes.value.ok) {
           const json = await gasRes.value.json();
           if (json.status === "success" && json.data && Array.isArray(json.data.greenhouse)) {
-            cachedPlants = json.data.greenhouse;
+            livePlants = json.data.greenhouse;
           }
         }
 
-        renderGreenhouseReminder(cachedPlants);
+        renderGreenhouseReminder(livePlants);
       } catch (e) {
-        if (document.getElementById("plantBadge").textContent === "--%") {
+        if (document.getElementById("plantBadge").textContent === "--") {
           renderGreenhouseReminder([]);
         }
       }
@@ -851,7 +844,9 @@
     }
 
     function mergeMailboxFromSource(incomingMailbox, incomingDeleted = [], replaceFull = false) {
-      if (Array.isArray(incomingDeleted)) {
+      if (replaceFull) {
+        deletedMailIds = new Set(Array.isArray(incomingDeleted) ? incomingDeleted : []);
+      } else if (Array.isArray(incomingDeleted)) {
         incomingDeleted.forEach(id => deletedMailIds.add(id));
       }
 
@@ -919,7 +914,7 @@
       if (typeof mqtt === "undefined") return;
       try {
         const client = mqtt.connect(MQTT_BROKER_URL, {
-          clientId: `virsagi_popup_${Date.now().toString(36)}`,
+          clientId: `virsagi_widget_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
           clean: true,
           connectTimeout: 5000,
           reconnectPeriod: 3000
@@ -943,10 +938,7 @@
 
     async function loadMailboxData() {
       try {
-        const res = await fetch(`${VIRSAGILAND_NPOINT_URL}?_nocache=${Date.now()}`, {
-          method: "GET",
-          cache: "no-store"
-        });
+        const res = await fetchFresh(VIRSAGILAND_NPOINT_URL);
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         if (data) {
@@ -960,9 +952,14 @@
     }
 
     // =========================================================================
-    // INIT & AUTO-REFRESH SAAT POP-UP AKTIF KEMBALI
+    // INIT & AUTO REFRESH (SAAT DIBUKA & SAAT KEMBALI AKTIF)
     // =========================================================================
+    let isRefreshingAll = false;
+
     async function refreshAll(manual = false) {
+      if (isRefreshingAll) return;
+      isRefreshingAll = true;
+
       const icon = document.getElementById("refreshIcon");
       icon.style.display = "inline-block";
       icon.style.transition = "transform 0.5s ease";
@@ -972,17 +969,20 @@
         icon.style.transform = "rotate(0deg)";
       }, 520);
 
-      await Promise.allSettled([
-        loadMeetData(),
-        loadFansiData(),
-        loadGreenhouseData(),
-        loadMailboxData()
-      ]);
-
-      if (manual) showToast("✨ Semua data diperbarui!");
+      try {
+        await Promise.allSettled([
+          loadMeetData(),
+          loadFansiData(),
+          loadGreenhouseData(),
+          loadMailboxData()
+        ]);
+        if (manual) showToast("✨ Semua data widget diperbarui!");
+      } finally {
+        isRefreshingAll = false;
+      }
     }
 
-    // Setiap kali jendela Pop-up View diketuk/dibuka dari gelembung melayang, langsung tarik data terbaru
+    // Tarik data terbaru setiap kali tab/jendela Pop-up View kembali aktif
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
         refreshAll(false);
@@ -993,13 +993,17 @@
       refreshAll(false);
     });
 
+    window.addEventListener("pageshow", () => {
+      refreshAll(false);
+    });
+
     window.addEventListener("DOMContentLoaded", () => {
       updateRoleUI();
       initMailboxMqttSync();
       refreshAll(false);
       setInterval(() => {
         renderMeetUI();
-        if (cachedPlants.length) renderGreenhouseReminder(cachedPlants);
+        if (livePlants.length) renderGreenhouseReminder(livePlants);
       }, 30000);
     });
   </script>
