@@ -359,33 +359,6 @@
       padding: 14px 8px;
     }
 
-    /* PWA Helper Bar */
-    .pwa-helper-row {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding-top: 2px;
-    }
-
-    .pwa-btn {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #cbd5e1;
-      border-radius: 999px;
-      padding: 5px 12px;
-      font-family: inherit;
-      font-size: 0.66rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .pwa-btn.install-highlight {
-      background: rgba(52, 211, 153, 0.18);
-      border-color: rgba(52, 211, 153, 0.45);
-      color: var(--virgo);
-    }
-
     /* Toast */
     .toast {
       position: fixed;
@@ -497,81 +470,16 @@
         <div class="empty-state">Memuat pesan dari VirSagiland...</div>
       </div>
     </div>
-
-    <!-- TOMBOL BANTU INSTALL PWA & UNDUH IKON PNG -->
-    <div class="pwa-helper-row" id="pwaHelperRow">
-      <button type="button" class="pwa-btn install-highlight" id="pwaInstallBtn" style="display:none;" onclick="triggerPwaInstall()">📲 Install Aplikasi</button>
-      <button type="button" class="pwa-btn" onclick="downloadPwaIcons()">🎨 Unduh Ikon PNG (192 & 512)</button>
-    </div>
   </div>
 
   <script>
     // =========================================================================
-    // REGISTRASI SERVICE WORKER & PWA INSTALL PROMPT
+    // REGISTRASI SERVICE WORKER KHUSUS SCOPE WIDGET.HTML SAJA
     // =========================================================================
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/virsagi/widget-sw.js", { scope: "/virsagi/" }).catch(() => {});
+        navigator.serviceWorker.register("/virsagi/widget-sw.js", { scope: "/virsagi/widget.html" }).catch(() => {});
       });
-    }
-
-    let deferredInstallPrompt = null;
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-      const btn = document.getElementById("pwaInstallBtn");
-      if (btn) btn.style.display = "inline-flex";
-    });
-
-    async function triggerPwaInstall() {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      await deferredInstallPrompt.userChoice;
-      deferredInstallPrompt = null;
-      document.getElementById("pwaInstallBtn").style.display = "none";
-    }
-
-    // Generator ikon PNG langsung dari browser agar siap upload ke GitHub
-    function downloadPwaIcons() {
-      [192, 512].forEach((size, index) => {
-        const canvas = document.createElement("canvas");
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext("2d");
-
-        // Background gelap kosmik
-        const grad = ctx.createRadialGradient(size * 0.5, size * 0.25, size * 0.05, size * 0.5, size * 0.5, size * 0.7);
-        grad.addColorStop(0, "#1e2647");
-        grad.addColorStop(1, "#0b0d17");
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, size, size);
-
-        // Cincin orbit Virgo-Sagittarius
-        const ringGrad = ctx.createLinearGradient(0, 0, size, size);
-        ringGrad.addColorStop(0, "#34d399");
-        ringGrad.addColorStop(0.5, "#fde047");
-        ringGrad.addColorStop(1, "#fb7185");
-        ctx.strokeStyle = ringGrad;
-        ctx.lineWidth = Math.round(size * 0.045);
-        ctx.beginPath();
-        ctx.arc(size / 2, size / 2, size * 0.36, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Teks simbol kosmik
-        ctx.fillStyle = "#f8fafc";
-        ctx.font = `bold ${Math.round(size * 0.24)}px sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("♍✨♐", size / 2, size / 2);
-
-        setTimeout(() => {
-          const link = document.createElement("a");
-          link.download = `widget-icon-${size}.png`;
-          link.href = canvas.toDataURL("image/png");
-          link.click();
-        }, index * 350);
-      });
-      showToast("📥 Mengunduh widget-icon-192.png & 512.png");
     }
 
     // =========================================================================
@@ -606,7 +514,6 @@
     let mailboxStore = [];
     let deletedMailIds = new Set();
 
-    // Muat cache surat lokal agar saat refresh tidak pernah berkedip kosong
     try {
       const savedMail = JSON.parse(localStorage.getItem(MAIL_CACHE_KEY) || "null");
       if (savedMail && Array.isArray(savedMail.mailbox)) {
@@ -852,7 +759,7 @@
     }
 
     // =========================================================================
-    // 3. GREENHOUSE V3 (SAMA PERSIS DENGAN GREENHOUSE V3.HTML)
+    // 3. GREENHOUSE V3
     // =========================================================================
     function getPotKey(plant, index) {
       return `${plant.gen || "g"}_${index}_${plant.nama || "plant"}`;
@@ -1008,7 +915,7 @@
     }
 
     // =========================================================================
-    // 4. VIRSAGILAND KOTAK PESAN (AMAN SAAT REFRESH + CACHE LOKAL + MQTT)
+    // 4. VIRSAGILAND KOTAK PESAN
     // =========================================================================
     function escapeHtml(str) {
       return String(str)
@@ -1133,7 +1040,7 @@
     }
 
     // =========================================================================
-    // INIT & AUTO-REFRESH SAAT POP-UP AKTIF KEMBALI
+    // INIT & AUTO-REFRESH
     // =========================================================================
     async function refreshAll(manual = false) {
       const icon = document.getElementById("refreshIcon");
