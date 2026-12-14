@@ -11,7 +11,6 @@
     :root {
       --bg-void: #0b0d17;
       --bg-card: #131728;
-      --bg-card-hover: #191f36;
       --border-cosmic: rgba(167, 139, 250, 0.24);
       --virgo: #34d399;
       --sagi: #fb7185;
@@ -119,6 +118,7 @@
       align-items: center;
       justify-content: space-between;
       margin-bottom: 8px;
+      gap: 6px;
     }
 
     .card-label {
@@ -132,6 +132,12 @@
       gap: 6px;
     }
 
+    .card-top-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
     .status-chip {
       font-size: 0.68rem;
       font-weight: 700;
@@ -139,6 +145,7 @@
       border-radius: 999px;
       background: rgba(148, 163, 184, 0.14);
       color: #cbd5e1;
+      white-space: nowrap;
     }
 
     .status-chip.live {
@@ -375,7 +382,10 @@
     <div class="w-card">
       <div class="card-top">
         <div class="card-label">💞 Meet Tracker</div>
-        <span class="status-chip" id="meetBadge">Memuat...</span>
+        <div class="card-top-right">
+          <a class="mini-link" style="margin-top:0;" href="https://bbckarawang.github.io/virsagi/fitur/connection.html" target="_blank">Buka →</a>
+          <span class="status-chip" id="meetBadge">Memuat...</span>
+        </div>
       </div>
       <div class="meet-duration" id="meetInfoText">Menghitung status pertemuan...</div>
       <div class="meet-btns">
@@ -408,7 +418,7 @@
         <div class="progress-track">
           <div class="progress-fill" id="fansiBar" style="width: 0%; background: var(--virgo);"></div>
         </div>
-        <a class="mini-link" href="https://bbckarawang.github.io/virsagi/acarerium" target="_blank">Buka A-care-rium →</a>
+        <a class="mini-link" href="https://bbckarawang.github.io/virsagi/fitur/aquarium.html" target="_blank">Buka A-care-rium →</a>
       </div>
 
       <!-- Greenhouse Watering Reminder Only -->
@@ -427,7 +437,7 @@
         <div class="progress-track">
           <div class="progress-fill" id="plantBar" style="width: 0%; background: var(--sky);"></div>
         </div>
-        <a class="mini-link" href="https://bbckarawang.github.io/virsagi/greenhouse" target="_blank">Buka Greenhouse →</a>
+        <a class="mini-link" href="https://bbckarawang.github.io/virsagi/greenhouse.html" target="_blank">Buka Greenhouse →</a>
       </div>
     </div>
 
@@ -435,7 +445,10 @@
     <div class="w-card">
       <div class="card-top">
         <div class="card-label">💌 Kotak Pesan VirSagiland</div>
-        <span class="status-chip" id="mailCountBadge">0 pesan</span>
+        <div class="card-top-right">
+          <a class="mini-link" style="margin-top:0;" href="https://bbckarawang.github.io/virsagi/virtual-world/index.html" target="_blank">Masuk →</a>
+          <span class="status-chip" id="mailCountBadge">0 pesan</span>
+        </div>
       </div>
       <div class="mailbox-list" id="mailboxList">
         <div class="empty-state">Memuat pesan dari VirSagiland...</div>
@@ -445,10 +458,10 @@
 
   <script>
     // =========================================================================
-    // ENDPOINT & KONFIGURASI DARI MASING-MASING MODUL VIRSAGI
+    // ENDPOINT ASLI MASING-MASING MODUL VIRSAGI
     // =========================================================================
-    const MEET_API_URL = "https://script.google.com/macros/s/AKfycbxfh_xJ_m22q69Q73xY9_H732V420Z3a_F9P7B5m8O1C_s2t9u0v1w2x3y4z5A6B7C/exec";
-    const ACARERIUM_API_URL = "https://script.google.com/macros/s/AKfycby8n9-5-0_y1Z2a3b4c5d6e7f8g9h0i1j2k3l4m5n6o7p8q9r0s1t2u3v4w5x6y7z/exec";
+    const MEET_API_URL = "https://script.google.com/macros/s/AKfycbyhtM35HtjDwUgg3X8OtmDFT_Q9Rdsw_4Dtx8EgctGy2PdzcJTE0ioNz4ShmFF07alG/exec";
+    const ACARERIUM_API_URL = "https://script.google.com/macros/s/AKfycbzoCtaFdkPY_X6DZHFEL38dD2bvTIfMf0hILEAnrXzQcqh8J-s2JrB1-2Dk42ypIivq/exec";
     const GREENHOUSE_API_URL = "https://script.google.com/macros/s/AKfycbzoCtaFdkPY_X6DZHFEL38dD2bvTIfMf0hILEAnrXzQcqh8J-s2JrB1-2Dk42ypIivq/exec";
     const VIRSAGILAND_NPOINT_URL = "https://api.npoint.io/06278a986aee142dc219";
 
@@ -463,6 +476,7 @@
       startTime: null,
       lastEndTime: null
     };
+    let isSubmittingMeet = false;
     let meetTimerInterval = null;
 
     function showToast(msg) {
@@ -529,16 +543,16 @@
       if (meetState.isMeeting && meetState.startTime) {
         badge.textContent = "Sedang Bersama 💚";
         badge.className = "status-chip live";
-        btnKetemu.disabled = true;
-        btnPisah.disabled = false;
+        btnKetemu.disabled = true || isSubmittingMeet;
+        btnPisah.disabled = false || isSubmittingMeet;
 
         const elapsed = Date.now() - new Date(meetState.startTime).getTime();
         info.textContent = `Ketemu ${formatTimeNoTZ(meetState.startTime)} • Durasi ${formatDuration(elapsed)}`;
       } else {
         badge.textContent = "Sedang Berpisah";
         badge.className = "status-chip";
-        btnKetemu.disabled = false;
-        btnPisah.disabled = true;
+        btnKetemu.disabled = false || isSubmittingMeet;
+        btnPisah.disabled = true || isSubmittingMeet;
 
         if (meetState.lastEndTime) {
           info.textContent = `Terakhir pisah ${formatTimeNoTZ(meetState.lastEndTime)}`;
@@ -546,6 +560,43 @@
           info.textContent = "Siap mencatat pertemuan berikutnya ✨";
         }
       }
+    }
+
+    function parseMeetResponse(json) {
+      const data = (json && json.data) ? json.data : json;
+      if (!data || typeof data !== "object") return null;
+
+      // Mendukung berbagai format response dari Code.gs Meet
+      if (Array.isArray(data.sessions) && data.sessions.length > 0) {
+        const latest = data.sessions[data.sessions.length - 1];
+        const hasEnd = Boolean(latest.endTime || latest.end || latest.pisah || latest.waktuPisah);
+        return {
+          isMeeting: !hasEnd,
+          startTime: latest.startTime || latest.start || latest.ketemu || latest.waktuKetemu || null,
+          lastEndTime: latest.endTime || latest.end || latest.pisah || latest.waktuPisah || null
+        };
+      }
+
+      if (Array.isArray(data.history) && data.history.length > 0) {
+        const latest = data.history[0];
+        const isMeet = /ketemu|meet|start|mulai/i.test(String(latest.status || latest.action || latest.tipe || ""));
+        return {
+          isMeeting: isMeet,
+          startTime: isMeet ? (latest.timestamp || latest.waktu || latest.startTime) : null,
+          lastEndTime: !isMeet ? (latest.timestamp || latest.waktu || latest.endTime) : null
+        };
+      }
+
+      const active = Boolean(
+        data.isMeeting ||
+        data.inSession ||
+        /meeting|ketemu|bersama|active/i.test(String(data.status || data.state || ""))
+      );
+      return {
+        isMeeting: active,
+        startTime: data.startTime || data.ketemuAt || data.waktuKetemu || (data.activeSession && data.activeSession.start) || null,
+        lastEndTime: data.lastEndTime || data.pisahAt || data.waktuPisah || null
+      };
     }
 
     async function loadMeetData() {
@@ -557,55 +608,86 @@
         }
       } catch (e) {}
 
-      try {
-        const res = await fetch(`${MEET_API_URL}?action=getStatus&_t=${Date.now()}`);
-        const json = await res.json();
-        const data = json.data || json;
-        if (data) {
-          const active = Boolean(data.isMeeting || data.status === "meeting" || data.activeSession);
-          meetState = {
-            isMeeting: active,
-            startTime: data.startTime || data.ketemuAt || (data.activeSession && data.activeSession.start) || null,
-            lastEndTime: data.lastEndTime || data.pisahAt || null
-          };
-          localStorage.setItem(MEET_CACHE_KEY, JSON.stringify(meetState));
-          renderMeetUI();
-        }
-      } catch (e) {
-        renderMeetUI();
+      // Coba beberapa nama action GET umum pada Apps Script Meet
+      const actions = ["getStatus", "getDashboard", "getData", ""];
+      for (const act of actions) {
+        try {
+          const url = act
+            ? `${MEET_API_URL}?action=${act}&_t=${Date.now()}`
+            : `${MEET_API_URL}?_t=${Date.now()}`;
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const json = await res.json();
+          const parsed = parseMeetResponse(json);
+          if (parsed && (parsed.startTime || parsed.lastEndTime || typeof parsed.isMeeting === "boolean")) {
+            meetState = {
+              isMeeting: parsed.isMeeting,
+              startTime: parsed.startTime || meetState.startTime,
+              lastEndTime: parsed.lastEndTime || meetState.lastEndTime
+            };
+            localStorage.setItem(MEET_CACHE_KEY, JSON.stringify(meetState));
+            renderMeetUI();
+            return;
+          }
+        } catch (e) {}
       }
+      renderMeetUI();
     }
 
     async function handleMeetAction(type) {
+      if (isSubmittingMeet) return;
+      isSubmittingMeet = true;
+
       const nowIso = new Date().toISOString();
       const actor = currentRole === "Virgo" ? "Irfan" : "Desy";
 
       if (type === "ketemu") {
         meetState.isMeeting = true;
         meetState.startTime = nowIso;
-        showToast("💚 Tercatat: Sedang Ketemu!");
+        showToast("💚 Mengirim status: Ketemu...");
       } else {
         meetState.isMeeting = false;
         meetState.lastEndTime = nowIso;
-        showToast("👋 Tercatat: Sudah Pisah!");
+        showToast("👋 Mengirim status: Pisah...");
       }
 
       localStorage.setItem(MEET_CACHE_KEY, JSON.stringify(meetState));
       renderMeetUI();
 
+      const payloadObj = {
+        action: type,
+        type: type,
+        status: type === "ketemu" ? "Ketemu" : "Pisah",
+        actor: actor,
+        user: actor,
+        timestamp: nowIso
+      };
+
       try {
+        // Kirim via POST (doPost Apps Script)
         await fetch(MEET_API_URL, {
           method: "POST",
           mode: "no-cors",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            action: type,
-            status: type,
-            actor: actor,
-            timestamp: nowIso
-          })
+          body: JSON.stringify(payloadObj)
         });
-      } catch (e) {}
+
+        // Sekaligus panggil GET fallback bila Apps Script menangani aksi lewat doGet(?action=ketemu/pisah)
+        const qs = new URLSearchParams({
+          action: type,
+          actor: actor,
+          timestamp: nowIso,
+          _t: String(Date.now())
+        });
+        fetch(`${MEET_API_URL}?${qs.toString()}`, { mode: "no-cors" }).catch(() => {});
+
+        showToast(type === "ketemu" ? "💚 Tercatat: Sedang Ketemu!" : "👋 Tercatat: Sudah Pisah!");
+      } catch (e) {
+        showToast("⚠️ Tersimpan lokal, gagal sinkron jaringan");
+      } finally {
+        isSubmittingMeet = false;
+        renderMeetUI();
+      }
     }
 
     // =========================================================================
@@ -652,15 +734,19 @@
       } catch (e) {}
 
       try {
-        const res = await fetch(`${ACARERIUM_API_URL}?action=getState&_t=${Date.now()}`);
+        const res = await fetch(`${ACARERIUM_API_URL}?action=getDashboard&_t=${Date.now()}`);
         const json = await res.json();
-        const data = json.data || json;
+        const data = (json && json.data) ? json.data : json;
         if (data) {
-          let hunger = typeof data.hunger !== "undefined" ? Number(data.hunger) : 80;
-          if (data.lastFed) {
-            const elapsedHours = (Date.now() - new Date(data.lastFed).getTime()) / (1000 * 60 * 60);
-            const decay = Math.floor(elapsedHours * 11);
-            hunger = Math.max(0, Math.min(100, hunger - decay));
+          const fish = data.fish || data.fansi || data;
+          let hunger = typeof fish.hunger !== "undefined" ? Number(fish.hunger) : 80;
+          const lastFed = fish.lastFed || fish.lastFeed || data.lastFed;
+          if (lastFed) {
+            const elapsedHours = (Date.now() - new Date(lastFed).getTime()) / (1000 * 60 * 60);
+            if (!isNaN(elapsedHours) && elapsedHours > 0) {
+              const decay = Math.floor(elapsedHours * 11);
+              hunger = Math.max(0, Math.min(100, hunger - decay));
+            }
           }
           localStorage.setItem("acarerium_state_cache", JSON.stringify({ hunger }));
           renderFansiHunger(hunger);
@@ -767,7 +853,6 @@
         return;
       }
 
-      // Di house_2.js, pesan terbaru sudah ditaruh di index 0 (unshift)
       const latest = messages.slice(0, 15);
       countBadge.textContent = `${messages.length} surat`;
 
