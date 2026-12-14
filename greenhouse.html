@@ -85,7 +85,7 @@
       box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.45), 0 8px 20px rgba(2, 132, 199, 0.45);
     }
 
-    /* Ruang Greenhouse Kaca (Tinggi dinamis agar muat >10 hingga puluhan tanaman) */
+    /* Ruang Greenhouse Kaca */
     .greenhouse-room {
       position: relative;
       width: 100%;
@@ -138,7 +138,7 @@
       z-index: 1;
     }
 
-    /* Rak Atas Kiri & Kanan agar area atas muat banyak pot */
+    /* Rak Atas Kiri & Kanan */
     .shelf-left-top {
       position: absolute;
       left: 0;
@@ -290,7 +290,6 @@
       transform-origin: bottom center;
     }
 
-    /* Efek Layu jika > 24 jam tidak disiram */
     .draggable-pot.wilted .pot-plant-emoji {
       filter: grayscale(0.62) sepia(0.35) brightness(0.82) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.2));
       transform: rotate(16deg) scaleY(0.88) translateY(4px);
@@ -300,7 +299,6 @@
       filter: brightness(0.85) saturate(0.75);
     }
 
-    /* Lencana Haus */
     .thirsty-badge {
       position: absolute;
       top: -6px;
@@ -321,7 +319,6 @@
       50% { transform: translateY(-4px); }
     }
 
-    /* Efek Segar Setelah Disiram */
     .draggable-pot.fresh-bloom .pot-plant-emoji {
       animation: bloomPop 0.65s ease;
     }
@@ -527,7 +524,7 @@
 
   <div class="app-wrap">
     <div class="top-bar">
-      <a href="https://bbckarawang.github.io/virsagi/care_lendar" class="nav-pill">
+      <a href="https://bbckarawang.github.io/virsagi/care-lendar" class="nav-pill">
         <span>←</span>
         <span>Kembali ke Care-lendar</span>
       </a>
@@ -558,9 +555,11 @@
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbzoCtaFdkPY_X6DZHFEL38dD2bvTIfMf0hILEAnrXzQcqh8J-s2JrB1-2Dk42ypIivq/exec";
+    const GREENHOUSE_NPOINT_URL = "https://api.npoint.io/698df124e338bfb7872d";
+
     const POS_STORAGE_KEY = "virsagi_greenhouse_pot_positions_v2";
     const WATER_STORAGE_KEY = "virsagi_greenhouse_watering_v1";
-    const WILT_MS = 24 * 60 * 60 * 1000; // 1 hari (24 jam) tidak disiram -> layu
+    const WILT_MS = 24 * 60 * 60 * 1000;
 
     let harvestedPlants = [];
     let savedPositions = loadJson(POS_STORAGE_KEY, {});
@@ -568,6 +567,7 @@
     let isWaterMode = false;
     let activeModalKey = null;
     let activeModalPlant = null;
+    let isSyncingNpoint = false;
 
     function loadJson(key, fallback) {
       try {
@@ -581,6 +581,50 @@
       try {
         localStorage.setItem(key, JSON.stringify(val));
       } catch (e) {}
+    }
+
+    async function syncGreenhouseCloud(pushChanges = false) {
+      if (!GREENHOUSE_NPOINT_URL || isSyncingNpoint) return;
+      isSyncingNpoint = true;
+
+      try {
+        const res = await fetch(`${GREENHOUSE_NPOINT_URL}?t=${Date.now()}`, { cache: "no-store" });
+        if (res.ok) {
+          const remote = await res.json();
+          if (remote && typeof remote === "object") {
+            if (remote.wateringLog && typeof remote.wateringLog === "object") {
+              Object.keys(remote.wateringLog).forEach((k) => {
+                const remoteTs = Number(remote.wateringLog[k]) || 0;
+                const localTs = Number(wateringLog[k]) || 0;
+                if (remoteTs > localTs) {
+                  wateringLog[k] = remoteTs;
+                }
+              });
+              saveJson(WATER_STORAGE_KEY, wateringLog);
+            }
+
+            if (remote.savedPositions && typeof remote.savedPositions === "object") {
+              savedPositions = { ...remote.savedPositions, ...savedPositions };
+              saveJson(POS_STORAGE_KEY, savedPositions);
+            }
+          }
+        }
+
+        if (pushChanges) {
+          await fetch(GREENHOUSE_NPOINT_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              wateringLog,
+              savedPositions,
+              updatedAt: Date.now()
+            })
+          });
+        }
+      } catch (e) {
+      } finally {
+        isSyncingNpoint = false;
+      }
     }
 
     function showToast(msg) {
@@ -618,9 +662,9 @@
     function isPlantWilted(key) {
       const lastWatered = wateringLog[key];
       if (!lastWatered) {
-        // Inisialisasi pertama kali saat tanaman baru masuk agar mulai dalam kondisi segar
         wateringLog[key] = Date.now();
         saveJson(WATER_STORAGE_KEY, wateringLog);
+        syncGreenhouseCloud(true);
         return false;
       }
       return (Date.now() - lastWatered) >= WILT_MS;
@@ -662,6 +706,7 @@
       const wasWilted = isPlantWilted(key);
       wateringLog[key] = Date.now();
       saveJson(WATER_STORAGE_KEY, wateringLog);
+      syncGreenhouseCloud(true);
 
       potEl.classList.remove("wilted");
       potEl.classList.add("wet-soil", "fresh-bloom");
@@ -700,12 +745,10 @@
       document.getElementById("letterModal").classList.remove("open");
     }
 
-    /* Penghitung koordinat awal agar >10 sampai puluhan tanaman tetap muat dan mengisi area atas maupun bawah */
     function computeDefaultSlot(index, roomW) {
       const cols = Math.max(3, Math.floor((roomW - 24) / 102));
       const colWidth = (roomW - 24) / cols;
 
-      // 4 pot pertama ditaruh di rak atas (2 kiri, 2 kanan) supaya atas tidak cuma 1
       if (index < 4) {
         const isRightShelf = index >= 2;
         const shelfIdx = index % 2;
@@ -716,7 +759,6 @@
         };
       }
 
-      // Sisanya tersusun rapi bertingkat di lantai batu ke bawah tanpa menumpuk
       const floorIndex = index - 4;
       const row = Math.floor(floorIndex / cols);
       const col = floorIndex % cols;
@@ -764,7 +806,6 @@
       const roomW = room.clientWidth || 440;
       let maxBottomY = 560;
 
-      // Hitung kebutuhan tinggi ruangan supaya menampung >10 bahkan puluhan pot
       harvestedPlants.forEach((plant, idx) => {
         const key = getPotKey(plant, idx);
         const slot = computeDefaultSlot(idx, roomW);
@@ -847,6 +888,7 @@
               y: parseFloat(potEl.style.top) || 0
             };
             saveJson(POS_STORAGE_KEY, savedPositions);
+            syncGreenhouseCloud(true);
           }
         });
 
@@ -859,7 +901,7 @@
     function mergeAllCollections(primaryList, secondaryList) {
       const merged = [];
       const seen = new Set();
-      [...(primaryList || []), ...(secondaryList || [])].forEach((item, idx) => {
+      [...(primaryList || []), ...(secondaryList || [])].forEach((item) => {
         if (!item) return;
         const sig = `${item.gen || ""}_${item.nama || ""}_${item.surat || ""}`;
         if (!seen.has(sig)) {
@@ -884,11 +926,13 @@
         }
       } catch (e) {}
 
+      await syncGreenhouseCloud(false);
+      if (harvestedPlants.length) renderPots();
+
       try {
         const res = await fetch(`${API_URL}?action=getDashboard&_t=${Date.now()}`);
         const json = await res.json();
         if (json.status === "success" && json.data && Array.isArray(json.data.greenhouse)) {
-          // Memastikan seluruh koleksi greenhouse dari server maupun cache terambil utuh
           harvestedPlants = mergeAllCollections(json.data.greenhouse, cachedList);
           localStorage.setItem("carelendar_cosmic_cache", JSON.stringify(json.data));
           renderPots();
@@ -896,8 +940,8 @@
       } catch (e) {}
     }
 
-    // Cek berkala setiap 1 menit jika ada tanaman yang melewati batas 24 jam
-    setInterval(() => {
+    setInterval(async () => {
+      await syncGreenhouseCloud(false);
       if (harvestedPlants.length) renderPots();
     }, 60000);
 
