@@ -290,28 +290,54 @@
       transform-origin: bottom center;
     }
 
+    /* Layu bertahap saat kelembapan rendah (< 25%) hingga 0% (tidak mati) */
+    .draggable-pot.wilting .pot-plant-emoji {
+      filter: grayscale(0.32) sepia(0.18) brightness(0.92) drop-shadow(0 5px 8px rgba(0, 0, 0, 0.2));
+      transform: rotate(8deg) scaleY(0.94) translateY(2px);
+    }
+
     .draggable-pot.wilted .pot-plant-emoji {
-      filter: grayscale(0.62) sepia(0.35) brightness(0.82) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.2));
-      transform: rotate(16deg) scaleY(0.88) translateY(4px);
+      filter: grayscale(0.65) sepia(0.38) brightness(0.8) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.2));
+      transform: rotate(18deg) scaleY(0.86) translateY(5px);
     }
 
     .draggable-pot.wilted .terracotta-pot {
       filter: brightness(0.85) saturate(0.75);
     }
 
-    .thirsty-badge {
+    /* Lencana Kelembapan Persentase di Pojok Pot */
+    .moisture-badge {
       position: absolute;
       top: -6px;
-      right: 10px;
-      background: #0284c7;
-      color: #fff;
-      font-size: 0.68rem;
+      right: 4px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #86efac;
+      font-size: 0.62rem;
+      font-weight: 800;
       padding: 2px 6px;
       border-radius: 999px;
-      border: 1.5px solid #bae6fd;
+      border: 1px solid rgba(134, 239, 172, 0.45);
       box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
       pointer-events: none;
+    }
+
+    .moisture-badge.mid {
+      color: #fde047;
+      border-color: rgba(253, 224, 71, 0.5);
+    }
+
+    .moisture-badge.low {
+      background: #0284c7;
+      color: #fff;
+      border-color: #bae6fd;
       animation: bounceDrop 1.3s infinite ease-in-out;
+    }
+
+    .moisture-badge.dry {
+      background: #e11d48;
+      color: #fff;
+      border-color: #fecdd3;
+      animation: bounceDrop 1.1s infinite ease-in-out;
     }
 
     @keyframes bounceDrop {
@@ -346,8 +372,25 @@
       border-top-color: #854d0e;
     }
 
+    /* Bar Mini Kelembapan di Bawah Pot */
+    .pot-meter {
+      width: 58px;
+      height: 4px;
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 3px;
+      pointer-events: none;
+    }
+
+    .pot-meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.4s ease, background 0.4s ease;
+    }
+
     .pot-label {
-      margin-top: 4px;
+      margin-top: 3px;
       background: rgba(15, 23, 42, 0.84);
       color: #fff;
       font-size: 0.62rem;
@@ -547,7 +590,7 @@
       <div class="bg-foliage" style="right: 12px; top: 150px;">🌿</div>
       <div class="bg-foliage" style="right: 18px; top: 265px;">🌺</div>
 
-      <div class="room-header-tag" id="roomHint">🏡 Geser pot sesukamu • Aktifkan Alat Siram untuk menyiram</div>
+      <div class="room-header-tag" id="roomHint">🏡 Siram pagi & malam (12 jam) • Geser pot sesukamu</div>
       <div class="status-strip" id="collectionSummary">Memuat koleksi tanaman...</div>
       <div id="potsLayer"></div>
     </div>
@@ -559,7 +602,9 @@
 
     const POS_STORAGE_KEY = "virsagi_greenhouse_pot_positions_v2";
     const WATER_STORAGE_KEY = "virsagi_greenhouse_watering_v1";
-    const WILT_MS = 24 * 60 * 60 * 1000;
+
+    // Siklus 12 jam (2x sehari: pagi & malam), kelembapan turun dari 100% ke 0% tanpa mati
+    const WILT_CYCLE_MS = 12 * 60 * 60 * 1000;
 
     let harvestedPlants = [];
     let savedPositions = loadJson(POS_STORAGE_KEY, {});
@@ -617,6 +662,7 @@
             body: JSON.stringify({
               wateringLog,
               savedPositions,
+              cycleHours: 12,
               updatedAt: Date.now()
             })
           });
@@ -647,11 +693,11 @@
 
       if (isWaterMode) {
         label.textContent = "Alat Siram: ON";
-        hint.textContent = "🚿 Mode Siram Aktif • Ketuk pot mana saja untuk menyiram air!";
+        hint.textContent = "🚿 Mode Siram Aktif • Ketuk pot untuk mengisi kelembapan ke 100%!";
         showToast("Mode Alat Siram aktif! Ketuk bunga untuk menyiram 🚿💧");
       } else {
         label.textContent = "Alat Siram: OFF";
-        hint.textContent = "🏡 Geser pot sesukamu • Ketuk pot untuk baca surat";
+        hint.textContent = "🏡 Siram pagi & malam (12 jam) • Geser pot sesukamu";
       }
     }
 
@@ -659,26 +705,35 @@
       return `${plant.gen || "g"}_${index}_${plant.nama || "plant"}`;
     }
 
-    function isPlantWilted(key) {
-      const lastWatered = wateringLog[key];
+    // Hitung persentase kelembapan saat ini (100% -> 0% dalam 12 jam, mentok di 0% & tidak mati)
+    function getMoisturePercent(key) {
+      let lastWatered = Number(wateringLog[key]) || 0;
       if (!lastWatered) {
-        wateringLog[key] = Date.now();
+        lastWatered = Date.now();
+        wateringLog[key] = lastWatered;
         saveJson(WATER_STORAGE_KEY, wateringLog);
         syncGreenhouseCloud(true);
-        return false;
+        return 100;
       }
-      return (Date.now() - lastWatered) >= WILT_MS;
+      const elapsed = Math.max(0, Date.now() - lastWatered);
+      const remainingRatio = Math.max(0, 1 - (elapsed / WILT_CYCLE_MS));
+      return Math.round(remainingRatio * 100);
     }
 
     function getCareStatusText(key) {
-      const lastWatered = wateringLog[key] || Date.now();
-      const diff = Date.now() - lastWatered;
-      if (diff >= WILT_MS) {
-        const days = Math.floor(diff / WILT_MS);
-        return `🥀 Sedang layu (${days} hari belum disiram) — yuk siram biar segar lagi!`;
+      const pct = getMoisturePercent(key);
+      if (pct <= 0) {
+        return `🥀 Kelembapan 0% (Layu) — tidak mati kok, yuk siram biar 100% lagi!`;
       }
-      const hoursLeft = Math.max(1, Math.ceil((WILT_MS - diff) / (60 * 60 * 1000)));
-      return `💧 Segar terawat • Aman untuk ${hoursLeft} jam ke depan`;
+      if (pct <= 25) {
+        return `💧 Kelembapan ${pct}% (Mulai layu) — waktunya jadwal siram pagi/malam!`;
+      }
+      const lastWatered = Number(wateringLog[key]) || Date.now();
+      const minsLeft = Math.max(1, Math.ceil((WILT_CYCLE_MS - (Date.now() - lastWatered)) / 60000));
+      const hrs = Math.floor(minsLeft / 60);
+      const mins = minsLeft % 60;
+      const timeLabel = hrs > 0 ? `${hrs} jam ${mins} menit` : `${mins} menit`;
+      return `💧 Kelembapan ${pct}% • Segar untuk ${timeLabel} ke depan`;
     }
 
     function triggerWaterAnimation(potEl, key, plant) {
@@ -703,23 +758,32 @@
       room.appendChild(fx);
       setTimeout(() => fx.remove(), 1250);
 
-      const wasWilted = isPlantWilted(key);
+      const prevPct = getMoisturePercent(key);
       wateringLog[key] = Date.now();
       saveJson(WATER_STORAGE_KEY, wateringLog);
       syncGreenhouseCloud(true);
 
-      potEl.classList.remove("wilted");
+      potEl.classList.remove("wilted", "wilting");
       potEl.classList.add("wet-soil", "fresh-bloom");
-      const badge = potEl.querySelector(".thirsty-badge");
-      if (badge) badge.remove();
+
+      const badge = potEl.querySelector(".moisture-badge");
+      if (badge) {
+        badge.className = "moisture-badge";
+        badge.textContent = "💧 100%";
+      }
+      const meterFill = potEl.querySelector(".pot-meter-fill");
+      if (meterFill) {
+        meterFill.style.width = "100%";
+        meterFill.style.background = "#34d399";
+      }
 
       setTimeout(() => potEl.classList.remove("fresh-bloom"), 700);
       updateSummaryStrip();
 
-      if (wasWilted) {
-        showToast(`✨ ${plant.nama || "Tanaman"} kembali segar mekar setelah disiram!`);
+      if (prevPct <= 25) {
+        showToast(`✨ ${plant.nama || "Tanaman"} kembali segar 100% setelah disiram!`);
       } else {
-        showToast(`💧 ${plant.nama || "Tanaman"} berhasil disiram dengan penuh kasih!`);
+        showToast(`💧 ${plant.nama || "Tanaman"} disiram penuh (100%)!`);
       }
     }
 
@@ -766,7 +830,7 @@
 
       return {
         x: Math.round(14 + col * colWidth + staggerX),
-        y: Math.round(245 + row * 116)
+        y: Math.round(245 + row * 122)
       };
     }
 
@@ -776,15 +840,21 @@
         strip.textContent = "0 koleksi tanaman";
         return;
       }
-      let wiltedCount = 0;
+      let totalPct = 0;
+      let thirstyCount = 0;
+
       harvestedPlants.forEach((p, idx) => {
-        if (isPlantWilted(getPotKey(p, idx))) wiltedCount++;
+        const pct = getMoisturePercent(getPotKey(p, idx));
+        totalPct += pct;
+        if (pct <= 25) thirstyCount++;
       });
 
-      if (wiltedCount > 0) {
-        strip.innerHTML = `<span>🪴 ${harvestedPlants.length} Koleksi</span><span>•</span><span style="color:#7dd3fc;">💧 ${wiltedCount} butuh disiram</span>`;
+      const avgPct = Math.round(totalPct / harvestedPlants.length);
+
+      if (thirstyCount > 0) {
+        strip.innerHTML = `<span>🪴 ${harvestedPlants.length} Pot</span><span>•</span><span style="color:#7dd3fc;">💧 ${thirstyCount} haus (rata-rata ${avgPct}%)</span>`;
       } else {
-        strip.innerHTML = `<span>🪴 ${harvestedPlants.length} Koleksi</span><span>•</span><span style="color:#86efac;">✨ Semua segar</span>`;
+        strip.innerHTML = `<span>🪴 ${harvestedPlants.length} Pot</span><span>•</span><span style="color:#86efac;">✨ Kelembapan ${avgPct}%</span>`;
       }
     }
 
@@ -810,8 +880,8 @@
         const key = getPotKey(plant, idx);
         const slot = computeDefaultSlot(idx, roomW);
         const pos = savedPositions[key] || slot;
-        if (pos.y + 135 > maxBottomY) {
-          maxBottomY = pos.y + 135;
+        if (pos.y + 140 > maxBottomY) {
+          maxBottomY = pos.y + 140;
         }
       });
 
@@ -824,20 +894,40 @@
         const rawPos = savedPositions[key] || slot;
         const pos = {
           x: Math.min(roomW - 96, Math.max(8, rawPos.x)),
-          y: Math.min(roomH - 110, Math.max(66, rawPos.y))
+          y: Math.min(roomH - 115, Math.max(66, rawPos.y))
         };
 
-        const wilted = isPlantWilted(key);
-        const recentlyWatered = (Date.now() - (wateringLog[key] || 0)) < (6 * 60 * 60 * 1000);
+        const pct = getMoisturePercent(key);
+        const isDry = pct === 0;
+        const isWilting = pct > 0 && pct <= 25;
+        const recentlyWatered = pct >= 65;
+
+        let badgeClass = "moisture-badge";
+        let meterColor = "#34d399";
+        let badgeText = `💧 ${pct}%`;
+
+        if (isDry) {
+          badgeClass = "moisture-badge dry";
+          meterColor = "#fb7185";
+          badgeText = `🥀 0%`;
+        } else if (isWilting) {
+          badgeClass = "moisture-badge low";
+          meterColor = "#38bdf8";
+          badgeText = `💧 ${pct}%`;
+        } else if (pct < 60) {
+          badgeClass = "moisture-badge mid";
+          meterColor = "#fde047";
+        }
 
         const potEl = document.createElement("div");
-        potEl.className = `draggable-pot${wilted ? " wilted" : ""}${recentlyWatered ? " wet-soil" : ""}`;
+        potEl.className = `draggable-pot${isDry ? " wilted" : ""}${isWilting ? " wilting" : ""}${recentlyWatered ? " wet-soil" : ""}`;
         potEl.style.left = `${pos.x}px`;
         potEl.style.top = `${pos.y}px`;
         potEl.innerHTML = `
-          ${wilted ? `<div class="thirsty-badge">💧 Haus</div>` : ""}
+          <div class="${badgeClass}">${badgeText}</div>
           <div class="pot-plant-emoji">${plant.emoji || "🌻"}</div>
           <div class="terracotta-pot"></div>
+          <div class="pot-meter"><div class="pot-meter-fill" style="width:${pct}%; background:${meterColor};"></div></div>
           <div class="pot-label">${plant.nama || "Tanaman"}</div>
         `;
 
@@ -940,9 +1030,15 @@
       } catch (e) {}
     }
 
+    // Perbarui persentase kelembapan setiap 1 menit secara real-time
     setInterval(async () => {
       await syncGreenhouseCloud(false);
-      if (harvestedPlants.length) renderPots();
+      if (harvestedPlants.length) {
+        renderPots();
+        if (activeModalKey && document.getElementById("letterModal").classList.contains("open")) {
+          document.getElementById("letterCareStatus").textContent = getCareStatusText(activeModalKey);
+        }
+      }
     }, 60000);
 
     window.addEventListener("resize", renderPots);
