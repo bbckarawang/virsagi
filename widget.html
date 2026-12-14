@@ -4,10 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b0d17" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="VirSagi Widget" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>VirSagi Cosmic Widget ✨</title>
+  <link id="pwaManifest" rel="manifest" href="" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
@@ -452,7 +456,7 @@
         <div class="progress-track">
           <div class="progress-fill" id="plantBar" style="width: 0%; background: var(--sky);"></div>
         </div>
-        <a class="mini-link" href="https://bbckarawang.github.io/virsagi/greenhouse.html" target="_blank">Buka Care-lendar →</a>
+        <a class="mini-link" href="https://bbckarawang.github.io/virsagi/greenhouse.html" target="_blank">Buka Greenhouse →</a>
       </div>
     </div>
 
@@ -470,6 +474,27 @@
 
   <script>
     // =========================================================================
+    // MANIFEST PWA STANDALONE AGAR BISA DI-MINIMIZE JADI FLOATING BUBBLE
+    // =========================================================================
+    (function setupDynamicManifest() {
+      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#0b0d17"/><circle cx="96" cy="96" r="76" fill="none" stroke="#34d399" stroke-width="6"/><text x="96" y="114" font-size="76" text-anchor="middle">✨</text></svg>`;
+      const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgIcon);
+      const manifest = {
+        name: "VirSagi Quick Widget",
+        short_name: "VirSagi",
+        start_url: window.location.href.split("?")[0],
+        display: "standalone",
+        background_color: "#0b0d17",
+        theme_color: "#0b0d17",
+        icons: [{ src: iconUrl, sizes: "192x192", type: "image/svg+xml" }]
+      };
+      const linkEl = document.getElementById("pwaManifest");
+      if (linkEl) {
+        linkEl.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
+      }
+    })();
+
+    // =========================================================================
     // ENDPOINT ASLI DARI MASING-MASING MODUL VIRSAGI
     // =========================================================================
     const MEET_API_URL = "https://script.google.com/macros/s/AKfycbyhtM35HtjDwUgg3X8OtmDFT_Q9Rdsw_4Dtx8EgctGy2PdzcJTE0ioNz4ShmFF07alG/exec";
@@ -478,13 +503,12 @@
     const GREENHOUSE_NPOINT_URL = "https://api.npoint.io/698df124e338bfb7872d";
     const VIRSAGILAND_NPOINT_URL = "https://api.npoint.io/06278a986aee142dc219";
 
-    // Topic MQTT yang sama persis dengan house_6.js & engine_6.js
     const MQTT_BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
     const MQTT_HOUSE_STATE_TOPIC = "virsagiland26/karawang/room1/house_state_v2";
     const MQTT_ROOM_WILDCARD = "virsagiland26/karawang/room1/+";
 
     const ROLE_KEY = "virsagi_widget_role";
-    const WILT_MS = 12 * 60 * 60 * 1000;
+    const WILT_CYCLE_MS = 12 * 60 * 60 * 1000; // Siklus 12 jam (pagi & malam)
 
     let currentRole = localStorage.getItem(ROLE_KEY) || "Virgo";
     let meetState = {
@@ -493,26 +517,19 @@
       skorErat: 1,
       totalPertemuan: 0
     };
-    let meetReady = false;
     let isSubmittingMeet = false;
+    let meetLoadedFromServer = false;
 
-    let livePlants = [];
+    let cachedPlants = [];
     let liveWateringLog = {};
     let mailboxStore = [];
     let deletedMailIds = new Set();
 
-    // Helper fetch anti-cache agar 100% segar seperti Incognito
+    // Simple GET anti-cache tanpa custom header (agar tidak kena CORS preflight)
     function fetchFresh(url) {
       const sep = url.includes("?") ? "&" : "?";
       const bust = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      return fetch(`${url}${sep}_nocache=${bust}`, {
-        method: "GET",
-        cache: "no-store",
-        headers: {
-          "Cache-Control": "no-cache, no-store, must-revalidate",
-          "Pragma": "no-cache"
-        }
-      });
+      return fetch(`${url}${sep}_nocache=${bust}`, { cache: "no-store" });
     }
 
     function showToast(msg) {
@@ -571,10 +588,10 @@
     }
 
     // =========================================================================
-    // 1. MENU MEET (LANGSUNG DARI SERVER TANPA CACHE LOKAL)
+    // 1. MENU MEET (LANGSUNG DARI SERVER, ANTI CACHE LAMA)
     // =========================================================================
     function renderMeetUI() {
-      if (!meetReady) return;
+      if (!meetLoadedFromServer) return;
       const badge = document.getElementById("meetBadge");
       const info = document.getElementById("meetInfoText");
       const btnKetemu = document.getElementById("btnKetemu");
@@ -613,11 +630,11 @@
             skorErat: Number(json.skorErat) || 1,
             totalPertemuan: Number(json.totalPertemuan) || 0
           };
-          meetReady = true;
+          meetLoadedFromServer = true;
           renderMeetUI();
         }
       } catch (e) {
-        if (!meetReady) {
+        if (!meetLoadedFromServer) {
           document.getElementById("meetBadge").textContent = "Offline";
           document.getElementById("meetInfoText").textContent = "Gagal memuat status pertemuan";
         }
@@ -625,7 +642,7 @@
     }
 
     async function handleMeetAction(targetStatus) {
-      if (isSubmittingMeet || !meetReady) return;
+      if (isSubmittingMeet || !meetLoadedFromServer) return;
       if (meetState.status === targetStatus) {
         showToast("Kan tadi udah? 😜");
         return;
@@ -669,6 +686,7 @@
         showToast("👋 Tercatat: Pulang / Berpisah!");
       }
 
+      meetLoadedFromServer = true;
       noteEl.value = "";
       renderMeetUI();
 
@@ -688,7 +706,7 @@
     }
 
     // =========================================================================
-    // 2. MENU A-CARE-RIUM (LANGSUNG DARI SERVER TANPA CACHE LOKAL)
+    // 2. MENU A-CARE-RIUM (LANGSUNG DARI SERVER)
     // =========================================================================
     function renderFansiHunger(hungerVal, feedsToday = null) {
       const hunger = Math.max(0, Math.min(100, Math.round(Number(hungerVal) || 0)));
@@ -742,7 +760,7 @@
     }
 
     // =========================================================================
-    // 3. GREENHOUSE CARE-LENDAR (LANGSUNG DARI SERVER & NPOINT WATERING)
+    // 3. GREENHOUSE V2 (SIKLUS 12 JAM PAGI & MALAM DARI NPOINT + GAS FALLBACK)
     // =========================================================================
     function renderGreenhouseReminder(plants) {
       const badge = document.getElementById("plantBadge");
@@ -766,10 +784,10 @@
       let minFreshnessPct = 100;
 
       plants.forEach((plant, idx) => {
-        const key = `${plant.gen || "g"}_${idx}_${plant.nama || "plant"}`;
+        const key = plant._rawKey || `${plant.gen || "g"}_${idx}_${plant.nama || "plant"}`;
         const lastWatered = Number(liveWateringLog[key] || 0);
-        const diff = lastWatered ? Math.max(0, Date.now() - lastWatered) : WILT_MS;
-        const pct = lastWatered ? Math.max(0, Math.round((1 - diff / WILT_MS) * 100)) : 0;
+        const diff = lastWatered ? Math.max(0, Date.now() - lastWatered) : WILT_CYCLE_MS;
+        const pct = lastWatered ? Math.max(0, Math.round((1 - diff / WILT_CYCLE_MS) * 100)) : 0;
 
         totalPct += pct;
         if (pct < minFreshnessPct) minFreshnessPct = pct;
@@ -805,9 +823,10 @@
       try {
         const [npRes, gasRes] = await Promise.allSettled([
           fetchFresh(GREENHOUSE_NPOINT_URL),
-          fetchFresh(`${GREENHOUSE_API_URL}?action=getDashboard`)
+          fetch(`${GREENHOUSE_API_URL}?action=getDashboard`, { cache: "no-store" })
         ]);
 
+        let npPlants = [];
         if (npRes.status === "fulfilled" && npRes.value.ok) {
           const npData = await npRes.value.json();
           if (npData && npData.wateringLog && typeof npData.wateringLog === "object") {
@@ -815,19 +834,45 @@
           } else {
             liveWateringLog = {};
           }
-        }
 
-        if (gasRes.status === "fulfilled" && gasRes.value.ok) {
-          const json = await gasRes.value.json();
-          if (json.status === "success" && json.data && Array.isArray(json.data.greenhouse)) {
-            livePlants = json.data.greenhouse;
+          if (npData && Array.isArray(npData.greenhouse) && npData.greenhouse.length > 0) {
+            npPlants = npData.greenhouse;
+          } else if (npData && Array.isArray(npData.plants) && npData.plants.length > 0) {
+            npPlants = npData.plants;
           }
         }
 
-        renderGreenhouseReminder(livePlants);
+        let gasPlants = [];
+        if (gasRes.status === "fulfilled" && gasRes.value.ok) {
+          const json = await gasRes.value.json();
+          const list = (json.data && Array.isArray(json.data.greenhouse))
+            ? json.data.greenhouse
+            : (Array.isArray(json.greenhouse) ? json.greenhouse : []);
+          if (list.length > 0) {
+            gasPlants = list;
+          }
+        }
+
+        if (gasPlants.length > 0) {
+          cachedPlants = gasPlants;
+        } else if (npPlants.length > 0) {
+          cachedPlants = npPlants;
+        } else if (Object.keys(liveWateringLog).length > 0 && cachedPlants.length === 0) {
+          // Rekonstruksi daftar pot dari key wateringLog jika GAS sedang gagal/lambat
+          cachedPlants = Object.keys(liveWateringLog).map((rawKey) => {
+            const parts = rawKey.split("_");
+            return {
+              _rawKey: rawKey,
+              gen: parts[0] || "g",
+              nama: parts.slice(2).join("_") || "plant"
+            };
+          });
+        }
+
+        renderGreenhouseReminder(cachedPlants);
       } catch (e) {
         if (document.getElementById("plantBadge").textContent === "--") {
-          renderGreenhouseReminder([]);
+          renderGreenhouseReminder(cachedPlants);
         }
       }
     }
@@ -914,7 +959,7 @@
       if (typeof mqtt === "undefined") return;
       try {
         const client = mqtt.connect(MQTT_BROKER_URL, {
-          clientId: `virsagi_widget_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+          clientId: `virsagi_popup_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
           clean: true,
           connectTimeout: 5000,
           reconnectPeriod: 3000
@@ -952,7 +997,7 @@
     }
 
     // =========================================================================
-    // INIT & AUTO REFRESH (SAAT DIBUKA & SAAT KEMBALI AKTIF)
+    // INIT & AUTO-REFRESH SAAT POP-UP AKTIF KEMBALI
     // =========================================================================
     let isRefreshingAll = false;
 
@@ -976,7 +1021,7 @@
           loadGreenhouseData(),
           loadMailboxData()
         ]);
-        if (manual) showToast("✨ Semua data widget diperbarui!");
+        if (manual) showToast("✨ Semua data diperbarui!");
       } finally {
         isRefreshingAll = false;
       }
@@ -1003,7 +1048,7 @@
       refreshAll(false);
       setInterval(() => {
         renderMeetUI();
-        if (livePlants.length) renderGreenhouseReminder(livePlants);
+        if (cachedPlants.length) renderGreenhouseReminder(cachedPlants);
       }, 30000);
     });
   </script>
