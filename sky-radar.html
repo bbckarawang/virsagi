@@ -214,19 +214,34 @@
     .sky-meta-row {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
+      gap: 10px;
       margin-bottom: 8px;
     }
-    .sky-location { font-size: 13px; font-weight: 600; color: #f1f5f9; }
-    .swatch-pills { display: flex; gap: 5px; align-items: center; }
+    .sky-location {
+      font-size: 13px;
+      font-weight: 600;
+      color: #f1f5f9;
+      line-height: 1.4;
+    }
+    .swatch-pills {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
     .swatch-circle {
       width: 14px;
       height: 14px;
       border-radius: 50%;
       border: 1.5px solid rgba(255, 255, 255, 0.4);
     }
-    .sky-caption { font-size: 13px; line-height: 1.5; color: #cbd5e1; margin-bottom: 8px; }
-    .sky-time { font-size: 11px; color: var(--text-muted); }
+    .sky-caption {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
 
     /* Empty & Loading State */
     .state-box {
@@ -319,7 +334,7 @@
       font-size: 16px;
     }
 
-    /* Dual Source Picker (Galeri vs File Manager HP) */
+    /* Dual Source Picker */
     .source-buttons {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -446,9 +461,7 @@
       margin-top: 4px;
     }
 
-    /* =========================================================
-       SKY ASCENSION UPLOAD OVERLAY (Animasi Mengunggah ke Langit)
-       ========================================================= */
+    /* Sky Ascension Upload Overlay */
     .sky-upload-overlay {
       position: fixed;
       inset: 0;
@@ -464,7 +477,6 @@
     }
     .sky-upload-overlay.active { display: flex; }
 
-    /* Bintang Berkelip */
     .star-field {
       position: absolute;
       inset: 0;
@@ -483,7 +495,6 @@
       to { transform: translateY(130px); }
     }
 
-    /* Awan Melintas Turun (Memberi Efek Terbang Naik) */
     .cloud-layer {
       position: absolute;
       width: 180px;
@@ -502,7 +513,6 @@
       100% { top: 105%; opacity: 0; }
     }
 
-    /* Kapsul Foto / Lentera Langit yang Melayang Naik */
     .ascending-capsule {
       position: relative;
       width: 112px;
@@ -605,6 +615,17 @@
       display: block;
     }
     .lightbox-info { padding: 16px; }
+    .lightbox-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+    }
+    .uploader-tag {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
 
     /* Custom Animated Toast */
     .toast-container {
@@ -717,9 +738,7 @@
         <button class="close-sheet" id="closeUploadBtn">✕</button>
       </div>
 
-      <!-- Input 1: Pemilih Galeri Standar -->
       <input type="file" id="skyGalleryInput" accept="image/*" hidden />
-      <!-- Input 2: Pemilih File Manager HP (Memunculkan folder tersembunyi/dokumen/DCIM lengkap) -->
       <input type="file" id="skyFileExplorerInput" accept="image/jpeg,image/png,image/webp,image/heic,.jpg,.jpeg,.png,.webp,.heic,*/*" hidden />
 
       <div class="source-buttons">
@@ -749,14 +768,14 @@
       </div>
 
       <div class="form-group">
-        <label class="form-label">Lokasi</label>
+        <label class="form-label">Tanggal & Lokasi</label>
         <div class="quick-spots">
           <span class="spot-chip" data-spot="Saung Kebon">Saung Kebon</span>
           <span class="spot-chip" data-spot="Summarecon Villagio">Villagio</span>
           <span class="spot-chip" data-spot="AEON Karawang">AEON</span>
           <span class="spot-chip" data-spot="Di Jalan Pulang">Di Jalan</span>
         </div>
-        <input type="text" id="locationInput" class="text-input" placeholder="Tulis lokasi langit terlihat..." />
+        <input type="text" id="locationInput" class="text-input" placeholder="Contoh: 14 Dec 2026, Saung Kebon" />
       </div>
 
       <div class="form-group">
@@ -768,7 +787,7 @@
     </div>
   </div>
 
-  <!-- Photo Detail Lightbox -->
+  <!-- Photo Detail Lightbox (Tanpa Timestamp Sistem) -->
   <div class="lightbox-backdrop" id="lightboxModal">
     <div class="lightbox-card">
       <img id="lbImage" src="" alt="Detail Langit" />
@@ -778,8 +797,8 @@
           <div class="swatch-pills" id="lbSwatches"></div>
         </div>
         <p class="sky-caption" id="lbCaption"></p>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
-          <span class="sky-time" id="lbMeta"></span>
+        <div class="lightbox-footer">
+          <span class="uploader-tag" id="lbUploader"></span>
           <button class="close-sheet" id="closeLightboxBtn" style="width:auto; padding:6px 14px; border-radius:99px; font-size:12px;">Tutup</button>
         </div>
       </div>
@@ -833,7 +852,37 @@
       }, 3200);
     }
 
-    // Kontrol Animasi Mengunggah ke Langit
+    // Parser tanggal dari Kolom H (Location), mendukung bulan Inggris & Indonesia (mis. "14 Dec 2026, ...", "28 Mei 2026, ...", "14 November 2026, ...")
+    function parseDateFromLocation(locationStr) {
+      if (!locationStr) return 0;
+      const monthMap = {
+        jan: 0, januari: 0, january: 0,
+        feb: 1, februari: 1, february: 1,
+        mar: 2, maret: 2, march: 2,
+        apr: 3, april: 3,
+        may: 4, mei: 4,
+        jun: 5, juni: 5, june: 5,
+        jul: 6, juli: 6, july: 6,
+        aug: 7, agu: 7, agustus: 7, august: 7,
+        sep: 8, sept: 8, september: 8,
+        oct: 9, okt: 9, oktober: 9, october: 9,
+        nov: 10, november: 10,
+        dec: 11, des: 11, desember: 11, december: 11
+      };
+
+      // Cocokkan pola: "14 Dec 2026" atau "8 May 2026" atau "28 Mei 2026"
+      const match = String(locationStr).match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/);
+      if (match) {
+        const day = parseInt(match[1], 10);
+        const monthKey = match[2].toLowerCase();
+        const year = parseInt(match[3], 10);
+        if (monthMap.hasOwnProperty(monthKey)) {
+          return new Date(year, monthMap[monthKey], day).getTime();
+        }
+      }
+      return 0;
+    }
+
     function setSkyUploadLoading(isLoading, previewSrc = '') {
       const overlay = document.getElementById('skyUploadOverlay');
       const titleEl = document.getElementById('uploadStepTitle');
@@ -929,7 +978,7 @@
           const tile = document.createElement('div');
           tile.className = 'mood-tile';
           tile.innerHTML = `
-            <img src="${item.imageUrl}" loading="lazy" alt="${item.Location || 'Langit VirSagi'}" />
+            <img src="${item.imageUrl}" loading="lazy" alt="${escapeHtml(item.Location || 'Langit VirSagi')}" />
             <div class="tile-swatch-strip">
               ${swatches.map(c => `<span style="background:${c.trim()}"></span>`).join('')}
             </div>
@@ -941,7 +990,13 @@
         container.innerHTML = '';
         container.appendChild(grid);
       } else {
-        const newestFirst = [...filtered].reverse();
+        // Urutkan Sky Timeline berdasarkan tanggal pada Kolom H (Location), terbaru di paling atas
+        const newestFirst = [...filtered].sort((a, b) => {
+          const timeA = parseDateFromLocation(a.Location);
+          const timeB = parseDateFromLocation(b.Location);
+          return timeB - timeA;
+        });
+
         const list = document.createElement('div');
         list.className = 'timeline-list';
 
@@ -952,18 +1007,17 @@
           card.className = 'sky-card';
           card.innerHTML = `
             <div class="sky-card-media">
-              <img src="${item.imageUrl}" loading="lazy" alt="${item.Location || 'Langit'}" />
-              <span class="uploader-pill">${badgeIcon} ${item.Uploader || 'Irfan'}</span>
+              <img src="${item.imageUrl}" loading="lazy" alt="${escapeHtml(item.Location || 'Langit')}" />
+              <span class="uploader-pill">${badgeIcon} ${escapeHtml(item.Uploader || 'Irfan')}</span>
             </div>
             <div class="sky-card-body">
               <div class="sky-meta-row">
-                <span class="sky-location">📍 ${item.Location || 'Langit Tanpa Nama'}</span>
+                <span class="sky-location">📍 ${escapeHtml(item.Location || 'Langit Tanpa Nama')}</span>
                 <div class="swatch-pills">
                   ${swatches.map(c => `<span class="swatch-circle" style="background:${c.trim()}" title="${c.trim()}"></span>`).join('')}
                 </div>
               </div>
               ${item.Caption ? `<p class="sky-caption">${escapeHtml(item.Caption)}</p>` : ''}
-              <div class="sky-time">${item.Timestamp || ''}</div>
             </div>
           `;
           card.querySelector('.sky-card-media').addEventListener('click', () => openLightbox(item));
@@ -984,10 +1038,11 @@
     function openLightbox(item) {
       playChime('soft');
       const swatches = (item.PaletteSwatches || item.DominantColor || '#87CEEB').split(',');
+      const badgeIcon = item.Uploader === 'Desy' ? '♐' : '♍';
       document.getElementById('lbImage').src = item.imageUrl;
       document.getElementById('lbLocation').textContent = `📍 ${item.Location || 'Langit VirSagi'}`;
       document.getElementById('lbCaption').textContent = item.Caption || 'Momen langit tanpa catatan.';
-      document.getElementById('lbMeta').textContent = `${item.Uploader || 'Irfan'} • ${item.Timestamp || ''}`;
+      document.getElementById('lbUploader').textContent = `${badgeIcon} Diabadikan oleh ${item.Uploader || 'Irfan'}`;
       document.getElementById('lbSwatches').innerHTML = swatches
         .map(c => `<span class="swatch-circle" style="background:${c.trim()}"></span>`).join('');
       document.getElementById('lightboxModal').classList.add('open');
@@ -1127,7 +1182,6 @@
       document.getElementById('lightboxModal').classList.remove('open');
     });
 
-    // Dual Picker Events
     document.getElementById('pickGalleryBtn').addEventListener('click', () => {
       document.getElementById('skyGalleryInput').click();
     });
@@ -1147,7 +1201,11 @@
 
     document.querySelectorAll('.spot-chip').forEach(chip => {
       chip.addEventListener('click', () => {
-        document.getElementById('locationInput').value = chip.dataset.spot;
+        const input = document.getElementById('locationInput');
+        const today = new Date();
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const datePrefix = `${today.getDate()} ${months[today.getMonth()]} ${today.getFullYear()}, `;
+        input.value = datePrefix + chip.dataset.spot;
       });
     });
 
