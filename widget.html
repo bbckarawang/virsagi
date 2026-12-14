@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#0b0d17" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="VirSagi Widget" />
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-  <meta http-equiv="Pragma" content="no-cache" />
-  <meta http-equiv="Expires" content="0" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="VirSagi" />
   <title>VirSagi Cosmic Widget ✨</title>
-  <link id="pwaManifest" rel="manifest" href="" />
+  <link rel="manifest" href="/virsagi/widget-manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/virsagi/widget-icon-192.png" />
+  <link rel="apple-touch-icon" href="/virsagi/widget-icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
@@ -359,6 +359,33 @@
       padding: 14px 8px;
     }
 
+    /* PWA Helper Bar */
+    .pwa-helper-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    .pwa-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #cbd5e1;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-family: inherit;
+      font-size: 0.66rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pwa-btn.install-highlight {
+      background: rgba(52, 211, 153, 0.18);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: var(--virgo);
+    }
+
     /* Toast */
     .toast {
       position: fixed;
@@ -470,29 +497,82 @@
         <div class="empty-state">Memuat pesan dari VirSagiland...</div>
       </div>
     </div>
+
+    <!-- TOMBOL BANTU INSTALL PWA & UNDUH IKON PNG -->
+    <div class="pwa-helper-row" id="pwaHelperRow">
+      <button type="button" class="pwa-btn install-highlight" id="pwaInstallBtn" style="display:none;" onclick="triggerPwaInstall()">📲 Install Aplikasi</button>
+      <button type="button" class="pwa-btn" onclick="downloadPwaIcons()">🎨 Unduh Ikon PNG (192 & 512)</button>
+    </div>
   </div>
 
   <script>
     // =========================================================================
-    // MANIFEST PWA STANDALONE AGAR BISA DI-MINIMIZE JADI FLOATING BUBBLE
+    // REGISTRASI SERVICE WORKER & PWA INSTALL PROMPT
     // =========================================================================
-    (function setupDynamicManifest() {
-      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#0b0d17"/><circle cx="96" cy="96" r="76" fill="none" stroke="#34d399" stroke-width="6"/><text x="96" y="114" font-size="76" text-anchor="middle">✨</text></svg>`;
-      const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgIcon);
-      const manifest = {
-        name: "VirSagi Quick Widget",
-        short_name: "VirSagi",
-        start_url: window.location.href.split("?")[0],
-        display: "standalone",
-        background_color: "#0b0d17",
-        theme_color: "#0b0d17",
-        icons: [{ src: iconUrl, sizes: "192x192", type: "image/svg+xml" }]
-      };
-      const linkEl = document.getElementById("pwaManifest");
-      if (linkEl) {
-        linkEl.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
-      }
-    })();
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/virsagi/widget-sw.js", { scope: "/virsagi/" }).catch(() => {});
+      });
+    }
+
+    let deferredInstallPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById("pwaInstallBtn");
+      if (btn) btn.style.display = "inline-flex";
+    });
+
+    async function triggerPwaInstall() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById("pwaInstallBtn").style.display = "none";
+    }
+
+    // Generator ikon PNG langsung dari browser agar siap upload ke GitHub
+    function downloadPwaIcons() {
+      [192, 512].forEach((size, index) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+
+        // Background gelap kosmik
+        const grad = ctx.createRadialGradient(size * 0.5, size * 0.25, size * 0.05, size * 0.5, size * 0.5, size * 0.7);
+        grad.addColorStop(0, "#1e2647");
+        grad.addColorStop(1, "#0b0d17");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        // Cincin orbit Virgo-Sagittarius
+        const ringGrad = ctx.createLinearGradient(0, 0, size, size);
+        ringGrad.addColorStop(0, "#34d399");
+        ringGrad.addColorStop(0.5, "#fde047");
+        ringGrad.addColorStop(1, "#fb7185");
+        ctx.strokeStyle = ringGrad;
+        ctx.lineWidth = Math.round(size * 0.045);
+        ctx.beginPath();
+        ctx.arc(size / 2, size / 2, size * 0.36, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Teks simbol kosmik
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = `bold ${Math.round(size * 0.24)}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("♍✨♐", size / 2, size / 2);
+
+        setTimeout(() => {
+          const link = document.createElement("a");
+          link.download = `widget-icon-${size}.png`;
+          link.href = canvas.toDataURL("image/png");
+          link.click();
+        }, index * 350);
+      });
+      showToast("📥 Mengunduh widget-icon-192.png & 512.png");
+    }
 
     // =========================================================================
     // ENDPOINT ASLI DARI MASING-MASING MODUL VIRSAGI
@@ -508,7 +588,8 @@
     const MQTT_ROOM_WILDCARD = "virsagiland26/karawang/room1/+";
 
     const ROLE_KEY = "virsagi_widget_role";
-    const WILT_CYCLE_MS = 12 * 60 * 60 * 1000; // Siklus 12 jam (pagi & malam)
+    const MAIL_CACHE_KEY = "virsagi_widget_mailbox_cache_v1";
+    const WILT_CYCLE_MS = 12 * 60 * 60 * 1000;
 
     let currentRole = localStorage.getItem(ROLE_KEY) || "Virgo";
     let meetState = {
@@ -524,6 +605,24 @@
     let liveWateringLog = {};
     let mailboxStore = [];
     let deletedMailIds = new Set();
+
+    // Muat cache surat lokal agar saat refresh tidak pernah berkedip kosong
+    try {
+      const savedMail = JSON.parse(localStorage.getItem(MAIL_CACHE_KEY) || "null");
+      if (savedMail && Array.isArray(savedMail.mailbox)) {
+        mailboxStore = savedMail.mailbox;
+        deletedMailIds = new Set(Array.isArray(savedMail.deletedIds) ? savedMail.deletedIds : []);
+      }
+    } catch (e) {}
+
+    function saveMailboxCache() {
+      try {
+        localStorage.setItem(MAIL_CACHE_KEY, JSON.stringify({
+          mailbox: mailboxStore.slice(0, 30),
+          deletedIds: Array.from(deletedMailIds)
+        }));
+      } catch (e) {}
+    }
 
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -552,7 +651,6 @@
       showToast(`Mode akun: ${currentRole === "Virgo" ? "Irfan (Virgo)" : "Desy (Sagittarius)"}`);
     }
 
-    // Format waktu tanpa keterangan WIB
     function formatTimeNoTZ(isoOrDate) {
       if (!isoOrDate) return "-";
       const str = String(isoOrDate).trim();
@@ -581,7 +679,7 @@
     }
 
     // =========================================================================
-    // 1. MENU MEET (LANGSUNG DARI SERVER, ANTI CACHE LAMA)
+    // 1. MENU MEET
     // =========================================================================
     function renderMeetUI() {
       if (!meetLoadedFromServer) return;
@@ -698,7 +796,7 @@
     }
 
     // =========================================================================
-    // 2. MENU A-CARE-RIUM (LANGSUNG DARI SERVER)
+    // 2. MENU A-CARE-RIUM
     // =========================================================================
     function renderFansiHunger(hungerVal, feedsToday = null) {
       const hunger = Math.max(0, Math.min(100, Math.round(Number(hungerVal) || 0)));
@@ -754,7 +852,7 @@
     }
 
     // =========================================================================
-    // 3. GREENHOUSE V3 (SAMA PERSIS DENGAN LOGIKA GREENHOUSE V3.HTML)
+    // 3. GREENHOUSE V3 (SAMA PERSIS DENGAN GREENHOUSE V3.HTML)
     // =========================================================================
     function getPotKey(plant, index) {
       return `${plant.gen || "g"}_${index}_${plant.nama || "plant"}`;
@@ -762,10 +860,7 @@
 
     function getMoisturePercent(key) {
       const lastWatered = Number(liveWateringLog[key]) || 0;
-      if (!lastWatered) {
-        // Sama seperti greenhouse v3.html: jika belum tercatat di wateringLog, anggap 100% segar
-        return 100;
-      }
+      if (!lastWatered) return 100;
       const elapsed = Math.max(0, Date.now() - lastWatered);
       const remainingRatio = Math.max(0, 1 - (elapsed / WILT_CYCLE_MS));
       return Math.round(remainingRatio * 100);
@@ -795,7 +890,6 @@
       plants.forEach((plant, idx) => {
         const key = plant._rawKey || getPotKey(plant, idx);
         const pct = getMoisturePercent(key);
-
         totalPct += pct;
         if (pct < minFreshnessPct) minFreshnessPct = pct;
         if (pct <= 25) thirstyCount++;
@@ -841,7 +935,6 @@
     }
 
     async function loadGreenhouseData() {
-      // 1. Cek cache lokal carelendar_cosmic_cache dulu (sama persis seperti greenhouse v3.html)
       let cachedList = [];
       try {
         const cachedRaw = localStorage.getItem("carelendar_cosmic_cache");
@@ -868,7 +961,6 @@
         renderGreenhouseReminder(harvestedPlants);
       }
 
-      // 2. Tarik cloud npoint & GAS dengan parameter _t persis seperti greenhouse v3.html
       try {
         const [npRes, gasRes] = await Promise.allSettled([
           fetch(`${GREENHOUSE_NPOINT_URL}?t=${Date.now()}`, { cache: "no-store" }),
@@ -898,7 +990,6 @@
           }
         }
 
-        // Fallback jika GAS gagal tapi npoint punya daftar key tanaman
         if (!harvestedPlants.length && Object.keys(liveWateringLog).length > 0) {
           harvestedPlants = Object.keys(liveWateringLog).map((rawKey) => {
             const parts = rawKey.split("_");
@@ -917,7 +1008,7 @@
     }
 
     // =========================================================================
-    // 4. VIRSAGILAND KOTAK PESAN (PERSIS SEPERTI VERSI YANG SUDAH OK)
+    // 4. VIRSAGILAND KOTAK PESAN (AMAN SAAT REFRESH + CACHE LOKAL + MQTT)
     // =========================================================================
     function escapeHtml(str) {
       return String(str)
@@ -927,19 +1018,20 @@
         .replace(/"/g, "&quot;");
     }
 
-    function mergeMailboxFromSource(incomingMailbox, incomingDeleted = [], replaceFull = false) {
+    function mergeMailboxFromSource(incomingMailbox, incomingDeleted = []) {
       if (Array.isArray(incomingDeleted)) {
         incomingDeleted.forEach(id => deletedMailIds.add(id));
       }
 
-      if (!Array.isArray(incomingMailbox)) return;
+      if (!Array.isArray(incomingMailbox) || incomingMailbox.length === 0) {
+        renderMailbox();
+        return;
+      }
 
       const map = new Map();
-      if (!replaceFull) {
-        mailboxStore.forEach(m => {
-          if (!deletedMailIds.has(m.id)) map.set(m.id, m);
-        });
-      }
+      mailboxStore.forEach(m => {
+        if (!deletedMailIds.has(m.id)) map.set(m.id, m);
+      });
 
       incomingMailbox.forEach((m, idx) => {
         const id = m.id || `mail_${m.date || "0"}_${idx}_${(m.text || "").slice(0, 12)}`;
@@ -954,6 +1046,7 @@
         return String(b.id).localeCompare(String(a.id));
       });
 
+      saveMailboxCache();
       renderMailbox();
     }
 
@@ -1011,7 +1104,7 @@
           try {
             const data = JSON.parse(message.toString());
             if (data && (Array.isArray(data.mailbox) || Array.isArray(data.deletedIds))) {
-              mergeMailboxFromSource(data.mailbox || [], data.deletedIds || [], false);
+              mergeMailboxFromSource(data.mailbox || [], data.deletedIds || []);
             }
           } catch (e) {}
         });
@@ -1019,6 +1112,9 @@
     }
 
     async function loadMailboxData() {
+      if (mailboxStore.length > 0) {
+        renderMailbox();
+      }
       try {
         const res = await fetch(`${VIRSAGILAND_NPOINT_URL}?_nocache=${Date.now()}`, {
           method: "GET",
@@ -1026,8 +1122,8 @@
         });
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
-        if (data && Array.isArray(data.mailbox)) {
-          mergeMailboxFromSource(data.mailbox, data.deletedIds || [], true);
+        if (data) {
+          mergeMailboxFromSource(data.mailbox || [], data.deletedIds || []);
         }
       } catch (e) {
         if (mailboxStore.length === 0) {
@@ -1059,7 +1155,6 @@
       if (manual) showToast("✨ Semua data diperbarui!");
     }
 
-    // Setiap kali jendela Pop-up View diketuk/dibuka dari gelembung melayang, langsung tarik data terbaru
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
         refreshAll(false);
@@ -1072,6 +1167,7 @@
 
     window.addEventListener("DOMContentLoaded", () => {
       updateRoleUI();
+      if (mailboxStore.length > 0) renderMailbox();
       initMailboxMqttSync();
       refreshAll(false);
       setInterval(() => {
