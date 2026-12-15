@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Brick Master — Virgo Boy & Sagi Girl</title>
+  <style>
+    :root {
+      --bg-top: #15193b;
+      --bg-bottom: #080b1f;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.55);
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --text-main: #f8fafc;
+      --text-muted: rgba(248, 250, 252, 0.65);
+      --card-bg: rgba(19, 25, 62, 0.88);
+      --card-border: rgba(56, 189, 248, 0.3);
+      --board-bg: #101533;
+      --cell-bg: #182047;
+      --cell-border: rgba(255, 255, 255, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      min-height: 100dvh;
+      background: radial-gradient(circle at 50% 15%, var(--bg-top) 0%, var(--bg-bottom) 85%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      width: 100%;
+      max-width: 480px;
+      padding: 12px 18px 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 20;
+    }
+
+    .player-badge {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      transition: transform 0.15s ease;
+    }
+
+    .player-badge:active {
+      transform: scale(0.95);
+    }
+
+    .sync-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #94a3b8;
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .sync-dot.online { background: #34d399; box-shadow: 0 0 8px #34d399; }
+    .sync-dot.saving { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
+    .sync-dot.error  { background: #f87171; box-shadow: 0 0 8px #f87171; }
+
+    /* Score Header (ala Brick Master) */
+    .score-header {
+      width: 100%;
+      max-width: 440px;
+      padding: 2px 20px 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 20;
+    }
+
+    .rocket-btn {
+      position: relative;
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, #252f66, #161d45);
+      border: 1.5px solid rgba(251, 191, 36, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+    }
+
+    .rocket-btn:active {
+      transform: scale(0.92);
+    }
+
+    .rocket-btn.active-mode {
+      border-color: #fbbf24;
+      box-shadow: 0 0 20px rgba(251, 191, 36, 0.75);
+      transform: scale(1.06);
+    }
+
+    .rocket-btn.disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .rocket-badge {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #0f172a;
+    }
+
+    .score-center {
+      text-align: center;
+    }
+
+    .score-main {
+      font-size: 34px;
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: 0.5px;
+      color: #ffffff;
+      text-shadow: 0 3px 14px var(--accent-glow);
+    }
+
+    .score-best {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #fbbf24;
+      margin-top: 2px;
+    }
+
+    /* 8x8 Brick Board */
+    .board-stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 14px;
+    }
+
+    .brick-board {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      background: var(--board-bg);
+      border: 2.5px solid #2b3775;
+      border-radius: 16px;
+      padding: 7px;
+      gap: 3px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.72), inset 0 0 20px rgba(0, 0, 0, 0.5);
+    }
+
+    .brick-board.rocket-targeting {
+      border-color: #fbbf24;
+      box-shadow: 0 0 26px rgba(251, 191, 36, 0.55);
+      cursor: crosshair;
+    }
+
+    .grid-cell {
+      background: var(--cell-bg);
+      border: 1px solid var(--cell-border);
+      border-radius: 7px;
+      position: relative;
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+
+    /* Glossy 3D Brick Colors (Green, Pink, Yellow, Cyan, Orange, Purple) */
+    .brick-tile {
+      border-radius: 7px;
+      box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.45), inset 0 -3px 3px rgba(0, 0, 0, 0.32), 0 2px 5px rgba(0, 0, 0, 0.35);
+    }
+
+    .c-green  { background: linear-gradient(145deg, #84ef47, #38b000); border: 1px solid #a7f976; }
+    .c-pink   { background: linear-gradient(145deg, #ff7eb9, #d63384); border: 1px solid #ffa8d0; }
+    .c-yellow { background: linear-gradient(145deg, #ffe047, #eab308); border: 1px solid #fef08a; }
+    .c-cyan   { background: linear-gradient(145deg, #5ce1ff, #0284c7); border: 1px solid #a5f3fc; }
+    .c-orange { background: linear-gradient(145deg, #ffa047, #ea580c); border: 1px solid #fed7aa; }
+    .c-purple { background: linear-gradient(145deg, #c084fc, #7e22ce); border: 1px solid #e9d5ff; }
+
+    /* Ghost preview when dragging */
+    .grid-cell.ghost {
+      opacity: 0.48;
+      transform: scale(0.95);
+    }
+
+    /* Highlight line about to clear */
+    .grid-cell.will-clear {
+      filter: brightness(1.35);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.75);
+    }
+
+    .grid-cell.clearing {
+      animation: brickPop 0.32s ease forwards;
+    }
+
+    @keyframes brickPop {
+      0% { transform: scale(1); filter: brightness(1.6); opacity: 1; }
+      50% { transform: scale(1.18); filter: brightness(2); opacity: 0.9; }
+      100% { transform: scale(0.1); opacity: 0; }
+    }
+
+    /* Floating Combo Callout ("Good!", "Awesome!", "VirSagi!") */
+    .combo-banner {
+      position: absolute;
+      pointer-events: none;
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: #38bdf8;
+      text-shadow: 0 3px 0 #0c4a6e, 0 0 20px rgba(56, 189, 248, 0.9);
+      opacity: 0;
+      transform: scale(0.5) translateY(10px);
+      z-index: 30;
+    }
+
+    .combo-banner.show {
+      animation: calloutFloat 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes calloutFloat {
+      0%   { opacity: 0; transform: scale(0.5) translateY(12px); }
+      22%  { opacity: 1; transform: scale(1.12) translateY(0); }
+      75%  { opacity: 1; transform: scale(1) translateY(-10px); }
+      100% { opacity: 0; transform: scale(0.9) translateY(-24px); }
+    }
+
+    /* Piece Tray (3 Pieces) */
+    .tray-container {
+      width: 100%;
+      max-width: 420px;
+      height: 112px;
+      padding: 4px 16px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      align-items: center;
+      justify-items: center;
+      z-index: 15;
+    }
+
+    .tray-slot {
+      width: 100%;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      position: relative;
+      transition: transform 0.15s ease, opacity 0.2s ease;
+    }
+
+    .tray-slot.empty {
+      pointer-events: none;
+      opacity: 0.25;
+    }
+
+    .tray-slot.unplayable {
+      opacity: 0.38;
+      filter: grayscale(0.45);
+    }
+
+    .tray-slot.hint-pulse {
+      border-color: #fde047;
+      box-shadow: 0 0 18px rgba(253, 224, 71, 0.7);
+    }
+
+    .mini-piece {
+      display: grid;
+      gap: 2px;
+      pointer-events: none;
+    }
+
+    /* Floating Drag Piece */
+    .drag-proxy {
+      position: fixed;
+      pointer-events: none;
+      z-index: 80;
+      display: grid;
+      gap: 3px;
+      transform: translate(-50%, -50%);
+      filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.65));
+    }
+
+    /* Bottom Controls */
+    .bottom-bar {
+      width: 100%;
+      max-width: 460px;
+      padding: 4px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      z-index: 20;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .icon-btn {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      height: 40px;
+      padding: 0 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.2s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .icon-btn.circle {
+      width: 40px;
+      padding: 0;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    .brand-footer {
+      font-size: 10px;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.42);
+    }
+
+    /* Overlays (Player Select & Game Over) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 11, 31, 0.9);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 50;
+      transition: opacity 0.3s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 380px;
+      background: linear-gradient(165deg, #1b2254, #0a0e29);
+      border: 1px solid var(--card-border);
+      border-radius: 26px;
+      padding: 28px 22px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+    }
+
+    .modal-title {
+      font-size: 13px;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .modal-sub {
+      font-size: 20px;
+      font-weight: 500;
+      margin-bottom: 22px;
+      color: var(--text-main);
+    }
+
+    .player-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .player-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      padding: 18px 12px;
+      cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.25s ease, background 0.25s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .player-card:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .player-card:active {
+      transform: scale(0.96);
+    }
+
+    .zodiac-icon {
+      font-size: 32px;
+      line-height: 1;
+    }
+
+    .player-card-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .player-card-lvl {
+      font-size: 12px;
+      color: #fbbf24;
+      font-weight: 600;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.45);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .cloud-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(19, 25, 62, 0.96);
+      border: 1px solid var(--accent);
+      color: var(--text-main);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 70;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <button class="player-badge" id="switchPlayerBtn" title="Ganti Pemain">
+      <span id="activePlayerIcon">♍</span>
+      <span id="activePlayerName">Virgo Boy</span>
+      <span style="opacity:0.6;font-size:10px;">▼</span>
+    </button>
+
+    <div class="sync-pill" id="syncStatusPill" title="Ketuk untuk sinkron ulang">
+      <span class="sync-dot" id="syncDot"></span>
+      <span id="syncText">Menghubungkan...</span>
+    </div>
+  </div>
+
+  <!-- Score & Rocket Powerup Header -->
+  <div class="score-header">
+    <button class="rocket-btn" id="rocketBtn" title="Roket Bom 3×3">
+      <span>🚀</span>
+      <span class="rocket-badge" id="rocketCount">3</span>
+    </button>
+
+    <div class="score-center">
+      <div class="score-main" id="scoreDisplay">0</div>
+      <div class="score-best">BEST: <span id="bestDisplay">0</span></div>
+    </div>
+
+    <button class="icon-btn circle" id="soundBtn" title="Suara">🔊</button>
+  </div>
+
+  <!-- 8x8 Brick Board -->
+  <div class="board-stage">
+    <div class="brick-board" id="brickBoard"></div>
+    <div class="combo-banner" id="comboBanner">Good!</div>
+  </div>
+
+  <!-- 3 Piece Tray -->
+  <div class="tray-container" id="trayContainer">
+    <div class="tray-slot" id="slot-0"></div>
+    <div class="tray-slot" id="slot-1"></div>
+    <div class="tray-slot" id="slot-2"></div>
+  </div>
+
+  <!-- Bottom Controls -->
+  <div class="bottom-bar">
+    <div class="controls-row">
+      <button class="icon-btn" id="hintBtn" title="Tampilkan Posisi Terbaik">
+        <span>✨</span>
+        <span>Hint</span>
+      </button>
+      <button class="icon-btn" id="newGameBtn" title="Mulai Permainan Baru">
+        <span>↺</span>
+        <span>Baru</span>
+      </button>
+    </div>
+    <div class="brand-footer">B R I C K &nbsp; M A S T E R</div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Player Selection Overlay -->
+  <div class="overlay" id="playerOverlay">
+    <div class="modal-card">
+      <div class="modal-title">BRICK MASTER</div>
+      <div class="modal-sub">Siapa yang bermain?</div>
+
+      <div class="player-grid">
+        <div class="player-card" onclick="selectPlayer('virgo_boy')">
+          <div class="zodiac-icon">♍</div>
+          <div class="player-card-name">Virgo Boy</div>
+          <div class="player-card-lvl" id="cardBestVirgo">Best: 0</div>
+        </div>
+
+        <div class="player-card" onclick="selectPlayer('sagi_girl')">
+          <div class="zodiac-icon">♐</div>
+          <div class="player-card-name">Sagi Girl</div>
+          <div class="player-card-lvl" id="cardBestSagi">Best: 0</div>
+        </div>
+      </div>
+
+      <div class="cloud-note" id="overlaySyncNote">
+        Menyinkronkan rekor skor tertinggi dari Supabase Cloud...
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div class="overlay hidden" id="gameOverOverlay">
+    <div class="modal-card">
+      <div class="modal-title">TIDAK ADA RUANG LAGI</div>
+      <div class="modal-sub" id="gameOverScoreText">Skor Akhir: 0</div>
+      <p class="cloud-note" id="gameOverBestNote" style="margin-bottom: 20px;">
+        Rekor Terbaik: 0
+      </p>
+      <button class="primary-btn" onclick="startNewGame()">Main Lagi</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // KONFIGURASI SUPABASE (TABEL: brick_master_progress)
+    // =========================================================
+    const SUPABASE_URL = "https://rnzhtgkxnbngdvdtexho.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_G1U2HYU1rmrIc5vbjg54Vg_VWJ2oUx_";
+
+    const PLAYERS = {
+      virgo_boy: { id: "virgo_boy", name: "Virgo Boy", icon: "♍", accent: "#38bdf8", glow: "rgba(56, 189, 248, 0.55)", soft: "rgba(56, 189, 248, 0.16)" },
+      sagi_girl: { id: "sagi_girl", name: "Sagi Girl", icon: "♐", accent: "#f472b6", glow: "rgba(244, 114, 182, 0.55)", soft: "rgba(244, 114, 182, 0.16)" }
+    };
+
+    const BOARD_SIZE = 8;
+    const COLORS = ["c-green", "c-pink", "c-yellow", "c-cyan", "c-orange", "c-purple"];
+
+    // Kumpulan bentuk balok standar Brick Master / Block Blast
+    const SHAPES = [
+      [[0, 0]],                                                 // 1x1
+      [[0, 0], [0, 1]],                                         // 1x2 H
+      [[0, 0], [1, 0]],                                         // 2x1 V
+      [[0, 0], [0, 1], [0, 2]],                                 // 1x3 H
+      [[0, 0], [1, 0], [2, 0]],                                 // 3x1 V
+      [[0, 0], [0, 1], [0, 2], [0, 3]],                         // 1x4 H
+      [[0, 0], [1, 0], [2, 0], [3, 0]],                         // 4x1 V
+      [[0, 0], [0, 1], [1, 0], [1, 1]],                         // 2x2 Square
+      [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]], // 3x3 Big Square
+      [[0, 0], [1, 0], [1, 1]],                                 // Small L
+      [[0, 1], [1, 0], [1, 1]],                                 // Small J
+      [[0, 0], [0, 1], [1, 0]],                                 // Small r
+      [[0, 0], [0, 1], [1, 1]],                                 // Small 7
+      [[0, 0], [1, 0], [2, 0], [2, 1]],                         // L
+      [[0, 1], [1, 1], [2, 0], [2, 1]],                         // J
+      [[0, 0], [0, 1], [0, 2], [1, 1]],                         // T
+      [[0, 1], [1, 0], [1, 1], [1, 2]],                         // Inverted T
+      [[0, 1], [0, 2], [1, 0], [1, 1]],                         // S
+      [[0, 0], [0, 1], [1, 1], [1, 2]]                          // Z
+    ];
+
+    let currentPlayerId = null;
+    let bestScores = {
+      virgo_boy: parseInt(localStorage.getItem("bm_best_virgo_boy") || "0", 10),
+      sagi_girl: parseInt(localStorage.getItem("bm_best_sagi_girl") || "0", 10)
+    };
+
+    // board[r][c] = null atau string kelas warna ('c-green', dll)
+    let board = [];
+    let trayPieces = [null, null, null];
+    let score = 0;
+    let comboStreak = 0;
+    let rocketCharges = 3;
+    let rocketMode = false;
+    let hintPlacement = null; // { slotIdx, r, c }
+    let soundEnabled = true;
+    let cellSizePx = 38;
+
+    // Drag state
+    let activeDrag = null;
+
+    // =========================================================
+    // SUPABASE REST API HELPERS
+    // =========================================================
+    function setSyncStatus(state, text) {
+      const dot = document.getElementById("syncDot");
+      const label = document.getElementById("syncText");
+      dot.className = "sync-dot " + state;
+      label.textContent = text;
+    }
+
+    async function fetchCloudProgress() {
+      setSyncStatus("saving", "Sinkronisasi...");
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/brick_master_progress?select=player_id,best_score`, {
+          method: "GET",
+          headers: {
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Accept": "application/json"
+          }
+        });
+
+        if (!res.ok) {
+          const errDetail = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errDetail}`);
+        }
+
+        const rows = await res.json();
+
+        rows.forEach(row => {
+          if (row.player_id in bestScores) {
+            const localVal = bestScores[row.player_id] || 0;
+            const cloudVal = parseInt(row.best_score, 10) || 0;
+            const syncedBest = Math.max(localVal, cloudVal);
+            bestScores[row.player_id] = syncedBest;
+            localStorage.setItem(`bm_best_${row.player_id}`, syncedBest);
+
+            if (localVal > cloudVal) {
+              saveCloudProgress(row.player_id, localVal);
+            }
+          }
+        });
+
+        updateOverlayCards();
+        if (currentPlayerId) {
+          document.getElementById("bestDisplay").textContent = bestScores[currentPlayerId];
+        }
+        setSyncStatus("online", "Cloud Tersimpan");
+        document.getElementById("overlaySyncNote").textContent =
+          "Terhubung ke Supabase Cloud • Rekor skor aman tersimpan.";
+      } catch (err) {
+        console.error("Supabase fetch error:", err);
+        updateOverlayCards();
+        setSyncStatus("error", "Mode Offline");
+        document.getElementById("overlaySyncNote").textContent =
+          `Gagal terhubung ke cloud (${err.message}). Menggunakan data lokal.`;
+      }
+    }
+
+    async function saveCloudProgress(playerId, newBest) {
+      localStorage.setItem(`bm_best_${playerId}`, newBest);
+      setSyncStatus("saving", "Menyimpan...");
+
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/brick_master_progress?player_id=eq.${playerId}`, {
+          method: "PATCH",
+          headers: {
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Content-Type": "application/json",
+            "Prefer": "return=minimal"
+          },
+          body: JSON.stringify({
+            best_score: newBest,
+            updated_at: new Date().toISOString()
+          })
+        });
+
+        if (!res.ok) {
+          const errDetail = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errDetail}`);
+        }
+
+        setSyncStatus("online", "Cloud Tersimpan");
+      } catch (err) {
+        console.error("Supabase save error:", err);
+        setSyncStatus("error", "Tersimpan Lokal");
+      }
+    }
+
+    function updateOverlayCards() {
+      document.getElementById("cardBestVirgo").textContent = `Best: ${bestScores.virgo_boy}`;
+      document.getElementById("cardBestSagi").textContent = `Best: ${bestScores.sagi_girl}`;
+    }
+
+    document.getElementById("syncStatusPill").addEventListener("click", () => {
+      fetchCloudProgress();
+      showToast("Menyinkronkan ulang ke cloud...");
+    });
+
+    // =========================================================
+    // PEMILIHAN PEMAIN & UI
+    // =========================================================
+    function selectPlayer(playerId) {
+      initAudio();
+      currentPlayerId = playerId;
+      const p = PLAYERS[playerId];
+      document.getElementById("activePlayerIcon").textContent = p.icon;
+      document.getElementById("activePlayerName").textContent = p.name;
+
+      document.documentElement.style.setProperty("--accent", p.accent);
+      document.documentElement.style.setProperty("--accent-glow", p.glow);
+      document.documentElement.style.setProperty("--accent-soft", p.soft);
+
+      document.getElementById("playerOverlay").classList.add("hidden");
+      startNewGame();
+      showToast(`Selamat bermain, ${p.name}!`);
+    }
+
+    document.getElementById("switchPlayerBtn").addEventListener("click", () => {
+      updateOverlayCards();
+      document.getElementById("playerOverlay").classList.remove("hidden");
+      fetchCloudProgress();
+    });
+
+    document.getElementById("soundBtn").addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById("soundBtn").textContent = soundEnabled ? "🔊" : "🔇";
+      if (soundEnabled) playPlaceSound(540);
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function showComboCallout(text, color = "#38bdf8") {
+      const banner = document.getElementById("comboBanner");
+      banner.textContent = text;
+      banner.style.color = color;
+      banner.classList.remove("show");
+      void banner.offsetWidth;
+      banner.classList.add("show");
+    }
+
+    // =========================================================
+    // AUDIO SINTETIS (WEB AUDIO API)
+    // =========================================================
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playPlaceSound(freq = 380) {
+      if (!soundEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.35, now + 0.06);
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    }
+
+    function playClearSound(linesCount) {
+      if (!soundEnabled) return;
+      initAudio();
+      const baseNotes = [523.25, 659.25, 783.99, 1046.50, 1318.5];
+      const count = Math.min(baseNotes.length, linesCount + 2);
+      for (let i = 0; i < count; i++) {
+        const now = audioCtx.currentTime + i * 0.055;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(baseNotes[i], now);
+        gain.gain.setValueAtTime(0.085, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.37);
+      }
+    }
+
+    // =========================================================
+    // INISIALISASI PAPAN & LOGIKA GAMEPLAY
+    // =========================================================
+    function startNewGame() {
+      document.getElementById("gameOverOverlay").classList.add("hidden");
+      board = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null));
+      score = 0;
+      comboStreak = 0;
+      rocketCharges = 3;
+      rocketMode = false;
+      hintPlacement = null;
+
+      updateScoreUI();
+      updateRocketUI();
+      buildBoardDOM();
+      refillTray();
+    }
+
+    function updateScoreUI() {
+      document.getElementById("scoreDisplay").textContent = score;
+      const best = bestScores[currentPlayerId] || 0;
+      if (score > best) {
+        bestScores[currentPlayerId] = score;
+        saveCloudProgress(currentPlayerId, score);
+      }
+      document.getElementById("bestDisplay").textContent = bestScores[currentPlayerId] || 0;
+    }
+
+    function updateRocketUI() {
+      const btn = document.getElementById("rocketBtn");
+      document.getElementById("rocketCount").textContent = rocketCharges;
+      btn.classList.toggle("active-mode", rocketMode);
+      btn.classList.toggle("disabled", rocketCharges <= 0);
+      document.getElementById("brickBoard").classList.toggle("rocket-targeting", rocketMode);
+    }
+
+    function buildBoardDOM() {
+      const boardEl = document.getElementById("brickBoard");
+      boardEl.innerHTML = "";
+
+      const maxBoard = Math.min(window.innerWidth * 0.88, window.innerHeight * 0.48, 360);
+      cellSizePx = Math.floor((maxBoard - 14 - (BOARD_SIZE - 1) * 3) / BOARD_SIZE);
+      const totalPx = cellSizePx * BOARD_SIZE + (BOARD_SIZE - 1) * 3 + 14;
+
+      boardEl.style.width = `${totalPx}px`;
+      boardEl.style.height = `${totalPx}px`;
+
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          const cell = document.createElement("div");
+          cell.className = "grid-cell";
+          cell.id = `cell-${r}-${c}`;
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+          cell.addEventListener("click", () => handleBoardCellClick(r, c));
+          boardEl.appendChild(cell);
+        }
+      }
+    }
+
+    function renderBoard() {
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          const el = document.getElementById(`cell-${r}-${c}`);
+          if (!el) continue;
+          const color = board[r][c];
+          el.className = "grid-cell" + (color ? ` brick-tile ${color}` : "");
+        }
+      }
+
+      // Jika ada Hint aktif, tampilkan bayangannya di papan
+      if (hintPlacement) {
+        const piece = trayPieces[hintPlacement.slotIdx];
+        if (piece && canPlacePiece(piece.cells, hintPlacement.r, hintPlacement.c)) {
+          piece.cells.forEach(([dr, dc]) => {
+            const el = document.getElementById(`cell-${hintPlacement.r + dr}-${hintPlacement.c + dc}`);
+            if (el) el.classList.add("brick-tile", piece.color, "ghost");
+          });
+        }
+      }
+    }
+
+    function generateRandomPiece() {
+      const cells = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+      const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+      const maxR = Math.max(...cells.map(p => p[0])) + 1;
+      const maxC = Math.max(...cells.map(p => p[1])) + 1;
+      return { cells, color, rows: maxR, cols: maxC };
+    }
+
+    function refillTray() {
+      for (let i = 0; i < 3; i++) {
+        trayPieces[i] = generateRandomPiece();
+      }
+      renderTray();
+      checkGameOver();
+    }
+
+    function renderTray() {
+      for (let i = 0; i < 3; i++) {
+        const slotEl = document.getElementById(`slot-${i}`);
+        slotEl.innerHTML = "";
+        slotEl.className = "tray-slot";
+        const piece = trayPieces[i];
+
+        if (!piece) {
+          slotEl.classList.add("empty");
+          continue;
+        }
+
+        if (!canPieceFitAnywhere(piece.cells)) {
+          slotEl.classList.add("unplayable");
+        }
+
+        if (hintPlacement && hintPlacement.slotIdx === i) {
+          slotEl.classList.add("hint-pulse");
+        }
+
+        const mini = document.createElement("div");
+        mini.className = "mini-piece";
+        const miniSize = 18;
+        mini.style.gridTemplateColumns = `repeat(${piece.cols}, ${miniSize}px)`;
+        mini.style.gridTemplateRows = `repeat(${piece.rows}, ${miniSize}px)`;
+
+        const occupied = new Set(piece.cells.map(([r, c]) => `${r},${c}`));
+        for (let r = 0; r < piece.rows; r++) {
+          for (let c = 0; c < piece.cols; c++) {
+            const tile = document.createElement("div");
+            if (occupied.has(`${r},${c}`)) {
+              tile.className = `brick-tile ${piece.color}`;
+            }
+            mini.appendChild(tile);
+          }
+        }
+
+        slotEl.appendChild(mini);
+      }
+    }
+
+    function canPlacePiece(cells, baseR, baseC) {
+      for (const [dr, dc] of cells) {
+        const rr = baseR + dr;
+        const cc = baseC + dc;
+        if (rr < 0 || rr >= BOARD_SIZE || cc < 0 || cc >= BOARD_SIZE) return false;
+        if (board[rr][cc] !== null) return false;
+      }
+      return true;
+    }
+
+    function canPieceFitAnywhere(cells) {
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          if (canPlacePiece(cells, r, c)) return true;
+        }
+      }
+      return false;
+    }
+
+    // =========================================================
+    // POWER-UP ROKET BOM 3x3 (SEPERTI DI SCREENSHOT BRICK MASTER)
+    // =========================================================
+    document.getElementById("rocketBtn").addEventListener("click", () => {
+      if (rocketCharges <= 0) return;
+      initAudio();
+      rocketMode = !rocketMode;
+      updateRocketUI();
+      if (rocketMode) {
+        showToast("Ketuk area mana saja di papan untuk ledakkan 3×3! 🚀");
+      }
+    });
+
+    function handleBoardCellClick(r, c) {
+      if (!rocketMode || rocketCharges <= 0) return;
+      initAudio();
+
+      rocketCharges--;
+      rocketMode = false;
+      updateRocketUI();
+
+      let destroyed = 0;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const rr = r + dr;
+          const cc = c + dc;
+          if (rr >= 0 && rr < BOARD_SIZE && cc >= 0 && cc < BOARD_SIZE) {
+            const el = document.getElementById(`cell-${rr}-${cc}`);
+            if (el) el.classList.add("clearing");
+            if (board[rr][cc] !== null) {
+              board[rr][cc] = null;
+              destroyed++;
+            }
+          }
+        }
+      }
+
+      score += destroyed * 15;
+      updateScoreUI();
+      playClearSound(3);
+      showComboCallout("Boom! 🚀", "#fbbf24");
+
+      setTimeout(() => {
+        renderBoard();
+        renderTray();
+      }, 280);
+    }
+
+    // =========================================================
+    // DRAG & DROP BALOK DARI TRAY KE PAPAN 8x8
+    // =========================================================
+    for (let i = 0; i < 3; i++) {
+      const slotEl = document.getElementById(`slot-${i}`);
+      slotEl.addEventListener("pointerdown", (ev) => startDragPiece(ev, i));
+    }
+
+    function startDragPiece(ev, slotIdx) {
+      const piece = trayPieces[slotIdx];
+      if (!piece) return;
+      ev.preventDefault();
+      initAudio();
+
+      if (rocketMode) {
+        rocketMode = false;
+        updateRocketUI();
+      }
+
+      const proxy = document.createElement("div");
+      proxy.className = "drag-proxy";
+      proxy.style.gridTemplateColumns = `repeat(${piece.cols}, ${cellSizePx}px)`;
+      proxy.style.gridTemplateRows = `repeat(${piece.rows}, ${cellSizePx}px)`;
+
+      const occupied = new Set(piece.cells.map(([r, c]) => `${r},${c}`));
+      for (let r = 0; r < piece.rows; r++) {
+        for (let c = 0; c < piece.cols; c++) {
+          const tile = document.createElement("div");
+          if (occupied.has(`${r},${c}`)) {
+            tile.className = `brick-tile ${piece.color}`;
+          }
+          proxy.appendChild(tile);
+        }
+      }
+      document.body.appendChild(proxy);
+
+      document.getElementById(`slot-${slotIdx}`).style.opacity = "0.2";
+
+      activeDrag = {
+        slotIdx,
+        piece,
+        proxy,
+        hoverR: null,
+        hoverC: null
+      };
+
+      updateDragPosition(ev.clientX, ev.clientY);
+    }
+
+    function updateDragPosition(clientX, clientY) {
+      if (!activeDrag) return;
+      const { piece, proxy } = activeDrag;
+
+      // Angkat balok sedikit ke atas jari agar mudah terlihat di layar HP
+      const liftY = 58;
+      proxy.style.left = `${clientX}px`;
+      proxy.style.top = `${clientY - liftY}px`;
+
+      const boardEl = document.getElementById("brickBoard");
+      const rect = boardEl.getBoundingClientRect();
+      const step = cellSizePx + 3;
+
+      const pieceWidthPx = piece.cols * step;
+      const pieceHeightPx = piece.rows * step;
+
+      const topLeftX = clientX - pieceWidthPx / 2;
+      const topLeftY = (clientY - liftY) - pieceHeightPx / 2;
+
+      const c = Math.round((topLeftX - (rect.left + 7)) / step);
+      const r = Math.round((topLeftY - (rect.top + 7)) / step);
+
+      activeDrag.hoverR = r;
+      activeDrag.hoverC = c;
+
+      renderBoard();
+
+      if (canPlacePiece(piece.cells, r, c)) {
+        // Tampilkan ghost bayangan tempat mendarat
+        piece.cells.forEach(([dr, dc]) => {
+          const el = document.getElementById(`cell-${r + dr}-${c + dc}`);
+          if (el) el.classList.add("brick-tile", piece.color, "ghost");
+        });
+
+        // Simulasikan baris/kolom yang akan hancur jika diletakkan di sini
+        const tempBoard = board.map(row => [...row]);
+        piece.cells.forEach(([dr, dc]) => {
+          tempBoard[r + dr][c + dc] = piece.color;
+        });
+
+        for (let rr = 0; rr < BOARD_SIZE; rr++) {
+          if (tempBoard[rr].every(val => val !== null)) {
+            for (let cc = 0; cc < BOARD_SIZE; cc++) {
+              document.getElementById(`cell-${rr}-${cc}`)?.classList.add("will-clear");
+            }
+          }
+        }
+        for (let cc = 0; cc < BOARD_SIZE; cc++) {
+          let fullCol = true;
+          for (let rr = 0; rr < BOARD_SIZE; rr++) {
+            if (tempBoard[rr][cc] === null) fullCol = false;
+          }
+          if (fullCol) {
+            for (let rr = 0; rr < BOARD_SIZE; rr++) {
+              document.getElementById(`cell-${rr}-${cc}`)?.classList.add("will-clear");
+            }
+          }
+        }
+      }
+    }
+
+    window.addEventListener("pointermove", (ev) => {
+      if (!activeDrag) return;
+      updateDragPosition(ev.clientX, ev.clientY);
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (!activeDrag) return;
+      const { slotIdx, piece, proxy, hoverR, hoverC } = activeDrag;
+      proxy.remove();
+      document.getElementById(`slot-${slotIdx}`).style.opacity = "";
+      activeDrag = null;
+
+      if (hoverR !== null && hoverC !== null && canPlacePiece(piece.cells, hoverR, hoverC)) {
+        placePieceOnBoard(slotIdx, piece, hoverR, hoverC);
+      } else {
+        renderBoard();
+      }
+    });
+
+    function placePieceOnBoard(slotIdx, piece, baseR, baseC) {
+      piece.cells.forEach(([dr, dc]) => {
+        board[baseR + dr][baseC + dc] = piece.color;
+      });
+
+      trayPieces[slotIdx] = null;
+      hintPlacement = null;
+      score += piece.cells.length * 10;
+      playPlaceSound(420);
+
+      // Cek baris & kolom yang penuh secara bersamaan
+      const rowsToClear = [];
+      const colsToClear = [];
+
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        if (board[r].every(cell => cell !== null)) rowsToClear.push(r);
+      }
+      for (let c = 0; c < BOARD_SIZE; c++) {
+        let full = true;
+        for (let r = 0; r < BOARD_SIZE; r++) {
+          if (board[r][c] === null) full = false;
+        }
+        if (full) colsToClear.push(c);
+      }
+
+      const totalLines = rowsToClear.length + colsToClear.length;
+      renderBoard();
+
+      if (totalLines > 0) {
+        comboStreak++;
+        const lineBonus = totalLines * 100 * totalLines + (comboStreak > 1 ? comboStreak * 40 : 0);
+        score += lineBonus;
+
+        // Bonus +1 Roket setiap mencapai kelipatan 5 combo beruntun
+        if (comboStreak % 5 === 0 && rocketCharges < 5) {
+          rocketCharges++;
+          updateRocketUI();
+          showToast("Bonus +1 Roket! 🚀");
+        }
+
+        const label =
+          totalLines >= 3 ? "Unbelievable!" :
+          totalLines === 2 ? "Great!" :
+          comboStreak >= 3 ? `Combo ×${comboStreak}!` : "Good!";
+        const color =
+          totalLines >= 3 ? "#f472b6" :
+          totalLines === 2 ? "#fbbf24" : "#38bdf8";
+
+        showComboCallout(label, color);
+        playClearSound(totalLines);
+
+        const toWipe = new Set();
+        rowsToClear.forEach(r => {
+          for (let c = 0; c < BOARD_SIZE; c++) toWipe.add(`${r},${c}`);
+        });
+        colsToClear.forEach(c => {
+          for (let r = 0; r < BOARD_SIZE; r++) toWipe.add(`${r},${c}`);
+        });
+
+        toWipe.forEach(key => {
+          const [rr, cc] = key.split(",").map(Number);
+          document.getElementById(`cell-${rr}-${cc}`)?.classList.add("clearing");
+          board[rr][cc] = null;
+        });
+
+        updateScoreUI();
+        setTimeout(() => {
+          renderBoard();
+          afterMoveAdvance();
+        }, 290);
+      } else {
+        comboStreak = 0;
+        updateScoreUI();
+        afterMoveAdvance();
+      }
+    }
+
+    function afterMoveAdvance() {
+      if (trayPieces.every(p => p === null)) {
+        refillTray();
+      } else {
+        renderTray();
+        checkGameOver();
+      }
+    }
+
+    function checkGameOver() {
+      const remaining = trayPieces.filter(p => p !== null);
+      if (remaining.length === 0) return;
+
+      const anyCanFit = remaining.some(p => canPieceFitAnywhere(p.cells));
+      if (!anyCanFit) {
+        document.getElementById("gameOverScoreText").textContent = `Skor Akhir: ${score}`;
+        document.getElementById("gameOverBestNote").textContent = `Rekor Terbaik: ${bestScores[currentPlayerId] || 0}`;
+        setTimeout(() => {
+          document.getElementById("gameOverOverlay").classList.remove("hidden");
+        }, 420);
+      }
+    }
+
+    // =========================================================
+    // TOMBOL HINT CERDAS & GAME BARU
+    // =========================================================
+    document.getElementById("hintBtn").addEventListener("click", () => {
+      let bestMove = null;
+      let bestHeuristic = -9999;
+
+      for (let i = 0; i < 3; i++) {
+        const piece = trayPieces[i];
+        if (!piece) continue;
+
+        for (let r = 0; r < BOARD_SIZE; r++) {
+          for (let c = 0; c < BOARD_SIZE; c++) {
+            if (!canPlacePiece(piece.cells, r, c)) continue;
+
+            // Evaluasi berapa banyak baris/kolom yang pecah + kerapatan tepi
+            const tempBoard = board.map(row => [...row]);
+            piece.cells.forEach(([dr, dc]) => {
+              tempBoard[r + dr][c + dc] = piece.color;
+            });
+
+            let lines = 0;
+            for (let rr = 0; rr < BOARD_SIZE; rr++) {
+              if (tempBoard[rr].every(v => v !== null)) lines++;
+            }
+            for (let cc = 0; cc < BOARD_SIZE; cc++) {
+              let full = true;
+              for (let rr = 0; rr < BOARD_SIZE; rr++) {
+                if (tempBoard[rr][cc] === null) full = false;
+              }
+              if (full) lines++;
+            }
+
+            const heuristic = lines * 100 + piece.cells.length * 5 - (r + c) * 0.2;
+            if (heuristic > bestHeuristic) {
+              bestHeuristic = heuristic;
+              bestMove = { slotIdx: i, r, c };
+            }
+          }
+        }
+      }
+
+      if (bestMove) {
+        hintPlacement = bestMove;
+        renderBoard();
+        renderTray();
+        playPlaceSound(640);
+        showToast("Bayangan posisi terbaik ditampilkan di papan ✨");
+      } else {
+        showToast("Gunakan Roket 🚀 untuk membuka ruang!");
+      }
+    });
+
+    document.getElementById("newGameBtn").addEventListener("click", () => {
+      initAudio();
+      startNewGame();
+      showToast("Permainan baru dimulai!");
+    });
+
+    // =========================================================
+    // INISIALISASI SAAT HALAMAN DIBUKA
+    // =========================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      updateOverlayCards();
+      fetchCloudProgress();
+    });
+  </script>
+</body>
+</html>
