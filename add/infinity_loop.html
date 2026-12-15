@@ -80,6 +80,7 @@
       padding: 6px 11px;
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
     }
 
     .sync-dot {
@@ -424,7 +425,7 @@
       <span style="opacity:0.6;font-size:10px;">▼</span>
     </button>
 
-    <div class="sync-pill" id="syncStatusPill">
+    <div class="sync-pill" id="syncStatusPill" title="Ketuk untuk sinkron ulang">
       <span class="sync-dot" id="syncDot"></span>
       <span id="syncText">Menghubungkan...</span>
     </div>
@@ -485,10 +486,10 @@
 
   <script>
     // =========================================================
-    // KONFIGURASI SUPABASE (SUDAH TERHUBUNG KE PROYEK KAMU)
+    // KONFIGURASI SUPABASE
     // =========================================================
     const SUPABASE_URL = "https://rnzhtgkxnbngdvdtexho.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_G1U2HYU1rmrIc5vbjg54Vg_VWJ2oUx_";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_G1U2HYU1rmrIc5vbjg54Vg_VWJ2oUx_";
 
     // =========================================================
     // DATA PEMAIN & STATE
@@ -512,13 +513,13 @@
     };
 
     let gridSize = 4;
-    let boardState = []; // Array of { connections: [N, E, S, W], rotation: 0..3, visualAngle: deg }
+    let boardState = [];
     let isLocked = false;
     let soundEnabled = true;
     let themeIndex = 0;
 
     // =========================================================
-    // SUPABASE REST API HELPERS (TANPA LIBRARY EKSTERNAL)
+    // SUPABASE REST API HELPERS (KHUSUS FORMAT sb_publishable_...)
     // =========================================================
     function setSyncStatus(state, text) {
       const dot = document.getElementById("syncDot");
@@ -530,26 +531,34 @@
     async function fetchCloudProgress() {
       setSyncStatus("saving", "Sinkronisasi...");
       try {
+        // Penting: Jangan kirim Authorization: Bearer untuk key sb_publishable_...
         const res = await fetch(`${SUPABASE_URL}/rest/v1/player_progress?select=player_id,level`, {
           method: "GET",
           headers: {
-            "apikey": SUPABASE_ANON_KEY,
-            "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
-            "Content-Type": "application/json"
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Accept": "application/json"
           }
         });
 
-        if (!res.ok) throw new Error("Gagal mengambil data");
+        if (!res.ok) {
+          const errDetail = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errDetail}`);
+        }
+
         const rows = await res.json();
 
         rows.forEach(row => {
           if (row.player_id in playerLevels) {
             const localVal = playerLevels[row.player_id] || 1;
             const cloudVal = parseInt(row.level, 10) || 1;
-            // Ambil nilai tertinggi jika sempat main offline, atau ikuti cloud saat clear data
             const syncedLevel = Math.max(localVal, cloudVal);
             playerLevels[row.player_id] = syncedLevel;
             localStorage.setItem(`il_level_${row.player_id}`, syncedLevel);
+
+            // Jika progres lokal lebih tinggi dari cloud, langsung update ke cloud
+            if (localVal > cloudVal) {
+              saveCloudProgress(row.player_id, localVal);
+            }
           }
         });
 
@@ -558,11 +567,11 @@
         document.getElementById("overlaySyncNote").textContent =
           "Terhubung ke Supabase Cloud • Progres aman meski clear data.";
       } catch (err) {
-        console.warn("Supabase fetch warning:", err);
+        console.error("Supabase fetch error:", err);
         updateOverlayCards();
         setSyncStatus("error", "Mode Offline");
         document.getElementById("overlaySyncNote").textContent =
-          "Koneksi cloud terganggu, menggunakan penyimpanan lokal sementara.";
+          `Gagal terhubung ke cloud (${err.message}). Menggunakan data lokal.`;
       }
     }
 
@@ -574,8 +583,7 @@
         const res = await fetch(`${SUPABASE_URL}/rest/v1/player_progress?player_id=eq.${playerId}`, {
           method: "PATCH",
           headers: {
-            "apikey": SUPABASE_ANON_KEY,
-            "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
             "Content-Type": "application/json",
             "Prefer": "return=minimal"
           },
@@ -585,10 +593,14 @@
           })
         });
 
-        if (!res.ok) throw new Error("Gagal menyimpan ke Supabase");
+        if (!res.ok) {
+          const errDetail = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errDetail}`);
+        }
+
         setSyncStatus("online", "Cloud Tersimpan");
       } catch (err) {
-        console.warn("Supabase save warning:", err);
+        console.error("Supabase save error:", err);
         setSyncStatus("error", "Tersimpan Lokal");
       }
     }
@@ -597,6 +609,11 @@
       document.getElementById("cardLevelVirgo").textContent = `Level ${playerLevels.virgo_boy}`;
       document.getElementById("cardLevelSagi").textContent = `Level ${playerLevels.sagi_girl}`;
     }
+
+    document.getElementById("syncStatusPill").addEventListener("click", () => {
+      fetchCloudProgress();
+      showToast("Menyinkronkan ulang ke cloud...");
+    });
 
     // =========================================================
     // PEMILIHAN PEMAIN & TEMA
@@ -684,7 +701,7 @@
     function playWinChord() {
       if (!soundEnabled) return;
       initAudio();
-      const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+      const notes = [523.25, 659.25, 783.99, 1046.50];
       notes.forEach((freq, idx) => {
         const now = audioCtx.currentTime + idx * 0.07;
         const osc = audioCtx.createOscillator();
@@ -712,7 +729,6 @@
       return 8;
     }
 
-    // Seeded pseudo-random agar tiap nomor level punya bentuk khas
     function mulberry32(seed) {
       return function() {
         let t = seed += 0x6D2B79F5;
@@ -726,7 +742,6 @@
       const playerSalt = currentPlayerId === "sagi_girl" ? 9973 : 1013;
       const rand = mulberry32(levelNum * 7919 + playerSalt);
 
-      // Edge horizontal (size x (size-1)) & vertical ((size-1) x size)
       const hEdges = Array.from({ length: size }, () => Array(size - 1).fill(false));
       const vEdges = Array.from({ length: size - 1 }, () => Array(size).fill(false));
 
@@ -743,7 +758,6 @@
         }
       }
 
-      // Pastikan minimal ada beberapa koneksi aktif agar papan tidak kosong
       let totalEdges = 0;
       for (let r = 0; r < size; r++) {
         for (let c = 0; c < size; c++) {
@@ -766,15 +780,13 @@
       for (let r = 0; r < size; r++) {
         for (let c = 0; c < size; c++) {
           const base = [
-            r > 0 && vEdges[r - 1][c] ? 1 : 0,         // Top (N)
-            c < size - 1 && hEdges[r][c] ? 1 : 0,      // Right (E)
-            r < size - 1 && vEdges[r][c] ? 1 : 0,      // Bottom (S)
-            c > 0 && hEdges[r][c - 1] ? 1 : 0          // Left (W)
+            r > 0 && vEdges[r - 1][c] ? 1 : 0,
+            c < size - 1 && hEdges[r][c] ? 1 : 0,
+            r < size - 1 && vEdges[r][c] ? 1 : 0,
+            c > 0 && hEdges[r][c - 1] ? 1 : 0
           ];
 
-          // Acak rotasi awal
           let rot = Math.floor(rand() * 4);
-          // Jika ubin simetris penuh (0000 atau 1111), rotasi = 0
           const sum = base[0] + base[1] + base[2] + base[3];
           if (sum === 0 || sum === 4) {
             rot = 0;
@@ -794,7 +806,6 @@
 
     function getRotatedConnections(base, rot) {
       const r = ((rot % 4) + 4) % 4;
-      // Rotate clockwise by r steps: [N, E, S, W] -> shift right
       const out = [0, 0, 0, 0];
       for (let i = 0; i < 4; i++) {
         out[(i + r) % 4] = base[i];
@@ -803,7 +814,7 @@
     }
 
     // =========================================================
-    // RENDER SVG UBIN NEON GANDA (IDENTIK REFERENSI)
+    // RENDER SVG UBIN NEON GANDA
     // =========================================================
     function buildTileSVG(base) {
       const [n, e, s, w] = base;
@@ -830,14 +841,12 @@
       };
 
       if (count === 1) {
-        // Ujung buntu dengan simpul cincin di tengah
         if (n) addPath("M 50 0 L 50 50");
         if (e) addPath("M 100 50 L 50 50");
         if (s) addPath("M 50 100 L 50 50");
         if (w) addPath("M 0 50 L 50 50");
         addNode(50, 50);
       } else if (count === 2) {
-        // Lurus atau lengkung 90 derajat halus
         if (n && s) addPath("M 50 0 L 50 100");
         else if (e && w) addPath("M 0 50 L 100 50");
         else if (n && e) addPath("M 50 0 Q 50 50 100 50");
@@ -845,22 +854,20 @@
         else if (s && w) addPath("M 50 100 Q 50 50 0 50");
         else if (w && n) addPath("M 0 50 Q 50 50 50 0");
       } else if (count === 3) {
-        // Pertigaan melengkung organik
-        if (!s) { // N, E, W
+        if (!s) {
           addPath("M 0 50 Q 50 50 50 0");
           addPath("M 100 50 Q 50 50 50 0");
-        } else if (!w) { // N, E, S
+        } else if (!w) {
           addPath("M 50 0 Q 50 50 100 50");
           addPath("M 50 100 Q 50 50 100 50");
-        } else if (!n) { // E, S, W
+        } else if (!n) {
           addPath("M 100 50 Q 50 50 50 100");
           addPath("M 0 50 Q 50 50 50 100");
-        } else if (!e) { // S, W, N
+        } else if (!e) {
           addPath("M 50 100 Q 50 50 0 50");
           addPath("M 50 0 Q 50 50 0 50");
         }
       } else if (count === 4) {
-        // Perempatan melengkung lembut
         addPath("M 50 0 Q 50 50 100 50");
         addPath("M 100 50 Q 50 50 50 100");
         addPath("M 50 100 Q 50 50 0 50");
@@ -879,7 +886,6 @@
       gridSize = getGridSizeForLevel(levelNum);
       boardState = generateSolvedBoard(gridSize, levelNum);
 
-      // Pastikan tidak langsung menang saat baru digenerate
       if (checkSolved()) {
         for (let i = 0; i < boardState.length; i++) {
           const sum = boardState[i].base.reduce((a, b) => a + b, 0);
@@ -942,19 +948,16 @@
           const idx = r * gridSize + c;
           const conn = getRotatedConnections(boardState[idx].base, boardState[idx].rotation);
 
-          // Cek batas tepi papan (tidak boleh ada pipa keluar papan)
           if (r === 0 && conn[0] === 1) return false;
           if (c === gridSize - 1 && conn[1] === 1) return false;
           if (r === gridSize - 1 && conn[2] === 1) return false;
           if (c === 0 && conn[3] === 1) return false;
 
-          // Cek kecocokan dengan tetangga kanan
           if (c < gridSize - 1) {
             const rightConn = getRotatedConnections(boardState[idx + 1].base, boardState[idx + 1].rotation);
             if (conn[1] !== rightConn[3]) return false;
           }
 
-          // Cek kecocokan dengan tetangga bawah
           if (r < gridSize - 1) {
             const bottomConn = getRotatedConnections(boardState[idx + gridSize].base, boardState[idx + gridSize].rotation);
             if (conn[2] !== bottomConn[0]) return false;
@@ -980,14 +983,12 @@
     }
 
     // =========================================================
-    // FITUR HINT (MENYOROT UBIN YANG BELUM SESUAI SOLUSI)
+    // FITUR HINT
     // =========================================================
     document.getElementById("hintBtn").addEventListener("click", () => {
       if (isLocked) return;
       document.querySelectorAll(".tile").forEach(el => el.classList.remove("hint-target"));
 
-      // Cari ubin yang rotasinya belum sama dengan solusi awal (rotation !== 0)
-      // atau untuk ubin lurus (1010 / 0101), cek paritas rotasinya
       const candidates = [];
       boardState.forEach((tile, idx) => {
         const currentConn = getRotatedConnections(tile.base, tile.rotation);
