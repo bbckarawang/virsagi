@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hashi (Bridges) — Virgo Boy & Sagi Girl</title>
+  <style>
+    :root {
+      --bg-top: #0c182c;
+      --bg-bottom: #050914;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.5);
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --text-main: #f8fafc;
+      --text-muted: rgba(248, 250, 252, 0.65);
+      --card-bg: rgba(15, 30, 54, 0.85);
+      --card-border: rgba(56, 189, 248, 0.28);
+      --grid-line: rgba(148, 163, 184, 0.08);
+      --island-bg: #13223b;
+      --island-border: #3b5582;
+      --satisfied: #34d399;
+      --satisfied-glow: rgba(52, 211, 153, 0.45);
+      --overflow: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      min-height: 100dvh;
+      background: radial-gradient(circle at 50% 20%, var(--bg-top) 0%, var(--bg-bottom) 85%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    /* Header & Status Bar */
+    .top-bar {
+      width: 100%;
+      max-width: 480px;
+      padding: 14px 20px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 20;
+    }
+
+    .player-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      transition: transform 0.15s ease;
+    }
+
+    .player-badge:active {
+      transform: scale(0.95);
+    }
+
+    .sync-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.05);
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #94a3b8;
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .sync-dot.online { background: #34d399; box-shadow: 0 0 8px #34d399; }
+    .sync-dot.saving { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
+    .sync-dot.error  { background: #f87171; box-shadow: 0 0 8px #f87171; }
+
+    /* Level Header */
+    .level-header {
+      text-align: center;
+      z-index: 20;
+    }
+
+    .level-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .level-number {
+      font-size: 25px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-shadow: 0 0 16px var(--accent-glow);
+    }
+
+    .grid-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--card-border);
+    }
+
+    .sub-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    /* Hashi Board Area */
+    .board-wrapper {
+      flex: 1;
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 14px;
+    }
+
+    .hashi-board {
+      position: relative;
+      background: rgba(11, 22, 42, 0.78);
+      border: 1.5px solid var(--card-border);
+      border-radius: 20px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
+      transition: transform 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+      touch-action: none;
+    }
+
+    .hashi-board.level-clear {
+      transform: scale(1.03);
+      border-color: var(--satisfied);
+      box-shadow: 0 0 30px var(--satisfied-glow);
+    }
+
+    svg#hashiSvg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+
+    .island-group {
+      cursor: pointer;
+    }
+
+    .island-circle {
+      transition: fill 0.22s ease, stroke 0.22s ease, transform 0.18s ease;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    .island-group:active .island-circle {
+      transform: scale(0.92);
+    }
+
+    .island-text {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-weight: 700;
+      fill: #f8fafc;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+
+    .bridge-hit {
+      cursor: pointer;
+    }
+
+    /* Bottom Controls */
+    .bottom-bar {
+      width: 100%;
+      max-width: 460px;
+      padding: 6px 16px 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      z-index: 20;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .icon-btn {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      height: 42px;
+      padding: 0 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.2s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    .icon-btn.circle {
+      width: 42px;
+      padding: 0;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    .brand-footer {
+      font-size: 11px;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.42);
+    }
+
+    /* Profile Selection Overlay */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 9, 20, 0.9);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 50;
+      transition: opacity 0.3s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 380px;
+      background: linear-gradient(165deg, #10213d, #070e1c);
+      border: 1px solid var(--card-border);
+      border-radius: 26px;
+      padding: 28px 22px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+    }
+
+    .modal-title {
+      font-size: 13px;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .modal-sub {
+      font-size: 20px;
+      font-weight: 400;
+      margin-bottom: 22px;
+      color: var(--text-main);
+    }
+
+    .player-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .player-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      padding: 18px 12px;
+      cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.25s ease, background 0.25s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .player-card:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .player-card:active {
+      transform: scale(0.96);
+    }
+
+    .zodiac-icon {
+      font-size: 32px;
+      line-height: 1;
+    }
+
+    .player-card-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .player-card-lvl {
+      font-size: 12px;
+      color: var(--text-muted);
+      background: rgba(0, 0, 0, 0.4);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .cloud-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(12, 24, 44, 0.96);
+      border: 1px solid var(--accent);
+      color: var(--text-main);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 60;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <button class="player-badge" id="switchPlayerBtn" title="Ganti Pemain">
+      <span id="activePlayerIcon">♍</span>
+      <span id="activePlayerName">Virgo Boy</span>
+      <span style="opacity:0.6;font-size:10px;">▼</span>
+    </button>
+
+    <div class="sync-pill" id="syncStatusPill" title="Ketuk untuk sinkron ulang">
+      <span class="sync-dot" id="syncDot"></span>
+      <span id="syncText">Menghubungkan...</span>
+    </div>
+  </div>
+
+  <!-- Level Header -->
+  <div class="level-header">
+    <div class="level-row">
+      <div class="level-number">Level <span id="levelDisplay">1</span></div>
+      <div class="grid-badge" id="gridSizeDisplay">6×6</div>
+    </div>
+    <div class="sub-hint">Geser antar pulau atau ketuk jembatan (1 → 2 → hapus)</div>
+  </div>
+
+  <!-- Hashi Board -->
+  <div class="board-wrapper">
+    <div class="hashi-board" id="hashiBoard">
+      <svg id="hashiSvg"></svg>
+    </div>
+  </div>
+
+  <!-- Bottom Controls -->
+  <div class="bottom-bar">
+    <div class="controls-row">
+      <button class="icon-btn" id="undoBtn" title="Batalkan Langkah" disabled>
+        <span>↩</span>
+        <span>Undo</span>
+      </button>
+      <button class="icon-btn" id="resetBtn" title="Bersihkan Jembatan">
+        <span>↺</span>
+        <span>Reset</span>
+      </button>
+      <button class="icon-btn" id="hintBtn" title="Pasang 1 Jembatan Benar">
+        <span>✨</span>
+        <span>Hint</span>
+      </button>
+      <button class="icon-btn circle" id="soundBtn" title="Suara">🔊</button>
+    </div>
+    <div class="brand-footer">H A S H I &nbsp; B R I D G E S</div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Player Selection Overlay -->
+  <div class="overlay" id="playerOverlay">
+    <div class="modal-card">
+      <div class="modal-title">HASHI BRIDGES</div>
+      <div class="modal-sub">Siapa yang bermain?</div>
+
+      <div class="player-grid">
+        <div class="player-card" onclick="selectPlayer('virgo_boy')">
+          <div class="zodiac-icon">♍</div>
+          <div class="player-card-name">Virgo Boy</div>
+          <div class="player-card-lvl" id="cardLevelVirgo">Memuat...</div>
+        </div>
+
+        <div class="player-card" onclick="selectPlayer('sagi_girl')">
+          <div class="zodiac-icon">♐</div>
+          <div class="player-card-name">Sagi Girl</div>
+          <div class="player-card-lvl" id="cardLevelSagi">Memuat...</div>
+        </div>
+      </div>
+
+      <div class="cloud-note" id="overlaySyncNote">
+        Menyinkronkan progres level dari Supabase Cloud...
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // KONFIGURASI SUPABASE (TABEL: hashi_progress)
+    // =========================================================
+    const SUPABASE_URL = "https://rnzhtgkxnbngdvdtexho.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_G1U2HYU1rmrIc5vbjg54Vg_VWJ2oUx_";
+
+    const PLAYERS = {
+      virgo_boy: { id: "virgo_boy", name: "Virgo Boy", icon: "♍", accent: "#38bdf8", glow: "rgba(56, 189, 248, 0.5)", soft: "rgba(56, 189, 248, 0.16)" },
+      sagi_girl: { id: "sagi_girl", name: "Sagi Girl", icon: "♐", accent: "#f472b6", glow: "rgba(244, 114, 182, 0.5)", soft: "rgba(244, 114, 182, 0.16)" }
+    };
+
+    let currentPlayerId = null;
+    let playerLevels = {
+      virgo_boy: parseInt(localStorage.getItem("hs_level_virgo_boy") || "1", 10),
+      sagi_girl: parseInt(localStorage.getItem("hs_level_sagi_girl") || "1", 10)
+    };
+
+    let gridSize = 6;
+    let boardPx = 340;
+    let cellPx = 50;
+    let padPx = 28;
+
+    // Struktur Puzzle Hashi
+    // islands: [{ id, r, c, target }]
+    // edges: [{ id, a, b, dir: 'H'|'V', solutionCount: 0|1|2, userCount: 0|1|2 }]
+    let islands = [];
+    let edges = [];
+    let moveHistory = [];
+    let selectedIslandId = null;
+    let dragStartIslandId = null;
+    let dragCurrentPos = null;
+    let isLocked = false;
+    let soundEnabled = true;
+
+    // =========================================================
+    // SUPABASE REST API HELPERS
+    // =========================================================
+    function setSyncStatus(state, text) {
+      const dot = document.getElementById("syncDot");
+      const label = document.getElementById("syncText");
+      dot.className = "sync-dot " + state;
+      label.textContent = text;
+    }
+
+    async function fetchCloudProgress() {
+      setSyncStatus("saving", "Sinkronisasi...");
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/hashi_progress?select=player_id,level`, {
+          method: "GET",
+          headers: {
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Accept": "application/json"
+          }
+        });
+
+        if (!res.ok) {
+          const errDetail = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errDetail}`);
+        }
+
+        const rows = await res.json();
+
+        rows.forEach(row => {
+          if (row.player_id in playerLevels) {
+            const localVal = playerLevels[row.player_id] || 1;
+            const cloudVal = parseInt(row.level, 10) || 1;
+            const syncedLevel = Math.max(localVal, cloudVal);
+            playerLevels[row.player_id] = syncedLevel;
+            localStorage.setItem(`hs_level_${row.player_id}`, syncedLevel);
+
+            if (localVal > cloudVal) {
+              saveCloudProgress(row.player_id, localVal);
+            }
+          }
+        });
+
+        updateOverlayCards();
+        setSyncStatus("online", "Cloud Tersimpan");
+        document.getElementById("overlaySyncNote").textContent =
+          "Terhubung ke Supabase Cloud • Progres aman meski clear data.";
+      } catch (err) {
+        console.error("Supabase fetch error:", err);
+        updateOverlayCards();
+        setSyncStatus("error", "Mode Offline");
+        document.getElementById("overlaySyncNote").textContent =
+          `Gagal terhubung ke cloud (${err.message}). Menggunakan data lokal.`;
+      }
+    }
+
+    async function saveCloudProgress(playerId, newLevel) {
+      localStorage.setItem(`hs_level_${playerId}`, newLevel);
+      setSyncStatus("saving", "Menyimpan...");
+
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/hashi_progress?player_id=eq.${playerId}`, {
+          method: "PATCH",
+          headers: {
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Content-Type": "application/json",
+            "Prefer": "return=minimal"
+          },
+          body: JSON.stringify({
+            level: newLevel,
+            updated_at: new Date().toISOString()
+          })
+        });
+
+        if (!res.ok) {
+          const errDetail = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errDetail}`);
+        }
+
+        setSyncStatus("online", "Cloud Tersimpan");
+      } catch (err) {
+        console.error("Supabase save error:", err);
+        setSyncStatus("error", "Tersimpan Lokal");
+      }
+    }
+
+    function updateOverlayCards() {
+      document.getElementById("cardLevelVirgo").textContent = `Level ${playerLevels.virgo_boy}`;
+      document.getElementById("cardLevelSagi").textContent = `Level ${playerLevels.sagi_girl}`;
+    }
+
+    document.getElementById("syncStatusPill").addEventListener("click", () => {
+      fetchCloudProgress();
+      showToast("Menyinkronkan ulang ke cloud...");
+    });
+
+    // =========================================================
+    // PEMILIHAN PEMAIN & UI
+    // =========================================================
+    function selectPlayer(playerId) {
+      initAudio();
+      currentPlayerId = playerId;
+      const p = PLAYERS[playerId];
+      document.getElementById("activePlayerIcon").textContent = p.icon;
+      document.getElementById("activePlayerName").textContent = p.name;
+
+      document.documentElement.style.setProperty("--accent", p.accent);
+      document.documentElement.style.setProperty("--accent-glow", p.glow);
+      document.documentElement.style.setProperty("--accent-soft", p.soft);
+
+      document.getElementById("playerOverlay").classList.add("hidden");
+      startLevel(playerLevels[playerId]);
+      showToast(`Selamat bermain, ${p.name}!`);
+    }
+
+    document.getElementById("switchPlayerBtn").addEventListener("click", () => {
+      updateOverlayCards();
+      document.getElementById("playerOverlay").classList.remove("hidden");
+      fetchCloudProgress();
+    });
+
+    document.getElementById("soundBtn").addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById("soundBtn").textContent = soundEnabled ? "🔊" : "🔇";
+      if (soundEnabled) playBridgeSound(580);
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    // =========================================================
+    // AUDIO SINTETIS (WEB AUDIO API)
+    // =========================================================
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playBridgeSound(freq = 480) {
+      if (!soundEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.28, now + 0.065);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    }
+
+    function playWinChord() {
+      if (!soundEnabled) return;
+      initAudio();
+      const notes = [523.25, 659.25, 783.99, 1046.50];
+      notes.forEach((freq, idx) => {
+        const now = audioCtx.currentTime + idx * 0.07;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.09, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.65);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.68);
+      });
+    }
+
+    // =========================================================
+    // GENERATOR HASHI (100% TERHUBUNG & VALID TANPA PERSIMPANGAN)
+    // =========================================================
+    function mulberry32(seed) {
+      return function() {
+        let t = seed += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function getGridSizeForLevel(lvl) {
+      if (lvl <= 4) return 6;
+      if (lvl <= 12) return 7;
+      if (lvl <= 25) return 8;
+      if (lvl <= 45) return 9;
+      return 10;
+    }
+
+    function generateHashiLevel(size, levelNum) {
+      const playerSalt = currentPlayerId === "sagi_girl" ? 8831 : 4127;
+      const rand = mulberry32(levelNum * 6733 + playerSalt);
+
+      const maxIslands = Math.floor(size * size * 0.34);
+      const minIslands = Math.max(6, Math.floor(size * 1.4));
+
+      // Grid sel: null = kosong, 'H' = jalur jembatan horizontal, 'V' = jalur jembatan vertikal, number = id pulau
+      const cellState = Array.from({ length: size }, () => Array(size).fill(null));
+      const genIslands = [];
+      const genBridges = []; // { a, b, dir, count }
+
+      // Tempatkan pulau pertama secara acak
+      const r0 = Math.floor(rand() * size);
+      const c0 = Math.floor(rand() * size);
+      cellState[r0][c0] = 0;
+      genIslands.push({ id: 0, r: r0, c: c0, target: 0 });
+
+      const dirs = [
+        { dr: -1, dc: 0, type: "V" },
+        { dr: 1, dc: 0, type: "V" },
+        { dr: 0, dc: -1, type: "H" },
+        { dr: 0, dc: 1, type: "H" }
+      ];
+
+      // Kembangkan pohon jaringan pulau + jembatan secara bertahap agar 100% terhubung dan bebas tabrakan
+      let safety = 0;
+      while (genIslands.length < maxIslands && safety < 400) {
+        safety++;
+        const fromIsland = genIslands[Math.floor(rand() * genIslands.length)];
+        const d = dirs[Math.floor(rand() * dirs.length)];
+
+        // Cari jarak langkah yang valid ke sel kosong (minimal jarak 2 sel agar pulau tidak berdempetan langsung)
+        const candidates = [];
+        for (let step = 2; step < size; step++) {
+          const nr = fromIsland.r + d.dr * step;
+          const nc = fromIsland.c + d.dc * step;
+          if (nr < 0 || nr >= size || nc < 0 || nc >= size) break;
+
+          // Sel antara (step - 1) harus kosong total (tidak boleh menabrak pulau atau jembatan lain)
+          const midR = fromIsland.r + d.dr * (step - 1);
+          const midC = fromIsland.c + d.dc * (step - 1);
+          if (cellState[midR][midC] !== null) break;
+
+          if (cellState[nr][nc] !== null) {
+            // Ketemu pulau lain -> berhenti menyusuri arah ini
+            break;
+          }
+
+          // Pastikan pulau baru tidak bertetangga langsung (ortogonal) dengan pulau mana pun
+          let adjacentToExisting = false;
+          for (const adj of dirs) {
+            const ar = nr + adj.dr;
+            const ac = nc + adj.dc;
+            if (ar >= 0 && ar < size && ac >= 0 && ac < size) {
+              if (typeof cellState[ar][ac] === "number") {
+                adjacentToExisting = true;
+                break;
+              }
+            }
+          }
+
+          if (!adjacentToExisting) {
+            candidates.push({ nr, nc, step });
+          }
+        }
+
+        if (candidates.length === 0) continue;
+
+        // Lebih sering pilih jarak dekat-menengah agar papan padat dan seru
+        const pickIdx = Math.floor(Math.pow(rand(), 1.4) * candidates.length);
+        const chosen = candidates[pickIdx];
+
+        const newId = genIslands.length;
+        cellState[chosen.nr][chosen.nc] = newId;
+        genIslands.push({ id: newId, r: chosen.nr, c: chosen.nc, target: 0 });
+
+        // Tandai jalur sel di antara kedua pulau sebagai terpakai oleh jembatan
+        for (let s = 1; s < chosen.step; s++) {
+          const mr = fromIsland.r + d.dr * s;
+          const mc = fromIsland.c + d.dc * s;
+          cellState[mr][mc] = d.type;
+        }
+
+        const bridgeCount = rand() < 0.42 ? 2 : 1;
+        genBridges.push({
+          a: Math.min(fromIsland.id, newId),
+          b: Math.max(fromIsland.id, newId),
+          dir: d.type,
+          count: bridgeCount
+        });
+      }
+
+      // Tambahkan beberapa siklus (loop jembatan ekstra) di antara pulau sejajar yang jalurnya bersih
+      for (let i = 0; i < genIslands.length; i++) {
+        for (let j = i + 1; j < genIslands.length; j++) {
+          const islA = genIslands[i];
+          const islB = genIslands[j];
+          if (islA.r !== islB.r && islA.c !== islB.c) continue;
+
+          // Cek apakah sudah ada jembatan di antara keduanya
+          if (genBridges.some(br => br.a === i && br.b === j)) continue;
+
+          const isHoriz = islA.r === islB.r;
+          const dr = isHoriz ? 0 : Math.sign(islB.r - islA.r);
+          const dc = isHoriz ? Math.sign(islB.c - islA.c) : 0;
+          const dist = Math.abs(islB.r - islA.r) + Math.abs(islB.c - islA.c);
+
+          let pathClear = true;
+          for (let s = 1; s < dist; s++) {
+            if (cellState[islA.r + dr * s][islA.c + dc * s] !== null) {
+              pathClear = false;
+              break;
+            }
+          }
+
+          if (pathClear && rand() < 0.35) {
+            const dirType = isHoriz ? "H" : "V";
+            for (let s = 1; s < dist; s++) {
+              cellState[islA.r + dr * s][islA.c + dc * s] = dirType;
+            }
+            const bridgeCount = rand() < 0.4 ? 2 : 1;
+            genBridges.push({ a: i, b: j, dir: dirType, count: bridgeCount });
+          }
+        }
+      }
+
+      // Hitung angka target tiap pulau dari total jembatan solusi
+      genBridges.forEach(br => {
+        genIslands[br.a].target += br.count;
+        genIslands[br.b].target += br.count;
+      });
+
+      // Bangun semua pasangan pulau sejajar yang valid (tidak terhalang pulau lain di antaranya)
+      const validEdges = [];
+      for (let i = 0; i < genIslands.length; i++) {
+        for (let j = i + 1; j < genIslands.length; j++) {
+          const islA = genIslands[i];
+          const islB = genIslands[j];
+          if (islA.r !== islB.r && islA.c !== islB.c) continue;
+
+          const isHoriz = islA.r === islB.r;
+          const dr = isHoriz ? 0 : Math.sign(islB.r - islA.r);
+          const dc = isHoriz ? Math.sign(islB.c - islA.c) : 0;
+          const dist = Math.abs(islB.r - islA.r) + Math.abs(islB.c - islA.c);
+
+          let blockedByIsland = false;
+          for (let s = 1; s < dist; s++) {
+            const val = cellState[islA.r + dr * s][islA.c + dc * s];
+            if (typeof val === "number") {
+              blockedByIsland = true;
+              break;
+            }
+          }
+
+          if (!blockedByIsland) {
+            const sol = genBridges.find(br => br.a === i && br.b === j);
+            validEdges.push({
+              id: validEdges.length,
+              a: i,
+              b: j,
+              dir: isHoriz ? "H" : "V",
+              solutionCount: sol ? sol.count : 0,
+              userCount: 0
+            });
+          }
+        }
+      }
+
+      return { islands: genIslands, edges: validEdges };
+    }
+
+    // =========================================================
+    // LOGIKA JEMBATAN, PERSIMPANGAN & VALIDASI KONEKSI
+    // =========================================================
+    function startLevel(levelNum) {
+      isLocked = false;
+      selectedIslandId = null;
+      dragStartIslandId = null;
+      dragCurrentPos = null;
+      moveHistory = [];
+
+      document.getElementById("hashiBoard").classList.remove("level-clear");
+      document.getElementById("levelDisplay").textContent = levelNum;
+      document.getElementById("undoBtn").disabled = true;
+
+      gridSize = getGridSizeForLevel(levelNum);
+      document.getElementById("gridSizeDisplay").textContent = `${gridSize}×${gridSize}`;
+
+      const generated = generateHashiLevel(gridSize, levelNum);
+      islands = generated.islands;
+      edges = generated.edges;
+
+      layoutBoardSize();
+      renderBoard();
+    }
+
+    function layoutBoardSize() {
+      const boardEl = document.getElementById("hashiBoard");
+      const maxW = Math.min(window.innerWidth * 0.92, 410);
+      const maxH = Math.min(window.innerHeight * 0.62, 410);
+      boardPx = Math.floor(Math.min(maxW, maxH));
+      padPx = Math.max(22, Math.floor(boardPx * 0.075));
+      cellPx = (boardPx - padPx * 2) / (gridSize - 1);
+
+      boardEl.style.width = `${boardPx}px`;
+      boardEl.style.height = `${boardPx}px`;
+    }
+
+    function getIslandCoords(isl) {
+      return {
+        x: padPx + isl.c * cellPx,
+        y: padPx + isl.r * cellPx
+      };
+    }
+
+    function getIslandCurrentBridges(islId) {
+      let sum = 0;
+      for (const e of edges) {
+        if (e.a === islId || e.b === islId) sum += e.userCount;
+      }
+      return sum;
+    }
+
+    function edgesCross(e1, e2) {
+      if (e1.dir === e2.dir) return false;
+      const hEdge = e1.dir === "H" ? e1 : e2;
+      const vEdge = e1.dir === "V" ? e1 : e2;
+
+      const hA = islands[hEdge.a];
+      const hB = islands[hEdge.b];
+      const vA = islands[vEdge.a];
+      const vB = islands[vEdge.b];
+
+      const hRow = hA.r;
+      const hMinC = Math.min(hA.c, hB.c);
+      const hMaxC = Math.max(hA.c, hB.c);
+
+      const vCol = vA.c;
+      const vMinR = Math.min(vA.r, vB.r);
+      const vMaxR = Math.max(vA.r, vB.r);
+
+      return vCol > hMinC && vCol < hMaxC && hRow > vMinR && hRow < vMaxR;
+    }
+
+    function toggleEdge(edge, forceValue = null) {
+      if (isLocked) return;
+
+      // Cek apakah jembatan ini memotong jembatan aktif lain
+      if (edge.userCount === 0 || (forceValue !== null && forceValue > 0)) {
+        const blocker = edges.find(other => other.id !== edge.id && other.userCount > 0 && edgesCross(edge, other));
+        if (blocker) {
+          playBridgeSound(240);
+          showToast("Jembatan tidak boleh saling berpotongan!");
+          return false;
+        }
+      }
+
+      moveHistory.push(edges.map(e => e.userCount));
+      document.getElementById("undoBtn").disabled = false;
+
+      if (forceValue !== null) {
+        edge.userCount = forceValue;
+      } else {
+        edge.userCount = (edge.userCount + 1) % 3;
+      }
+
+      playBridgeSound(edge.userCount === 1 ? 480 : edge.userCount === 2 ? 620 : 320);
+      renderBoard();
+      checkWinCondition();
+      return true;
+    }
+
+    function areAllIslandsConnected() {
+      if (islands.length === 0) return true;
+      const visited = new Set([0]);
+      const queue = [0];
+
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        for (const e of edges) {
+          if (e.userCount === 0) continue;
+          const neighbor = e.a === curr ? e.b : e.b === curr ? e.a : null;
+          if (neighbor !== null && !visited.has(neighbor)) {
+            visited.add(neighbor);
+            queue.push(neighbor);
+          }
+        }
+      }
+      return visited.size === islands.length;
+    }
+
+    function checkWinCondition() {
+      // 1. Semua pulau harus memiliki jumlah jembatan tepat sama dengan targetnya
+      const allNumbersMatch = islands.every(isl => getIslandCurrentBridges(isl.id) === isl.target);
+      if (!allNumbersMatch) return;
+
+      // 2. Seluruh pulau harus terhubung dalam satu jaringan utuh (tidak terpisah 2 grup)
+      if (!areAllIslandsConnected()) {
+        showToast("Semua pulau harus terhubung dalam satu jaringan!");
+        return;
+      }
+
+      isLocked = true;
+      document.getElementById("hashiBoard").classList.add("level-clear");
+      playWinChord();
+
+      const nextLevel = (playerLevels[currentPlayerId] || 1) + 1;
+      playerLevels[currentPlayerId] = nextLevel;
+      saveCloudProgress(currentPlayerId, nextLevel);
+
+      setTimeout(() => {
+        startLevel(nextLevel);
+      }, 1050);
+    }
+
+    // =========================================================
+    // RENDER PAPAN SVG & INTERAKSI DRAG / TAP
+    // =========================================================
+    function renderBoard() {
+      const svg = document.getElementById("hashiSvg");
+      svg.setAttribute("viewBox", `0 0 ${boardPx} ${boardPx}`);
+
+      const islandRadius = Math.max(14, Math.min(22, cellPx * 0.36));
+      let html = "";
+
+      // 1. Garis kisi halus latar belakang
+      for (let i = 0; i < gridSize; i++) {
+        const pos = padPx + i * cellPx;
+        html += `<line x1="${padPx}" y1="${pos}" x2="${boardPx - padPx}" y2="${pos}" stroke="var(--grid-line)" stroke-width="1" />`;
+        html += `<line x1="${pos}" y1="${padPx}" x2="${pos}" y2="${boardPx - padPx}" stroke="var(--grid-line)" stroke-width="1" />`;
+      }
+
+      // 2. Garis pratinjau saat jari menarik dari sebuah pulau
+      if (dragStartIslandId !== null && dragCurrentPos) {
+        const startIsl = islands[dragStartIslandId];
+        const p1 = getIslandCoords(startIsl);
+        html += `<line x1="${p1.x}" y1="${p1.y}" x2="${dragCurrentPos.x}" y2="${dragCurrentPos.y}"
+          stroke="var(--accent)" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round" opacity="0.75" />`;
+      }
+
+      // 3. Gambar semua jembatan & area klik lebar di antara pasangan pulau sejajar
+      edges.forEach(e => {
+        const islA = islands[e.a];
+        const islB = islands[e.b];
+        const p1 = getIslandCoords(islA);
+        const p2 = getIslandCoords(islB);
+
+        const bothSatisfied =
+          getIslandCurrentBridges(islA.id) === islA.target &&
+          getIslandCurrentBridges(islB.id) === islB.target;
+
+        const bridgeColor = bothSatisfied ? "var(--satisfied)" : "var(--accent)";
+        const offset = 4.2;
+
+        if (e.userCount === 1) {
+          html += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}"
+            stroke="${bridgeColor}" stroke-width="3.6" stroke-linecap="round"
+            style="filter: drop-shadow(0 0 6px ${bothSatisfied ? 'var(--satisfied-glow)' : 'var(--accent-glow)'});" />`;
+        } else if (e.userCount === 2) {
+          if (e.dir === "H") {
+            html += `<line x1="${p1.x}" y1="${p1.y - offset}" x2="${p2.x}" y2="${p2.y - offset}"
+              stroke="${bridgeColor}" stroke-width="3.2" stroke-linecap="round" />`;
+            html += `<line x1="${p1.x}" y1="${p1.y + offset}" x2="${p2.x}" y2="${p2.y + offset}"
+              stroke="${bridgeColor}" stroke-width="3.2" stroke-linecap="round" />`;
+          } else {
+            html += `<line x1="${p1.x - offset}" y1="${p1.y}" x2="${p2.x - offset}" y2="${p2.y}"
+              stroke="${bridgeColor}" stroke-width="3.2" stroke-linecap="round" />`;
+            html += `<line x1="${p1.x + offset}" y1="${p1.y}" x2="${p2.x + offset}" y2="${p2.y}"
+              stroke="${bridgeColor}" stroke-width="3.2" stroke-linecap="round" />`;
+          }
+        }
+
+        // Hit-box transparan untuk ketuk langsung pada jalur jembatan
+        html += `<line class="bridge-hit" data-edge-id="${e.id}"
+          x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}"
+          stroke="transparent" stroke-width="24" stroke-linecap="round" />`;
+      });
+
+      // 4. Gambar pulau-pulau lingkaran bernomor di atas jembatan
+      islands.forEach(isl => {
+        const pos = getIslandCoords(isl);
+        const cur = getIslandCurrentBridges(isl.id);
+        const isDone = cur === isl.target;
+        const isOver = cur > isl.target;
+        const isSelected = selectedIslandId === isl.id || dragStartIslandId === isl.id;
+
+        let fill = "var(--island-bg)";
+        let stroke = "var(--island-border)";
+        let strokeW = 2.4;
+        let glowStyle = "";
+
+        if (isOver) {
+          fill = "rgba(127, 29, 29, 0.92)";
+          stroke = "var(--overflow)";
+          strokeW = 2.8;
+        } else if (isDone) {
+          fill = "#0f3832";
+          stroke = "var(--satisfied)";
+          strokeW = 2.8;
+          glowStyle = "filter: drop-shadow(0 0 8px var(--satisfied-glow));";
+        } else if (isSelected) {
+          fill = "#18335c";
+          stroke = "var(--accent)";
+          strokeW = 3.2;
+          glowStyle = "filter: drop-shadow(0 0 10px var(--accent-glow));";
+        }
+
+        const fontSize = Math.round(islandRadius * 0.92);
+
+        html += `
+          <g class="island-group" data-island-id="${isl.id}">
+            <circle class="island-circle" cx="${pos.x}" cy="${pos.y}" r="${islandRadius}"
+              fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" style="${glowStyle}" />
+            <text class="island-text" x="${pos.x}" y="${pos.y}" font-size="${fontSize}px">${isl.target}</text>
+          </g>
+        `;
+      });
+
+      svg.innerHTML = html;
+      attachSvgListeners();
+    }
+
+    function attachSvgListeners() {
+      const svg = document.getElementById("hashiSvg");
+
+      // Klik langsung pada jembatan untuk siklus (0 -> 1 -> 2 -> 0)
+      svg.querySelectorAll(".bridge-hit").forEach(line => {
+        line.addEventListener("pointerdown", (ev) => {
+          ev.stopPropagation();
+          if (isLocked) return;
+          initAudio();
+          selectedIslandId = null;
+          const edgeId = parseInt(line.dataset.edgeId, 10);
+          const edge = edges.find(e => e.id === edgeId);
+          if (edge) toggleEdge(edge);
+        });
+      });
+
+      // Ketuk atau mulai geser dari sebuah pulau
+      svg.querySelectorAll(".island-group").forEach(grp => {
+        grp.addEventListener("pointerdown", (ev) => {
+          ev.stopPropagation();
+          if (isLocked) return;
+          initAudio();
+          const islId = parseInt(grp.dataset.islandId, 10);
+
+          // Jika sebelumnya ada pulau lain yang terpilih dan sejajar langsung, sambungkan!
+          if (selectedIslandId !== null && selectedIslandId !== islId) {
+            const pairEdge = findEdgeBetween(selectedIslandId, islId);
+            if (pairEdge) {
+              selectedIslandId = null;
+              toggleEdge(pairEdge);
+              return;
+            }
+          }
+
+          dragStartIslandId = islId;
+          selectedIslandId = islId;
+          const rect = svg.getBoundingClientRect();
+          dragCurrentPos = {
+            x: ev.clientX - rect.left,
+            y: ev.clientY - rect.top
+          };
+          playBridgeSound(420);
+          renderBoard();
+        });
+      });
+    }
+
+    function findEdgeBetween(id1, id2) {
+      const a = Math.min(id1, id2);
+      const b = Math.max(id1, id2);
+      return edges.find(e => e.a === a && e.b === b) || null;
+    }
+
+    window.addEventListener("pointermove", (ev) => {
+      if (dragStartIslandId === null || isLocked) return;
+      const svg = document.getElementById("hashiSvg");
+      const rect = svg.getBoundingClientRect();
+      const x = ev.clientX - rect.left;
+      const y = ev.clientY - rect.top;
+      dragCurrentPos = { x, y };
+
+      // Cek apakah jari sudah menyentuh/mendekati pulau tetangga yang terhubung langsung
+      const snapRadius = Math.max(20, cellPx * 0.42);
+      for (const isl of islands) {
+        if (isl.id === dragStartIslandId) continue;
+        const pos = getIslandCoords(isl);
+        const dist = Math.hypot(x - pos.x, y - pos.y);
+        if (dist <= snapRadius) {
+          const edge = findEdgeBetween(dragStartIslandId, isl.id);
+          if (edge) {
+            dragStartIslandId = null;
+            dragCurrentPos = null;
+            selectedIslandId = null;
+            toggleEdge(edge);
+            return;
+          }
+        }
+      }
+
+      renderBoard();
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (dragStartIslandId !== null) {
+        dragStartIslandId = null;
+        dragCurrentPos = null;
+        renderBoard();
+      }
+    });
+
+    // =========================================================
+    // TOMBOL UNDO, RESET & HINT CERDAS
+    // =========================================================
+    document.getElementById("undoBtn").addEventListener("click", () => {
+      if (isLocked || moveHistory.length === 0) return;
+      const prevCounts = moveHistory.pop();
+      edges.forEach((e, idx) => { e.userCount = prevCounts[idx]; });
+      selectedIslandId = null;
+      document.getElementById("undoBtn").disabled = moveHistory.length === 0;
+      playBridgeSound(340);
+      renderBoard();
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      if (isLocked) return;
+      edges.forEach(e => { e.userCount = 0; });
+      moveHistory = [];
+      selectedIslandId = null;
+      document.getElementById("undoBtn").disabled = true;
+      playBridgeSound(300);
+      renderBoard();
+    });
+
+    document.getElementById("hintBtn").addEventListener("click", () => {
+      if (isLocked) return;
+
+      // Cari jembatan yang belum sesuai dengan solusi sebenarnya
+      const wrongOrMissing = edges.filter(e => e.userCount !== e.solutionCount);
+      if (wrongOrMissing.length === 0) return;
+
+      // Prioritaskan jembatan yang seharusnya terpasang (solutionCount > 0)
+      const missingBridge = wrongOrMissing.filter(e => e.solutionCount > 0);
+      const pool = missingBridge.length > 0 ? missingBridge : wrongOrMissing;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+
+      // Jika jembatan ini terhalang jembatan salah milik pemain, singkirkan penghalangnya dulu
+      edges.forEach(other => {
+        if (other.id !== pick.id && other.userCount > 0 && edgesCross(pick, other)) {
+          other.userCount = 0;
+        }
+      });
+
+      moveHistory.push(edges.map(e => e.userCount));
+      document.getElementById("undoBtn").disabled = false;
+
+      pick.userCount = pick.solutionCount;
+      selectedIslandId = null;
+      playBridgeSound(680);
+      showToast("1 jembatan petunjuk dipasang ✨");
+      renderBoard();
+      checkWinCondition();
+    });
+
+    // =========================================================
+    // INISIALISASI SAAT HALAMAN DIBUKA
+    // =========================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      updateOverlayCards();
+      fetchCloudProgress();
+    });
+  </script>
+</body>
+</html>
