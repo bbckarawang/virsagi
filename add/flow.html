@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Flow Free — Virgo Boy & Sagi Girl</title>
+  <style>
+    :root {
+      --bg-main: #060608;
+      --bg-panel: #111116;
+      --grid-line: #272730;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.45);
+      --text-main: #f8fafc;
+      --text-muted: rgba(248, 250, 252, 0.65);
+      --card-border: rgba(255, 255, 255, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      min-height: 100dvh;
+      background: radial-gradient(circle at 50% 20%, #12121a 0%, var(--bg-main) 80%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    /* Header & Status Bar */
+    .top-bar {
+      width: 100%;
+      max-width: 480px;
+      padding: 16px 20px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 10;
+    }
+
+    .player-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, border-color 0.25s ease;
+    }
+
+    .player-badge:active {
+      transform: scale(0.95);
+    }
+
+    .sync-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.05);
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #94a3b8;
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .sync-dot.online {
+      background: #34d399;
+      box-shadow: 0 0 8px #34d399;
+    }
+
+    .sync-dot.saving {
+      background: #fbbf24;
+      box-shadow: 0 0 8px #fbbf24;
+    }
+
+    .sync-dot.error {
+      background: #f87171;
+      box-shadow: 0 0 8px #f87171;
+    }
+
+    /* Level & Stats Bar */
+    .stats-header {
+      width: 100%;
+      max-width: 420px;
+      padding: 4px 24px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      z-index: 10;
+    }
+
+    .level-box {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .level-title {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #fff;
+    }
+
+    .grid-tag {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.07);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .sub-stats {
+      display: flex;
+      gap: 14px;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sub-stats strong {
+      color: #fff;
+      font-weight: 600;
+    }
+
+    /* Game Board Area */
+    .board-wrapper {
+      flex: 1;
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 18px;
+      position: relative;
+    }
+
+    .board-container {
+      width: min(88vw, 380px);
+      height: min(88vw, 380px);
+      background: #000000;
+      border: 2px solid #2e2e38;
+      border-radius: 10px;
+      position: relative;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .board-container.level-clear {
+      transform: scale(1.025);
+      box-shadow: 0 0 28px rgba(52, 211, 153, 0.45);
+      border-color: #34d399;
+    }
+
+    canvas#flowCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    /* Bottom Controls */
+    .bottom-bar {
+      width: 100%;
+      max-width: 440px;
+      padding: 8px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      z-index: 10;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .icon-btn {
+      background: var(--bg-panel);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      height: 44px;
+      padding: 0 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.4px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .icon-btn.circle {
+      width: 44px;
+      padding: 0;
+      justify-content: center;
+      font-size: 17px;
+    }
+
+    .brand-footer {
+      font-size: 11px;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.42);
+    }
+
+    /* Profile Selection Overlay */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 5, 8, 0.9);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 50;
+      transition: opacity 0.3s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 380px;
+      background: linear-gradient(165deg, #16161f, #0b0b10);
+      border: 1px solid var(--card-border);
+      border-radius: 26px;
+      padding: 28px 22px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+    }
+
+    .modal-title {
+      font-size: 13px;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #ef4444, #f59e0b, #10b981, #3b82f6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .modal-sub {
+      font-size: 20px;
+      font-weight: 400;
+      margin-bottom: 22px;
+      color: var(--text-main);
+    }
+
+    .player-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .player-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      padding: 18px 12px;
+      cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.25s ease, background 0.25s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .player-card:hover {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .player-card:active {
+      transform: scale(0.96);
+    }
+
+    .zodiac-icon {
+      font-size: 32px;
+      line-height: 1;
+    }
+
+    .player-card-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .player-card-lvl {
+      font-size: 12px;
+      color: var(--text-muted);
+      background: rgba(0, 0, 0, 0.45);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .cloud-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(18, 18, 26, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: var(--text-main);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      letter-spacing: 0.4px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 60;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <button class="player-badge" id="switchPlayerBtn" title="Ganti Pemain">
+      <span id="activePlayerIcon">♍</span>
+      <span id="activePlayerName">Virgo Boy</span>
+      <span style="opacity:0.6;font-size:10px;">▼</span>
+    </button>
+
+    <div class="sync-pill" id="syncStatusPill" title="Ketuk untuk sinkron ulang">
+      <span class="sync-dot" id="syncDot"></span>
+      <span id="syncText">Menghubungkan...</span>
+    </div>
+  </div>
+
+  <!-- Stats Header -->
+  <div class="stats-header">
+    <div class="level-box">
+      <div class="level-title">Level <span id="levelDisplay">1</span></div>
+      <div class="grid-tag" id="gridSizeDisplay">5×5</div>
+    </div>
+    <div class="sub-stats">
+      <div>Flows: <strong id="flowsDisplay">0/0</strong></div>
+      <div>Pipe: <strong id="pipeDisplay">0%</strong></div>
+    </div>
+  </div>
+
+  <!-- Game Board -->
+  <div class="board-wrapper">
+    <div class="board-container" id="boardContainer">
+      <canvas id="flowCanvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Bottom Controls -->
+  <div class="bottom-bar">
+    <div class="controls-row">
+      <button class="icon-btn" id="resetBtn" title="Ulangi Level">
+        <span>↺</span>
+        <span>Reset</span>
+      </button>
+      <button class="icon-btn" id="hintBtn" title="Sambungkan 1 Warna">
+        <span>✨</span>
+        <span>Hint</span>
+      </button>
+      <button class="icon-btn circle" id="soundBtn" title="Suara">🔊</button>
+    </div>
+    <div class="brand-footer">F L O W &nbsp; F R E E</div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Player Selection Overlay -->
+  <div class="overlay" id="playerOverlay">
+    <div class="modal-card">
+      <div class="modal-title">FLOW FREE</div>
+      <div class="modal-sub">Siapa yang bermain?</div>
+
+      <div class="player-grid">
+        <div class="player-card" onclick="selectPlayer('virgo_boy')">
+          <div class="zodiac-icon">♍</div>
+          <div class="player-card-name">Virgo Boy</div>
+          <div class="player-card-lvl" id="cardLevelVirgo">Memuat...</div>
+        </div>
+
+        <div class="player-card" onclick="selectPlayer('sagi_girl')">
+          <div class="zodiac-icon">♐</div>
+          <div class="player-card-name">Sagi Girl</div>
+          <div class="player-card-lvl" id="cardLevelSagi">Memuat...</div>
+        </div>
+      </div>
+
+      <div class="cloud-note" id="overlaySyncNote">
+        Menyinkronkan progres level dari Supabase Cloud...
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // KONFIGURASI SUPABASE (TABEL: flow_progress)
+    // =========================================================
+    const SUPABASE_URL = "https://rnzhtgkxnbngdvdtexho.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_G1U2HYU1rmrIc5vbjg54Vg_VWJ2oUx_";
+
+    // =========================================================
+    // PALET WARNA KLASIK FLOW FREE
+    // =========================================================
+    const FLOW_COLORS = [
+      { name: "Red",    hex: "#ef233c", bg: "rgba(239, 35, 60, 0.18)" },
+      { name: "Blue",   hex: "#0077ff", bg: "rgba(0, 119, 255, 0.18)" },
+      { name: "Green",  hex: "#16a34a", bg: "rgba(22, 163, 74, 0.18)" },
+      { name: "Yellow", hex: "#eab308", bg: "rgba(234, 179, 8, 0.18)" },
+      { name: "Orange", hex: "#f97316", bg: "rgba(249, 115, 22, 0.18)" },
+      { name: "Cyan",   hex: "#06b6d4", bg: "rgba(6, 182, 212, 0.18)" },
+      { name: "Purple", hex: "#a855f7", bg: "rgba(168, 85, 247, 0.18)" },
+      { name: "Pink",   hex: "#ec4899", bg: "rgba(236, 72, 153, 0.18)" }
+    ];
+
+    const PLAYERS = {
+      virgo_boy: { id: "virgo_boy", name: "Virgo Boy", icon: "♍" },
+      sagi_girl: { id: "sagi_girl", name: "Sagi Girl", icon: "♐" }
+    };
+
+    let currentPlayerId = null;
+    let playerLevels = {
+      virgo_boy: parseInt(localStorage.getItem("ff_level_virgo_boy") || "1", 10),
+      sagi_girl: parseInt(localStorage.getItem("ff_level_sagi_girl") || "1", 10)
+    };
+
+    // State Permainan
+    let gridSize = 5;
+    let solutionPaths = []; // Array of arrays of {r, c}
+    let endpoints = [];     // Map r,c -> colorIndex
+    let userPaths = [];     // Array of arrays of {r, c} per colorIndex
+    let activeColor = null;
+    let isDragging = false;
+    let isLocked = false;
+    let soundEnabled = true;
+
+    const canvas = document.getElementById("flowCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // =========================================================
+    // SUPABASE REST API HELPERS
+    // =========================================================
+    function setSyncStatus(state, text) {
+      const dot = document.getElementById("syncDot");
+      const label = document.getElementById("syncText");
+      dot.className = "sync-dot " + state;
+      label.textContent = text;
+    }
+
+    async function fetchCloudProgress() {
+      setSyncStatus("saving", "Sinkronisasi...");
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/flow_progress?select=player_id,level`, {
+          method: "GET",
+          headers: {
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Accept": "application/json"
+          }
+        });
+
+        if (!res.ok) {
+          const errDetail = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errDetail}`);
+        }
+
+        const rows = await res.json();
+
+        rows.forEach(row => {
+          if (row.player_id in playerLevels) {
+            const localVal = playerLevels[row.player_id] || 1;
+            const cloudVal = parseInt(row.level, 10) || 1;
+            const syncedLevel = Math.max(localVal, cloudVal);
+            playerLevels[row.player_id] = syncedLevel;
+            localStorage.setItem(`ff_level_${row.player_id}`, syncedLevel);
+
+            if (localVal > cloudVal) {
+              saveCloudProgress(row.player_id, localVal);
+            }
+          }
+        });
+
+        updateOverlayCards();
+        setSyncStatus("online", "Cloud Tersimpan");
+        document.getElementById("overlaySyncNote").textContent =
+          "Terhubung ke Supabase Cloud • Progres aman meski clear data.";
+      } catch (err) {
+        console.error("Supabase fetch error:", err);
+        updateOverlayCards();
+        setSyncStatus("error", "Mode Offline");
+        document.getElementById("overlaySyncNote").textContent =
+          `Gagal terhubung ke cloud (${err.message}). Menggunakan data lokal.`;
+      }
+    }
+
+    async function saveCloudProgress(playerId, newLevel) {
+      localStorage.setItem(`ff_level_${playerId}`, newLevel);
+      setSyncStatus("saving", "Menyimpan...");
+
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/flow_progress?player_id=eq.${playerId}`, {
+          method: "PATCH",
+          headers: {
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Content-Type": "application/json",
+            "Prefer": "return=minimal"
+          },
+          body: JSON.stringify({
+            level: newLevel,
+            updated_at: new Date().toISOString()
+          })
+        });
+
+        if (!res.ok) {
+          const errDetail = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errDetail}`);
+        }
+
+        setSyncStatus("online", "Cloud Tersimpan");
+      } catch (err) {
+        console.error("Supabase save error:", err);
+        setSyncStatus("error", "Tersimpan Lokal");
+      }
+    }
+
+    function updateOverlayCards() {
+      document.getElementById("cardLevelVirgo").textContent = `Level ${playerLevels.virgo_boy}`;
+      document.getElementById("cardLevelSagi").textContent = `Level ${playerLevels.sagi_girl}`;
+    }
+
+    document.getElementById("syncStatusPill").addEventListener("click", () => {
+      fetchCloudProgress();
+      showToast("Menyinkronkan ulang ke cloud...");
+    });
+
+    // =========================================================
+    // PEMILIHAN PEMAIN & UI
+    // =========================================================
+    function selectPlayer(playerId) {
+      initAudio();
+      currentPlayerId = playerId;
+      const p = PLAYERS[playerId];
+      document.getElementById("activePlayerIcon").textContent = p.icon;
+      document.getElementById("activePlayerName").textContent = p.name;
+
+      document.getElementById("playerOverlay").classList.add("hidden");
+      startLevel(playerLevels[playerId]);
+      showToast(`Selamat bermain, ${p.name}!`);
+    }
+
+    document.getElementById("switchPlayerBtn").addEventListener("click", () => {
+      updateOverlayCards();
+      document.getElementById("playerOverlay").classList.remove("hidden");
+      fetchCloudProgress();
+    });
+
+    document.getElementById("soundBtn").addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById("soundBtn").textContent = soundEnabled ? "🔊" : "🔇";
+      if (soundEnabled) playPopSound(580);
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    // =========================================================
+    // AUDIO SINTETIS (WEB AUDIO API)
+    // =========================================================
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playPopSound(freq = 440) {
+      if (!soundEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.28, now + 0.06);
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.075);
+    }
+
+    function playConnectSound(colorIdx) {
+      const notes = [440, 493.88, 523.25, 587.33, 659.25, 739.99, 783.99, 880];
+      playPopSound(notes[colorIdx % notes.length]);
+    }
+
+    function playWinChord() {
+      if (!soundEnabled) return;
+      initAudio();
+      const notes = [523.25, 659.25, 783.99, 1046.50];
+      notes.forEach((freq, idx) => {
+        const now = audioCtx.currentTime + idx * 0.07;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.09, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.65);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.68);
+      });
+    }
+
+    // =========================================================
+    // GENERATOR LEVEL FLOW FREE (100% FULL-BOARD SOLVABLE)
+    // =========================================================
+    function getGridSizeForLevel(lvl) {
+      if (lvl <= 5) return 5;
+      if (lvl <= 15) return 6;
+      if (lvl <= 35) return 7;
+      return 8;
+    }
+
+    function mulberry32(seed) {
+      return function() {
+        let t = seed += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // Membangun jalur Hamiltonian acak yang menutupi 100% petak, lalu memecahnya menjadi beberapa warna
+    function generateFlowLevel(size, levelNum) {
+      const playerSalt = currentPlayerId === "sagi_girl" ? 8861 : 2027;
+      const rand = mulberry32(levelNum * 6553 + playerSalt);
+
+      // 1. Buat jalur ular dasar (serpentine) menutupi seluruh grid
+      let path = [];
+      for (let r = 0; r < size; r++) {
+        if (r % 2 === 0) {
+          for (let c = 0; c < size; c++) path.push({ r, c });
+        } else {
+          for (let c = size - 1; c >= 0; c--) path.push({ r, c });
+        }
+      }
+
+      // 2. Acak bentuk jalur Hamiltonian menggunakan algoritma Backbite (tetap 100% menutupi papan)
+      const iterations = size * size * 14;
+      for (let step = 0; step < iterations; step++) {
+        const flipStart = rand() < 0.5;
+        if (flipStart) path.reverse();
+
+        const head = path[path.length - 1];
+        const neighbors = [
+          { r: head.r - 1, c: head.c },
+          { r: head.r + 1, c: head.c },
+          { r: head.r, c: head.c - 1 },
+          { r: head.r, c: head.c + 1 }
+        ].filter(n => n.r >= 0 && n.r < size && n.c >= 0 && n.c < size);
+
+        const chosen = neighbors[Math.floor(rand() * neighbors.length)];
+        const idxInPath = path.findIndex(p => p.r === chosen.r && p.c === chosen.c);
+
+        if (idxInPath !== -1 && idxInPath < path.length - 2) {
+          // Balik segmen dari idxInPath + 1 hingga akhir
+          const prefix = path.slice(0, idxInPath + 1);
+          const suffix = path.slice(idxInPath + 1).reverse();
+          path = prefix.concat(suffix);
+        }
+      }
+
+      // 3. Pecah jalur penuh menjadi N warna (minimal panjang tiap pipa = 3 petak)
+      const targetColors = size === 5 ? 5 : size === 6 ? 6 : size === 7 ? 7 : 8;
+      let bestSplit = null;
+
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const splits = [];
+        let cursor = 0;
+        const totalCells = size * size;
+
+        while (cursor < totalCells) {
+          const remaining = totalCells - cursor;
+          if (remaining <= 6 && splits.length >= targetColors - 1) {
+            splits.push(path.slice(cursor));
+            break;
+          }
+          const maxLen = Math.min(remaining - 3, Math.ceil(totalCells / (targetColors - 1)) + 2);
+          if (maxLen < 3) {
+            splits.push(path.slice(cursor));
+            break;
+          }
+          const len = 3 + Math.floor(rand() * (maxLen - 2));
+          splits.push(path.slice(cursor, cursor + len));
+          cursor += len;
+        }
+
+        // Hindari 2 titik ujung warna yang sama bersebelahan langsung jika masih ada pilihan lebih baik
+        const hasAdjacentEndpoints = splits.some(seg => {
+          const a = seg[0];
+          const b = seg[seg.length - 1];
+          return Math.abs(a.r - b.r) + Math.abs(a.c - b.c) === 1;
+        });
+
+        if (splits.length >= 4 && splits.length <= 8) {
+          bestSplit = splits;
+          if (!hasAdjacentEndpoints) break;
+        }
+      }
+
+      if (!bestSplit) {
+        // Fallback aman jika pembagian acak gagal
+        bestSplit = [];
+        const chunk = Math.floor((size * size) / targetColors);
+        for (let i = 0; i < targetColors; i++) {
+          const start = i * chunk;
+          const end = i === targetColors - 1 ? size * size : (i + 1) * chunk;
+          bestSplit.push(path.slice(start, end));
+        }
+      }
+
+      return bestSplit;
+    }
+
+    // =========================================================
+    // INISIALISASI LEVEL & LOGIKA INTERAKSI
+    // =========================================================
+    function startLevel(levelNum) {
+      isLocked = false;
+      activeColor = null;
+      isDragging = false;
+
+      document.getElementById("boardContainer").classList.remove("level-clear");
+      document.getElementById("levelDisplay").textContent = levelNum;
+
+      gridSize = getGridSizeForLevel(levelNum);
+      document.getElementById("gridSizeDisplay").textContent = `${gridSize}×${gridSize}`;
+
+      solutionPaths = generateFlowLevel(gridSize, levelNum);
+      const numColors = solutionPaths.length;
+
+      endpoints = Array.from({ length: gridSize }, () => Array(gridSize).fill(-1));
+      userPaths = Array.from({ length: numColors }, () => []);
+
+      solutionPaths.forEach((seg, colorIdx) => {
+        const start = seg[0];
+        const end = seg[seg.length - 1];
+        endpoints[start.r][start.c] = colorIdx;
+        endpoints[end.r][end.c] = colorIdx;
+      });
+
+      resizeCanvas();
+      updateStats();
+      drawBoard();
+    }
+
+    function resizeCanvas() {
+      const container = document.getElementById("boardContainer");
+      const dpr = window.devicePixelRatio || 1;
+      const rect = container.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener("resize", () => {
+      if (currentPlayerId) {
+        resizeCanvas();
+        drawBoard();
+      }
+    });
+
+    function getCellFromEvent(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      const cellSize = rect.width / gridSize;
+      const c = Math.floor(x / cellSize);
+      const r = Math.floor(y / cellSize);
+      if (r < 0 || r >= gridSize || c < 0 || c >= gridSize) return null;
+      return { r, c };
+    }
+
+    function isEndpoint(r, c) {
+      return endpoints[r][c] !== -1;
+    }
+
+    function isPathComplete(colorIdx) {
+      const p = userPaths[colorIdx];
+      if (p.length < 2) return false;
+      const first = p[0];
+      const last = p[p.length - 1];
+      return (
+        endpoints[first.r][first.c] === colorIdx &&
+        endpoints[last.r][last.c] === colorIdx &&
+        (first.r !== last.r || first.c !== last.c)
+      );
+    }
+
+    function handlePointerDown(e) {
+      if (isLocked) return;
+      e.preventDefault();
+      initAudio();
+
+      const cell = getCellFromEvent(e);
+      if (!cell) return;
+
+      const epColor = endpoints[cell.r][cell.c];
+      if (epColor !== -1) {
+        // Mulai tarik dari titik ujung
+        activeColor = epColor;
+        isDragging = true;
+        userPaths[activeColor] = [{ r: cell.r, c: cell.c }];
+        playPopSound(420);
+        updateStats();
+        drawBoard();
+        return;
+      }
+
+      // Cek apakah mengetuk bagian tengah jalur yang sudah ada untuk melanjutkannya
+      for (let cIdx = 0; cIdx < userPaths.length; cIdx++) {
+        const path = userPaths[cIdx];
+        const foundIdx = path.findIndex(pt => pt.r === cell.r && pt.c === cell.c);
+        if (foundIdx !== -1) {
+          activeColor = cIdx;
+          isDragging = true;
+          userPaths[activeColor] = path.slice(0, foundIdx + 1);
+          playPopSound(400);
+          updateStats();
+          drawBoard();
+          return;
+        }
+      }
+    }
+
+    function handlePointerMove(e) {
+      if (!isDragging || activeColor === null || isLocked) return;
+      e.preventDefault();
+
+      const cell = getCellFromEvent(e);
+      if (!cell) return;
+
+      const path = userPaths[activeColor];
+      const last = path[path.length - 1];
+      if (last.r === cell.r && last.c === cell.c) return;
+
+      // Pastikan langkah hanya ke petak tetangga ortogonal (atas/bawah/kiri/kanan)
+      const dist = Math.abs(last.r - cell.r) + Math.abs(last.c - cell.c);
+      if (dist !== 1) return;
+
+      // 1. Cek backtrack (mundur ke sel sebelumnya di jalur yang sama)
+      const existingIdx = path.findIndex(pt => pt.r === cell.r && pt.c === cell.c);
+      if (existingIdx !== -1) {
+        userPaths[activeColor] = path.slice(0, existingIdx + 1);
+        updateStats();
+        drawBoard();
+        return;
+      }
+
+      // 2. Jika jalur warna ini sudah tersambung ke titik ujung kedua, jangan lanjutkan lagi
+      if (isPathComplete(activeColor)) return;
+
+      // 3. Cek apakah sel target adalah titik ujung warna LAIN (tidak boleh dilewati)
+      const targetEp = endpoints[cell.r][cell.c];
+      if (targetEp !== -1 && targetEp !== activeColor) return;
+
+      // 4. Jika menabrak jalur warna lain, potong jalur warna lain tersebut
+      for (let otherIdx = 0; otherIdx < userPaths.length; otherIdx++) {
+        if (otherIdx === activeColor) continue;
+        const otherPath = userPaths[otherIdx];
+        const hitIdx = otherPath.findIndex(pt => pt.r === cell.r && pt.c === cell.c);
+        if (hitIdx !== -1) {
+          userPaths[otherIdx] = otherPath.slice(0, hitIdx);
+        }
+      }
+
+      // 5. Tambahkan sel ke jalur aktif
+      path.push({ r: cell.r, c: cell.c });
+
+      if (isPathComplete(activeColor)) {
+        playConnectSound(activeColor);
+        isDragging = false;
+        activeColor = null;
+      }
+
+      updateStats();
+      drawBoard();
+      checkWinCondition();
+    }
+
+    function handlePointerUp() {
+      isDragging = false;
+      activeColor = null;
+    }
+
+    canvas.addEventListener("mousedown", handlePointerDown);
+    window.addEventListener("mousemove", handlePointerMove);
+    window.addEventListener("mouseup", handlePointerUp);
+
+    canvas.addEventListener("touchstart", handlePointerDown, { passive: false });
+    window.addEventListener("touchmove", handlePointerMove, { passive: false });
+    window.addEventListener("touchend", handlePointerUp);
+
+    // =========================================================
+    // STATISTIK, HINT & CEK KEMENANGAN
+    // =========================================================
+    function updateStats() {
+      let completedCount = 0;
+      const occupied = new Set();
+
+      userPaths.forEach((path, idx) => {
+        if (isPathComplete(idx)) completedCount++;
+        path.forEach(pt => occupied.add(`${pt.r},${pt.c}`));
+      });
+
+      // Pastikan titik ujung yang belum ditarik juga terhitung sebagai sel dasar atau hanya pipa
+      const totalCells = gridSize * gridSize;
+      const pipePercent = Math.min(100, Math.round((occupied.size / totalCells) * 100));
+
+      document.getElementById("flowsDisplay").textContent = `${completedCount}/${userPaths.length}`;
+      document.getElementById("pipeDisplay").textContent = `${pipePercent}%`;
+    }
+
+    function checkWinCondition() {
+      const allConnected = userPaths.every((_, idx) => isPathComplete(idx));
+      if (!allConnected) return;
+
+      const occupied = new Set();
+      userPaths.forEach(path => path.forEach(pt => occupied.add(`${pt.r},${pt.c}`)));
+
+      if (occupied.size === gridSize * gridSize) {
+        isLocked = true;
+        document.getElementById("boardContainer").classList.add("level-clear");
+        playWinChord();
+
+        const nextLevel = (playerLevels[currentPlayerId] || 1) + 1;
+        playerLevels[currentPlayerId] = nextLevel;
+        saveCloudProgress(currentPlayerId, nextLevel);
+
+        setTimeout(() => {
+          startLevel(nextLevel);
+        }, 950);
+      } else {
+        showToast("Semua warna tersambung, tapi papan harus terisi 100%!");
+      }
+    }
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      if (isLocked) return;
+      userPaths = userPaths.map(() => []);
+      playPopSound(340);
+      updateStats();
+      drawBoard();
+    });
+
+    document.getElementById("hintBtn").addEventListener("click", () => {
+      if (isLocked) return;
+
+      // Cari warna yang belum tersambung sesuai solusi
+      const uncompleted = [];
+      for (let i = 0; i < solutionPaths.length; i++) {
+        const sol = solutionPaths[i];
+        const usr = userPaths[i];
+        const sameAsSol =
+          usr.length === sol.length &&
+          (usr.every((p, idx) => p.r === sol[idx].r && p.c === sol[idx].c) ||
+           usr.every((p, idx) => p.r === sol[sol.length - 1 - idx].r && p.c === sol[sol.length - 1 - idx].c));
+
+        if (!sameAsSol) {
+          uncompleted.push(i);
+        }
+      }
+
+      if (uncompleted.length > 0) {
+        const chosenColor = uncompleted[0];
+        const solPath = solutionPaths[chosenColor];
+
+        // Bersihkan jalur lain yang bertabrakan dengan jalur solusi warna ini
+        for (let other = 0; other < userPaths.length; other++) {
+          if (other === chosenColor) continue;
+          const collision = userPaths[other].some(pt =>
+            solPath.some(sp => sp.r === pt.r && sp.c === pt.c)
+          );
+          if (collision) {
+            userPaths[other] = [];
+          }
+        }
+
+        userPaths[chosenColor] = solPath.map(pt => ({ r: pt.r, c: pt.c }));
+        playConnectSound(chosenColor);
+        updateStats();
+        drawBoard();
+        showToast(`Jalur ${FLOW_COLORS[chosenColor % FLOW_COLORS.length].name} disambungkan ✨`);
+        checkWinCondition();
+      }
+    });
+
+    // =========================================================
+    // RENDER PAPAN CANVAS (IDENTIK FLOW FREE)
+    // =========================================================
+    function drawBoard() {
+      const rect = canvas.getBoundingClientRect();
+      const sizePx = rect.width;
+      const cell = sizePx / gridSize;
+
+      ctx.clearRect(0, 0, sizePx, sizePx);
+
+      // 1. Latar petak lembut untuk jalur yang sudah tersambung penuh
+      userPaths.forEach((path, colorIdx) => {
+        if (isPathComplete(colorIdx)) {
+          const color = FLOW_COLORS[colorIdx % FLOW_COLORS.length];
+          ctx.fillStyle = color.bg;
+          path.forEach(pt => {
+            ctx.fillRect(pt.c * cell, pt.r * cell, cell, cell);
+          });
+        }
+      });
+
+      // 2. Garis Grid Abu-abu Gelap Klasik
+      ctx.strokeStyle = "#2b2b36";
+      ctx.lineWidth = 1.5;
+      for (let i = 1; i < gridSize; i++) {
+        const pos = i * cell;
+        ctx.beginPath();
+        ctx.moveTo(pos, 0);
+        ctx.lineTo(pos, sizePx);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(0, pos);
+        ctx.lineTo(sizePx, pos);
+        ctx.stroke();
+      }
+
+      // 3. Gambar Pipa Warna-warni
+      const pipeWidth = cell * 0.34;
+      userPaths.forEach((path, colorIdx) => {
+        if (path.length < 2) return;
+        const color = FLOW_COLORS[colorIdx % FLOW_COLORS.length];
+
+        ctx.save();
+        ctx.strokeStyle = color.hex;
+        ctx.lineWidth = pipeWidth;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.shadowColor = color.hex;
+        ctx.shadowBlur = isPathComplete(colorIdx) ? 10 : 4;
+
+        ctx.beginPath();
+        path.forEach((pt, idx) => {
+          const cx = (pt.c + 0.5) * cell;
+          const cy = (pt.r + 0.5) * cell;
+          if (idx === 0) ctx.moveTo(cx, cy);
+          else ctx.lineTo(cx, cy);
+        });
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 4. Gambar Titik Ujung (Nodes) Bulat Besar
+      const dotRadius = cell * 0.34;
+      for (let r = 0; r < gridSize; r++) {
+        for (let c = 0; c < gridSize; c++) {
+          const colorIdx = endpoints[r][c];
+          if (colorIdx === -1) continue;
+
+          const color = FLOW_COLORS[colorIdx % FLOW_COLORS.length];
+          const cx = (c + 0.5) * cell;
+          const cy = (r + 0.5) * cell;
+
+          ctx.save();
+          ctx.fillStyle = color.hex;
+          ctx.shadowColor = color.hex;
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(cx, cy, dotRadius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+
+    // =========================================================
+    // INISIALISASI SAAT HALAMAN DIBUKA
+    // =========================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      updateOverlayCards();
+      fetchCloudProgress();
+    });
+  </script>
+</body>
+</html>
