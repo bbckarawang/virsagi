@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Water Sort Puzzle — Virgo Boy & Sagi Girl</title>
+  <style>
+    :root {
+      --bg-top: #0c192c;
+      --bg-bottom: #050a14;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.45);
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --text-main: #f8fafc;
+      --text-muted: rgba(248, 250, 252, 0.65);
+      --card-bg: rgba(15, 30, 54, 0.84);
+      --card-border: rgba(56, 189, 248, 0.28);
+      --glass-border: rgba(255, 255, 255, 0.42);
+      --glass-bg: rgba(255, 255, 255, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      min-height: 100dvh;
+      background: radial-gradient(circle at 50% 20%, var(--bg-top) 0%, var(--bg-bottom) 85%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    /* Header & Status Bar */
+    .top-bar {
+      width: 100%;
+      max-width: 480px;
+      padding: 14px 20px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 10;
+    }
+
+    .player-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      transition: transform 0.15s ease;
+    }
+
+    .player-badge:active {
+      transform: scale(0.95);
+    }
+
+    .sync-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.05);
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #94a3b8;
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .sync-dot.online { background: #34d399; box-shadow: 0 0 8px #34d399; }
+    .sync-dot.saving { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
+    .sync-dot.error  { background: #f87171; box-shadow: 0 0 8px #f87171; }
+
+    /* Level Header */
+    .level-header {
+      text-align: center;
+      z-index: 10;
+    }
+
+    .level-label {
+      font-size: 11px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .level-number {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-shadow: 0 0 16px var(--accent-glow);
+    }
+
+    /* Tubes Area */
+    .board-wrapper {
+      flex: 1;
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      padding: 16px 14px;
+      position: relative;
+    }
+
+    .tube-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 14px;
+      width: 100%;
+    }
+
+    .tube-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .tube-slot.selected {
+      transform: translateY(-20px);
+    }
+
+    .tube-slot.hint-source .tube-glass {
+      border-color: #fde047;
+      box-shadow: 0 0 18px rgba(253, 224, 71, 0.75);
+    }
+
+    .tube-slot.hint-target .tube-glass {
+      border-color: #34d399;
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.75);
+    }
+
+    .tube-rim {
+      width: 48px;
+      height: 6px;
+      border: 2px solid var(--glass-border);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      margin-bottom: -2px;
+      z-index: 2;
+      transition: border-color 0.25s ease;
+    }
+
+    .tube-glass {
+      width: 42px;
+      height: 148px;
+      border: 2px solid var(--glass-border);
+      border-top: none;
+      border-radius: 0 0 22px 22px;
+      background: var(--glass-bg);
+      box-shadow: inset 4px 0 8px rgba(255, 255, 255, 0.14), 0 10px 22px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column-reverse;
+      overflow: hidden;
+      padding: 2px;
+      gap: 1px;
+      position: relative;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .tube-slot.completed .tube-glass {
+      border-color: #34d399;
+      box-shadow: inset 4px 0 8px rgba(255, 255, 255, 0.18), 0 0 18px rgba(52, 211, 153, 0.45);
+    }
+
+    .tube-slot.completed .tube-rim {
+      border-color: #34d399;
+    }
+
+    /* Glass reflection highlight */
+    .tube-glass::after {
+      content: "";
+      position: absolute;
+      top: 6px;
+      left: 5px;
+      width: 4px;
+      height: 82%;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.03));
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .liquid-layer {
+      width: 100%;
+      height: 25%;
+      border-radius: 4px;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+      position: relative;
+    }
+
+    .liquid-layer:first-child {
+      border-bottom-left-radius: 18px;
+      border-bottom-right-radius: 18px;
+    }
+
+    /* Top meniscus shine */
+    .liquid-layer:last-child::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.32);
+      border-radius: 50%;
+    }
+
+    .completed-badge {
+      position: absolute;
+      top: -22px;
+      font-size: 13px;
+      color: #34d399;
+      opacity: 0;
+      transform: scale(0.5);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      pointer-events: none;
+    }
+
+    .tube-slot.completed .completed-badge {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Compact sizing for 6-7 tubes per row */
+    .tube-row.compact {
+      gap: 9px;
+    }
+    .tube-row.compact .tube-rim {
+      width: 40px;
+    }
+    .tube-row.compact .tube-glass {
+      width: 35px;
+      height: 134px;
+      border-radius: 0 0 18px 18px;
+    }
+
+    /* Bottom Controls */
+    .bottom-bar {
+      width: 100%;
+      max-width: 460px;
+      padding: 6px 16px 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      z-index: 10;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .icon-btn {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      height: 42px;
+      padding: 0 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.2s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    .icon-btn.circle {
+      width: 42px;
+      padding: 0;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    .brand-footer {
+      font-size: 11px;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.42);
+    }
+
+    /* Profile Selection Overlay */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 10, 20, 0.9);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 50;
+      transition: opacity 0.3s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 380px;
+      background: linear-gradient(165deg, #10213d, #070e1c);
+      border: 1px solid var(--card-border);
+      border-radius: 26px;
+      padding: 28px 22px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+    }
+
+    .modal-title {
+      font-size: 13px;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .modal-sub {
+      font-size: 20px;
+      font-weight: 400;
+      margin-bottom: 22px;
+      color: var(--text-main);
+    }
+
+    .player-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .player-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      padding: 18px 12px;
+      cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.25s ease, background 0.25s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .player-card:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .player-card:active {
+      transform: scale(0.96);
+    }
+
+    .zodiac-icon {
+      font-size: 32px;
+      line-height: 1;
+    }
+
+    .player-card-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .player-card-lvl {
+      font-size: 12px;
+      color: var(--text-muted);
+      background: rgba(0, 0, 0, 0.4);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .cloud-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(12, 25, 44, 0.96);
+      border: 1px solid var(--accent);
+      color: var(--text-main);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 60;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <button class="player-badge" id="switchPlayerBtn" title="Ganti Pemain">
+      <span id="activePlayerIcon">♍</span>
+      <span id="activePlayerName">Virgo Boy</span>
+      <span style="opacity:0.6;font-size:10px;">▼</span>
+    </button>
+
+    <div class="sync-pill" id="syncStatusPill" title="Ketuk untuk sinkron ulang">
+      <span class="sync-dot" id="syncDot"></span>
+      <span id="syncText">Menghubungkan...</span>
+    </div>
+  </div>
+
+  <!-- Level Header -->
+  <div class="level-header">
+    <div class="level-label">LEVEL</div>
+    <div class="level-number" id="levelDisplay">1</div>
+  </div>
+
+  <!-- Tubes Board -->
+  <div class="board-wrapper" id="tubesBoard"></div>
+
+  <!-- Bottom Controls -->
+  <div class="bottom-bar">
+    <div class="controls-row">
+      <button class="icon-btn" id="undoBtn" title="Batalkan Langkah" disabled>
+        <span>↩</span>
+        <span>Undo</span>
+      </button>
+      <button class="icon-btn" id="resetBtn" title="Ulangi Level">
+        <span>↺</span>
+        <span>Reset</span>
+      </button>
+      <button class="icon-btn" id="addTubeBtn" title="Tambah 1 Tabung Kosong">
+        <span>🧪</span>
+        <span>+Tabung</span>
+      </button>
+      <button class="icon-btn" id="hintBtn" title="Petunjuk Langkah">
+        <span>✨</span>
+        <span>Hint</span>
+      </button>
+      <button class="icon-btn circle" id="soundBtn" title="Suara">🔊</button>
+    </div>
+    <div class="brand-footer">W A T E R &nbsp; S O R T</div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Player Selection Overlay -->
+  <div class="overlay" id="playerOverlay">
+    <div class="modal-card">
+      <div class="modal-title">WATER SORT</div>
+      <div class="modal-sub">Siapa yang bermain?</div>
+
+      <div class="player-grid">
+        <div class="player-card" onclick="selectPlayer('virgo_boy')">
+          <div class="zodiac-icon">♍</div>
+          <div class="player-card-name">Virgo Boy</div>
+          <div class="player-card-lvl" id="cardLevelVirgo">Memuat...</div>
+        </div>
+
+        <div class="player-card" onclick="selectPlayer('sagi_girl')">
+          <div class="zodiac-icon">♐</div>
+          <div class="player-card-name">Sagi Girl</div>
+          <div class="player-card-lvl" id="cardLevelSagi">Memuat...</div>
+        </div>
+      </div>
+
+      <div class="cloud-note" id="overlaySyncNote">
+        Menyinkronkan progres level dari Supabase Cloud...
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // KONFIGURASI SUPABASE (TABEL: watersort_progress)
+    // =========================================================
+    const SUPABASE_URL = "https://rnzhtgkxnbngdvdtexho.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_G1U2HYU1rmrIc5vbjg54Vg_VWJ2oUx_";
+
+    const LIQUID_PALETTE = [
+      { name: "Merah",   grad: "linear-gradient(180deg, #ff4d6d, #c9184a)" },
+      { name: "Biru",    grad: "linear-gradient(180deg, #38bdf8, #0284c7)" },
+      { name: "Hijau",   grad: "linear-gradient(180deg, #4ade80, #16a34a)" },
+      { name: "Kuning",  grad: "linear-gradient(180deg, #fde047, #ca8a04)" },
+      { name: "Ungu",    grad: "linear-gradient(180deg, #c084fc, #7e22ce)" },
+      { name: "Oranye",  grad: "linear-gradient(180deg, #fb923c, #ea580c)" },
+      { name: "Pink",    grad: "linear-gradient(180deg, #f472b6, #db2777)" },
+      { name: "Toska",   grad: "linear-gradient(180deg, #2dd4bf, #0d9488)" },
+      { name: "Indigo",  grad: "linear-gradient(180deg, #818cf8, #4338ca)" },
+      { name: "Lime",    grad: "linear-gradient(180deg, #a3e635, #4d7c0f)" }
+    ];
+
+    const PLAYERS = {
+      virgo_boy: { id: "virgo_boy", name: "Virgo Boy", icon: "♍", accent: "#38bdf8", glow: "rgba(56, 189, 248, 0.45)", soft: "rgba(56, 189, 248, 0.16)" },
+      sagi_girl: { id: "sagi_girl", name: "Sagi Girl", icon: "♐", accent: "#f472b6", glow: "rgba(244, 114, 182, 0.45)", soft: "rgba(244, 114, 182, 0.16)" }
+    };
+
+    const TUBE_CAPACITY = 4;
+    let currentPlayerId = null;
+    let playerLevels = {
+      virgo_boy: parseInt(localStorage.getItem("ws_level_virgo_boy") || "1", 10),
+      sagi_girl: parseInt(localStorage.getItem("ws_level_sagi_girl") || "1", 10)
+    };
+
+    let initialTubes = [];
+    let tubes = [];
+    let moveHistory = [];
+    let selectedTubeIdx = null;
+    let extraTubeUsed = false;
+    let hintPair = null; // { from, to }
+    let isLocked = false;
+    let soundEnabled = true;
+
+    // =========================================================
+    // SUPABASE REST API HELPERS
+    // =========================================================
+    function setSyncStatus(state, text) {
+      const dot = document.getElementById("syncDot");
+      const label = document.getElementById("syncText");
+      dot.className = "sync-dot " + state;
+      label.textContent = text;
+    }
+
+    async function fetchCloudProgress() {
+      setSyncStatus("saving", "Sinkronisasi...");
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/watersort_progress?select=player_id,level`, {
+          method: "GET",
+          headers: {
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Accept": "application/json"
+          }
+        });
+
+        if (!res.ok) {
+          const errDetail = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errDetail}`);
+        }
+
+        const rows = await res.json();
+
+        rows.forEach(row => {
+          if (row.player_id in playerLevels) {
+            const localVal = playerLevels[row.player_id] || 1;
+            const cloudVal = parseInt(row.level, 10) || 1;
+            const syncedLevel = Math.max(localVal, cloudVal);
+            playerLevels[row.player_id] = syncedLevel;
+            localStorage.setItem(`ws_level_${row.player_id}`, syncedLevel);
+
+            if (localVal > cloudVal) {
+              saveCloudProgress(row.player_id, localVal);
+            }
+          }
+        });
+
+        updateOverlayCards();
+        setSyncStatus("online", "Cloud Tersimpan");
+        document.getElementById("overlaySyncNote").textContent =
+          "Terhubung ke Supabase Cloud • Progres aman meski clear data.";
+      } catch (err) {
+        console.error("Supabase fetch error:", err);
+        updateOverlayCards();
+        setSyncStatus("error", "Mode Offline");
+        document.getElementById("overlaySyncNote").textContent =
+          `Gagal terhubung ke cloud (${err.message}). Menggunakan data lokal.`;
+      }
+    }
+
+    async function saveCloudProgress(playerId, newLevel) {
+      localStorage.setItem(`ws_level_${playerId}`, newLevel);
+      setSyncStatus("saving", "Menyimpan...");
+
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/watersort_progress?player_id=eq.${playerId}`, {
+          method: "PATCH",
+          headers: {
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Content-Type": "application/json",
+            "Prefer": "return=minimal"
+          },
+          body: JSON.stringify({
+            level: newLevel,
+            updated_at: new Date().toISOString()
+          })
+        });
+
+        if (!res.ok) {
+          const errDetail = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errDetail}`);
+        }
+
+        setSyncStatus("online", "Cloud Tersimpan");
+      } catch (err) {
+        console.error("Supabase save error:", err);
+        setSyncStatus("error", "Tersimpan Lokal");
+      }
+    }
+
+    function updateOverlayCards() {
+      document.getElementById("cardLevelVirgo").textContent = `Level ${playerLevels.virgo_boy}`;
+      document.getElementById("cardLevelSagi").textContent = `Level ${playerLevels.sagi_girl}`;
+    }
+
+    document.getElementById("syncStatusPill").addEventListener("click", () => {
+      fetchCloudProgress();
+      showToast("Menyinkronkan ulang ke cloud...");
+    });
+
+    // =========================================================
+    // PEMILIHAN PEMAIN & UI
+    // =========================================================
+    function selectPlayer(playerId) {
+      initAudio();
+      currentPlayerId = playerId;
+      const p = PLAYERS[playerId];
+      document.getElementById("activePlayerIcon").textContent = p.icon;
+      document.getElementById("activePlayerName").textContent = p.name;
+
+      document.documentElement.style.setProperty("--accent", p.accent);
+      document.documentElement.style.setProperty("--accent-glow", p.glow);
+      document.documentElement.style.setProperty("--accent-soft", p.soft);
+
+      document.getElementById("playerOverlay").classList.add("hidden");
+      startLevel(playerLevels[playerId]);
+      showToast(`Selamat bermain, ${p.name}!`);
+    }
+
+    document.getElementById("switchPlayerBtn").addEventListener("click", () => {
+      updateOverlayCards();
+      document.getElementById("playerOverlay").classList.remove("hidden");
+      fetchCloudProgress();
+    });
+
+    document.getElementById("soundBtn").addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById("soundBtn").textContent = soundEnabled ? "🔊" : "🔇";
+      if (soundEnabled) playSelectSound(580);
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    // =========================================================
+    // AUDIO SINTETIS (SUARA KACA & TUANG AIR)
+    // =========================================================
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playSelectSound(freq = 480) {
+      if (!soundEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.06);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.075);
+    }
+
+    function playPourSound(layersCount = 1) {
+      if (!soundEnabled) return;
+      initAudio();
+      for (let i = 0; i < layersCount; i++) {
+        const now = audioCtx.currentTime + i * 0.065;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        const startFreq = 340 + i * 75;
+        osc.frequency.setValueAtTime(startFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(startFreq * 1.45, now + 0.09);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.11);
+      }
+    }
+
+    function playWinChord() {
+      if (!soundEnabled) return;
+      initAudio();
+      const notes = [523.25, 659.25, 783.99, 1046.50];
+      notes.forEach((freq, idx) => {
+        const now = audioCtx.currentTime + idx * 0.07;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.09, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.65);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.68);
+      });
+    }
+
+    // =========================================================
+    // GENERATOR LEVEL WATER SORT (100% SOLVABLE)
+    // =========================================================
+    function mulberry32(seed) {
+      return function() {
+        let t = seed += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function getColorCountForLevel(lvl) {
+      if (lvl <= 2) return 3;
+      if (lvl <= 5) return 4;
+      if (lvl <= 10) return 5;
+      if (lvl <= 18) return 6;
+      if (lvl <= 30) return 7;
+      if (lvl <= 45) return 8;
+      return 9;
+    }
+
+    function generateWaterSortLevel(levelNum) {
+      const playerSalt = currentPlayerId === "sagi_girl" ? 6421 : 1789;
+      const rand = mulberry32(levelNum * 8191 + playerSalt);
+
+      const numColors = getColorCountForLevel(levelNum);
+      const emptyTubes = 2;
+
+      // Buat pool cairan (4 unit per warna) lalu acak menggunakan Fisher-Yates
+      let pool = [];
+      for (let c = 0; c < numColors; c++) {
+        for (let k = 0; k < TUBE_CAPACITY; k++) {
+          pool.push(c);
+        }
+      }
+
+      let generated = [];
+      for (let attempt = 0; attempt < 30; attempt++) {
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(rand() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+
+        generated = [];
+        for (let t = 0; t < numColors; t++) {
+          generated.push(pool.slice(t * TUBE_CAPACITY, (t + 1) * TUBE_CAPACITY));
+        }
+
+        // Pastikan tidak ada tabung yang sudah selesai sejak awal
+        const hasPreSolved = generated.some(tube =>
+          tube.length === TUBE_CAPACITY && tube.every(v => v === tube[0])
+        );
+        if (!hasPreSolved) break;
+      }
+
+      for (let e = 0; e < emptyTubes; e++) {
+        generated.push([]);
+      }
+
+      return generated;
+    }
+
+    // =========================================================
+    // LOGIKA PERMAINAN & RENDER TABUNG
+    // =========================================================
+    function startLevel(levelNum) {
+      isLocked = false;
+      selectedTubeIdx = null;
+      hintPair = null;
+      moveHistory = [];
+      extraTubeUsed = false;
+
+      document.getElementById("levelDisplay").textContent = levelNum;
+      document.getElementById("addTubeBtn").disabled = false;
+      document.getElementById("undoBtn").disabled = true;
+
+      initialTubes = generateWaterSortLevel(levelNum);
+      tubes = initialTubes.map(t => [...t]);
+
+      renderTubes();
+    }
+
+    function isTubeCompleted(tube) {
+      return tube.length === TUBE_CAPACITY && tube.every(v => v === tube[0]);
+    }
+
+    function canPour(fromIdx, toIdx) {
+      if (fromIdx === toIdx) return false;
+      const src = tubes[fromIdx];
+      const dst = tubes[toIdx];
+      if (src.length === 0) return false;
+      if (dst.length >= TUBE_CAPACITY) return false;
+      if (isTubeCompleted(src)) return false;
+
+      const topColor = src[src.length - 1];
+      if (dst.length === 0) return true;
+      return dst[dst.length - 1] === topColor;
+    }
+
+    function executePour(fromIdx, toIdx) {
+      const src = tubes[fromIdx];
+      const dst = tubes[toIdx];
+      const colorToMove = src[src.length - 1];
+
+      // Hitung berapa lapis warna yang sama di bagian atas tabung asal
+      let sameCount = 0;
+      for (let i = src.length - 1; i >= 0; i--) {
+        if (src[i] === colorToMove) sameCount++;
+        else break;
+      }
+
+      const availableSpace = TUBE_CAPACITY - dst.length;
+      const moveCount = Math.min(sameCount, availableSpace);
+
+      // Simpan snapshot untuk Undo
+      moveHistory.push(tubes.map(t => [...t]));
+      document.getElementById("undoBtn").disabled = false;
+
+      for (let m = 0; m < moveCount; m++) {
+        dst.push(src.pop());
+      }
+
+      playPourSound(moveCount);
+      hintPair = null;
+      selectedTubeIdx = null;
+      renderTubes();
+      checkWinCondition();
+    }
+
+    function handleTubeClick(idx) {
+      if (isLocked) return;
+      initAudio();
+
+      if (selectedTubeIdx === null) {
+        if (tubes[idx].length === 0) return;
+        selectedTubeIdx = idx;
+        playSelectSound(500);
+        renderTubes();
+        return;
+      }
+
+      if (selectedTubeIdx === idx) {
+        selectedTubeIdx = null;
+        playSelectSound(380);
+        renderTubes();
+        return;
+      }
+
+      if (canPour(selectedTubeIdx, idx)) {
+        executePour(selectedTubeIdx, idx);
+      } else {
+        // Jika tabung baru memiliki isi, pindahkan seleksi ke tabung baru
+        if (tubes[idx].length > 0) {
+          selectedTubeIdx = idx;
+          playSelectSound(460);
+        } else {
+          selectedTubeIdx = null;
+          playSelectSound(320);
+        }
+        renderTubes();
+      }
+    }
+
+    function renderTubes() {
+      const boardEl = document.getElementById("tubesBoard");
+      boardEl.innerHTML = "";
+
+      const total = tubes.length;
+      const topCount = Math.ceil(total / 2);
+      const bottomCount = total - topCount;
+      const isCompact = topCount >= 6;
+
+      const rows = [
+        { start: 0, count: topCount },
+        { start: topCount, count: bottomCount }
+      ];
+
+      rows.forEach(rowInfo => {
+        if (rowInfo.count <= 0) return;
+        const rowDiv = document.createElement("div");
+        rowDiv.className = "tube-row" + (isCompact ? " compact" : "");
+
+        for (let i = rowInfo.start; i < rowInfo.start + rowInfo.count; i++) {
+          const tube = tubes[i];
+          const slot = document.createElement("div");
+          slot.className = "tube-slot";
+          if (selectedTubeIdx === i) slot.classList.add("selected");
+          if (isTubeCompleted(tube)) slot.classList.add("completed");
+          if (hintPair && hintPair.from === i) slot.classList.add("hint-source");
+          if (hintPair && hintPair.to === i) slot.classList.add("hint-target");
+
+          const badge = document.createElement("div");
+          badge.className = "completed-badge";
+          badge.textContent = "✦";
+
+          const rim = document.createElement("div");
+          rim.className = "tube-rim";
+
+          const glass = document.createElement("div");
+          glass.className = "tube-glass";
+
+          tube.forEach(colorIdx => {
+            const layer = document.createElement("div");
+            layer.className = "liquid-layer";
+            layer.style.background = LIQUID_PALETTE[colorIdx % LIQUID_PALETTE.length].grad;
+            glass.appendChild(layer);
+          });
+
+          slot.appendChild(badge);
+          slot.appendChild(rim);
+          slot.appendChild(glass);
+          slot.addEventListener("click", () => handleTubeClick(i));
+          rowDiv.appendChild(slot);
+        }
+
+        boardEl.appendChild(rowDiv);
+      });
+    }
+
+    function checkWinCondition() {
+      const won = tubes.every(tube => tube.length === 0 || isTubeCompleted(tube));
+      if (!won) return;
+
+      isLocked = true;
+      playWinChord();
+
+      const nextLevel = (playerLevels[currentPlayerId] || 1) + 1;
+      playerLevels[currentPlayerId] = nextLevel;
+      saveCloudProgress(currentPlayerId, nextLevel);
+
+      setTimeout(() => {
+        startLevel(nextLevel);
+      }, 1000);
+    }
+
+    // =========================================================
+    // TOMBOL UNDO, RESET, +TABUNG & HINT
+    // =========================================================
+    document.getElementById("undoBtn").addEventListener("click", () => {
+      if (isLocked || moveHistory.length === 0) return;
+      tubes = moveHistory.pop();
+      selectedTubeIdx = null;
+      hintPair = null;
+      document.getElementById("undoBtn").disabled = moveHistory.length === 0;
+      playSelectSound(360);
+      renderTubes();
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      if (isLocked) return;
+      tubes = initialTubes.map(t => [...t]);
+      if (extraTubeUsed) tubes.push([]);
+      moveHistory = [];
+      selectedTubeIdx = null;
+      hintPair = null;
+      document.getElementById("undoBtn").disabled = true;
+      playSelectSound(320);
+      renderTubes();
+    });
+
+    document.getElementById("addTubeBtn").addEventListener("click", () => {
+      if (isLocked || extraTubeUsed) return;
+      extraTubeUsed = true;
+      tubes.push([]);
+      selectedTubeIdx = null;
+      hintPair = null;
+      document.getElementById("addTubeBtn").disabled = true;
+      playSelectSound(640);
+      showToast("1 tabung bantuan ditambahkan 🧪");
+      renderTubes();
+    });
+
+    document.getElementById("hintBtn").addEventListener("click", () => {
+      if (isLocked) return;
+
+      // Prioritaskan langkah menggabungkan warna ke tabung yang sudah berisi warna sama (bukan tabung kosong)
+      let bestMove = null;
+      let fallbackMove = null;
+
+      for (let from = 0; from < tubes.length; from++) {
+        for (let to = 0; to < tubes.length; to++) {
+          if (!canPour(from, to)) continue;
+          const src = tubes[from];
+          const dst = tubes[to];
+
+          // Hindari memindahkan seluruh isi tabung yang sudah seragam ke tabung kosong (sia-sia)
+          const srcUniform = src.every(v => v === src[0]);
+          if (dst.length === 0 && srcUniform) continue;
+
+          if (dst.length > 0) {
+            bestMove = { from, to };
+            break;
+          } else if (!fallbackMove) {
+            fallbackMove = { from, to };
+          }
+        }
+        if (bestMove) break;
+      }
+
+      const chosen = bestMove || fallbackMove;
+      if (chosen) {
+        hintPair = chosen;
+        selectedTubeIdx = chosen.from;
+        playSelectSound(680);
+        showToast(`Tuang tabung #${chosen.from + 1} ke #${chosen.to + 1} ✨`);
+        renderTubes();
+      } else {
+        showToast("Tidak ada langkah langsung, coba pakai +Tabung!");
+      }
+    });
+
+    // =========================================================
+    // INISIALISASI SAAT HALAMAN DIBUKA
+    // =========================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      updateOverlayCards();
+      fetchCloudProgress();
+    });
+  </script>
+</body>
+</html>
