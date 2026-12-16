@@ -51,8 +51,9 @@ const player = {
   name: "Irfan",
   x: 180, y: 270, speed: 3,
   dir: "down", walkFrame: 0, isMoving: false,
+  walkTarget: null,
   bubble: "", bubbleTimer: 0, state: "idle",
-  hugTimer: 0, sadTimer: 0,
+  hugTimer: 0, sadTimer: 0, pingTimer: 0,
   emote: "none", emoteTimer: 0,
   heldItem: null, heldTimer: 0,
   appearance: { ...DEFAULT_APPEARANCE.irfan }
@@ -64,7 +65,7 @@ const partner = {
   targetX: 205, targetY: 270,
   dir: "down", walkFrame: 0, isMoving: false,
   bubble: "", bubbleTimer: 0, state: "idle",
-  hugTimer: 0, sadTimer: 0,
+  hugTimer: 0, sadTimer: 0, pingTimer: 0,
   emote: "none", emoteTimer: 0,
   heldItem: null, heldTimer: 0,
   appearance: { ...DEFAULT_APPEARANCE.desy }
@@ -72,6 +73,7 @@ const partner = {
 
 const keys = { up: false, down: false, left: false, right: false };
 let floatingHearts = [];
+let lastReceivedVoiceUrl = "";
 
 // Muat pustaka MQTT.js secara otomatis jika belum ada di index.html
 function ensureMqttLibrary(callback) {
@@ -140,23 +142,178 @@ function playPopSound(freq = 520) {
 
 function showToast(text) {
   const toast = document.getElementById("toast");
+  if (!toast) return;
   toast.textContent = text;
   toast.classList.add("show");
   setTimeout(() => toast.classList.remove("show"), 2600);
 }
 
 // ==========================================
-// MINI CHAT LOG & EKSPRESI AVATAR
+// MINI CHAT LOG, QUICK CHAT, COLEK & WALKIE-TALKIE SUARA
 // ==========================================
-function appendChatLog(senderName, text, isPartner = false) {
+function appendChatLog(senderName, text, isPartner = false, audioUrl = "") {
   const box = document.getElementById("chat-history-overlay");
   if (!box) return;
   const item = document.createElement("div");
   item.className = "chat-log-item" + (isPartner ? " partner" : "");
-  item.innerHTML = `<strong>${senderName}:</strong> ${text}`;
+  if (audioUrl) {
+    item.style.pointerEvents = "auto";
+    item.style.cursor = "pointer";
+    item.innerHTML = `<strong>${senderName}:</strong> 🔊 ${text} <small style="color:#93c5fd;">(putar)</small>`;
+    item.onclick = () => playVoiceClip(audioUrl);
+  } else {
+    item.innerHTML = `<strong>${senderName}:</strong> ${text}`;
+  }
   box.appendChild(item);
   while (box.children.length > 3) box.removeChild(box.firstChild);
-  setTimeout(() => { if (item.parentNode) item.remove(); }, 15000);
+  setTimeout(() => { if (item.parentNode) item.remove(); }, 18000);
+}
+
+function sendQuickChat(text) {
+  if (!text) return;
+  player.bubble = text;
+  player.bubbleTimer = 540;
+  appendChatLog(player.name, text, false);
+  playPopSound(620);
+  sendPacket({ type: "chat", text: text });
+}
+
+function sendHeartbeatPing() {
+  player.pingTimer = 75;
+  spawnHearts(player.x, player.y - 26);
+  playPopSound(780);
+  if (navigator.vibrate) {
+    try { navigator.vibrate(40); } catch (e) {}
+  }
+  showToast(`💓 Mencolek ${partner.name}...`);
+  sendPacket({ type: "ping", name: player.name });
+}
+
+function playVoiceClip(dataUrl) {
+  if (!dataUrl) return;
+  try {
+    const audio = new Audio(dataUrl);
+    audio.volume = 1.0;
+    const p = audio.play();
+    if (p && typeof p.catch === "function") {
+      p.catch(() => {
+        showToast("🔊 Ketuk pesan suara di kiri atas untuk memutar");
+      });
+    }
+  } catch (e) {}
+}
+
+function setupWalkieTalkiePTT() {
+  const btnPtt = document.getElementById("btn-ptt");
+  const statusPill = document.getElementById("voice-status-pill");
+  if (!btnPtt) return;
+
+  let mediaRecorder = null;
+  let audioChunks = [];
+  let isHolding = false;
+  let recordStartTime = 0;
+  let maxRecordTimeout = null;
+
+  const startRecording = async (e) => {
+    e.preventDefault();
+    if (isHolding) return;
+    isHolding = true;
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast("🎙️ Browser tidak mendukung rekaman suara");
+      isHolding = false;
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 }
+      });
+
+      if (!isHolding) {
+        stream.getTracks().forEach(t => t.stop());
+        return;
+      }
+
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
+
+      mediaRecorder = mimeType
+        ? new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 24000 })
+        : new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
+
+      audioChunks = [];
+      recordStartTime = Date.now();
+
+      mediaRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) audioChunks.push(ev.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        const durationSec = Math.max(1, Math.round((Date.now() - recordStartTime) / 1000));
+        if (audioChunks.length === 0 || (Date.now() - recordStartTime) < 350) {
+          showToast("🎙️ Tahan tombol lebih lama untuk bicara");
+          return;
+        }
+        const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const base64Audio = reader.result;
+          const label = `Pesan suara (${durationSec} dtk)`;
+          player.bubble = `🎙️ ${label}`;
+          player.bubbleTimer = 420;
+          appendChatLog(player.name, label, false, base64Audio);
+          playPopSound(720);
+          sendPacket({
+            type: "voice_note",
+            audio: base64Audio,
+            duration: durationSec
+          });
+          showToast("🎙️ Pesan suara terkirim!");
+        };
+        reader.readAsDataURL(blob);
+      };
+
+      mediaRecorder.start();
+      btnPtt.classList.add("recording");
+      btnPtt.textContent = "🔴 Lepas";
+      if (statusPill) {
+        statusPill.textContent = "🎙️ Merekam suara... (lepas untuk kirim)";
+        statusPill.style.display = "block";
+      }
+      playPopSound(640);
+
+      maxRecordTimeout = setTimeout(() => {
+        if (isHolding) stopRecording();
+      }, 7000);
+    } catch (err) {
+      isHolding = false;
+      showToast("🎙️ Izin mikrofon diperlukan untuk Walkie-Talkie");
+    }
+  };
+
+  const stopRecording = () => {
+    if (!isHolding) return;
+    isHolding = false;
+    if (maxRecordTimeout) {
+      clearTimeout(maxRecordTimeout);
+      maxRecordTimeout = null;
+    }
+    btnPtt.classList.remove("recording");
+    btnPtt.textContent = "🎙️ Tahan";
+    if (statusPill) statusPill.style.display = "none";
+
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+      try { mediaRecorder.stop(); } catch (e) {}
+    }
+  };
+
+  btnPtt.addEventListener("pointerdown", startRecording);
+  btnPtt.addEventListener("pointerup", stopRecording);
+  btnPtt.addEventListener("pointerleave", stopRecording);
+  btnPtt.addEventListener("pointercancel", stopRecording);
 }
 
 function toggleEmoteBar() {
@@ -310,6 +467,11 @@ function initMultiplayer(role, isAutoRetry = false) {
     if (resumed) {
       showToast(`📍 Melanjutkan dari ${WORLD_MAPS[currentMapId].name}`);
     }
+  }
+
+  // Pastikan data cloud rumah (npoint.io) selalu dimuat segar saat masuk
+  if (typeof loadHouseCloudData === "function") {
+    loadHouseCloudData();
   }
 
   const badge = document.getElementById("conn-status");
@@ -477,6 +639,29 @@ function handleIncomingData(data) {
       partner.bubbleTimer = 540;
       appendChatLog(partner.name, data.text, true);
       playPopSound(720);
+      break;
+
+    case "ping":
+      player.pingTimer = 95;
+      partner.pingTimer = 95;
+      spawnHearts(player.x, player.y - 28);
+      playPopSound(880);
+      if (navigator.vibrate) {
+        try { navigator.vibrate([80, 50, 80]); } catch (e) {}
+      }
+      showToast(`💓 ${partner.name} mencolekmu! Kangen katanya~`);
+      break;
+
+    case "voice_note":
+      if (data.audio) {
+        lastReceivedVoiceUrl = data.audio;
+        const label = `Pesan suara (${data.duration || 2} dtk)`;
+        partner.bubble = `🎙️ ${label}`;
+        partner.bubbleTimer = 480;
+        appendChatLog(partner.name, label, true, data.audio);
+        spawnHearts(partner.x, partner.y - 28);
+        playVoiceClip(data.audio);
+      }
       break;
 
     case "emote":
@@ -684,7 +869,7 @@ function drawWardrobePreview() {
     x: 60, y: 62,
     dir: "down", walkFrame: 0, isMoving: false,
     bubble: "", bubbleTimer: 0, state: "idle",
-    hugTimer: 0, sadTimer: 0, emote: "none", emoteTimer: 0,
+    hugTimer: 0, sadTimer: 0, pingTimer: 0, emote: "none", emoteTimer: 0,
     heldItem: player.heldItem, heldTimer: player.heldTimer,
     appearance: player.appearance
   };
@@ -710,6 +895,7 @@ function loadMap(mapId, broadcast = true, silent = false) {
   const map = WORLD_MAPS[mapId];
   if (!map) return;
   currentMapId = mapId;
+  player.walkTarget = null;
   player.x = map.spawn.x;
   player.y = map.spawn.y;
   partner.x = map.spawn.x + 38;
@@ -737,6 +923,7 @@ function startTravel(destId, seconds, broadcast = true) {
   targetMapId = destId;
   travelTotal = seconds * 60;
   travelTimer = travelTotal;
+  player.walkTarget = null;
   player.emote = "none";
   player.emoteTimer = 0;
   player.bubble = "Berangkat! 🚆";
@@ -764,20 +951,55 @@ function closeTravelModal() {
   document.getElementById("travel-modal").classList.remove("active");
 }
 
+// ==========================================
+// TAP-TO-WALK DI KANVAS (GERAK 1-SENTUH TANPA D-PAD)
+// ==========================================
+canvas.addEventListener("pointerdown", (e) => {
+  if (isTraveling) return;
+  const isRidingMotorbike = (typeof activeMiniGame !== "undefined" && activeMiniGame.type === "motorbike");
+  if (isRidingMotorbike) return;
+
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+
+  // Hitung koordinat logis menyesuaikan object-fit: contain
+  const scale = Math.min(rect.width / LOGICAL_W, rect.height / LOGICAL_H);
+  const renderedW = LOGICAL_W * scale;
+  const renderedH = LOGICAL_H * scale;
+  const offsetX = (rect.width - renderedW) / 2;
+  const offsetY = (rect.height - renderedH) / 2;
+
+  const lx = (e.clientX - rect.left - offsetX) / scale;
+  const ly = (e.clientY - rect.top - offsetY) / scale;
+
+  if (lx < 0 || lx > LOGICAL_W || ly < 0 || ly > LOGICAL_H) return;
+
+  player.state = "idle";
+  player.walkTarget = {
+    x: Math.max(24, Math.min(LOGICAL_W - 24, lx)),
+    y: Math.max(45, Math.min(LOGICAL_H - 35, ly)),
+    pulse: 28
+  };
+});
+
 // Kontrol D-Pad & Keyboard
 document.querySelectorAll(".dpad button").forEach(btn => {
   const dir = btn.dataset.dir;
-  btn.addEventListener("pointerdown", () => { keys[dir] = true; player.state = "idle"; });
+  btn.addEventListener("pointerdown", () => {
+    keys[dir] = true;
+    player.state = "idle";
+    player.walkTarget = null;
+  });
   btn.addEventListener("pointerup", () => { keys[dir] = false; });
   btn.addEventListener("pointerleave", () => { keys[dir] = false; });
 });
 
 window.addEventListener("keydown", e => {
-  if (document.activeElement && document.activeElement.id === "chat-input") return;
-  if (e.key === "ArrowUp") keys.up = true;
-  if (e.key === "ArrowDown") keys.down = true;
-  if (e.key === "ArrowLeft") keys.left = true;
-  if (e.key === "ArrowRight") keys.right = true;
+  if (document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA")) return;
+  if (e.key === "ArrowUp") { keys.up = true; player.walkTarget = null; }
+  if (e.key === "ArrowDown") { keys.down = true; player.walkTarget = null; }
+  if (e.key === "ArrowLeft") { keys.left = true; player.walkTarget = null; }
+  if (e.key === "ArrowRight") { keys.right = true; player.walkTarget = null; }
 });
 window.addEventListener("keyup", e => {
   if (e.key === "ArrowUp") keys.up = false;
@@ -834,6 +1056,7 @@ document.getElementById("btn-interact").addEventListener("click", () => {
     return;
   } else {
     const offset = myRole === "irfan" ? -18 : 18;
+    player.walkTarget = null;
     player.x = activeZone.x + activeZone.width / 2 + offset;
     player.y = activeZone.y + activeZone.height / 2;
     player.state = activeZone.actionType;
@@ -886,6 +1109,24 @@ function update() {
     if (keys.down) { player.y += player.speed; player.dir = "down"; moved = true; }
     if (keys.left) { player.x -= player.speed; player.dir = "left"; moved = true; }
     if (keys.right) { player.x += player.speed; player.dir = "right"; moved = true; }
+
+    // Gerak otomatis menuju titik sentuh Tap-to-Walk
+    if (!moved && player.walkTarget) {
+      const dx = player.walkTarget.x - player.x;
+      const dy = player.walkTarget.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 3.5) {
+        player.x += (dx / dist) * player.speed;
+        player.y += (dy / dist) * player.speed;
+        player.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+        moved = true;
+        if (player.walkTarget.pulse > 0) player.walkTarget.pulse--;
+      } else {
+        player.x = player.walkTarget.x;
+        player.y = player.walkTarget.y;
+        player.walkTarget = null;
+      }
+    }
   }
 
   player.isMoving = moved;
@@ -958,6 +1199,8 @@ function update() {
   if (partner.hugTimer > 0) partner.hugTimer--;
   if (player.sadTimer > 0) player.sadTimer--;
   if (partner.sadTimer > 0) partner.sadTimer--;
+  if (player.pingTimer > 0) player.pingTimer--;
+  if (partner.pingTimer > 0) partner.pingTimer--;
 
   if (player.emoteTimer > 0) {
     player.emoteTimer--;
@@ -1000,6 +1243,16 @@ function drawCharacterSprite(targetCtx, av, scale = 1) {
   targetCtx.save();
   targetCtx.translate(av.x, av.y);
   targetCtx.scale(scale, scale);
+
+  // Efek Riak Colek (Heartbeat Ping)
+  if (av.pingTimer > 0) {
+    const progress = 1 - (av.pingTimer / 95);
+    targetCtx.strokeStyle = `rgba(244, 63, 94, ${1 - progress})`;
+    targetCtx.lineWidth = 2.5;
+    targetCtx.beginPath();
+    targetCtx.ellipse(0, 14, 14 + progress * 24, 6 + progress * 10, 0, 0, Math.PI * 2);
+    targetCtx.stroke();
+  }
 
   // 1. Bayangan bawah kaki
   targetCtx.fillStyle = "rgba(0,0,0,0.45)";
@@ -1615,6 +1868,18 @@ function draw() {
     }
   }
 
+  // Indikator titik tujuan Tap-to-Walk di lantai
+  if (player.walkTarget) {
+    const pulseR = 6 + Math.sin(time * 6) * 2.5;
+    ctx.save();
+    ctx.strokeStyle = "rgba(244, 114, 182, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(player.walkTarget.x, player.walkTarget.y + 12, pulseR * 1.4, pulseR * 0.65, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   if (typeof drawHousePlushieShelf === "function") drawHousePlushieShelf(ctx);
   if (typeof drawVirtualPet === "function") drawVirtualPet(ctx);
 
@@ -1630,6 +1895,11 @@ function draw() {
     } else {
       drawCharacterSprite(ctx, player, 1);
     }
+  }
+
+  // Lapisan pencahayaan waktu nyata (Pagi/Senja/Malam) khusus di dalam Rumah Virsagi
+  if (typeof drawHouseLightingOverlay === "function") {
+    drawHouseLightingOverlay(ctx, LOGICAL_W, LOGICAL_H);
   }
 
   if (typeof drawMiniGameOverlay === "function") drawMiniGameOverlay(ctx);
@@ -1651,5 +1921,6 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
+setupWalkieTalkiePTT();
 loadMap(WORLD_MAPS["rumah"] ? "rumah" : "stasiun", false);
 loop();
