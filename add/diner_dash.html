@@ -1,0 +1,1753 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Diner Dash — Flo's Busy Diner</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: linear-gradient(160deg, #1b2238 0%, #2a1d35 55%, #192638 100%);
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #app-shell {
+      position: relative;
+      width: 100%;
+      max-width: 540px;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: #231b2e;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+
+    @media (min-width: 600px) {
+      #app-shell {
+        height: min(96dvh, 880px);
+        border-radius: 22px;
+        border: 3px solid rgba(255, 215, 130, 0.25);
+      }
+    }
+
+    /* Top HUD */
+    #hud {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: linear-gradient(180deg, #3a233d 0%, #2b1a2e 100%);
+      border-bottom: 2px solid #f59e0b;
+      z-index: 5;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      padding: 4px 9px;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .badge-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #fcd34d;
+      font-weight: 700;
+    }
+
+    .badge-value {
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .goal-wrap {
+      flex: 1;
+      min-width: 90px;
+      max-width: 170px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .goal-text {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fde68a;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 9px;
+      background: rgba(0, 0, 0, 0.45);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #10b981, #fbbf24);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    /* Canvas Container */
+    #canvas-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 0;
+      background: #f5ebd6;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    /* Bottom Status Bar (Flo's Hands & Chain) */
+    #bottom-bar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 12px;
+      background: linear-gradient(180deg, #2b1a2e 0%, #1e1221 100%);
+      border-top: 2px solid rgba(245, 158, 11, 0.6);
+      font-size: 12px;
+      z-index: 5;
+    }
+
+    .hands-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hand-slot {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 4px 9px;
+      min-width: 84px;
+      height: 30px;
+      font-weight: 700;
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+
+    .hand-slot.filled {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: #fbbf24;
+      color: #fef3c7;
+    }
+
+    .chain-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      font-weight: 800;
+      color: #94a3b8;
+      font-size: 12px;
+      transition: transform 0.15s, background 0.2s, color 0.2s;
+    }
+
+    .chain-pill.active {
+      background: linear-gradient(90deg, #f97316, #eab308);
+      color: #1e1221;
+      transform: scale(1.06);
+      box-shadow: 0 0 12px rgba(249, 115, 22, 0.5);
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: absolute;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-14px);
+      background: rgba(17, 24, 39, 0.92);
+      color: #fef3c7;
+      border: 1px solid #f59e0b;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 20;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Overlays / Modals */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(18, 12, 26, 0.84);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 30;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      background: linear-gradient(180deg, #2d1e3e 0%, #1f142c 100%);
+      border: 2px solid #f59e0b;
+      border-radius: 20px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.6);
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+
+    .logo-title {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      margin: 0;
+      background: linear-gradient(180deg, #fde047 0%, #f97316 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.5));
+    }
+
+    .logo-sub {
+      margin: 4px 0 14px;
+      font-size: 13px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      text-align: left;
+      margin-bottom: 16px;
+    }
+
+    .guide-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 12px;
+      padding: 8px 11px;
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: #f1f5f9;
+    }
+
+    .guide-emoji {
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 12px 18px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #fbbf24 0%, #ea580c 100%);
+      color: #1f142c;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #9a3412;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    .btn-primary:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #9a3412;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 10px 16px;
+      margin-top: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .stats-list {
+      background: rgba(0, 0, 0, 0.28);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin: 12px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      color: #cbd5e1;
+    }
+
+    .stat-row strong {
+      color: #fde047;
+    }
+
+    .shop-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fcd34d;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin: 10px 0 8px;
+    }
+
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .upgrade-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      padding: 8px;
+      color: #fff;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .upgrade-btn:hover:not(:disabled) {
+      border-color: #fbbf24;
+      background: rgba(251, 191, 36, 0.14);
+    }
+
+    .upgrade-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .upg-name {
+      font-size: 12px;
+      font-weight: 800;
+      color: #fef08a;
+    }
+
+    .upg-desc {
+      font-size: 10.5px;
+      color: #cbd5e1;
+      line-height: 1.25;
+    }
+
+    .upg-cost {
+      font-size: 11px;
+      font-weight: 800;
+      color: #34d399;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Top HUD -->
+    <div id="hud">
+      <div class="hud-group">
+        <div class="badge">
+          <span class="badge-label">Shift</span>
+          <span class="badge-value" id="hud-shift">1</span>
+        </div>
+        <div class="badge">
+          <span class="badge-label">Tamu</span>
+          <span class="badge-value" id="hud-wave">0/8</span>
+        </div>
+      </div>
+
+      <div class="goal-wrap">
+        <div class="goal-text">
+          <span id="hud-cash">$0</span>
+          <span id="hud-goal">Target $180</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="hud-progress"></div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <button class="icon-btn" id="btn-mute" title="Suara">🔊</button>
+        <button class="icon-btn" id="btn-pause" title="Jeda">⏸️</button>
+      </div>
+    </div>
+
+    <!-- Canvas Area -->
+    <div id="canvas-wrap">
+      <canvas id="game-canvas"></canvas>
+      <div id="toast"></div>
+    </div>
+
+    <!-- Bottom Bar -->
+    <div id="bottom-bar">
+      <div class="hands-box">
+        <div class="hand-slot" id="hand-0">✋ Kosong</div>
+        <div class="hand-slot" id="hand-1">🤚 Kosong</div>
+      </div>
+      <div class="chain-pill" id="chain-pill">⚡ Chain x1</div>
+    </div>
+
+    <!-- Start Modal -->
+    <div class="overlay" id="modal-start">
+      <div class="modal-card">
+        <h1 class="logo-title">DINER DASH</h1>
+        <p class="logo-sub">Flo's Busy Diner — Versi HTML Arcade</p>
+
+        <div class="guide-grid">
+          <div class="guide-item">
+            <span class="guide-emoji">🪑</span>
+            <span><strong>1. Dudukkan Tamu:</strong> Tap tamu di antrean, lalu tap meja kosong. Cocokkan warna baju &amp; kursi untuk bonus!</span>
+          </div>
+          <div class="guide-item">
+            <span class="guide-emoji">🍔</span>
+            <span><strong>2. Catat &amp; Antar:</strong> Tap meja yang angkat tangan, lalu ambil makanan matang di Dapur dan antar ke mejanya.</span>
+          </div>
+          <div class="guide-item">
+            <span class="guide-emoji">🧼</span>
+            <span><strong>3. Tagih &amp; Bersihkan:</strong> Tap uang &amp; piring kotor di meja, lalu buang ke Bak Cuci (Sink).</span>
+          </div>
+          <div class="guide-item">
+            <span class="guide-emoji">☕</span>
+            <span><strong>Tips Pro:</strong> Flo punya 2 tangan &amp; bisa antre aksi! Beri Kopi ke tamu yang mulai kesal untuk memulihkan hati.</span>
+          </div>
+        </div>
+
+        <button class="btn-primary" id="btn-start-game">Main Sekarang!</button>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div class="overlay hidden" id="modal-pause">
+      <div class="modal-card">
+        <h2 class="logo-title" style="font-size: 26px;">JEDA</h2>
+        <p class="logo-sub">Dapur berhenti sejenak</p>
+        <button class="btn-primary" id="btn-resume">Lanjutkan</button>
+        <button class="btn-secondary" id="btn-restart-shift">Ulangi Shift Ini</button>
+      </div>
+    </div>
+
+    <!-- Shift Complete / Game Over Modal -->
+    <div class="overlay hidden" id="modal-end">
+      <div class="modal-card">
+        <h2 class="logo-title" id="end-title" style="font-size: 26px;">SHIFT SELESAI!</h2>
+        <p class="logo-sub" id="end-subtitle">Kerja bagus, Flo!</p>
+
+        <div class="stats-list">
+          <div class="stat-row"><span>Pendapatan Shift</span><strong id="stat-earned">$0</strong></div>
+          <div class="stat-row"><span>Bonus Warna &amp; Chain</span><strong id="stat-bonus">$0</strong></div>
+          <div class="stat-row"><span>Total Uang Tersedia</span><strong id="stat-bank">$0</strong></div>
+          <div class="stat-row"><span>Rekor Terbaik</span><strong id="stat-best">Shift 1</strong></div>
+        </div>
+
+        <div id="shop-section">
+          <div class="shop-title">Upgrade Restoran</div>
+          <div class="upgrade-grid" id="upgrade-grid"></div>
+        </div>
+
+        <button class="btn-primary" id="btn-next-shift">Lanjut Shift Berikutnya</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // =========================================================
+      // 1. AUDIO SYNTHESIZER (Web Audio API)
+      // =========================================================
+      const Sound = (() => {
+        let ctx = null;
+        let muted = false;
+
+        function ensureCtx() {
+          if (muted) return null;
+          if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) ctx = new AudioCtx();
+          }
+          if (ctx && ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        }
+
+        function tone(freq, duration, type = 'sine', gainVal = 0.12, delay = 0) {
+          const c = ensureCtx();
+          if (!c) return;
+          const now = c.currentTime + delay;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        }
+
+        return {
+          get muted() { return muted; },
+          toggleMute() {
+            muted = !muted;
+            return muted;
+          },
+          unlock() { ensureCtx(); },
+          click() { tone(520, 0.07, 'triangle', 0.08); },
+          arrive() { tone(660, 0.1, 'sine', 0.09); tone(880, 0.12, 'sine', 0.09, 0.08); },
+          seat() { tone(440, 0.09, 'triangle', 0.11); tone(587, 0.11, 'triangle', 0.11, 0.06); },
+          order() { tone(740, 0.06, 'square', 0.05); tone(920, 0.08, 'square', 0.05, 0.05); },
+          cookDone() { tone(1046.5, 0.18, 'sine', 0.11); tone(1318.5, 0.22, 'sine', 0.1, 0.09); },
+          serve(chain = 1) {
+            const base = 523.25 * Math.pow(1.08, Math.min(chain - 1, 6));
+            tone(base, 0.1, 'triangle', 0.12);
+            tone(base * 1.25, 0.13, 'triangle', 0.12, 0.06);
+          },
+          cash() {
+            tone(1174.66, 0.08, 'sine', 0.12);
+            tone(1567.98, 0.2, 'sine', 0.13, 0.07);
+          },
+          coffee() {
+            tone(587, 0.08, 'sine', 0.1);
+            tone(784, 0.14, 'sine', 0.1, 0.07);
+          },
+          angry() {
+            tone(220, 0.18, 'sawtooth', 0.09);
+            tone(175, 0.25, 'sawtooth', 0.09, 0.12);
+          },
+          win() {
+            [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.18, 'triangle', 0.12, i * 0.09));
+          }
+        };
+      })();
+
+      // =========================================================
+      // 2. LOGICAL CANVAS & CONSTANTS
+      // =========================================================
+      const LOGICAL_W = 540;
+      const LOGICAL_H = 760;
+
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const canvasWrap = document.getElementById('canvas-wrap');
+
+      let scale = 1;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      const COLORS = [
+        { id: 'red',    name: 'Merah',  fill: '#ef4444', light: '#fecaca', dark: '#991b1b' },
+        { id: 'blue',   name: 'Biru',   fill: '#3b82f6', light: '#bfdbfe', dark: '#1e40af' },
+        { id: 'green',  name: 'Hijau',  fill: '#10b981', light: '#a7f3d0', dark: '#065f46' },
+        { id: 'yellow', name: 'Kuning', fill: '#f59e0b', light: '#fde68a', dark: '#92400e' }
+      ];
+
+      const MENU_ITEMS = [
+        { id: 'burger', icon: '🍔', label: 'Burger', price: 28, cookTime: 3.6 },
+        { id: 'fries',  icon: '🍟', label: 'Kentang', price: 22, cookTime: 2.8 },
+        { id: 'pie',    icon: '🥧', label: 'Pie',    price: 26, cookTime: 3.2 },
+        { id: 'steak',  icon: '🥩', label: 'Steak',  price: 36, cookTime: 4.5 }
+      ];
+
+      const STATIONS = {
+        kitchenCounter: { x: 255, y: 128, w: 250, h: 52 },
+        coffee:         { x: 105, y: 146, r: 34, icon: '☕', label: 'Kopi' },
+        sink:           { x: 472, y: 146, r: 34, icon: '🧼', label: 'Sink' },
+        door:           { x: 58,  y: 665, w: 96, h: 70 }
+      };
+
+      const TABLE_LAYOUTS = [
+        { id: 1, x: 215, y: 275, seats: 2, colorIdx: 0 },
+        { id: 2, x: 415, y: 275, seats: 4, colorIdx: 1 },
+        { id: 3, x: 215, y: 435, seats: 2, colorIdx: 2 },
+        { id: 4, x: 415, y: 435, seats: 4, colorIdx: 3 },
+        { id: 5, x: 245, y: 595, seats: 2, colorIdx: 0 },
+        { id: 6, x: 425, y: 595, seats: 4, colorIdx: 1 }
+      ];
+
+      // =========================================================
+      // 3. GAME STATE & UPGRADES
+      // =========================================================
+      const UPGRADE_DEFS = [
+        { id: 'speed',    name: '👟 Sepatu Kilat',   desc: 'Flo jalan +20% lebih cepat', baseCost: 90,  max: 3 },
+        { id: 'cook',     name: '🔥 Panggangan Pro', desc: 'Chef masak +20% lebih cepat', baseCost: 110, max: 3 },
+        { id: 'patience', name: '🛋️ Kursi Empuk',    desc: 'Tamu +18% lebih sabar',     baseCost: 100, max: 3 },
+        { id: 'tip',      name: '💎 Tip Mewah',      desc: '+$6 tip tiap meja puas',    baseCost: 120, max: 3 }
+      ];
+
+      let persistent = {
+        bank: 0,
+        bestShift: 1,
+        upgrades: { speed: 0, cook: 0, patience: 0, tip: 0 }
+      };
+
+      try {
+        const saved = localStorage.getItem('diner_dash_html_v1');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && typeof parsed.bank === 'number') {
+            persistent = { ...persistent, ...parsed, upgrades: { ...persistent.upgrades, ...(parsed.upgrades || {}) } };
+          }
+        }
+      } catch (_) {}
+
+      function savePersistent() {
+        try {
+          localStorage.setItem('diner_dash_html_v1', JSON.stringify(persistent));
+        } catch (_) {}
+      }
+
+      let state = null;
+      let animFrameId = null;
+      let lastTime = 0;
+
+      function createShiftState(shiftNum) {
+        const totalWaves = 6 + Math.min(shiftNum * 2, 12);
+        const goal = 150 + (shiftNum - 1) * 110;
+        const activeTableCount = shiftNum === 1 ? 4 : shiftNum === 2 ? 5 : 6;
+
+        const tables = TABLE_LAYOUTS.slice(0, activeTableCount).map(t => ({
+          ...t,
+          status: 'empty',
+          group: null,
+          timer: 0,
+          maxTimer: 0,
+          orderItem: null,
+          colorMatched: false
+        }));
+
+        return {
+          shift: shiftNum,
+          goal,
+          earned: 0,
+          bonusEarned: 0,
+          totalWaves,
+          spawnedWaves: 0,
+          resolvedWaves: 0,
+          spawnCooldown: 1.5,
+          queue: [],
+          selectedGroupId: null,
+          tables,
+          kitchenSlots: [null, null, null, null],
+          coffeeReady: true,
+          coffeeCooldown: 0,
+          flo: {
+            x: 310,
+            y: 350,
+            targetX: 310,
+            targetY: 350,
+            hands: [null, null],
+            actionQueue: [],
+            facing: 1,
+            walkCycle: 0
+          },
+          chainType: null,
+          chainCount: 0,
+          popups: [],
+          running: true,
+          paused: false,
+          ended: false,
+          nextGroupId: 1
+        };
+      }
+
+      // =========================================================
+      // 4. UI HELPERS & TOAST
+      // =========================================================
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+      }
+
+      function addPopup(x, y, text, color = '#fde047') {
+        state.popups.push({ x, y, text, color, life: 1.25, maxLife: 1.25 });
+      }
+
+      function updateHUD() {
+        if (!state) return;
+        document.getElementById('hud-shift').textContent = state.shift;
+        document.getElementById('hud-wave').textContent = `${state.resolvedWaves}/${state.totalWaves}`;
+        document.getElementById('hud-cash').textContent = `$${state.earned}`;
+        document.getElementById('hud-goal').textContent = `Target $${state.goal}`;
+        const pct = Math.min(100, Math.round((state.earned / state.goal) * 100));
+        document.getElementById('hud-progress').style.width = `${pct}%`;
+
+        for (let i = 0; i < 2; i++) {
+          const el = document.getElementById(`hand-${i}`);
+          const h = state.flo.hands[i];
+          if (!h) {
+            el.classList.remove('filled');
+            el.textContent = i === 0 ? '✋ Kosong' : '🤚 Kosong';
+          } else {
+            el.classList.add('filled');
+            if (h.kind === 'food') el.textContent = `${h.item.icon} Meja ${h.tableId}`;
+            else if (h.kind === 'dirty') el.textContent = `🍽️ Piring`;
+            else if (h.kind === 'coffee') el.textContent = `☕ Kopi`;
+          }
+        }
+
+        const chainEl = document.getElementById('chain-pill');
+        if (state.chainCount >= 2) {
+          chainEl.classList.add('active');
+          chainEl.textContent = `⚡ Chain x${state.chainCount}`;
+        } else {
+          chainEl.classList.remove('active');
+          chainEl.textContent = '⚡ Chain x1';
+        }
+      }
+
+      // =========================================================
+      // 5. GAMEPLAY LOGIC
+      // =========================================================
+      function getFloSpeed() {
+        return 250 * (1 + persistent.upgrades.speed * 0.2);
+      }
+
+      function getCookSpeed() {
+        return 1 + persistent.upgrades.cook * 0.2;
+      }
+
+      function getPatienceMult() {
+        return 1 + persistent.upgrades.patience * 0.18;
+      }
+
+      function registerChain(type, x, y) {
+        if (state.chainType === type) {
+          state.chainCount = Math.min(state.chainCount + 1, 6);
+          if (state.chainCount >= 2) {
+            const bonus = state.chainCount * 8;
+            state.earned += bonus;
+            state.bonusEarned += bonus;
+            addPopup(x, y - 24, `Chain x${state.chainCount}! +$${bonus}`, '#fb923c');
+          }
+        } else {
+          state.chainType = type;
+          state.chainCount = 1;
+        }
+      }
+
+      function spawnCustomerGroup() {
+        if (state.spawnedWaves >= state.totalWaves) return;
+        if (state.queue.length >= 4) return;
+
+        state.spawnedWaves++;
+        const hasFourSeater = state.tables.some(t => t.seats === 4);
+        const sizeChoices = hasFourSeater ? [1, 2, 2, 4] : [1, 2];
+        const size = sizeChoices[Math.floor(Math.random() * sizeChoices.length)];
+        const colorIdx = Math.floor(Math.random() * COLORS.length);
+        const patience = (20 + Math.random() * 5) * getPatienceMult();
+
+        state.queue.push({
+          id: state.nextGroupId++,
+          size,
+          colorIdx,
+          hearts: 4,
+          maxHearts: 4,
+          patienceTimer: patience,
+          maxPatience: patience
+        });
+        Sound.arrive();
+      }
+
+      function queueFloAction(action) {
+        const q = state.flo.actionQueue;
+        const last = q[q.length - 1];
+        if (last && last.type === action.type && last.targetId === action.targetId) return;
+        q.push(action);
+      }
+
+      function findFreeHand() {
+        if (!state.flo.hands[0]) return 0;
+        if (!state.flo.hands[1]) return 1;
+        return -1;
+      }
+
+      function executeFloAction(act) {
+        const flo = state.flo;
+
+        if (act.type === 'seat') {
+          const gIdx = state.queue.findIndex(g => g.id === act.groupId);
+          const table = state.tables.find(t => t.id === act.targetId);
+          if (gIdx === -1 || !table || table.status !== 'empty') return;
+          const group = state.queue[gIdx];
+          if (group.size > table.seats) {
+            showToast(`Meja ${table.id} terlalu kecil untuk ${group.size} orang!`);
+            return;
+          }
+          state.queue.splice(gIdx, 1);
+          if (state.selectedGroupId === group.id) state.selectedGroupId = null;
+
+          table.group = group;
+          table.status = 'reading';
+          table.timer = 2.2 + Math.random() * 1.2;
+          table.maxTimer = table.timer;
+          table.colorMatched = (group.colorIdx === table.colorIdx);
+
+          if (table.colorMatched) {
+            const cBonus = 15;
+            state.earned += cBonus;
+            state.bonusEarned += cBonus;
+            addPopup(table.x, table.y - 36, `Warna Cocok! +$${cBonus}`, '#34d399');
+          }
+          registerChain('seat', table.x, table.y);
+          Sound.seat();
+        }
+
+        else if (act.type === 'take_order') {
+          const table = state.tables.find(t => t.id === act.targetId);
+          if (!table || table.status !== 'ordering') return;
+          const emptySlotIdx = state.kitchenSlots.findIndex(s => s === null);
+          if (emptySlotIdx === -1) {
+            showToast('Dapur penuh! Antar makanan dulu.');
+            return;
+          }
+          const menu = MENU_ITEMS[Math.floor(Math.random() * MENU_ITEMS.length)];
+          table.orderItem = menu;
+          table.status = 'waiting_food';
+          table.group.patienceTimer = table.group.maxPatience;
+          table.group.hearts = Math.min(table.group.maxHearts, table.group.hearts + 0.5);
+
+          state.kitchenSlots[emptySlotIdx] = {
+            tableId: table.id,
+            item: menu,
+            progress: 0,
+            ready: false
+          };
+          registerChain('order', table.x, table.y);
+          Sound.order();
+        }
+
+        else if (act.type === 'pickup_food') {
+          const slot = state.kitchenSlots[act.targetId];
+          if (!slot || !slot.ready) return;
+          const handIdx = findFreeHand();
+          if (handIdx === -1) {
+            showToast('Tangan Flo penuh! Antar atau buang piring dulu.');
+            return;
+          }
+          flo.hands[handIdx] = { kind: 'food', item: slot.item, tableId: slot.tableId };
+          state.kitchenSlots[act.targetId] = null;
+          Sound.click();
+        }
+
+        else if (act.type === 'serve_food') {
+          const table = state.tables.find(t => t.id === act.targetId);
+          if (!table || table.status !== 'waiting_food') return;
+          const handIdx = flo.hands.findIndex(h => h && h.kind === 'food' && h.tableId === table.id);
+          if (handIdx === -1) {
+            showToast(`Ambil ${table.orderItem.icon} untuk Meja ${table.id} di Dapur!`);
+            return;
+          }
+          flo.hands[handIdx] = null;
+          table.status = 'eating';
+          table.timer = 4.0 + Math.random() * 1.5;
+          table.maxTimer = table.timer;
+          table.group.hearts = Math.min(table.group.maxHearts, table.group.hearts + 1);
+          registerChain('serve', table.x, table.y);
+          Sound.serve(state.chainCount);
+        }
+
+        else if (act.type === 'clear_table') {
+          const table = state.tables.find(t => t.id === act.targetId);
+          if (!table) return;
+
+          if (table.status === 'bill') {
+            const basePrice = table.orderItem ? table.orderItem.price : 25;
+            const heartTip = Math.round(table.group.hearts * 5) + persistent.upgrades.tip * 6;
+            const totalPay = basePrice + heartTip;
+            state.earned += totalPay;
+            addPopup(table.x, table.y - 25, `+$${totalPay}`, '#4ade80');
+            Sound.cash();
+
+            table.status = 'dirty';
+            table.group = null;
+            table.orderItem = null;
+            state.resolvedWaves++;
+
+            const handIdx = findFreeHand();
+            if (handIdx !== -1) {
+              flo.hands[handIdx] = { kind: 'dirty' };
+              table.status = 'empty';
+              registerChain('clear', table.x, table.y);
+            }
+          } else if (table.status === 'dirty') {
+            const handIdx = findFreeHand();
+            if (handIdx === -1) {
+              showToast('Tangan penuh! Buang piring ke Sink dulu.');
+              return;
+            }
+            flo.hands[handIdx] = { kind: 'dirty' };
+            table.status = 'empty';
+            registerChain('clear', table.x, table.y);
+            Sound.click();
+          }
+        }
+
+        else if (act.type === 'dump_dishes') {
+          let dumped = false;
+          for (let i = 0; i < 2; i++) {
+            if (flo.hands[i] && flo.hands[i].kind === 'dirty') {
+              flo.hands[i] = null;
+              dumped = true;
+            }
+          }
+          if (dumped) {
+            addPopup(STATIONS.sink.x, STATIONS.sink.y + 35, 'Bersih!', '#38bdf8');
+            Sound.click();
+          }
+        }
+
+        else if (act.type === 'pickup_coffee') {
+          if (!state.coffeeReady) {
+            showToast('Kopi sedang diseduh...');
+            return;
+          }
+          const handIdx = findFreeHand();
+          if (handIdx === -1) {
+            showToast('Tangan Flo penuh!');
+            return;
+          }
+          flo.hands[handIdx] = { kind: 'coffee' };
+          state.coffeeReady = false;
+          state.coffeeCooldown = 5.0;
+          Sound.coffee();
+        }
+
+        else if (act.type === 'give_coffee') {
+          const table = state.tables.find(t => t.id === act.targetId);
+          const handIdx = flo.hands.findIndex(h => h && h.kind === 'coffee');
+          if (!table || !table.group || handIdx === -1) return;
+          flo.hands[handIdx] = null;
+          table.group.hearts = Math.min(table.group.maxHearts, table.group.hearts + 1.5);
+          table.group.patienceTimer = table.group.maxPatience;
+          addPopup(table.x, table.y - 32, '☕ +Sabar!', '#f472b6');
+          Sound.coffee();
+        }
+      }
+
+      // =========================================================
+      // 6. UPDATE LOOP
+      // =========================================================
+      function update(dt) {
+        if (!state || !state.running || state.paused || state.ended) return;
+
+        if (state.spawnedWaves < state.totalWaves) {
+          state.spawnCooldown -= dt;
+          if (state.spawnCooldown <= 0) {
+            spawnCustomerGroup();
+            const interval = Math.max(3.6, 7.2 - state.shift * 0.45);
+            state.spawnCooldown = interval + Math.random() * 1.8;
+          }
+        }
+
+        if (!state.coffeeReady) {
+          state.coffeeCooldown -= dt;
+          if (state.coffeeCooldown <= 0) {
+            state.coffeeReady = true;
+            state.coffeeCooldown = 0;
+          }
+        }
+
+        for (let i = state.queue.length - 1; i >= 0; i--) {
+          const g = state.queue[i];
+          g.patienceTimer -= dt;
+          if (g.patienceTimer <= 0) {
+            g.hearts -= 1;
+            if (g.hearts <= 0) {
+              const qx = 58;
+              const qy = 555 - i * 95;
+              addPopup(qx, qy, '😡 Pergi!', '#ef4444');
+              Sound.angry();
+              if (state.selectedGroupId === g.id) state.selectedGroupId = null;
+              state.queue.splice(i, 1);
+              state.resolvedWaves++;
+            } else {
+              g.patienceTimer = g.maxPatience * 0.75;
+            }
+          }
+        }
+
+        for (let i = 0; i < state.kitchenSlots.length; i++) {
+          const s = state.kitchenSlots[i];
+          if (s && !s.ready) {
+            s.progress += (dt * getCookSpeed()) / s.item.cookTime;
+            if (s.progress >= 1) {
+              s.progress = 1;
+              s.ready = true;
+              Sound.cookDone();
+            }
+          }
+        }
+
+        for (const t of state.tables) {
+          if (t.status === 'reading') {
+            t.timer -= dt;
+            if (t.timer <= 0) {
+              t.status = 'ordering';
+              t.group.patienceTimer = t.group.maxPatience;
+            }
+          } else if (t.status === 'ordering' || t.status === 'waiting_food') {
+            t.group.patienceTimer -= dt;
+            if (t.group.patienceTimer <= 0) {
+              t.group.hearts -= 1;
+              if (t.group.hearts <= 0) {
+                addPopup(t.x, t.y - 25, '😡 Kabur!', '#ef4444');
+                Sound.angry();
+                for (let k = 0; k < state.kitchenSlots.length; k++) {
+                  if (state.kitchenSlots[k] && state.kitchenSlots[k].tableId === t.id) {
+                    state.kitchenSlots[k] = null;
+                  }
+                }
+                t.status = 'empty';
+                t.group = null;
+                t.orderItem = null;
+                state.resolvedWaves++;
+              } else {
+                t.group.patienceTimer = t.group.maxPatience * 0.8;
+              }
+            }
+          } else if (t.status === 'eating') {
+            t.timer -= dt;
+            if (t.timer <= 0) {
+              t.status = 'bill';
+            }
+          }
+        }
+
+        const flo = state.flo;
+        if (flo.actionQueue.length > 0) {
+          const current = flo.actionQueue[0];
+          const dx = current.x - flo.x;
+          const dy = current.y - flo.y;
+          const dist = Math.hypot(dx, dy);
+          if (Math.abs(dx) > 2) flo.facing = dx > 0 ? 1 : -1;
+
+          const step = getFloSpeed() * dt;
+          if (dist <= step + 6) {
+            flo.x = current.x;
+            flo.y = current.y;
+            flo.actionQueue.shift();
+            executeFloAction(current);
+          } else {
+            flo.x += (dx / dist) * step;
+            flo.y += (dy / dist) * step;
+            flo.walkCycle += dt * 14;
+          }
+        } else {
+          flo.walkCycle = 0;
+        }
+
+        for (let i = state.popups.length - 1; i >= 0; i--) {
+          const p = state.popups[i];
+          p.life -= dt;
+          p.y -= 26 * dt;
+          if (p.life <= 0) state.popups.splice(i, 1);
+        }
+
+        if (state.resolvedWaves >= state.totalWaves && state.queue.length === 0 &&
+            state.tables.every(t => t.status === 'empty' || t.status === 'dirty')) {
+          endShift();
+        }
+
+        updateHUD();
+      }
+
+      // =========================================================
+      // 7. INPUT HANDLING (TOUCH & MOUSE)
+      // =========================================================
+      function toLogical(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const x = (clientX - rect.left - offsetX) / scale;
+        const y = (clientY - rect.top - offsetY) / scale;
+        return { x, y };
+      }
+
+      function handleTap(lx, ly) {
+        Sound.unlock();
+        if (!state || !state.running || state.paused || state.ended) return;
+
+        for (let i = 0; i < state.queue.length; i++) {
+          const gx = 58;
+          const gy = 555 - i * 95;
+          if (Math.hypot(lx - gx, ly - gy) < 44) {
+            const g = state.queue[i];
+            state.selectedGroupId = (state.selectedGroupId === g.id) ? null : g.id;
+            Sound.click();
+            return;
+          }
+        }
+
+        if (Math.hypot(lx - STATIONS.coffee.x, ly - STATIONS.coffee.y) < 42) {
+          queueFloAction({
+            type: 'pickup_coffee',
+            targetId: 'coffee',
+            x: STATIONS.coffee.x,
+            y: STATIONS.coffee.y + 52
+          });
+          return;
+        }
+
+        if (Math.hypot(lx - STATIONS.sink.x, ly - STATIONS.sink.y) < 42) {
+          queueFloAction({
+            type: 'dump_dishes',
+            targetId: 'sink',
+            x: STATIONS.sink.x - 20,
+            y: STATIONS.sink.y + 52
+          });
+          return;
+        }
+
+        for (let i = 0; i < 4; i++) {
+          const sx = 185 + i * 58;
+          const sy = 152;
+          if (Math.abs(lx - sx) < 28 && Math.abs(ly - sy) < 30) {
+            const slot = state.kitchenSlots[i];
+            if (slot && slot.ready) {
+              queueFloAction({
+                type: 'pickup_food',
+                targetId: i,
+                x: sx,
+                y: sy + 52
+              });
+            } else if (slot) {
+              showToast(`Chef sedang memasak ${slot.item.icon}...`);
+            }
+            return;
+          }
+        }
+
+        for (const t of state.tables) {
+          const hitR = t.seats === 4 ? 54 : 46;
+          if (Math.hypot(lx - t.x, ly - t.y) < hitR) {
+            const approachX = t.x - 45;
+            const approachY = t.y + 25;
+
+            if (state.selectedGroupId !== null && t.status === 'empty') {
+              queueFloAction({
+                type: 'seat',
+                targetId: t.id,
+                groupId: state.selectedGroupId,
+                x: approachX,
+                y: approachY
+              });
+              return;
+            }
+
+            const hasCoffee = state.flo.hands.some(h => h && h.kind === 'coffee');
+            if (hasCoffee && t.group && (t.status === 'ordering' || t.status === 'waiting_food')) {
+              queueFloAction({
+                type: 'give_coffee',
+                targetId: t.id,
+                x: approachX,
+                y: approachY
+              });
+              return;
+            }
+
+            if (t.status === 'ordering') {
+              queueFloAction({ type: 'take_order', targetId: t.id, x: approachX, y: approachY });
+              return;
+            }
+            if (t.status === 'waiting_food') {
+              queueFloAction({ type: 'serve_food', targetId: t.id, x: approachX, y: approachY });
+              return;
+            }
+            if (t.status === 'bill' || t.status === 'dirty') {
+              queueFloAction({ type: 'clear_table', targetId: t.id, x: approachX, y: approachY });
+              return;
+            }
+            if (t.status === 'empty' && state.queue.length > 0 && state.selectedGroupId === null) {
+              const front = state.queue[0];
+              if (front.size <= t.seats) {
+                queueFloAction({
+                  type: 'seat',
+                  targetId: t.id,
+                  groupId: front.id,
+                  x: approachX,
+                  y: approachY
+                });
+              } else {
+                showToast(`Tamu terdepan ${front.size} orang butuh meja besar!`);
+              }
+              return;
+            }
+          }
+        }
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const pt = toLogical(e.clientX, e.clientY);
+        handleTap(pt.x, pt.y);
+      });
+
+      // =========================================================
+      // 8. RENDERING
+      // =========================================================
+      function drawRoundedRect(x, y, w, h, r, fill, stroke, lineWidth = 2) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+        if (fill) {
+          ctx.fillStyle = fill;
+          ctx.fill();
+        }
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lineWidth;
+          ctx.stroke();
+        }
+      }
+
+      function drawHearts(x, y, hearts, maxHearts) {
+        const size = 12;
+        const startX = x - ((maxHearts - 1) * size) / 2;
+        ctx.font = '12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i < maxHearts; i++) {
+          const full = hearts >= i + 0.75;
+          const half = !full && hearts >= i + 0.25;
+          ctx.fillText(full ? '❤️' : half ? '🩷' : '🤍', startX + i * size, y);
+        }
+      }
+
+      function drawDinerFloor() {
+        const tile = 45;
+        for (let y = 175; y < LOGICAL_H; y += tile) {
+          for (let x = 0; x < LOGICAL_W; x += tile) {
+            const even = ((x / tile) + (y / tile)) % 2 === 0;
+            ctx.fillStyle = even ? '#f6ebd8' : '#ead8bc';
+            ctx.fillRect(x, y, tile, tile);
+          }
+        }
+
+        drawRoundedRect(0, 0, LOGICAL_W, 178, 0, '#4a2c38', null);
+        const stripeW = 36;
+        for (let x = 0; x < LOGICAL_W; x += stripeW) {
+          ctx.fillStyle = ((x / stripeW) % 2 === 0) ? '#dc2626' : '#fef3c7';
+          ctx.fillRect(x, 0, stripeW, 24);
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        ctx.fillRect(0, 24, LOGICAL_W, 6);
+
+        drawRoundedRect(156, 36, 268, 86, 12, '#fef08a', '#92400e', 3);
+        ctx.font = '34px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('👨‍🍳', 290, 74);
+        ctx.fillStyle = '#78350f';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText("FLO'S KITCHEN PASS", 290, 108);
+
+        drawRoundedRect(152, 122, 276, 58, 10, '#cbd5e1', '#475569', 3);
+
+        drawRoundedRect(62, 104, 86, 74, 14, '#78350f', '#451a03', 3);
+        ctx.font = '28px sans-serif';
+        ctx.fillText('☕', STATIONS.coffee.x, STATIONS.coffee.y - 8);
+        ctx.fillStyle = state.coffeeReady ? '#4ade80' : '#fbbf24';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText(state.coffeeReady ? 'SIAP' : `${Math.ceil(state.coffeeCooldown)}s`, STATIONS.coffee.x, STATIONS.coffee.y + 18);
+
+        drawRoundedRect(432, 104, 86, 74, 14, '#0284c7', '#0c4a6e', 3);
+        ctx.font = '28px sans-serif';
+        ctx.fillText('🧼', STATIONS.sink.x, STATIONS.sink.y - 8);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText('CUCI', STATIONS.sink.x, STATIONS.sink.y + 18);
+
+        drawRoundedRect(12, 195, 92, 545, 16, 'rgba(120, 53, 15, 0.12)', 'rgba(120, 53, 15, 0.25)', 2);
+        drawRoundedRect(18, 665, 80, 62, 10, '#991b1b', '#fef3c7', 2);
+        ctx.fillStyle = '#fef3c7';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText('MASUK', 58, 696);
+      }
+
+      function drawKitchenSlots() {
+        for (let i = 0; i < 4; i++) {
+          const sx = 185 + i * 58;
+          const sy = 151;
+          const slot = state.kitchenSlots[i];
+          drawRoundedRect(sx - 24, sy - 22, 48, 44, 8, slot && slot.ready ? '#fef08a' : '#e2e8f0', '#64748b', 2);
+
+          if (slot) {
+            ctx.font = '22px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(slot.item.icon, sx, sy - 4);
+
+            if (slot.ready) {
+              ctx.fillStyle = '#b91c1c';
+              ctx.font = 'bold 10px sans-serif';
+              ctx.fillText(`M${slot.tableId}`, sx, sy + 14);
+            } else {
+              ctx.fillStyle = '#94a3b8';
+              ctx.fillRect(sx - 18, sy + 11, 36, 5);
+              ctx.fillStyle = '#f97316';
+              ctx.fillRect(sx - 18, sy + 11, 36 * slot.progress, 5);
+            }
+          }
+        }
+      }
+
+      function drawQueue() {
+        for (let i = 0; i < state.queue.length; i++) {
+          const g = state.queue[i];
+          const gx = 58;
+          const gy = 555 - i * 95;
+          const col = COLORS[g.colorIdx];
+          const isSel = state.selectedGroupId === g.id;
+
+          if (isSel) {
+            ctx.beginPath();
+            ctx.arc(gx, gy, 38, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+            ctx.fill();
+            ctx.strokeStyle = '#eab308';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+
+          drawRoundedRect(gx - 30, gy - 26, 60, 52, 12, col.light, col.fill, 3);
+          ctx.font = '20px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const peopleEmoji = g.size === 1 ? '🧑' : g.size === 2 ? '👫' : '👨‍👩‍👧‍👦';
+          ctx.fillText(peopleEmoji, gx, gy - 4);
+
+          ctx.fillStyle = col.dark;
+          ctx.font = 'bold 11px sans-serif';
+          ctx.fillText(`${g.size} Org`, gx, gy + 16);
+
+          drawHearts(gx, gy - 36, g.hearts, g.maxHearts);
+        }
+      }
+
+      function drawTables() {
+        for (const t of state.tables) {
+          const col = COLORS[t.colorIdx];
+          const isBig = t.seats === 4;
+          const w = isBig ? 96 : 74;
+          const h = isBig ? 64 : 58;
+
+          if (isBig) {
+            drawRoundedRect(t.x - 42, t.y - 42, 26, 14, 5, col.fill, col.dark, 2);
+            drawRoundedRect(t.x + 16, t.y - 42, 26, 14, 5, col.fill, col.dark, 2);
+            drawRoundedRect(t.x - 42, t.y + 28, 26, 14, 5, col.fill, col.dark, 2);
+            drawRoundedRect(t.x + 16, t.y + 28, 26, 14, 5, col.fill, col.dark, 2);
+          } else {
+            drawRoundedRect(t.x - 14, t.y - 40, 28, 14, 5, col.fill, col.dark, 2);
+            drawRoundedRect(t.x - 14, t.y + 26, 28, 14, 5, col.fill, col.dark, 2);
+          }
+
+          drawRoundedRect(t.x - w / 2, t.y - h / 2, w, h, 14, '#fffbeb', '#b45309', 3);
+
+          ctx.fillStyle = '#92400e';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`Meja ${t.id}`, t.x, t.y + (t.group ? 18 : 0));
+
+          if (t.group) {
+            const gCol = COLORS[t.group.colorIdx];
+            drawRoundedRect(t.x - 24, t.y - 20, 48, 28, 8, gCol.light, gCol.fill, 2);
+            ctx.font = '18px sans-serif';
+            const pEmoji = t.group.size === 1 ? '🧑' : t.group.size === 2 ? '👫' : '👨‍👩‍👧‍👦';
+            ctx.fillText(pEmoji, t.x, t.y - 6);
+            drawHearts(t.x, t.y - 50, t.group.hearts, t.group.maxHearts);
+          }
+
+          if (t.status === 'reading') {
+            drawRoundedRect(t.x + 24, t.y - 42, 34, 28, 10, '#ffffff', '#64748b', 2);
+            ctx.font = '16px sans-serif';
+            ctx.fillText('📖', t.x + 41, t.y - 28);
+          } else if (t.status === 'ordering') {
+            const pulse = 1 + Math.sin(performance.now() * 0.01) * 0.08;
+            ctx.save();
+            ctx.translate(t.x + 36, t.y - 34);
+            ctx.scale(pulse, pulse);
+            drawRoundedRect(-18, -15, 36, 30, 10, '#fef08a', '#ea580c', 2.5);
+            ctx.font = '17px sans-serif';
+            ctx.fillText('✋', 0, 1);
+            ctx.restore();
+          } else if (t.status === 'waiting_food' && t.orderItem) {
+            drawRoundedRect(t.x + 18, t.y - 44, 42, 32, 10, '#ffffff', '#ef4444', 2.5);
+            ctx.font = '18px sans-serif';
+            ctx.fillText(t.orderItem.icon, t.x + 39, t.y - 28);
+          } else if (t.status === 'eating') {
+            ctx.font = '18px sans-serif';
+            ctx.fillText('😋', t.x + 34, t.y - 24);
+          } else if (t.status === 'bill') {
+            const bob = Math.sin(performance.now() * 0.008) * 3;
+            drawRoundedRect(t.x - 22, t.y - 44 + bob, 44, 30, 10, '#dcfce7', '#16a34a', 2.5);
+            ctx.font = '17px sans-serif';
+            ctx.fillText('💵', t.x, t.y - 29 + bob);
+          } else if (t.status === 'dirty') {
+            drawRoundedRect(t.x - 20, t.y - 22, 40, 28, 8, '#e2e8f0', '#64748b', 2);
+            ctx.font = '17px sans-serif';
+            ctx.fillText('🍽️', t.x, t.y - 8);
+          }
+        }
+      }
+
+      function drawActionWaypoints() {
+        const q = state.flo.actionQueue;
+        for (let i = 0; i < q.length; i++) {
+          const act = q[i];
+          ctx.beginPath();
+          ctx.arc(act.x, act.y, 12, 0, Math.PI * 2);
+          ctx.fillStyle = i === 0 ? 'rgba(250, 204, 21, 0.85)' : 'rgba(56, 189, 248, 0.75)';
+          ctx.fill();
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(i + 1), act.x, act.y);
+        }
+      }
+
+      function drawFlo() {
+        const flo = state.flo;
+        const bob = Math.abs(Math.sin(flo.walkCycle)) * 4;
+
+        ctx.beginPath();
+        ctx.ellipse(flo.x, flo.y + 24, 18, 7, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(flo.x, flo.y - bob);
+
+        drawRoundedRect(-14, -6, 28, 26, 8, '#ffffff', '#1e293b', 2);
+        drawRoundedRect(-12, 0, 24, 20, 6, '#38bdf8', '#0284c7', 2);
+
+        ctx.beginPath();
+        ctx.arc(flo.facing * -11, -18, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#92400e';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(0, -18, 13, 0, Math.PI * 2);
+        ctx.fillStyle = '#fed7aa';
+        ctx.fill();
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, -21, 13, Math.PI, 0);
+        ctx.fillStyle = '#92400e';
+        ctx.fill();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(-4 + flo.facing * 2, -17, 2, 0, Math.PI * 2);
+        ctx.arc(4 + flo.facing * 2, -17, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = '18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (flo.hands[0]) {
+          const icon0 = flo.hands[0].kind === 'food' ? flo.hands[0].item.icon : flo.hands[0].kind === 'coffee' ? '☕' : '🍽️';
+          ctx.fillText(icon0, -20, 2);
+        }
+        if (flo.hands[1]) {
+          const icon1 = flo.hands[1].kind === 'food' ? flo.hands[1].item.icon : flo.hands[1].kind === 'coffee' ? '☕' : '🍽️';
+          ctx.fillText(icon1, 20, 2);
+        }
+
+        ctx.restore();
+      }
+
+      function drawPopups() {
+        for (const p of state.popups) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.font = 'bold 16px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#1e1b4b';
+          ctx.strokeText(p.text, p.x, p.y);
+          ctx.fillStyle = p.color;
+          ctx.fillText(p.text, p.x, p.y);
+          ctx.restore();
+        }
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.save();
+        const dpr = window.devicePixelRatio || 1;
+        ctx.setTransform(scale * dpr, 0, 0, scale * dpr, offsetX * dpr, offsetY * dpr);
+
+        drawDinerFloor();
+        drawKitchenSlots();
+        drawQueue();
+        drawTables();
+        drawActionWaypoints();
+        drawFlo();
+        drawPopups();
+
+        ctx.restore();
+      }
+
+      function resizeCanvas() {
+        const w = canvasWrap.clientWidth;
+        const h = canvasWrap.clientHeight;
+        if (!w || !h) return;
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+
+        scale = Math.min(w / LOGICAL_W, h / LOGICAL_H);
+        offsetX = (w - LOGICAL_W * scale) / 2;
+        offsetY = (h - LOGICAL_H * scale) / 2;
+
+        if (state) render();
+      }
+
+      // =========================================================
+      // 9. SHIFT END & UPGRADE SHOP
+      // =========================================================
+      function endShift() {
+        state.ended = true;
+        state.running = false;
+        const won = state.earned >= state.goal;
+
+        persistent.bank += state.earned;
+        if (won && state.shift + 1 > persistent.bestShift) {
+          persistent.bestShift = state.shift + 1;
+        }
+        savePersistent();
+
+        if (won) Sound.win();
+        else Sound.angry();
+
+        document.getElementById('end-title').textContent = won ? `SHIFT ${state.shift} SELESAI!` : 'TARGET BELUM TERCAPAI';
+        document.getElementById('end-subtitle').textContent = won
+          ? 'Pelanggan puas! Gunakan uangmu untuk upgrade.'
+          : `Kamu mengumpulkan $${state.earned} dari target $${state.goal}.`;
+        document.getElementById('stat-earned').textContent = `$${state.earned}`;
+        document.getElementById('stat-bonus').textContent = `$${state.bonusEarned}`;
+        document.getElementById('stat-bank').textContent = `$${persistent.bank}`;
+        document.getElementById('stat-best').textContent = `Shift ${persistent.bestShift}`;
+
+        const nextBtn = document.getElementById('btn-next-shift');
+        nextBtn.textContent = won ? `Mulai Shift ${state.shift + 1}` : `Coba Lagi Shift ${state.shift}`;
+        nextBtn.dataset.nextShift = won ? state.shift + 1 : state.shift;
+
+        renderUpgradeShop();
+        document.getElementById('modal-end').classList.remove('hidden');
+      }
+
+      function renderUpgradeShop() {
+        const grid = document.getElementById('upgrade-grid');
+        grid.innerHTML = '';
+        for (const u of UPGRADE_DEFS) {
+          const lvl = persistent.upgrades[u.id] || 0;
+          const isMax = lvl >= u.max;
+          const cost = u.baseCost + lvl * 80;
+
+          const btn = document.createElement('button');
+          btn.className = 'upgrade-btn';
+          btn.disabled = isMax || persistent.bank < cost;
+          btn.innerHTML = `
+            <span class="upg-name">${u.name} (${lvl}/${u.max})</span>
+            <span class="upg-desc">${u.desc}</span>
+            <span class="upg-cost">${isMax ? 'MAX' : `$${cost}`}</span>
+          `;
+          btn.addEventListener('click', () => {
+            if (isMax || persistent.bank < cost) return;
+            persistent.bank -= cost;
+            persistent.upgrades[u.id] = lvl + 1;
+            savePersistent();
+            Sound.cash();
+            document.getElementById('stat-bank').textContent = `$${persistent.bank}`;
+            renderUpgradeShop();
+          });
+          grid.appendChild(btn);
+        }
+      }
+
+      // =========================================================
+      // 10. MAIN LOOP & CONTROLS
+      // =========================================================
+      function loop(ts) {
+        if (!lastTime) lastTime = ts;
+        const dt = Math.min(0.05, (ts - lastTime) / 1000);
+        lastTime = ts;
+
+        update(dt);
+        if (state) render();
+
+        animFrameId = requestAnimationFrame(loop);
+      }
+
+      function startShift(shiftNum) {
+        if (animFrameId) cancelAnimationFrame(animFrameId);
+        state = createShiftState(shiftNum);
+        lastTime = 0;
+        updateHUD();
+        resizeCanvas();
+        animFrameId = requestAnimationFrame(loop);
+      }
+
+      document.getElementById('btn-start-game').addEventListener('click', () => {
+        Sound.unlock();
+        Sound.click();
+        document.getElementById('modal-start').classList.add('hidden');
+        startShift(1);
+      });
+
+      document.getElementById('btn-mute').addEventListener('click', (e) => {
+        const muted = Sound.toggleMute();
+        e.currentTarget.textContent = muted ? '🔇' : '🔊';
+      });
+
+      document.getElementById('btn-pause').addEventListener('click', () => {
+        if (!state || state.ended) return;
+        state.paused = true;
+        Sound.click();
+        document.getElementById('modal-pause').classList.remove('hidden');
+      });
+
+      document.getElementById('btn-resume').addEventListener('click', () => {
+        if (!state) return;
+        state.paused = false;
+        lastTime = 0;
+        Sound.click();
+        document.getElementById('modal-pause').classList.add('hidden');
+      });
+
+      document.getElementById('btn-restart-shift').addEventListener('click', () => {
+        document.getElementById('modal-pause').classList.add('hidden');
+        startShift(state ? state.shift : 1);
+      });
+
+      document.getElementById('btn-next-shift').addEventListener('click', (e) => {
+        const next = parseInt(e.currentTarget.dataset.nextShift || '1', 10);
+        Sound.click();
+        document.getElementById('modal-end').classList.add('hidden');
+        startShift(next);
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+      window.onload = () => {
+        state = createShiftState(1);
+        state.running = false;
+        resizeCanvas();
+        updateHUD();
+      };
+    })();
+  </script>
+</body>
+</html>
