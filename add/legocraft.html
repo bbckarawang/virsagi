@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LegoCraft 3D — Susun Balok LEGO Virtual</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      touch-action: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .swatch-active {
+      transform: scale(1.18);
+      box-shadow: 0 0 0 2.5px #fff, 0 4px 12px rgba(0,0,0,0.45);
+    }
+    .btn-press:active {
+      transform: scale(0.93);
+    }
+  </style>
+</head>
+<body class="text-slate-100">
+
+  <!-- 3D WebGL Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Top HUD -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 pointer-events-none flex flex-col gap-2">
+    <div class="flex items-center justify-between gap-2">
+      <!-- Brand + Brick Counter -->
+      <div class="glass-panel rounded-2xl px-3 py-2 flex items-center gap-2.5 pointer-events-auto">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-red-500 to-amber-500 flex items-center justify-center shadow-md shrink-0">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M5 7h3V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2h2V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/>
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <div class="text-xs font-bold tracking-wide text-white flex items-center gap-1.5">
+            <span>LegoCraft 3D</span>
+          </div>
+          <div class="text-[11px] text-slate-300 flex items-center gap-1.5">
+            <span>Terpasang: <strong id="placed-count" class="text-amber-300">0</strong></span>
+            <span class="text-slate-500">•</span>
+            <span>Stok: <strong id="stock-count" class="text-emerald-300">∞</strong></span>
+          </div>
+        </div>
+        <button id="btn-add-stock" title="Tambah Stok Balok" class="btn-press ml-1 px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-[11px] font-semibold transition">
+          + Balok
+        </button>
+      </div>
+
+      <!-- Top-Right Quick Actions -->
+      <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto">
+        <button id="btn-undo" title="Undo (Ctrl+Z)" class="btn-press p-2 rounded-xl hover:bg-white/10 text-slate-200 disabled:opacity-35 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 14L4 9l5-5"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+        </button>
+        <button id="btn-redo" title="Redo (Ctrl+Y)" class="btn-press p-2 rounded-xl hover:bg-white/10 text-slate-200 disabled:opacity-35 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 14l5-5-5-5"/><path stroke-linecap="round" stroke-linejoin="round" d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+        </button>
+        <div class="w-px h-5 bg-white/15 mx-0.5"></div>
+        <button id="btn-sound" title="Suara Klik" class="btn-press p-2 rounded-xl hover:bg-white/10 text-emerald-300 transition">
+          <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg id="icon-sound-off" class="w-4 h-4 hidden text-slate-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6"/></svg>
+        </button>
+        <button id="btn-menu" title="Menu & Contoh" class="btn-press p-2 rounded-xl hover:bg-white/10 text-slate-200 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Right Floating Camera Controls (Zoom + Reset + Quick Angles) -->
+  <aside class="fixed right-2.5 sm:right-4 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1.5 pointer-events-auto">
+    <div class="glass-panel rounded-2xl p-1.5 flex flex-col items-center gap-1">
+      <button id="btn-zoom-in" title="Perbesar (Zoom In)" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 flex items-center justify-center text-white font-bold text-lg transition">+</button>
+      <button id="btn-zoom-out" title="Perkecil (Zoom Out)" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 flex items-center justify-center text-white font-bold text-lg transition">−</button>
+      <div class="w-5 h-px bg-white/15 my-0.5"></div>
+      <button id="btn-cam-reset" title="Reset Kamera" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 flex items-center justify-center text-slate-200 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v5h5"/></svg>
+      </button>
+      <button id="btn-cam-top" title="Tampak Atas" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 flex items-center justify-center text-[10px] font-bold text-slate-200 transition">ATAS</button>
+    </div>
+  </aside>
+
+  <!-- Bottom Builder Dock -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 pointer-events-none flex justify-center">
+    <div class="glass-panel rounded-3xl p-2.5 sm:p-3 w-full max-w-xl pointer-events-auto flex flex-col gap-2.5">
+      
+      <!-- Row 1: Tool Mode + Rotate Brick + Brick Sizes -->
+      <div class="flex items-center gap-2">
+        <!-- Mode Switcher -->
+        <div class="flex bg-slate-900/80 rounded-xl p-1 border border-white/10 shrink-0">
+          <button id="mode-build" class="btn-press px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white shadow transition flex items-center gap-1">
+            <span>🧱</span><span class="hidden sm:inline">Pasang</span>
+          </button>
+          <button id="mode-erase" class="btn-press px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1">
+            <span>🗑️</span><span class="hidden sm:inline">Hapus</span>
+          </button>
+          <button id="mode-pick" class="btn-press px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1">
+            <span>💧</span><span class="hidden sm:inline">Ambil</span>
+          </button>
+        </div>
+
+        <!-- Rotate 90° -->
+        <button id="btn-rotate-brick" title="Putar Balok 90° (R)" class="btn-press shrink-0 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-xs font-semibold flex items-center gap-1 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-2.64-6.36"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 3v6h-6"/></svg>
+          <span id="brick-orient-label">2×4</span>
+        </button>
+
+        <!-- Brick Size Selector -->
+        <div id="size-list" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Row 2: Color Swatches -->
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider shrink-0 pl-1">Warna</span>
+        <div id="color-list" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 px-1 flex-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+    </div>
+  </footer>
+
+  <!-- Custom Menu / Presets / Stock Modal -->
+  <div id="modal-menu" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl w-full max-w-md p-5 text-slate-100 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">Menu Kreatifitas LegoCraft 3D</h2>
+        <button id="btn-close-menu" class="btn-press p-1.5 rounded-xl hover:bg-white/10 text-slate-300">✕</button>
+      </div>
+
+      <!-- Stock Mode -->
+      <div class="bg-slate-900/70 rounded-2xl p-3.5 border border-white/10 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold text-white">Stok Balok Tersedia</div>
+            <div class="text-[11px] text-slate-400">Tambah batas balok atau pakai mode bebas</div>
+          </div>
+          <button id="btn-toggle-unlimited" class="btn-press px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white transition">
+            Mode: Bebas (∞)
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button data-add="10" class="btn-add-amount btn-press flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold">+10 Balok</button>
+          <button data-add="25" class="btn-add-amount btn-press flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold">+25 Balok</button>
+          <button data-add="50" class="btn-add-amount btn-press flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold">+50 Balok</button>
+        </div>
+      </div>
+
+      <!-- Starter Presets -->
+      <div class="flex flex-col gap-2">
+        <div class="text-xs font-bold text-slate-300 uppercase tracking-wider">Contoh & Tumpukan Awal</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="preset-starter" class="btn-press p-2.5 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/30 text-left">
+            <div class="text-xs font-bold text-blue-200">🧱 Tumpukan Klasik</div>
+            <div class="text-[10px] text-slate-300">Balok merah, biru, kuning</div>
+          </button>
+          <button id="preset-house" class="btn-press p-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-left">
+            <div class="text-xs font-bold text-amber-200">🏠 Rumah Mini</div>
+            <div class="text-[10px] text-slate-300">Bangunan siap dimodifikasi</div>
+          </button>
+          <button id="preset-tower" class="btn-press p-2.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/30 text-left">
+            <div class="text-xs font-bold text-purple-200">🗼 Menara Warna</div>
+            <div class="text-[10px] text-slate-300">Susunan tinggi bertingkat</div>
+          </button>
+          <button id="preset-clear" class="btn-press p-2.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-400/30 text-left">
+            <div class="text-xs font-bold text-red-200">🧹 Kosongkan Papan</div>
+            <div class="text-[10px] text-slate-300">Mulai dari papan hijau kosong</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Save / Screenshot -->
+      <div class="flex items-center gap-2 pt-1">
+        <button id="btn-screenshot" class="btn-press flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition">
+          📸 Simpan Gambar (PNG)
+        </button>
+        <button id="btn-help" class="btn-press px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-slate-200 transition">
+          ❓ Cara Main
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="modal-help" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl w-full max-w-sm p-5 text-slate-100 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Cara Bermain LegoCraft 3D</h3>
+        <button id="btn-close-help" class="btn-press p-1.5 rounded-xl hover:bg-white/10 text-slate-300">✕</button>
+      </div>
+      <ul class="text-xs text-slate-200 space-y-2 leading-relaxed">
+        <li>👆 <strong>Ketuk / Klik</strong> papan hijau atau atas balok untuk menaruh balok LEGO.</li>
+        <li>🔄 <strong>Geser (Drag) 1 Jari / Mouse</strong> untuk memutar kamera 3D ke atas, bawah, kiri, dan kanan.</li>
+        <li>🔍 <strong>Cubit 2 Jari / Scroll / Tombol + −</strong> untuk memperbesar & memperkecil tampilan.</li>
+        <li>🧱 <strong>Pilih Ukuran & Warna</strong> di bagian bawah, lalu tekan tombol putar untuk orientasi 90°.</li>
+        <li>🗑️ Gunakan mode <strong>Hapus</strong> untuk melepas balok, atau <strong>Ambil</strong> untuk menyalin warna & ukuran balok.</li>
+      </ul>
+      <button id="btn-ok-help" class="btn-press w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white mt-1">Siap Berkreasi!</button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 -translate-y-2">
+    <div id="toast-inner" class="glass-panel px-4 py-2 rounded-full text-xs font-semibold text-white shadow-lg"></div>
+  </div>
+
+  <script>
+    (function() {
+      // ==========================================
+      // 1. CONFIG & CONSTANTS (Standard LEGO Proportions)
+      // ==========================================
+      const GRID_SIZE = 16;       // 16x16 studs baseplate
+      const STUD_UNIT = 1.0;      // 1 stud = 1 unit
+      const BRICK_H = 1.2;        // Authentic 5:6 width-to-height ratio (8mm : 9.6mm)
+      const STUD_R = 0.30;
+      const STUD_H = 0.18;
+
+      const BRICK_TYPES = [
+        { id: '1x1', w: 1, d: 1, label: '1×1' },
+        { id: '1x2', w: 1, d: 2, label: '1×2' },
+        { id: '1x3', w: 1, d: 3, label: '1×3' },
+        { id: '1x4', w: 1, d: 4, label: '1×4' },
+        { id: '2x2', w: 2, d: 2, label: '2×2' },
+        { id: '2x3', w: 2, d: 3, label: '2×3' },
+        { id: '2x4', w: 2, d: 4, label: '2×4' },
+        { id: '2x6', w: 2, d: 6, label: '2×6' }
+      ];
+
+      const LEGO_COLORS = [
+        { name: 'Merah', hex: '#dc2626' },
+        { name: 'Biru', hex: '#2563eb' },
+        { name: 'Kuning', hex: '#eab308' },
+        { name: 'Hijau', hex: '#16a34a' },
+        { name: 'Putih', hex: '#f8fafc' },
+        { name: 'Hitam', hex: '#1e293b' },
+        { name: 'Oranye', hex: '#f97316' },
+        { name: 'Ungu', hex: '#9333ea' },
+        { name: 'Pink', hex: '#ec4899' },
+        { name: 'Biru Muda', hex: '#06b6d4' },
+        { name: 'Abu-abu', hex: '#94a3b8' },
+        { name: 'Cokelat', hex: '#854d0e' }
+      ];
+
+      // ==========================================
+      // 2. STATE MANAGEMENT
+      // ==========================================
+      const state = {
+        mode: 'build', // 'build' | 'erase' | 'pick'
+        selectedSize: BRICK_TYPES[6], // Default 2x4
+        selectedColor: LEGO_COLORS[0], // Default Red
+        rotated: false, // false = (w, d), true = (d, w)
+        bricks: [], // { id, gx, gy, gz, w, d, color, mesh }
+        occupied: new Map(), // "gx,gy,gz" -> brickId
+        undoStack: [],
+        redoStack: [],
+        unlimitedStock: true,
+        maxStock: 40,
+        soundEnabled: true,
+        nextId: 1
+      };
+
+      // ==========================================
+      // 3. WEB AUDIO API (Synthesized LEGO Click)
+      // ==========================================
+      let audioCtx = null;
+      function playSound(type) {
+        if (!state.soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContext();
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          if (type === 'place') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(320, now);
+            osc.frequency.exponentialRampToValueAtTime(140, now + 0.055);
+            gain.gain.setValueAtTime(0.28, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            osc.start(now);
+            osc.stop(now + 0.065);
+          } else if (type === 'erase') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.exponentialRampToValueAtTime(90, now + 0.08);
+            gain.gain.setValueAtTime(0.22, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+            osc.start(now);
+            osc.stop(now + 0.09);
+          } else if (type === 'rotate') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(480, now);
+            osc.frequency.exponentialRampToValueAtTime(620, now + 0.04);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+            osc.start(now);
+            osc.stop(now + 0.05);
+          } else if (type === 'error') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(140, now);
+            osc.frequency.setValueAtTime(110, now + 0.06);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.start(now);
+            osc.stop(now + 0.13);
+          }
+        } catch (e) {}
+      }
+
+      // ==========================================
+      // 4. TOAST NOTIFICATION
+      // ==========================================
+      let toastTimer = null;
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        const inner = document.getElementById('toast-inner');
+        inner.textContent = msg;
+        toast.classList.remove('opacity-0', '-translate-y-2');
+        toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('opacity-0', '-translate-y-2');
+          toast.classList.remove('opacity-100', 'translate-y-0');
+        }, 2000);
+      }
+
+      // ==========================================
+      // 5. THREE.JS SCENE & CAMERA ORBIT
+      // ==========================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#132a1e'); // Deep emerald-slate studio backdrop
+      scene.fog = new THREE.Fog('#132a1e', 38, 85);
+
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // Lights
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.58);
+      scene.add(ambientLight);
+
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x1e3a2f, 0.35);
+      hemiLight.position.set(0, 30, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+      dirLight.position.set(16, 28, 18);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.camera.near = 2;
+      dirLight.shadow.camera.far = 70;
+      const dShadow = 16;
+      dirLight.shadow.camera.left = -dShadow;
+      dirLight.shadow.camera.right = dShadow;
+      dirLight.shadow.camera.top = dShadow;
+      dirLight.shadow.camera.bottom = -dShadow;
+      dirLight.shadow.bias = -0.0005;
+      scene.add(dirLight);
+
+      // Orbit Camera State
+      const orbit = {
+        theta: Math.PI / 4,     // Horizontal angle
+        phi: Math.PI / 3.2,     // Vertical angle (0.08 to PI/2 - 0.04)
+        radius: 22,             // Zoom distance
+        target: new THREE.Vector3(0, 1.5, 0)
+      };
+
+      function updateCamera() {
+        orbit.phi = Math.max(0.08, Math.min(Math.PI / 2 - 0.04, orbit.phi));
+        orbit.radius = Math.max(7, Math.min(48, orbit.radius));
+        const sinPhi = Math.sin(orbit.phi);
+        camera.position.x = orbit.target.x + orbit.radius * sinPhi * Math.cos(orbit.theta);
+        camera.position.y = orbit.target.y + orbit.radius * Math.cos(orbit.phi);
+        camera.position.z = orbit.target.z + orbit.radius * sinPhi * Math.sin(orbit.theta);
+        camera.lookAt(orbit.target);
+      }
+      updateCamera();
+
+      // ==========================================
+      // 6. GREEN LEGO BASEPLATE
+      // ==========================================
+      const baseGroup = new THREE.Group();
+      scene.add(baseGroup);
+
+      const plateGeo = new THREE.BoxGeometry(GRID_SIZE * STUD_UNIT + 0.4, 0.35, GRID_SIZE * STUD_UNIT + 0.4);
+      const plateMat = new THREE.MeshStandardMaterial({
+        color: '#15803d',
+        roughness: 0.45,
+        metalness: 0.05
+      });
+      const basePlate = new THREE.Mesh(plateGeo, plateMat);
+      basePlate.position.set(0, -0.175, 0);
+      basePlate.receiveShadow = true;
+      basePlate.userData = { isBaseplate: true };
+      baseGroup.add(basePlate);
+
+      // Baseplate Studs (InstancedMesh for crisp 60fps mobile performance)
+      const studGeo = new THREE.CylinderGeometry(STUD_R, STUD_R, STUD_H, 16);
+      const baseStuds = new THREE.InstancedMesh(studGeo, plateMat, GRID_SIZE * GRID_SIZE);
+      baseStuds.receiveShadow = true;
+      const dummy = new THREE.Object3D();
+      let idx = 0;
+      for (let gx = 0; gx < GRID_SIZE; gx++) {
+        for (let gz = 0; gz < GRID_SIZE; gz++) {
+          const wx = (gx - GRID_SIZE / 2 + 0.5) * STUD_UNIT;
+          const wz = (gz - GRID_SIZE / 2 + 0.5) * STUD_UNIT;
+          dummy.position.set(wx, STUD_H / 2, wz);
+          dummy.updateMatrix();
+          baseStuds.setMatrixAt(idx++, dummy.matrix);
+        }
+      }
+      baseGroup.add(baseStuds);
+
+      // Subtle grid helper lines on baseplate
+      const gridHelper = new THREE.GridHelper(GRID_SIZE * STUD_UNIT, GRID_SIZE, 0x166534, 0x166534);
+      gridHelper.position.y = 0.005;
+      gridHelper.material.opacity = 0.35;
+      gridHelper.material.transparent = true;
+      baseGroup.add(gridHelper);
+
+      // ==========================================
+      // 7. BRICK GEOMETRY & MESH FACTORY
+      // ==========================================
+      const brickGroup = new THREE.Group();
+      scene.add(brickGroup);
+
+      const materialCache = new Map();
+      function getBrickMaterial(hex) {
+        if (!materialCache.has(hex)) {
+          materialCache.set(hex, new THREE.MeshStandardMaterial({
+            color: hex,
+            roughness: 0.28,
+            metalness: 0.06
+          }));
+        }
+        return materialCache.get(hex);
+      }
+
+      function createBrickMesh(w, d, colorHex, isGhost = false) {
+        const group = new THREE.Group();
+        const width = w * STUD_UNIT - 0.03;
+        const depth = d * STUD_UNIT - 0.03;
+
+        const mat = isGhost
+          ? new THREE.MeshStandardMaterial({
+              color: colorHex,
+              transparent: true,
+              opacity: 0.52,
+              roughness: 0.3
+            })
+          : getBrickMaterial(colorHex);
+
+        // Main brick body
+        const bodyGeo = new THREE.BoxGeometry(width, BRICK_H, depth);
+        const bodyMesh = new THREE.Mesh(bodyGeo, mat);
+        bodyMesh.position.y = BRICK_H / 2;
+        if (!isGhost) {
+          bodyMesh.castShadow = true;
+          bodyMesh.receiveShadow = true;
+        }
+        group.add(bodyMesh);
+
+        // Subtle dark edge outline for crisp cartoon-plastic LEGO look
+        if (!isGhost) {
+          const edges = new THREE.EdgesGeometry(bodyGeo);
+          const line = new THREE.LineSegments(
+            edges,
+            new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 })
+          );
+          line.position.y = BRICK_H / 2;
+          group.add(line);
+        }
+
+        // Top studs
+        for (let ix = 0; ix < w; ix++) {
+          for (let iz = 0; iz < d; iz++) {
+            const stud = new THREE.Mesh(studGeo, mat);
+            stud.position.set(
+              (ix - w / 2 + 0.5) * STUD_UNIT,
+              BRICK_H + STUD_H / 2,
+              (iz - d / 2 + 0.5) * STUD_UNIT
+            );
+            if (!isGhost) {
+              stud.castShadow = true;
+              stud.receiveShadow = true;
+            }
+            group.add(stud);
+          }
+        }
+        return group;
+      }
+
+      // Ghost preview mesh
+      let ghostMesh = null;
+      let ghostValid = false;
+      function rebuildGhost() {
+        if (ghostMesh) scene.remove(ghostMesh);
+        const dims = getCurrentDims();
+        ghostMesh = createBrickMesh(dims.w, dims.d, state.selectedColor.hex, true);
+        ghostMesh.visible = false;
+        scene.add(ghostMesh);
+      }
+
+      function getCurrentDims() {
+        return state.rotated
+          ? { w: state.selectedSize.d, d: state.selectedSize.w }
+          : { w: state.selectedSize.w, d: state.selectedSize.d };
+      }
+
+      function gridToWorld(gx, gy, gz, w, d) {
+        return {
+          x: (gx - GRID_SIZE / 2 + w / 2) * STUD_UNIT,
+          y: gy * BRICK_H,
+          z: (gz - GRID_SIZE / 2 + d / 2) * STUD_UNIT
+        };
+      }
+
+      function cellKey(x, y, z) {
+        return `${x},${y},${z}`;
+      }
+
+      function canPlaceAt(gx, gy, gz, w, d) {
+        if (gx < 0 || gz < 0 || gy < 0) return false;
+        if (gx + w > GRID_SIZE || gz + d > GRID_SIZE) return false;
+        for (let dx = 0; dx < w; dx++) {
+          for (let dz = 0; dz < d; dz++) {
+            if (state.occupied.has(cellKey(gx + dx, gy, gz + dz))) {
+              return false;
+            }
+          }
+        }
+        return true;
+      }
+
+      // ==========================================
+      // 8. PLACE, ERASE, UNDO, REDO
+      // ==========================================
+      function addBrick(gx, gy, gz, w, d, colorHex, recordHistory = true) {
+        if (!state.unlimitedStock && state.bricks.length >= state.maxStock) {
+          playSound('error');
+          showToast(`Stok penuh (${state.maxStock} balok)! Tekan "+ Balok" untuk tambah.`);
+          return null;
+        }
+        if (!canPlaceAt(gx, gy, gz, w, d)) return null;
+
+        const id = state.nextId++;
+        const mesh = createBrickMesh(w, d, colorHex, false);
+        const pos = gridToWorld(gx, gy, gz, w, d);
+        mesh.position.set(pos.x, pos.y, pos.z);
+        mesh.traverse(child => {
+          if (child.isMesh) child.userData.brickId = id;
+        });
+        brickGroup.add(mesh);
+
+        const brick = { id, gx, gy, gz, w, d, color: colorHex, mesh };
+        state.bricks.push(brick);
+        for (let dx = 0; dx < w; dx++) {
+          for (let dz = 0; dz < d; dz++) {
+            state.occupied.set(cellKey(gx + dx, gy, gz + dz), id);
+          }
+        }
+
+        if (recordHistory) {
+          state.undoStack.push({ type: 'add', data: { gx, gy, gz, w, d, color: colorHex, id } });
+          state.redoStack = [];
+        }
+        updateHUD();
+        return brick;
+      }
+
+      function removeBrickById(id, recordHistory = true) {
+        const index = state.bricks.findIndex(b => b.id === id);
+        if (index === -1) return false;
+        const brick = state.bricks[index];
+
+        brickGroup.remove(brick.mesh);
+        for (let dx = 0; dx < brick.w; dx++) {
+          for (let dz = 0; dz < brick.d; dz++) {
+            state.occupied.delete(cellKey(brick.gx + dx, brick.gy, brick.gz + dz));
+          }
+        }
+        state.bricks.splice(index, 1);
+
+        if (recordHistory) {
+          state.undoStack.push({
+            type: 'remove',
+            data: { gx: brick.gx, gy: brick.gy, gz: brick.gz, w: brick.w, d: brick.d, color: brick.color }
+          });
+          state.redoStack = [];
+        }
+        updateHUD();
+        return true;
+      }
+
+      function clearAllBricks() {
+        while (state.bricks.length > 0) {
+          removeBrickById(state.bricks[0].id, false);
+        }
+        state.undoStack = [];
+        state.redoStack = [];
+        updateHUD();
+      }
+
+      function undo() {
+        if (state.undoStack.length === 0) return;
+        const action = state.undoStack.pop();
+        if (action.type === 'add') {
+          const b = state.bricks.find(item =>
+            item.gx === action.data.gx && item.gy === action.data.gy && item.gz === action.data.gz
+          );
+          if (b) removeBrickById(b.id, false);
+        } else if (action.type === 'remove') {
+          addBrick(action.data.gx, action.data.gy, action.data.gz, action.data.w, action.data.d, action.data.color, false);
+        }
+        state.redoStack.push(action);
+        playSound('rotate');
+        updateHUD();
+      }
+
+      function redo() {
+        if (state.redoStack.length === 0) return;
+        const action = state.redoStack.pop();
+        if (action.type === 'add') {
+          addBrick(action.data.gx, action.data.gy, action.data.gz, action.data.w, action.data.d, action.data.color, false);
+        } else if (action.type === 'remove') {
+          const b = state.bricks.find(item =>
+            item.gx === action.data.gx && item.gy === action.data.gy && item.gz === action.data.gz
+          );
+          if (b) removeBrickById(b.id, false);
+        }
+        state.undoStack.push(action);
+        playSound('place');
+        updateHUD();
+      }
+
+      // ==========================================
+      // 9. RAYCASTING & POINTER INTERACTION
+      // ==========================================
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+
+      function getRaycastTargets() {
+        const targets = [basePlate];
+        brickGroup.children.forEach(group => {
+          group.children.forEach(child => {
+            if (child.isMesh) targets.push(child);
+          });
+        });
+        return targets;
+      }
+
+      function computePlacementFromHit(hit) {
+        const dims = getCurrentDims();
+        const p = hit.point.clone();
+        // Transform face normal into world space
+        const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+        // Step slightly outside the hit surface
+        p.addScaledVector(normal, 0.15);
+
+        const rawGx = Math.floor(p.x / STUD_UNIT + GRID_SIZE / 2);
+        const rawGz = Math.floor(p.z / STUD_UNIT + GRID_SIZE / 2);
+        const rawGy = Math.max(0, Math.floor(p.y / BRICK_H));
+
+        // Center brick around hovered stud
+        let gx = rawGx - Math.floor(dims.w / 2);
+        let gz = rawGz - Math.floor(dims.d / 2);
+        gx = Math.max(0, Math.min(GRID_SIZE - dims.w, gx));
+        gz = Math.max(0, Math.min(GRID_SIZE - dims.d, gz));
+
+        return { gx, gy: rawGy, gz, w: dims.w, d: dims.d };
+      }
+
+      function updateGhostAt(clientX, clientY) {
+        if (state.mode !== 'build' || !ghostMesh) {
+          if (ghostMesh) ghostMesh.visible = false;
+          return null;
+        }
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        const hits = raycaster.intersectObjects(getRaycastTargets(), false);
+        if (hits.length === 0) {
+          ghostMesh.visible = false;
+          return null;
+        }
+        const hit = hits[0];
+        const cell = computePlacementFromHit(hit);
+        const valid = canPlaceAt(cell.gx, cell.gy, cell.gz, cell.w, cell.d);
+        ghostValid = valid;
+
+        const pos = gridToWorld(cell.gx, cell.gy, cell.gz, cell.w, cell.d);
+        ghostMesh.position.set(pos.x, pos.y, pos.z);
+        ghostMesh.visible = true;
+
+        ghostMesh.traverse(child => {
+          if (child.isMesh) {
+            child.material.color.set(valid ? state.selectedColor.hex : '#ef4444');
+            child.material.opacity = valid ? 0.55 : 0.45;
+          }
+        });
+        return { cell, valid, hit };
+      }
+
+      function handleTapAt(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        const hits = raycaster.intersectObjects(getRaycastTargets(), false);
+        if (hits.length === 0) return;
+        const hit = hits[0];
+
+        if (state.mode === 'build') {
+          const cell = computePlacementFromHit(hit);
+          if (canPlaceAt(cell.gx, cell.gy, cell.gz, cell.w, cell.d)) {
+            const added = addBrick(cell.gx, cell.gy, cell.gz, cell.w, cell.d, state.selectedColor.hex, true);
+            if (added) playSound('place');
+          } else {
+            playSound('error');
+            showToast('Posisi bertabrakan! Putar balok atau pilih tempat lain.');
+          }
+        } else if (state.mode === 'erase') {
+          const brickId = hit.object.userData.brickId;
+          if (brickId) {
+            removeBrickById(brickId, true);
+            playSound('erase');
+          }
+        } else if (state.mode === 'pick') {
+          const brickId = hit.object.userData.brickId;
+          if (brickId) {
+            const b = state.bricks.find(item => item.id === brickId);
+            if (b) {
+              const foundColor = LEGO_COLORS.find(c => c.hex === b.color);
+              if (foundColor) state.selectedColor = foundColor;
+              const matchSize = BRICK_TYPES.find(t => (t.w === b.w && t.d === b.d) || (t.w === b.d && t.d === b.w));
+              if (matchSize) {
+                state.selectedSize = matchSize;
+                state.rotated = (matchSize.w !== b.w);
+              }
+              setMode('build');
+              renderUI();
+              rebuildGhost();
+              playSound('rotate');
+              showToast(`Warna & ukuran ${b.w}×${b.d} diambil!`);
+            }
+          }
+        }
+      }
+
+      // Multi-touch & Mouse Orbit + Tap Handler
+      const activePointers = new Map();
+      let isDragging = false;
+      let startX = 0, startY = 0;
+      let prevPinchDist = null;
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 1) {
+          isDragging = false;
+          startX = e.clientX;
+          startY = e.clientY;
+        } else if (activePointers.size === 2) {
+          isDragging = true;
+          const pts = Array.from(activePointers.values());
+          prevPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      });
+
+      renderer.domElement.addEventListener('pointermove', (e) => {
+        if (!activePointers.has(e.pointerId)) {
+          // Desktop hover preview
+          if (e.pointerType === 'mouse') updateGhostAt(e.clientX, e.clientY);
+          return;
+        }
+        const prev = activePointers.get(e.pointerId);
+        const dx = e.clientX - prev.x;
+        const dy = e.clientY - prev.y;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 1) {
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 7) {
+            isDragging = true;
+            if (ghostMesh) ghostMesh.visible = false;
+          }
+          if (isDragging) {
+            orbit.theta += dx * 0.0085;
+            orbit.phi -= dy * 0.0085;
+            updateCamera();
+          }
+        } else if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (prevPinchDist !== null) {
+            const delta = prevPinchDist - dist;
+            orbit.radius += delta * 0.05;
+            updateCamera();
+          }
+          prevPinchDist = dist;
+        }
+      });
+
+      function onPointerEnd(e) {
+        const wasSingleTap = activePointers.size === 1 && !isDragging;
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) prevPinchDist = null;
+        if (wasSingleTap) {
+          handleTapAt(e.clientX, e.clientY);
+        }
+      }
+      renderer.domElement.addEventListener('pointerup', onPointerEnd);
+      renderer.domElement.addEventListener('pointercancel', (e) => {
+        activePointers.delete(e.pointerId);
+        prevPinchDist = null;
+      });
+
+      // Mouse wheel zoom
+      renderer.domElement.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        orbit.radius += e.deltaY * 0.015;
+        updateCamera();
+      }, { passive: false });
+
+      // ==========================================
+      // 10. PRESETS (Matching Reference Image + Creative Builds)
+      // ==========================================
+      function loadPreset(name) {
+        clearAllBricks();
+        if (name === 'starter') {
+          // Inspired by the user's reference image: Red 2x4, Blue 2x2, Yellow 1x4 + extra stack
+          addBrick(5, 0, 5, 4, 2, '#dc2626', false);
+          addBrick(6, 0, 9, 2, 2, '#2563eb', false);
+          addBrick(10, 0, 6, 1, 4, '#eab308', false);
+          addBrick(6, 1, 5, 2, 2, '#eab308', false);
+          showToast('Tumpukan klasik dimuat!');
+        } else if (name === 'house') {
+          // Cozy mini LEGO house
+          for (let y = 0; y < 3; y++) {
+            addBrick(5, y, 5, 4, 1, '#f8fafc', false);
+            addBrick(5, y, 9, 4, 1, '#f8fafc', false);
+            addBrick(5, y, 6, 1, 3, '#f8fafc', false);
+            addBrick(8, y, 6, 1, 3, '#f8fafc', false);
+          }
+          // Red Roof
+          addBrick(5, 3, 5, 4, 2, '#dc2626', false);
+          addBrick(5, 3, 7, 4, 3, '#dc2626', false);
+          addBrick(6, 4, 6, 2, 3, '#dc2626', false);
+          // Blue door & green tree
+          addBrick(6, 0, 9, 1, 1, '#2563eb', false);
+          addBrick(11, 0, 7, 1, 1, '#854d0e', false);
+          addBrick(11, 1, 7, 1, 1, '#854d0e', false);
+          addBrick(10, 2, 6, 2, 2, '#16a34a', false);
+          showToast('Rumah mini siap dimodifikasi!');
+        } else if (name === 'tower') {
+          const cols = ['#dc2626', '#f97316', '#eab308', '#16a34a', '#2563eb', '#9333ea'];
+          for (let y = 0; y < 6; y++) {
+            if (y % 2 === 0) {
+              addBrick(6, y, 6, 4, 2, cols[y % cols.length], false);
+              addBrick(6, y, 8, 4, 2, cols[y % cols.length], false);
+            } else {
+              addBrick(6, y, 6, 2, 4, cols[y % cols.length], false);
+              addBrick(8, y, 6, 2, 4, cols[y % cols.length], false);
+            }
+          }
+          addBrick(7, 6, 7, 2, 2, '#f8fafc', false);
+          showToast('Menara warna dibuat!');
+        } else if (name === 'clear') {
+          showToast('Papan dikosongkan!');
+        }
+        updateHUD();
+      }
+
+      // ==========================================
+      // 11. UI RENDERING & BINDINGS
+      // ==========================================
+      function setMode(newMode) {
+        state.mode = newMode;
+        const modes = ['build', 'erase', 'pick'];
+        modes.forEach(m => {
+          const btn = document.getElementById(`mode-${m}`);
+          if (m === newMode) {
+            btn.className = 'btn-press px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white shadow transition flex items-center gap-1';
+          } else {
+            btn.className = 'btn-press px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1';
+          }
+        });
+        if (ghostMesh && newMode !== 'build') ghostMesh.visible = false;
+      }
+
+      function updateHUD() {
+        document.getElementById('placed-count').textContent = state.bricks.length;
+        const stockEl = document.getElementById('stock-count');
+        if (state.unlimitedStock) {
+          stockEl.textContent = '∞';
+        } else {
+          const rem = Math.max(0, state.maxStock - state.bricks.length);
+          stockEl.textContent = `${rem}/${state.maxStock}`;
+        }
+        document.getElementById('btn-undo').disabled = state.undoStack.length === 0;
+        document.getElementById('btn-redo').disabled = state.redoStack.length === 0;
+
+        const dims = getCurrentDims();
+        document.getElementById('brick-orient-label').textContent = `${dims.w}×${dims.d}`;
+
+        const toggleBtn = document.getElementById('btn-toggle-unlimited');
+        if (state.unlimitedStock) {
+          toggleBtn.textContent = 'Mode: Bebas (∞)';
+          toggleBtn.className = 'btn-press px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white transition';
+        } else {
+          toggleBtn.textContent = `Mode: Stok (${state.maxStock})`;
+          toggleBtn.className = 'btn-press px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-600 text-white transition';
+        }
+      }
+
+      function renderUI() {
+        // Render Brick Sizes
+        const sizeList = document.getElementById('size-list');
+        sizeList.innerHTML = '';
+        BRICK_TYPES.forEach(bt => {
+          const active = state.selectedSize.id === bt.id;
+          const btn = document.createElement('button');
+          btn.className = `btn-press shrink-0 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+            active
+              ? 'bg-white text-slate-900 border-white shadow'
+              : 'bg-slate-800/80 text-slate-300 border-white/10 hover:bg-slate-700'
+          }`;
+          btn.textContent = bt.label;
+          btn.addEventListener('click', () => {
+            state.selectedSize = bt;
+            state.rotated = false;
+            setMode('build');
+            renderUI();
+            rebuildGhost();
+            updateHUD();
+            playSound('rotate');
+          });
+          sizeList.appendChild(btn);
+        });
+
+        // Render Color Swatches
+        const colorList = document.getElementById('color-list');
+        colorList.innerHTML = '';
+        LEGO_COLORS.forEach(c => {
+          const active = state.selectedColor.hex === c.hex;
+          const btn = document.createElement('button');
+          btn.title = c.name;
+          btn.className = `btn-press shrink-0 w-7 h-7 rounded-full border border-white/25 transition ${
+            active ? 'swatch-active' : 'hover:scale-110'
+          }`;
+          btn.style.backgroundColor = c.hex;
+          btn.addEventListener('click', () => {
+            state.selectedColor = c;
+            setMode('build');
+            renderUI();
+            rebuildGhost();
+            playSound('rotate');
+          });
+          colorList.appendChild(btn);
+        });
+      }
+
+      // Button Listeners
+      document.getElementById('mode-build').addEventListener('click', () => setMode('build'));
+      document.getElementById('mode-erase').addEventListener('click', () => setMode('erase'));
+      document.getElementById('mode-pick').addEventListener('click', () => setMode('pick'));
+
+      document.getElementById('btn-rotate-brick').addEventListener('click', () => {
+        state.rotated = !state.rotated;
+        rebuildGhost();
+        updateHUD();
+        playSound('rotate');
+      });
+
+      document.getElementById('btn-undo').addEventListener('click', undo);
+      document.getElementById('btn-redo').addEventListener('click', redo);
+
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        orbit.radius -= 3;
+        updateCamera();
+      });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        orbit.radius += 3;
+        updateCamera();
+      });
+      document.getElementById('btn-cam-reset').addEventListener('click', () => {
+        orbit.theta = Math.PI / 4;
+        orbit.phi = Math.PI / 3.2;
+        orbit.radius = 22;
+        updateCamera();
+        showToast('Kamera direset');
+      });
+      document.getElementById('btn-cam-top').addEventListener('click', () => {
+        orbit.phi = 0.12;
+        updateCamera();
+      });
+
+      document.getElementById('btn-sound').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        document.getElementById('icon-sound-on').classList.toggle('hidden', !state.soundEnabled);
+        document.getElementById('icon-sound-off').classList.toggle('hidden', state.soundEnabled);
+        showToast(state.soundEnabled ? 'Suara aktif' : 'Suara dimatikan');
+      });
+
+      // Menu & Modals
+      const modalMenu = document.getElementById('modal-menu');
+      const modalHelp = document.getElementById('modal-help');
+
+      document.getElementById('btn-menu').addEventListener('click', () => {
+        modalMenu.classList.remove('hidden');
+        modalMenu.classList.add('flex');
+      });
+      document.getElementById('btn-close-menu').addEventListener('click', () => {
+        modalMenu.classList.add('hidden');
+        modalMenu.classList.remove('flex');
+      });
+      document.getElementById('btn-add-stock').addEventListener('click', () => {
+        if (state.unlimitedStock) {
+          state.unlimitedStock = false;
+          state.maxStock = Math.max(20, state.bricks.length + 20);
+          showToast(`Mode Stok aktif: ${state.maxStock} balok`);
+        } else {
+          state.maxStock += 10;
+          showToast(`Stok ditambah +10 (Total: ${state.maxStock} balok)`);
+        }
+        updateHUD();
+      });
+
+      document.getElementById('btn-toggle-unlimited').addEventListener('click', () => {
+        state.unlimitedStock = !state.unlimitedStock;
+        if (!state.unlimitedStock && state.maxStock < state.bricks.length + 10) {
+          state.maxStock = state.bricks.length + 20;
+        }
+        updateHUD();
+      });
+
+      document.querySelectorAll('.btn-add-amount').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const add = parseInt(btn.dataset.add, 10);
+          state.unlimitedStock = false;
+          state.maxStock += add;
+          updateHUD();
+          showToast(`Stok ditambah +${add} (Total: ${state.maxStock})`);
+        });
+      });
+
+      document.getElementById('preset-starter').addEventListener('click', () => {
+        loadPreset('starter');
+        modalMenu.classList.add('hidden');
+        modalMenu.classList.remove('flex');
+      });
+      document.getElementById('preset-house').addEventListener('click', () => {
+        loadPreset('house');
+        modalMenu.classList.add('hidden');
+        modalMenu.classList.remove('flex');
+      });
+      document.getElementById('preset-tower').addEventListener('click', () => {
+        loadPreset('tower');
+        modalMenu.classList.add('hidden');
+        modalMenu.classList.remove('flex');
+      });
+      document.getElementById('preset-clear').addEventListener('click', () => {
+        loadPreset('clear');
+        modalMenu.classList.add('hidden');
+        modalMenu.classList.remove('flex');
+      });
+
+      document.getElementById('btn-screenshot').addEventListener('click', () => {
+        if (ghostMesh) ghostMesh.visible = false;
+        renderer.render(scene, camera);
+        const link = document.createElement('a');
+        link.download = `legocraft-3d-${Date.now()}.png`;
+        link.href = renderer.domElement.toDataURL('image/png');
+        link.click();
+        showToast('Gambar berhasil disimpan!');
+      });
+
+      document.getElementById('btn-help').addEventListener('click', () => {
+        modalMenu.classList.add('hidden');
+        modalMenu.classList.remove('flex');
+        modalHelp.classList.remove('hidden');
+        modalHelp.classList.add('flex');
+      });
+      ['btn-close-help', 'btn-ok-help'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => {
+          modalHelp.classList.add('hidden');
+          modalHelp.classList.remove('flex');
+        });
+      });
+
+      // Keyboard Shortcuts (Desktop)
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'r' || e.key === 'R') {
+          state.rotated = !state.rotated;
+          rebuildGhost();
+          updateHUD();
+          playSound('rotate');
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          undo();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          redo();
+        }
+      });
+
+      // Resize Handling
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // Animation Loop
+      function animate() {
+        requestAnimationFrame(animate);
+        renderer.render(scene, camera);
+      }
+
+      // Initialize App
+      window.onload = function() {
+        renderUI();
+        rebuildGhost();
+        loadPreset('starter');
+        animate();
+      };
+    })();
+  </script>
+</body>
+</html>
