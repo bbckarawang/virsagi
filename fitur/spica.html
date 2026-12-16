@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Spica - Cosmic Gamer Pet</title>
+    <title>Spica</title>
     <style>
         * {
             box-sizing: border-box;
@@ -20,6 +20,7 @@
             background: radial-gradient(circle at 50% 40%, #1c294a 0%, #0d1326 60%, #060913 100%);
             font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             color: #fff;
+            touch-action: none;
         }
         #cosmos-canvas {
             position: absolute;
@@ -37,12 +38,33 @@
             overflow: hidden;
             z-index: 2;
         }
-        #pet-container {
+        .nebula-hiding-spot {
+            position: absolute;
+            width: 230px;
+            height: 155px;
+            z-index: 15;
+            pointer-events: none;
+            filter: drop-shadow(0 8px 25px rgba(138, 100, 255, 0.45));
+            animation: nebulaFloat 4.5s ease-in-out infinite alternate;
+        }
+        @keyframes nebulaFloat {
+            0% { transform: translateY(0px) scale(1); }
+            100% { transform: translateY(-10px) scale(1.03); }
+        }
+        #pet-wrapper {
             position: absolute;
             width: 240px;
             height: 240px;
-            cursor: pointer;
             z-index: 10;
+            cursor: grab;
+            touch-action: none;
+        }
+        #pet-wrapper:active {
+            cursor: grabbing;
+        }
+        #pet-body-visual {
+            width: 100%;
+            height: 100%;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -52,25 +74,24 @@
             width: 100%;
             height: 100%;
             overflow: visible;
-            filter: drop-shadow(0 0 18px rgba(173, 232, 255, 0.35));
+            filter: drop-shadow(0 0 18px rgba(173, 232, 255, 0.4));
         }
 
-        /* Animasi Bagian Tubuh SVG */
         .wing-left {
             transform-origin: 95px 115px;
-            animation: flapLeft 1.4s ease-in-out infinite alternate;
+            animation: flapLeft 1.3s ease-in-out infinite alternate;
         }
         .wing-right {
             transform-origin: 145px 115px;
-            animation: flapRight 1.4s ease-in-out infinite alternate;
+            animation: flapRight 1.3s ease-in-out infinite alternate;
         }
         @keyframes flapLeft {
-            0% { transform: rotate(-6deg) scaleX(1); }
-            100% { transform: rotate(8deg) scaleX(0.92); }
+            0% { transform: rotate(-7deg) scaleX(1); }
+            100% { transform: rotate(9deg) scaleX(0.9); }
         }
         @keyframes flapRight {
-            0% { transform: rotate(6deg) scaleX(1); }
-            100% { transform: rotate(-8deg) scaleX(0.92); }
+            0% { transform: rotate(7deg) scaleX(1); }
+            100% { transform: rotate(-9deg) scaleX(0.9); }
         }
 
         .horn-star {
@@ -78,159 +99,41 @@
             animation: starGlow 2s ease-in-out infinite alternate;
         }
         @keyframes starGlow {
-            0% { filter: drop-shadow(0 0 4px #ffd54f); transform: scale(0.96); }
-            100% { filter: drop-shadow(0 0 14px #fff176); transform: scale(1.06); }
+            0% { filter: drop-shadow(0 0 5px #ffd54f); transform: scale(0.96); }
+            100% { filter: drop-shadow(0 0 15px #fff176); transform: scale(1.07); }
         }
 
-        .console-screen-glow {
-            animation: screenFlicker 0.4s infinite alternate;
+        .tail-wag {
+            transform-origin: 150px 160px;
+            animation: wagTail 1.1s ease-in-out infinite alternate;
         }
-        @keyframes screenFlicker {
-            0% { opacity: 0.75; }
-            100% { opacity: 1; }
-        }
-
-        .hand-left-play {
-            animation: buttonMashL 0.25s infinite alternate;
-        }
-        .hand-right-play {
-            animation: buttonMashR 0.25s infinite alternate-reverse;
-        }
-        @keyframes buttonMashL {
-            0% { transform: translateY(0px); }
-            100% { transform: translateY(-2.5px); }
-        }
-        @keyframes buttonMashR {
-            0% { transform: translateY(0px); }
-            100% { transform: translateY(-2.5px); }
+        @keyframes wagTail {
+            0% { transform: rotate(-6deg); }
+            100% { transform: rotate(10deg); }
         }
 
-        /* UI Controls */
-        #ui-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 20;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            padding: 18px;
+        .bow-glow {
+            animation: bowPulse 1.8s ease-in-out infinite alternate;
         }
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            pointer-events: auto;
-        }
-        .header-left {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .back-btn {
-            background: rgba(15, 22, 48, 0.75);
-            border: 1.5px solid rgba(138, 228, 255, 0.5);
-            border-radius: 50%;
-            width: 42px;
-            height: 42px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            color: #fff;
-            text-decoration: none;
-            font-size: 20px;
-            font-weight: bold;
-            box-shadow: 0 0 15px rgba(123, 243, 255, 0.2);
-            backdrop-filter: blur(6px);
-            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        }
-        .back-btn:hover, .back-btn:active {
-            transform: scale(1.1);
-            border-color: #ff9ee2;
-            box-shadow: 0 0 18px rgba(255, 158, 226, 0.5);
-        }
-        .title-box {
-            background: rgba(15, 22, 48, 0.7);
-            border: 1.5px solid rgba(138, 228, 255, 0.5);
-            border-radius: 20px;
-            padding: 8px 18px;
-            box-shadow: 0 0 15px rgba(123, 243, 255, 0.2);
-            backdrop-filter: blur(6px);
-        }
-        .title-box h1 {
-            margin: 0;
-            font-size: 18px;
-            font-weight: 800;
-            letter-spacing: 1px;
-            color: #fff;
-            text-shadow: 0 0 10px #7bf3ff;
-        }
-        .status-bubble {
-            background: rgba(255, 110, 175, 0.85);
-            border: 2px solid #ffc2de;
-            border-radius: 20px;
-            padding: 8px 14px;
-            font-size: 18px;
-            box-shadow: 0 0 12px rgba(255, 120, 180, 0.5);
-            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            transform: scale(0);
-            opacity: 0;
-        }
-        .status-bubble.show {
-            transform: scale(1);
-            opacity: 1;
+        @keyframes bowPulse {
+            0% { filter: drop-shadow(0 0 3px #ffd54f); }
+            100% { filter: drop-shadow(0 0 10px #fff59d); }
         }
 
-        /* Tombol Aksi Khusus Emoji */
-        .action-dock {
-            display: flex;
-            gap: 12px;
-            justify-content: center;
-            align-items: center;
-            pointer-events: auto;
-            margin-bottom: 10px;
-            width: 100%;
-            flex-wrap: wrap;
-        }
-        .btn {
-            background: linear-gradient(145deg, rgba(48, 35, 95, 0.85), rgba(20, 16, 52, 0.9));
-            border: 2px solid rgba(163, 130, 255, 0.7);
-            border-radius: 50%;
-            width: 54px;
-            height: 54px;
-            font-size: 24px;
-            cursor: pointer;
-            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45), inset 0 2px 5px rgba(255, 255, 255, 0.25);
-            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            backdrop-filter: blur(4px);
-        }
-        .btn:hover, .btn:active {
-            transform: translateY(-5px) scale(1.12);
-            border-color: #ff9ee2;
-            box-shadow: 0 8px 20px rgba(255, 158, 226, 0.5);
-        }
-
-        /* Balon Ucapan Spica */
         .speech-bubble {
             position: absolute;
-            top: -15px;
+            top: -12px;
             left: 50%;
-            background: rgba(255, 255, 255, 0.95);
+            background: rgba(255, 255, 255, 0.96);
             color: #262244;
             border: 2.5px solid #ff85c0;
-            border-radius: 16px;
-            padding: 7px 13px;
+            border-radius: 18px;
+            padding: 7px 14px;
             font-size: 13px;
             font-weight: 700;
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.25);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
             white-space: nowrap;
-            z-index: 25;
+            z-index: 30;
             pointer-events: none;
             transform: translate(-50%, -100%) scale(0);
             transform-origin: bottom center;
@@ -250,12 +153,130 @@
             transform: translate(-50%, -100%) scale(1);
         }
 
-        /* Partikel & Efek */
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 25;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 18px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: auto;
+        }
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .back-btn {
+            background: rgba(15, 22, 48, 0.78);
+            border: 1.5px solid rgba(138, 228, 255, 0.5);
+            border-radius: 50%;
+            width: 42px;
+            height: 42px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+            text-decoration: none;
+            font-size: 20px;
+            font-weight: bold;
+            box-shadow: 0 0 15px rgba(123, 243, 255, 0.2);
+            backdrop-filter: blur(6px);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .back-btn:hover, .back-btn:active {
+            transform: scale(1.1);
+            border-color: #ff9ee2;
+        }
+        .title-box {
+            background: rgba(15, 22, 48, 0.75);
+            border: 1.5px solid rgba(138, 228, 255, 0.5);
+            border-radius: 20px;
+            padding: 8px 18px;
+            box-shadow: 0 0 15px rgba(123, 243, 255, 0.2);
+            backdrop-filter: blur(6px);
+        }
+        .title-box h1 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: #fff;
+            text-shadow: 0 0 10px #7bf3ff;
+        }
+        .status-bubble {
+            background: rgba(255, 110, 175, 0.88);
+            border: 2px solid #ffc2de;
+            border-radius: 20px;
+            padding: 8px 14px;
+            font-size: 18px;
+            box-shadow: 0 0 12px rgba(255, 120, 180, 0.5);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform: scale(0);
+            opacity: 0;
+        }
+        .status-bubble.show {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        .action-dock {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            margin-bottom: 8px;
+            width: 100%;
+            flex-wrap: wrap;
+        }
+        .btn {
+            background: linear-gradient(145deg, rgba(48, 35, 95, 0.88), rgba(20, 16, 52, 0.92));
+            border: 2px solid rgba(163, 130, 255, 0.75);
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            font-size: 22px;
+            cursor: pointer;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45), inset 0 2px 5px rgba(255, 255, 255, 0.25);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(4px);
+        }
+        .btn:hover, .btn:active {
+            transform: translateY(-5px) scale(1.12);
+            border-color: #ff9ee2;
+            box-shadow: 0 8px 20px rgba(255, 158, 226, 0.55);
+        }
+
         .particle {
             position: absolute;
             pointer-events: none;
             border-radius: 50%;
-            z-index: 8;
+            z-index: 12;
+        }
+        .floating-emoji {
+            position: absolute;
+            pointer-events: none;
+            font-size: 24px;
+            z-index: 28;
+            animation: floatUpFade 1.4s forwards ease-out;
+        }
+        @keyframes floatUpFade {
+            0% { transform: translateY(0) scale(0.5); opacity: 1; }
+            100% { transform: translateY(-85px) scale(1.35); opacity: 0; }
         }
         .fart-cloud {
             position: absolute;
@@ -270,7 +291,7 @@
             pointer-events: none;
             background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(190,235,255,0.6) 60%, rgba(150,200,255,0) 80%);
             border-radius: 50%;
-            z-index: 11;
+            z-index: 14;
             filter: blur(3px);
             animation: puff-dissolve 0.8s forwards ease-out;
         }
@@ -282,6 +303,46 @@
             0% { transform: scale(0.3); opacity: 1; }
             100% { transform: scale(2.2); opacity: 0; }
         }
+
+        /* Panah Cinta / Bintang Menancap di Layar */
+        .screen-arrow-hit {
+            position: fixed;
+            z-index: 999;
+            pointer-events: none;
+            transform-origin: center center;
+            animation: arrowStick 2.6s forwards cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes arrowStick {
+            0% { transform: scale(0.15) rotate(-25deg); opacity: 0; }
+            12% { transform: scale(1.25) rotate(8deg); opacity: 1; }
+            20% { transform: scale(0.95) rotate(-4deg); opacity: 1; }
+            28% { transform: scale(1.02) rotate(2deg); opacity: 1; }
+            35% { transform: scale(1) rotate(0deg); opacity: 1; }
+            80% { transform: scale(1) rotate(0deg); opacity: 1; }
+            100% { transform: scale(0.8) translateY(30px) rotate(12deg); opacity: 0; }
+        }
+        .screen-flash {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle, rgba(255, 245, 157, 0.35) 0%, rgba(255, 128, 171, 0.25) 100%);
+            z-index: 998;
+            pointer-events: none;
+            animation: flashFade 0.45s forwards ease-out;
+        }
+        @keyframes flashFade {
+            0% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        .screen-shake {
+            animation: shakeScreen 0.35s ease-in-out;
+        }
+        @keyframes shakeScreen {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-8px, 6px); }
+            40% { transform: translate(8px, -6px); }
+            60% { transform: translate(-5px, -4px); }
+            80% { transform: translate(5px, 4px); }
+        }
     </style>
 </head>
 <body>
@@ -289,258 +350,279 @@
 <canvas id="cosmos-canvas"></canvas>
 
 <div id="game-container">
-    <div id="pet-container">
-        <div id="speech" class="speech-bubble">🎮✨</div>
+    <!-- Awan Nebula Tempat Sembunyi Ala Chopper -->
+    <div id="nebula-spots"></div>
 
-        <!-- Ilustrasi Vektor Spica (Mirip Gambar Referensi) -->
-        <svg id="spica-svg" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-                <!-- Gradien Tubuh Putih Kebiruan Pastel -->
-                <radialGradient id="bodyGrad" cx="45%" cy="35%" r="60%">
-                    <stop offset="0%" stop-color="#ffffff"/>
-                    <stop offset="65%" stop-color="#e3f3fa"/>
-                    <stop offset="100%" stop-color="#b4d5e8"/>
-                </radialGradient>
+    <!-- Wrapper Posisi Spica (Bisa di-drag) -->
+    <div id="pet-wrapper">
+        <div id="speech" class="speech-bubble">🏹✨</div>
 
-                <!-- Gradien Tanduk & Bintang Emas -->
-                <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#fff59d"/>
-                    <stop offset="50%" stop-color="#ffd54f"/>
-                    <stop offset="100%" stop-color="#e69c24"/>
-                </linearGradient>
+        <div id="pet-body-visual">
+            <svg id="spica-svg" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <radialGradient id="bodyGrad" cx="45%" cy="35%" r="60%">
+                        <stop offset="0%" stop-color="#ffffff"/>
+                        <stop offset="65%" stop-color="#e3f3fa"/>
+                        <stop offset="100%" stop-color="#b4d5e8"/>
+                    </radialGradient>
 
-                <!-- Gradien Sayap Peri Pelangi Transparan -->
-                <linearGradient id="wingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#a8ffea" stop-opacity="0.75"/>
-                    <stop offset="50%" stop-color="#b3e5fc" stop-opacity="0.55"/>
-                    <stop offset="100%" stop-color="#f8bbd0" stop-opacity="0.75"/>
-                </linearGradient>
+                    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#fff9c4"/>
+                        <stop offset="45%" stop-color="#ffd54f"/>
+                        <stop offset="100%" stop-color="#d48817"/>
+                    </linearGradient>
 
-                <!-- Gradien Awan Kosmik -->
-                <radialGradient id="cloudGrad" cx="50%" cy="30%" r="65%">
-                    <stop offset="0%" stop-color="#ffffff"/>
-                    <stop offset="55%" stop-color="#e1f5fe"/>
-                    <stop offset="85%" stop-color="#f3e5f5"/>
-                    <stop offset="100%" stop-color="#b39ddb"/>
-                </radialGradient>
+                    <linearGradient id="wingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#a8ffea" stop-opacity="0.8"/>
+                        <stop offset="50%" stop-color="#b3e5fc" stop-opacity="0.6"/>
+                        <stop offset="100%" stop-color="#f8bbd0" stop-opacity="0.8"/>
+                    </linearGradient>
 
-                <!-- Gradien Bunga Toska -->
-                <radialGradient id="flowerGrad" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stop-color="#e0f2f1"/>
-                    <stop offset="60%" stop-color="#80cbc4"/>
-                    <stop offset="100%" stop-color="#4db6ac"/>
-                </radialGradient>
-            </defs>
+                    <radialGradient id="cloudGrad" cx="50%" cy="30%" r="65%">
+                        <stop offset="0%" stop-color="#ffffff"/>
+                        <stop offset="55%" stop-color="#e1f5fe"/>
+                        <stop offset="85%" stop-color="#f3e5f5"/>
+                        <stop offset="100%" stop-color="#b39ddb"/>
+                    </radialGradient>
 
-            <!-- SAYAP PERI KIRI -->
-            <g class="wing-left">
-                <path d="M95,115 C55,80 25,85 32,110 C38,128 65,132 92,126 Z" fill="url(#wingGrad)" stroke="#e0f7fa" stroke-width="1.5"/>
-                <path d="M92,126 C60,128 45,145 58,156 C70,165 88,150 96,134 Z" fill="url(#wingGrad)" stroke="#e0f7fa" stroke-width="1.2"/>
-                <path d="M88,116 Q60,104 42,107" fill="none" stroke="#ffffff" stroke-width="0.8" opacity="0.7"/>
-            </g>
+                    <radialGradient id="flowerGrad" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stop-color="#e0f2f1"/>
+                        <stop offset="60%" stop-color="#80cbc4"/>
+                        <stop offset="100%" stop-color="#4db6ac"/>
+                    </radialGradient>
+                </defs>
 
-            <!-- SAYAP PERI KANAN -->
-            <g class="wing-right">
-                <path d="M145,115 C185,80 215,85 208,110 C202,128 175,132 148,126 Z" fill="url(#wingGrad)" stroke="#e0f7fa" stroke-width="1.5"/>
-                <path d="M148,126 C180,128 195,145 182,156 C170,165 152,150 144,134 Z" fill="url(#wingGrad)" stroke="#e0f7fa" stroke-width="1.2"/>
-                <path d="M152,116 Q180,104 198,107" fill="none" stroke="#ffffff" stroke-width="0.8" opacity="0.7"/>
-            </g>
-
-            <!-- AWAN KOSMIK -->
-            <g id="cosmic-cloud">
-                <path d="M55,185 C42,185 35,172 45,162 C44,148 62,140 76,148 C88,136 112,136 122,146 C135,136 158,138 168,150 C182,144 198,154 194,168 C204,176 196,192 182,192 C174,202 152,204 138,197 C124,205 104,205 92,197 C76,203 58,198 55,185 Z"
-                      fill="url(#cloudGrad)" stroke="#d1c4e9" stroke-width="1.5"/>
-                <!-- Bintang-bintang kecil di awan -->
-                <polygon points="65,168 67,173 72,173 68,176 69,181 65,178 61,181 62,176 58,173 63,173" fill="#ffd54f" stroke="#e69c24" stroke-width="0.7"/>
-                <polygon points="78,184 80,188 84,188 81,191 82,195 78,192 74,195 75,191 72,188 76,188" fill="#f48fb1" stroke="#c2185b" stroke-width="0.6"/>
-                <polygon points="165,178 167,183 173,183 168,186 170,192 165,188 160,192 162,186 157,183 163,183" fill="#ffd54f" stroke="#e69c24" stroke-width="0.7"/>
-                <circle cx="140" cy="188" r="2" fill="#fff59d"/>
-            </g>
-
-            <!-- EKOR KECIL -->
-            <path d="M150,155 Q164,148 160,162 Q165,168 152,168 Z" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.2"/>
-
-            <!-- TUBUH CHUBBY SPICA -->
-            <ellipse cx="120" cy="144" rx="34" ry="32" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.5"/>
-
-            <!-- KAKI KIRI & KANAN -->
-            <g>
-                <ellipse cx="97" cy="168" rx="11" ry="9" transform="rotate(-20 97 168)" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.5"/>
-                <ellipse cx="94" cy="168" rx="5" ry="4" transform="rotate(-20 94 168)" fill="#f8bbd0" opacity="0.8"/>
-
-                <ellipse cx="143" cy="168" rx="11" ry="9" transform="rotate(20 143 168)" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.5"/>
-                <ellipse cx="146" cy="168" rx="5" ry="4" transform="rotate(20 146 168)" fill="#f8bbd0" opacity="0.8"/>
-            </g>
-
-            <!-- KEPALA SPICA -->
-            <g id="spica-head">
-                <!-- Telinga Kiri -->
-                <path d="M84,78 C78,56 86,48 102,62 Z" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.5"/>
-                <path d="M87,74 C84,60 89,55 98,64 Z" fill="#f8bbd0" opacity="0.7"/>
-
-                <!-- Telinga Kanan -->
-                <path d="M156,78 C162,56 154,48 138,62 Z" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.5"/>
-                <path d="M153,74 C156,60 151,55 142,64 Z" fill="#f8bbd0" opacity="0.7"/>
-
-                <!-- Bentuk Kepala Bulat Menggemaskan -->
-                <ellipse cx="120" cy="92" rx="43" ry="36" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.6"/>
-
-                <!-- TANDUK BINTANG EMAS -->
-                <g class="horn-star">
-                    <path d="M113,60 L117,36 L123,36 L127,60 Q120,63 113,60 Z" fill="url(#goldGrad)" stroke="#c77c12" stroke-width="1.2"/>
-                    <path d="M114,53 Q120,55 126,53 M115,46 Q120,48 125,46" fill="none" stroke="#c77c12" stroke-width="1"/>
-                    <polygon points="120,16 124,25 134,26 126,33 128,42 120,37 112,42 114,33 106,26 116,25"
-                             fill="url(#goldGrad)" stroke="#c77c12" stroke-width="1.2" stroke-linejoin="round"/>
+                <!-- SAYAP PERI KIRI -->
+                <g class="wing-left">
+                    <path d="M95,115 C52,78 22,84 30,110 C36,128 65,132 92,126 Z" fill="url(#wingGrad)" stroke="#e0f7fa" stroke-width="1.5"/>
+                    <path d="M92,126 C58,128 43,146 57,157 C69,166 88,150 96,134 Z" fill="url(#wingGrad)" stroke="#e0f7fa" stroke-width="1.2"/>
+                    <path d="M88,116 Q60,104 42,107" fill="none" stroke="#ffffff" stroke-width="0.9" opacity="0.75"/>
                 </g>
 
-                <!-- MAHKOTA BUNGA HIJAU-TOSKA DI KEPALA KANAN -->
-                <g transform="translate(136, 56)">
-                    <!-- Daun-daun -->
-                    <ellipse cx="-6" cy="2" rx="6" ry="3" transform="rotate(-30 -6 2)" fill="#66bb6a" stroke="#2e7d32" stroke-width="0.8"/>
-                    <ellipse cx="22" cy="18" rx="6" ry="3" transform="rotate(40 22 18)" fill="#66bb6a" stroke="#2e7d32" stroke-width="0.8"/>
-                    <ellipse cx="18" cy="27" rx="5" ry="2.5" transform="rotate(75 18 27)" fill="#66bb6a" stroke="#2e7d32" stroke-width="0.8"/>
-                    <!-- Bunga 1 -->
-                    <g transform="translate(2, 4)">
-                        <circle cx="0" cy="-4" r="3.5" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
-                        <circle cx="4" cy="0" r="3.5" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
-                        <circle cx="0" cy="4" r="3.5" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
-                        <circle cx="-4" cy="0" r="3.5" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
-                        <circle cx="0" cy="0" r="2.2" fill="#fff176"/>
+                <!-- SAYAP PERI KANAN -->
+                <g class="wing-right">
+                    <path d="M145,115 C188,78 218,84 210,110 C204,128 175,132 148,126 Z" fill="url(#wingGrad)" stroke="#e0f7fa" stroke-width="1.5"/>
+                    <path d="M148,126 C182,128 197,146 183,157 C171,166 152,150 144,134 Z" fill="url(#wingGrad)" stroke="#e0f7fa" stroke-width="1.2"/>
+                    <path d="M152,116 Q180,104 198,107" fill="none" stroke="#ffffff" stroke-width="0.9" opacity="0.75"/>
+                </g>
+
+                <!-- AWAN KOSMIK DUDUK -->
+                <g id="cosmic-cloud">
+                    <path d="M55,185 C42,185 35,172 45,162 C44,148 62,140 76,148 C88,136 112,136 122,146 C135,136 158,138 168,150 C182,144 198,154 194,168 C204,176 196,192 182,192 C174,202 152,204 138,197 C124,205 104,205 92,197 C76,203 58,198 55,185 Z"
+                          fill="url(#cloudGrad)" stroke="#d1c4e9" stroke-width="1.5"/>
+                    <polygon points="65,168 67,173 72,173 68,176 69,181 65,178 61,181 62,176 58,173 63,173" fill="#ffd54f" stroke="#e69c24" stroke-width="0.7"/>
+                    <polygon points="78,184 80,188 84,188 81,191 82,195 78,192 74,195 75,191 72,188 76,188" fill="#f48fb1" stroke="#c2185b" stroke-width="0.6"/>
+                    <polygon points="165,178 167,183 173,183 168,186 170,192 165,188 160,192 162,186 157,183 163,183" fill="#ffd54f" stroke="#e69c24" stroke-width="0.7"/>
+                    <circle cx="140" cy="188" r="2" fill="#fff59d"/>
+                </g>
+
+                <!-- EKOR KECIL -->
+                <g class="tail-wag">
+                    <path d="M150,155 Q165,147 161,162 Q166,168 152,168 Z" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.2"/>
+                </g>
+
+                <!-- TUBUH CHUBBY SPICA -->
+                <ellipse cx="120" cy="144" rx="34" ry="32" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.5"/>
+
+                <!-- KAKI KIRI & KANAN -->
+                <g>
+                    <ellipse cx="97" cy="168" rx="11" ry="9" transform="rotate(-20 97 168)" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.5"/>
+                    <ellipse cx="94" cy="168" rx="5" ry="4" transform="rotate(-20 94 168)" fill="#f8bbd0" opacity="0.85"/>
+
+                    <ellipse cx="143" cy="168" rx="11" ry="9" transform="rotate(20 143 168)" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.5"/>
+                    <ellipse cx="146" cy="168" rx="5" ry="4" transform="rotate(20 146 168)" fill="#f8bbd0" opacity="0.85"/>
+                </g>
+
+                <!-- TANGAN KANAN (DI DEPAN PERUT) -->
+                <g id="right-arm">
+                    <ellipse cx="131" cy="142" rx="11" ry="7.5" transform="rotate(-18 131 142)" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.4"/>
+                    <path d="M122,141 Q125,143 123,145" fill="none" stroke="#9ab8cc" stroke-width="1"/>
+                </g>
+
+                <!-- KEPALA SPICA -->
+                <g id="spica-head">
+                    <!-- Telinga Kiri -->
+                    <path d="M84,78 C78,56 86,48 102,62 Z" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.5"/>
+                    <path d="M87,74 C84,60 89,55 98,64 Z" fill="#f8bbd0" opacity="0.7"/>
+
+                    <!-- Telinga Kanan -->
+                    <path d="M156,78 C162,56 154,48 138,62 Z" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.5"/>
+                    <path d="M153,74 C156,60 151,55 142,64 Z" fill="#f8bbd0" opacity="0.7"/>
+
+                    <!-- Bentuk Kepala Bulat -->
+                    <ellipse cx="120" cy="92" rx="43" ry="36" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.6"/>
+
+                    <!-- TANDUK BINTANG EMAS -->
+                    <g class="horn-star">
+                        <path d="M113,60 L117,36 L123,36 L127,60 Q120,63 113,60 Z" fill="url(#goldGrad)" stroke="#c77c12" stroke-width="1.2"/>
+                        <path d="M114,53 Q120,55 126,53 M115,46 Q120,48 125,46" fill="none" stroke="#c77c12" stroke-width="1"/>
+                        <polygon points="120,16 124,25 134,26 126,33 128,42 120,37 112,42 114,33 106,26 116,25"
+                                 fill="url(#goldGrad)" stroke="#c77c12" stroke-width="1.2" stroke-linejoin="round"/>
                     </g>
-                    <!-- Bunga 2 (Utama) -->
-                    <g transform="translate(11, 12)">
-                        <circle cx="0" cy="-5" r="4.2" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.7"/>
-                        <circle cx="5" cy="-1" r="4.2" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.7"/>
-                        <circle cx="3" cy="5" r="4.2" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.7"/>
-                        <circle cx="-3" cy="5" r="4.2" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.7"/>
-                        <circle cx="-5" cy="-1" r="4.2" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.7"/>
-                        <circle cx="0" cy="0" r="2.6" fill="#ffd54f"/>
+
+                    <!-- MAHKOTA BUNGA HIJAU-TOSKA -->
+                    <g transform="translate(136, 56)">
+                        <ellipse cx="-6" cy="2" rx="6" ry="3" transform="rotate(-30 -6 2)" fill="#66bb6a" stroke="#2e7d32" stroke-width="0.8"/>
+                        <ellipse cx="22" cy="18" rx="6" ry="3" transform="rotate(40 22 18)" fill="#66bb6a" stroke="#2e7d32" stroke-width="0.8"/>
+                        <ellipse cx="18" cy="27" rx="5" ry="2.5" transform="rotate(75 18 27)" fill="#66bb6a" stroke="#2e7d32" stroke-width="0.8"/>
+                        <g transform="translate(2, 4)">
+                            <circle cx="0" cy="-4" r="3.5" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
+                            <circle cx="4" cy="0" r="3.5" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
+                            <circle cx="0" cy="4" r="3.5" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
+                            <circle cx="-4" cy="0" r="3.5" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
+                            <circle cx="0" cy="0" r="2.2" fill="#fff176"/>
+                        </g>
+                        <g transform="translate(11, 12)">
+                            <circle cx="0" cy="-5" r="4.2" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.7"/>
+                            <circle cx="5" cy="-1" r="4.2" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.7"/>
+                            <circle cx="3" cy="5" r="4.2" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.7"/>
+                            <circle cx="-3" cy="5" r="4.2" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.7"/>
+                            <circle cx="-5" cy="-1" r="4.2" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.7"/>
+                            <circle cx="0" cy="0" r="2.6" fill="#ffd54f"/>
+                        </g>
+                        <g transform="translate(15, 22)">
+                            <circle cx="0" cy="-3.5" r="3" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
+                            <circle cx="3.5" cy="0" r="3" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
+                            <circle cx="0" cy="3.5" r="3" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
+                            <circle cx="-3.5" cy="0" r="3" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
+                            <circle cx="0" cy="0" r="1.8" fill="#fff176"/>
+                        </g>
                     </g>
-                    <!-- Bunga 3 -->
-                    <g transform="translate(15, 22)">
-                        <circle cx="0" cy="-3.5" r="3" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
-                        <circle cx="3.5" cy="0" r="3" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
-                        <circle cx="0" cy="3.5" r="3" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
-                        <circle cx="-3.5" cy="0" r="3" fill="url(#flowerGrad)" stroke="#26a69a" stroke-width="0.6"/>
-                        <circle cx="0" cy="0" r="1.8" fill="#fff176"/>
+
+                    <!-- PIPI MERONA -->
+                    <ellipse cx="90" cy="105" rx="8" ry="4.5" fill="#ff8a80" opacity="0.48"/>
+                    <ellipse cx="150" cy="105" rx="8" ry="4.5" fill="#ff8a80" opacity="0.48"/>
+
+                    <!-- ALIS -->
+                    <path d="M96,81 Q101,79 105,81" fill="none" stroke="#78909c" stroke-width="1.5" stroke-linecap="round"/>
+                    <path d="M135,81 Q139,79 144,81" fill="none" stroke="#78909c" stroke-width="1.5" stroke-linecap="round"/>
+
+                    <!-- MATA NORMAL -->
+                    <g id="eyes-normal">
+                        <circle cx="99" cy="95" r="9.5" fill="#1a233a"/>
+                        <circle cx="99" cy="97" r="6.5" fill="#3949ab" opacity="0.6"/>
+                        <circle cx="96" cy="91" r="3.2" fill="#ffffff"/>
+                        <circle cx="102" cy="98" r="1.6" fill="#ffffff"/>
+                        <path d="M88,92 Q92,86 99,86" fill="none" stroke="#1a233a" stroke-width="2" stroke-linecap="round"/>
+
+                        <circle cx="141" cy="95" r="9.5" fill="#1a233a"/>
+                        <circle cx="141" cy="97" r="6.5" fill="#3949ab" opacity="0.6"/>
+                        <circle cx="138" cy="91" r="3.2" fill="#ffffff"/>
+                        <circle cx="144" cy="98" r="1.6" fill="#ffffff"/>
+                        <path d="M152,92 Q148,86 141,86" fill="none" stroke="#1a233a" stroke-width="2" stroke-linecap="round"/>
+                    </g>
+
+                    <!-- MATA NGAMBEK (> <) -->
+                    <g id="eyes-angry" style="display: none;">
+                        <path d="M91,89 L104,95 L91,101" fill="none" stroke="#263238" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M149,89 L136,95 L149,101" fill="none" stroke="#263238" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M82,76 L86,80 L82,84 M90,76 L86,80 L90,84" fill="none" stroke="#ff5252" stroke-width="2" stroke-linecap="round"/>
+                    </g>
+
+                    <!-- MATA MELEDEK (Wink) -->
+                    <g id="eyes-tease" style="display: none;">
+                        <circle cx="99" cy="95" r="9.5" fill="#1a233a"/>
+                        <circle cx="96" cy="91" r="3.2" fill="#ffffff"/>
+                        <path d="M133,96 Q141,88 149,96" fill="none" stroke="#1a233a" stroke-width="2.8" stroke-linecap="round"/>
+                    </g>
+
+                    <!-- MATA BAHAGIA (^ ^) -->
+                    <g id="eyes-happy" style="display: none;">
+                        <path d="M91,97 Q99,87 107,97" fill="none" stroke="#1a233a" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M133,97 Q141,87 149,97" fill="none" stroke="#1a233a" stroke-width="3" stroke-linecap="round"/>
+                    </g>
+
+                    <!-- MATA PUSING / KAGET (@ @) -->
+                    <g id="eyes-dizzy" style="display: none;">
+                        <circle cx="99" cy="95" r="8.5" fill="none" stroke="#1a233a" stroke-width="2.2"/>
+                        <circle cx="99" cy="95" r="4" fill="none" stroke="#1a233a" stroke-width="2"/>
+                        <circle cx="141" cy="95" r="8.5" fill="none" stroke="#1a233a" stroke-width="2.2"/>
+                        <circle cx="141" cy="95" r="4" fill="none" stroke="#1a233a" stroke-width="2"/>
+                    </g>
+
+                    <!-- HIDUNG KECIL -->
+                    <polygon points="118,101 122,101 120,103.5" fill="#f48fb1"/>
+
+                    <!-- MULUT NORMAL -->
+                    <g id="mouth-normal">
+                        <path d="M114,105 Q120,114 126,105 Z" fill="#c62828" stroke="#5d4037" stroke-width="1"/>
+                        <path d="M116,109 Q120,112 124,109 Z" fill="#ff8a80"/>
+                    </g>
+
+                    <!-- MULUT NGAMBEK -->
+                    <g id="mouth-angry" style="display: none;">
+                        <path d="M113,110 Q120,103 127,110" fill="none" stroke="#4e342e" stroke-width="2.4" stroke-linecap="round"/>
+                    </g>
+
+                    <!-- MULUT MELEDEK -->
+                    <g id="mouth-tease" style="display: none;">
+                        <path d="M113,106 Q120,109 127,106" fill="none" stroke="#4e342e" stroke-width="2" stroke-linecap="round"/>
+                        <path d="M116,107 L116,114 C116,118 124,118 124,114 L124,107 Z" fill="#ff7096" stroke="#c2185b" stroke-width="1"/>
+                        <line x1="120" y1="108" x2="120" y2="114" stroke="#c2185b" stroke-width="0.9"/>
+                    </g>
+
+                    <!-- MULUT BAHAGIA / KAGET -->
+                    <g id="mouth-happy" style="display: none;">
+                        <ellipse cx="120" cy="108" rx="6" ry="5" fill="#ff7096" stroke="#5d4037" stroke-width="1.2"/>
                     </g>
                 </g>
 
-                <!-- PIPI MERONA (BLUSH) -->
-                <ellipse cx="90" cy="105" rx="8" ry="4.5" fill="#ff8a80" opacity="0.45"/>
-                <ellipse cx="150" cy="105" rx="8" ry="4.5" fill="#ff8a80" opacity="0.45"/>
+                <!-- BUSUR PANAH EMAS & TANGAN KIRI (SESUAI REFERENSI ASLI) -->
+                <g id="bow-and-arm" class="bow-glow">
+                    <!-- Tali Busur -->
+                    <path id="bow-string" d="M77,105 L75,152" fill="none" stroke="#fff9c4" stroke-width="1.3"/>
+                    <!-- Busur Emas Berukir -->
+                    <path d="M77,105 C62,102 64,122 72,128 C64,134 60,152 75,152" fill="none" stroke="url(#goldGrad)" stroke-width="4.2" stroke-linecap="round"/>
+                    <path d="M77,105 C62,102 64,122 72,128 C64,134 60,152 75,152" fill="none" stroke="#9e620c" stroke-width="1" stroke-linecap="round"/>
+                    <!-- Gulungan Ujung Busur -->
+                    <circle cx="78" cy="103" r="2.5" fill="none" stroke="#ffd54f" stroke-width="1.8"/>
+                    <circle cx="76" cy="154" r="2.5" fill="none" stroke="#ffd54f" stroke-width="1.8"/>
+                    <!-- Pegangan Merah di Tengah Busur -->
+                    <rect x="68" y="125" width="7" height="6" rx="1.5" transform="rotate(-8 71 128)" fill="#a13d52" stroke="#ffd54f" stroke-width="0.9"/>
 
-                <!-- ALIS -->
-                <path d="M96,81 Q101,79 105,81" fill="none" stroke="#78909c" stroke-width="1.5" stroke-linecap="round"/>
-                <path d="M135,81 Q139,79 144,81" fill="none" stroke="#78909c" stroke-width="1.5" stroke-linecap="round"/>
+                    <!-- Anak Panah Emas -->
+                    <g id="spica-arrow" transform="rotate(-11 76 128)">
+                        <!-- Batang Panah -->
+                        <line x1="52" y1="128" x2="96" y2="128" stroke="#ffd54f" stroke-width="2.4" stroke-linecap="round"/>
+                        <!-- Bulu Panah -->
+                        <polygon points="90,128 97,123 94,128 97,133" fill="#ffe082" stroke="#c77c12" stroke-width="0.7"/>
+                        <polygon points="85,128 91,124 89,128 91,132" fill="#ffe082" stroke="#c77c12" stroke-width="0.7"/>
+                        <!-- Ujung Panah Bintang Bersinar -->
+                        <polygon points="43,128 53,123 51,128 53,133" fill="#fff9c4" stroke="#e69c24" stroke-width="0.9"/>
+                    </g>
 
-                <!-- EKSPRESI MATA: NORMAL / MAIN GAME -->
-                <g id="eyes-normal">
-                    <!-- Mata Kiri -->
-                    <circle cx="99" cy="95" r="9.5" fill="#1a233a"/>
-                    <circle cx="99" cy="97" r="6.5" fill="#3949ab" opacity="0.6"/>
-                    <circle cx="96" cy="91" r="3.2" fill="#ffffff"/>
-                    <circle cx="102" cy="98" r="1.6" fill="#ffffff"/>
-                    <path d="M88,92 Q92,86 99,86" fill="none" stroke="#1a233a" stroke-width="2" stroke-linecap="round"/>
-
-                    <!-- Mata Kanan -->
-                    <circle cx="141" cy="95" r="9.5" fill="#1a233a"/>
-                    <circle cx="141" cy="97" r="6.5" fill="#3949ab" opacity="0.6"/>
-                    <circle cx="138" cy="91" r="3.2" fill="#ffffff"/>
-                    <circle cx="144" cy="98" r="1.6" fill="#ffffff"/>
-                    <path d="M152,92 Q148,86 141,86" fill="none" stroke="#1a233a" stroke-width="2" stroke-linecap="round"/>
+                    <!-- Tangan Kiri Memegang Busur -->
+                    <ellipse cx="83" cy="133" rx="10" ry="7" transform="rotate(15 83 133)" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.4"/>
                 </g>
-
-                <!-- EKSPRESI MATA: NGAMBEK (> <) -->
-                <g id="eyes-angry" style="display: none;">
-                    <path d="M91,89 L104,95 L91,101" fill="none" stroke="#263238" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-                    <path d="M149,89 L136,95 L149,101" fill="none" stroke="#263238" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-                    <!-- Simbol urat kesal di dahi -->
-                    <path d="M82,76 L86,80 L82,84 M90,76 L86,80 L90,84" fill="none" stroke="#ff5252" stroke-width="2" stroke-linecap="round"/>
-                </g>
-
-                <!-- EKSPRESI MATA: MELEDEK (Wink) -->
-                <g id="eyes-tease" style="display: none;">
-                    <circle cx="99" cy="95" r="9.5" fill="#1a233a"/>
-                    <circle cx="96" cy="91" r="3.2" fill="#ffffff"/>
-                    <path d="M133,96 Q141,88 149,96" fill="none" stroke="#1a233a" stroke-width="2.8" stroke-linecap="round"/>
-                </g>
-
-                <!-- HIDUNG KECIL -->
-                <polygon points="118,101 122,101 120,103.5" fill="#f48fb1"/>
-
-                <!-- MULUT: SENYUM MAIN GAME -->
-                <g id="mouth-normal">
-                    <path d="M114,105 Q120,114 126,105 Z" fill="#c62828" stroke="#5d4037" stroke-width="1"/>
-                    <path d="M116,109 Q120,112 124,109 Z" fill="#ff8a80"/>
-                </g>
-
-                <!-- MULUT: NGAMBEK CEMBERUT -->
-                <g id="mouth-angry" style="display: none;">
-                    <path d="M113,110 Q120,103 127,110" fill="none" stroke="#4e342e" stroke-width="2.4" stroke-linecap="round"/>
-                </g>
-
-                <!-- MULUT: MELEDEK JULUR LIDAH -->
-                <g id="mouth-tease" style="display: none;">
-                    <path d="M113,106 Q120,109 127,106" fill="none" stroke="#4e342e" stroke-width="2" stroke-linecap="round"/>
-                    <path d="M116,107 L116,114 C116,118 124,118 124,114 L124,107 Z" fill="#ff7096" stroke="#c2185b" stroke-width="1"/>
-                    <line x1="120" y1="108" x2="120" y2="114" stroke="#c2185b" stroke-width="0.9"/>
-                </g>
-            </g>
-
-            <!-- KONSOL GAME RETRO & TANGAN SPICA -->
-            <g id="game-console-group">
-                <!-- Cahaya layar konsol ke wajah -->
-                <polygon class="console-screen-glow" points="106,133 134,133 142,115 98,115" fill="#7bf3ff" opacity="0.22"/>
-
-                <!-- Bodi Konsol Handheld -->
-                <rect x="102" y="130" width="36" height="23" rx="5" fill="#7e57c2" stroke="#4527a0" stroke-width="1.5"/>
-                <!-- Layar Konsol -->
-                <rect class="console-screen-glow" x="110" y="133" width="20" height="14" rx="2" fill="#80deea" stroke="#00838f" stroke-width="1"/>
-                <!-- Piksel game di layar -->
-                <rect x="113" y="137" width="3" height="3" fill="#fff59d"/>
-                <rect x="122" y="141" width="4" height="3" fill="#ff80ab"/>
-                <!-- D-Pad & Tombol -->
-                <path d="M106,139 H108 M107,138 V140" stroke="#ede7f6" stroke-width="1.3" stroke-linecap="round"/>
-                <circle cx="134" cy="138" r="1.3" fill="#ff80ab"/>
-                <circle cx="132" cy="141" r="1.3" fill="#fff59d"/>
-
-                <!-- Tangan Kiri Memegang Konsol -->
-                <g class="hand-left-play">
-                    <ellipse cx="101" cy="142" rx="8" ry="6.5" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.4"/>
-                </g>
-                <!-- Tangan Kanan Memegang Konsol -->
-                <g class="hand-right-play">
-                    <ellipse cx="139" cy="142" rx="8" ry="6.5" fill="url(#bodyGrad)" stroke="#9ab8cc" stroke-width="1.4"/>
-                </g>
-            </g>
-        </svg>
+            </svg>
+        </div>
     </div>
 
     <div id="ui-overlay">
         <div class="header">
             <div class="header-left">
-                <a href="https://bbckarawang.github.io/virsagi/add/index.html" class="back-btn" title="Back">⬅️</a>
+                <a href="https://bbckarawang.github.io/virsagi/add/index.html" class="back-btn">⬅️</a>
                 <div class="title-box">
-                    <h1>✨ Spica 🎮</h1>
+                    <h1>✨ Spica 🏹</h1>
                 </div>
             </div>
-            <div id="status" class="status-bubble">🎮</div>
+            <div id="status" class="status-bubble">🏹</div>
         </div>
 
         <div class="action-dock">
+            <button class="btn" onclick="triggerAction('shoot')">🏹</button>
             <button class="btn" onclick="triggerAction('roll')">🤸</button>
             <button class="btn" onclick="triggerAction('meledek')">😜</button>
             <button class="btn" onclick="triggerAction('fart')">💨</button>
-            <button class="btn" onclick="triggerAction('hide')">🙈</button>
+            <button class="btn" onclick="triggerAction('hide')">☁️</button>
             <button class="btn" onclick="triggerAction('fly')">🚀</button>
-            <button class="btn" onclick="triggerAction('game')">🎮</button>
+            <button class="btn" onclick="triggerAction('spin')">🌀</button>
         </div>
     </div>
 </div>
 
 <script>
-// === LATAR BELAKANG KOSMIK & BINTANG BERKEDIP (CANVAS) ===
+// === CANVAS BINTANG KOSMIK ===
 const canvas = document.getElementById('cosmos-canvas');
 const ctx = canvas.getContext('2d');
 let stars = [];
@@ -555,7 +637,7 @@ resizeCanvas();
 
 function initStars() {
     stars = [];
-    const count = Math.floor((canvas.width * canvas.height) / 5000);
+    const count = Math.floor((canvas.width * canvas.height) / 4800);
     for (let i = 0; i < count; i++) {
         stars.push({
             x: Math.random() * canvas.width,
@@ -572,20 +654,18 @@ initStars();
 function drawCosmos() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Nebula lembut
-    const neb1 = ctx.createRadialGradient(canvas.width * 0.25, canvas.height * 0.3, 10, canvas.width * 0.25, canvas.height * 0.3, canvas.width * 0.4);
-    neb1.addColorStop(0, 'rgba(103, 58, 183, 0.16)');
+    const neb1 = ctx.createRadialGradient(canvas.width * 0.25, canvas.height * 0.3, 10, canvas.width * 0.25, canvas.height * 0.3, canvas.width * 0.42);
+    neb1.addColorStop(0, 'rgba(103, 58, 183, 0.18)');
     neb1.addColorStop(1, 'rgba(103, 58, 183, 0)');
     ctx.fillStyle = neb1;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const neb2 = ctx.createRadialGradient(canvas.width * 0.78, canvas.height * 0.65, 10, canvas.width * 0.78, canvas.height * 0.65, canvas.width * 0.45);
-    neb2.addColorStop(0, 'rgba(0, 188, 212, 0.12)');
+    neb2.addColorStop(0, 'rgba(0, 188, 212, 0.14)');
     neb2.addColorStop(1, 'rgba(0, 188, 212, 0)');
     ctx.fillStyle = neb2;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Bintang-bintang
     for (let s of stars) {
         s.alpha += s.speed;
         if (s.alpha > 1 || s.alpha < 0.15) s.speed *= -1;
@@ -597,7 +677,6 @@ function drawCosmos() {
     }
     ctx.globalAlpha = 1;
 
-    // Bintang jatuh sesekali
     if (Math.random() < 0.008) {
         shootingStars.push({
             x: Math.random() * canvas.width,
@@ -627,21 +706,54 @@ function drawCosmos() {
 drawCosmos();
 
 
-// === LOGIKA INTERAKTIF SPICA ===
-const petContainer = document.getElementById('pet-container');
-const speechBubble = document.getElementById('speech');
-const statusBubble = document.getElementById('status');
-const gameContainer = document.getElementById('game-container');
+// === AWAN NEBULA TEMPAT SEMBUNYI (ALA CHOPPER) ===
+const nebulaContainer = document.getElementById('nebula-spots');
+let nebulae = [];
 
-const eyesNormal = document.getElementById('eyes-normal');
-const eyesAngry = document.getElementById('eyes-angry');
-const eyesTease = document.getElementById('eyes-tease');
-const mouthNormal = document.getElementById('mouth-normal');
-const mouthAngry = document.getElementById('mouth-angry');
-const mouthTease = document.getElementById('mouth-tease');
-const consoleGroup = document.getElementById('game-console-group');
+function createNebulaSpots() {
+    nebulaContainer.innerHTML = '';
+    nebulae = [];
+    const w = window.innerWidth;
+    const h = window.innerHeight;
 
-// Audio Synthesizer Imut
+    const positions = [
+        { x: Math.max(10, w * 0.05), y: Math.max(85, h * 0.16), side: 'left', color1: '#ce93d8', color2: '#7e57c2' },
+        { x: Math.min(w - 235, w * 0.72), y: Math.max(95, h * 0.22), side: 'right', color1: '#80deea', color2: '#3949ab' },
+        { x: Math.max(15, w * 0.08), y: Math.min(h - 245, h * 0.58), side: 'left', color1: '#f48fb1', color2: '#8e24aa' },
+        { x: Math.min(w - 235, w * 0.68), y: Math.min(h - 245, h * 0.62), side: 'right', color1: '#9fa8da', color2: '#5e35b1' }
+    ];
+
+    positions.forEach((pos, idx) => {
+        const div = document.createElement('div');
+        div.className = 'nebula-hiding-spot';
+        div.style.left = pos.x + 'px';
+        div.style.top = pos.y + 'px';
+        div.style.animationDelay = (idx * 0.8) + 's';
+
+        div.innerHTML = `
+            <svg viewBox="0 0 230 155" width="230" height="155" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <radialGradient id="nebGrad${idx}" cx="45%" cy="35%" r="65%">
+                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96"/>
+                        <stop offset="45%" stop-color="${pos.color1}" stop-opacity="0.92"/>
+                        <stop offset="100%" stop-color="${pos.color2}" stop-opacity="0.88"/>
+                    </radialGradient>
+                </defs>
+                <path d="M40,120 C18,120 10,98 25,84 C22,62 46,48 68,58 C84,36 122,36 138,54 C158,38 192,45 202,68 C220,76 218,108 198,116 C188,134 156,138 136,128 C116,140 86,140 68,128 C52,135 42,128 40,120 Z"
+                      fill="url(#nebGrad${idx})" stroke="#f3e5f5" stroke-width="2"/>
+                <circle cx="65" cy="85" r="3" fill="#fff59d" opacity="0.9"/>
+                <circle cx="155" cy="75" r="2.5" fill="#fff59d" opacity="0.85"/>
+                <polygon points="115,62 117,67 122,67 118,70 119,75 115,72 111,75 112,70 108,67 113,67" fill="#fff9c4"/>
+            </svg>
+        `;
+        nebulaContainer.appendChild(div);
+        nebulae.push({ ...pos, el: div });
+    });
+}
+createNebulaSpots();
+
+
+// === AUDIO SYNTHESIZER ===
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 function playTone(freq, duration, type = 'sine', vol = 0.1) {
     try {
@@ -671,31 +783,58 @@ function playSound(type) {
         playTone(165, 0.35, 'triangle', 0.25);
         setTimeout(() => playTone(95, 0.35, 'sawtooth', 0.2), 110);
     } else if (type === 'hide') {
-        playTone(550, 0.1, 'sine', 0.1);
-        setTimeout(() => playTone(280, 0.25, 'sine', 0.1), 110);
+        playTone(580, 0.1, 'sine', 0.12);
+        setTimeout(() => playTone(780, 0.14, 'sine', 0.12), 100);
     } else if (type === 'tease') {
         playTone(720, 0.08, 'sine', 0.15);
         setTimeout(() => playTone(880, 0.08, 'sine', 0.15), 90);
         setTimeout(() => playTone(760, 0.09, 'sine', 0.15), 180);
-    } else if (type === 'game') {
-        playTone(523.25, 0.09, 'square', 0.07);
-        setTimeout(() => playTone(659.25, 0.09, 'square', 0.07), 90);
-        setTimeout(() => playTone(783.99, 0.12, 'square', 0.07), 180);
+    } else if (type === 'shoot') {
+        playTone(880, 0.08, 'triangle', 0.18);
+        setTimeout(() => playTone(1200, 0.12, 'sine', 0.2), 60);
+        setTimeout(() => playTone(320, 0.22, 'sawtooth', 0.22), 180);
+    } else if (type === 'love') {
+        playTone(523.25, 0.1, 'sine', 0.14);
+        setTimeout(() => playTone(659.25, 0.1, 'sine', 0.14), 90);
+        setTimeout(() => playTone(783.99, 0.1, 'sine', 0.14), 180);
+        setTimeout(() => playTone(1046.5, 0.2, 'sine', 0.16), 270);
+    } else if (type === 'refuse') {
+        playTone(460, 0.1, 'square', 0.09);
+        setTimeout(() => playTone(390, 0.14, 'square', 0.09), 110);
     }
 }
 
-// Mengatur Ekspresi Spica
+
+// === KONTROL & LOGIKA INTERAKTIF SPICA ===
+const petWrapper = document.getElementById('pet-wrapper');
+const petBodyVisual = document.getElementById('pet-body-visual');
+const speechBubble = document.getElementById('speech');
+const statusBubble = document.getElementById('status');
+const gameContainer = document.getElementById('game-container');
+const spicaArrow = document.getElementById('spica-arrow');
+
+const eyesNormal = document.getElementById('eyes-normal');
+const eyesAngry = document.getElementById('eyes-angry');
+const eyesTease = document.getElementById('eyes-tease');
+const eyesHappy = document.getElementById('eyes-happy');
+const eyesDizzy = document.getElementById('eyes-dizzy');
+
+const mouthNormal = document.getElementById('mouth-normal');
+const mouthAngry = document.getElementById('mouth-angry');
+const mouthTease = document.getElementById('mouth-tease');
+const mouthHappy = document.getElementById('mouth-happy');
+
 function setExpression(mode) {
     eyesNormal.style.display = (mode === 'normal') ? 'block' : 'none';
     eyesAngry.style.display = (mode === 'angry') ? 'block' : 'none';
     eyesTease.style.display = (mode === 'tease') ? 'block' : 'none';
+    eyesHappy.style.display = (mode === 'happy') ? 'block' : 'none';
+    eyesDizzy.style.display = (mode === 'dizzy') ? 'block' : 'none';
 
     mouthNormal.style.display = (mode === 'normal') ? 'block' : 'none';
     mouthAngry.style.display = (mode === 'angry') ? 'block' : 'none';
     mouthTease.style.display = (mode === 'tease') ? 'block' : 'none';
-
-    // Konsol disembunyikan sementara jika sedang akrobat/ngambek ekstrem, lalu muncul saat main game
-    consoleGroup.style.opacity = (mode === 'normal') ? '1' : '0.25';
+    mouthHappy.style.display = (mode === 'happy') ? 'block' : 'none';
 }
 
 let petState = 'idle';
@@ -707,19 +846,34 @@ let scaleX = 1;
 let isMoving = false;
 let idleTimer = 0;
 
-petContainer.style.left = posX + 'px';
-petContainer.style.top = posY + 'px';
+// Variabel Drag & Multi-Tap
+let isDragging = false;
+let hasDragged = false;
+let dragRefused = false;
+let dragStartX = 0;
+let dragStartY = 0;
+let dragOffsetX = 0;
+let dragOffsetY = 0;
 
+let tapCount = 0;
+let tapResetTimer = null;
+
+petWrapper.style.left = posX + 'px';
+petWrapper.style.top = posY + 'px';
+
+// Balon Ucapan Selalu Tegak & Tidak Terbalik
 function showSpeech(text, duration = 2200) {
     speechBubble.textContent = text;
+    speechBubble.style.transform = 'translate(-50%, -100%) scale(1)';
     speechBubble.classList.add('visible');
     clearTimeout(speechBubble.timeout);
     speechBubble.timeout = setTimeout(() => {
+        speechBubble.style.transform = 'translate(-50%, -100%) scale(0)';
         speechBubble.classList.remove('visible');
     }, duration);
 }
 
-function showStatusEmoji(emoji, bg = 'rgba(255, 110, 175, 0.85)', duration = 2200) {
+function showStatusEmoji(emoji, bg = 'rgba(255, 110, 175, 0.88)', duration = 2200) {
     statusBubble.textContent = emoji;
     statusBubble.style.background = bg;
     statusBubble.classList.add('show');
@@ -727,6 +881,18 @@ function showStatusEmoji(emoji, bg = 'rgba(255, 110, 175, 0.85)', duration = 220
     statusBubble.timeout = setTimeout(() => {
         statusBubble.classList.remove('show');
     }, duration);
+}
+
+function spawnFloatingEmojis(x, y, emojis, count = 6) {
+    for (let i = 0; i < count; i++) {
+        const el = document.createElement('div');
+        el.className = 'floating-emoji';
+        el.textContent = emojis[i % emojis.length];
+        el.style.left = (x + Math.random() * 100 - 50) + 'px';
+        el.style.top = (y + Math.random() * 50 - 25) + 'px';
+        gameContainer.appendChild(el);
+        setTimeout(() => el.remove(), 1400);
+    }
 }
 
 function createPuff(x, y, count = 6) {
@@ -770,20 +936,138 @@ function createSparkles(x, y, color = '#fff59d', count = 14) {
     }
 }
 
-// Reaksi saat Spica disentuh / di-tap
-petContainer.addEventListener('mousedown', handleTap);
-petContainer.addEventListener('touchstart', (e) => {
+// === FITUR DRAG DENGAN SESEKALI MENOLAK DIPINDAHKAN ===
+petWrapper.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    handleTap(e);
+    petWrapper.setPointerCapture(e.pointerId);
+
+    isDragging = true;
+    hasDragged = false;
+    dragRefused = false;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    dragOffsetX = e.clientX - posX;
+    dragOffsetY = e.clientY - posY;
+
+    // 32% kemungkinan Spica menolak dipindahkan saat mulai ditarik
+    if (Math.random() < 0.32 && petState !== 'hiding') {
+        dragRefused = true;
+    }
 });
 
-function handleTap(e) {
+petWrapper.addEventListener('pointermove', (e) => {
+    if (!isDragging) return;
+    const moveDist = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
+
+    if (moveDist > 8) {
+        hasDragged = true;
+
+        if (dragRefused) {
+            // Spica menolak pindah: geleng-geleng keras & bertahan di tempat
+            petState = 'refusing';
+            setExpression('angry');
+            const shakeX = Math.sin(Date.now() * 0.045) * 14;
+            petBodyVisual.style.transform = `translateX(${shakeX}px) rotate(${shakeX * 0.6}deg) scale(${scaleX}, 1)`;
+            if (!speechBubble.classList.contains('visible')) {
+                playSound('refuse');
+                const refusals = [
+                    "Gak mau pindah! Nyaman di sini! 😤",
+                    "Eits, berat tau! Gak mau digeser! 🙅‍♂️",
+                    "Lepasin Spicaaa! 😡",
+                    "Nggak mauuu~ di sini aja! 💢"
+                ];
+                showSpeech(refusals[Math.floor(Math.random() * refusals.length)], 1800);
+                showStatusEmoji("🙅‍♂️", "rgba(255, 82, 82, 0.88)");
+            }
+            return;
+        }
+
+        // Berhasil di-drag bebas
+        petState = 'dragging';
+        isMoving = false;
+        setExpression('happy');
+
+        const newX = Math.max(-40, Math.min(window.innerWidth - 200, e.clientX - dragOffsetX));
+        const newY = Math.max(20, Math.min(window.innerHeight - 210, e.clientY - dragOffsetY));
+
+        if (newX > posX + 2) scaleX = 1;
+        if (newX < posX - 2) scaleX = -1;
+
+        posX = newX;
+        posY = newY;
+        targetX = posX;
+        targetY = posY;
+
+        petWrapper.style.left = posX + 'px';
+        petWrapper.style.top = posY + 'px';
+        petBodyVisual.style.transform = `scale(${scaleX * 1.06}, 0.94) rotate(${scaleX * 6}deg)`;
+
+        if (!speechBubble.classList.contains('visible')) {
+            showSpeech("Wiii~ Terbang dibawa! ✨", 1400);
+        }
+    }
+});
+
+petWrapper.addEventListener('pointerup', (e) => {
+    if (!isDragging) return;
+    isDragging = false;
+    petWrapper.releasePointerCapture(e.pointerId);
+
+    if (hasDragged) {
+        if (dragRefused) {
+            setTimeout(() => {
+                petState = 'idle';
+                setExpression('normal');
+            }, 900);
+        } else {
+            petState = 'idle';
+            setExpression('normal');
+            createSparkles(posX + 120, posY + 120, '#80deea', 10);
+        }
+        return;
+    }
+
+    // Jika hanya tap (tidak drag), proses hitung jumlah tap beruntun
+    handleTapSequence(e);
+});
+
+
+// === SISTEM TAP 1x, TAP 3x, DAN TAP 5x ===
+function handleTapSequence(e) {
+    tapCount++;
+    clearTimeout(tapResetTimer);
+
+    const clientX = e.clientX || (posX + 120);
+    const clientY = e.clientY || (posY + 120);
+    createSparkles(clientX, clientY, '#ffd54f', 8);
+
+    // Cek langsung jika sudah mencapai 5 tap
+    if (tapCount >= 5) {
+        tapCount = 0;
+        triggerFiveTapAction();
+        return;
+    }
+
+    // Tunggu sebentar untuk melihat apakah pengguna lanjut tap ke-3 atau ke-5
+    tapResetTimer = setTimeout(() => {
+        const finalCount = tapCount;
+        tapCount = 0;
+
+        if (finalCount === 3 || finalCount === 4) {
+            triggerThreeTapAction();
+        } else {
+            triggerSingleTapAction(clientX, clientY);
+        }
+    }, 340);
+}
+
+// Aksi Tap 1x (Ngambek & Kabur)
+function triggerSingleTapAction(cx, cy) {
     if (petState === 'hiding') {
         petState = 'ngambek';
         setExpression('angry');
-        petContainer.style.opacity = '1';
-        showSpeech("Ketahuan deh! 😤", 2000);
-        showStatusEmoji("😤", "rgba(255, 87, 34, 0.85)");
+        showSpeech("Ketahuan ngintip deh! 🙈😤", 2000);
+        showStatusEmoji("😤", "rgba(255, 87, 34, 0.88)");
         playSound('ngambek');
         createPuff(posX + 120, posY + 120);
         flyAway();
@@ -793,21 +1077,52 @@ function handleTap(e) {
     playSound('ngambek');
     petState = 'ngambek';
     setExpression('angry');
-
-    const clientX = e.clientX || (e.touches && e.touches[0].clientX) || (posX + 120);
-    const clientY = e.clientY || (e.touches && e.touches[0].clientY) || (posY + 120);
-    createSparkles(clientX, clientY, '#ff80ab', 16);
+    createSparkles(cx, cy, '#ff80ab', 14);
     createPuff(posX + 120, posY + 120, 4);
 
     const grumbles = [
-        "Hmph! Lagi seru main tau! 😤",
-        "Jangan ganggu Spica! 😡",
-        "Aaa! Kalah deh gamenya! 😠",
+        "Hmph! Jangan colek-colek! 😤",
+        "Kena deh kalau Spica panah! 🏹😠",
+        "Aaa! Kaget tau! 😡",
         "Ngambek ah, terbang jauh! 💨"
     ];
-    showSpeech(grumbles[Math.floor(Math.random() * grumbles.length)], 2200);
-    showStatusEmoji("😤", "rgba(255, 64, 129, 0.85)");
+    showSpeech(grumbles[Math.floor(Math.random() * grumbles.length)], 2100);
+    showStatusEmoji("😤", "rgba(255, 64, 129, 0.88)");
     flyAway();
+}
+
+// Aksi Tap 3x (Manja / Salto Bintang & Hujan Hati)
+function triggerThreeTapAction() {
+    petState = 'tap3';
+    setExpression('happy');
+    playSound('love');
+    showSpeech("Hehe geli tauu~ Sayang kamu! 💖✨", 2400);
+    showStatusEmoji("🥰", "rgba(236, 64, 122, 0.9)");
+    spawnFloatingEmojis(posX + 120, posY + 90, ['💖', '✨', '🌸', '💕'], 8);
+    createSparkles(posX + 120, posY + 120, '#ff80ab', 22);
+
+    let start = Date.now();
+    const anim = () => {
+        const elapsed = Date.now() - start;
+        if (elapsed < 900 && petState === 'tap3') {
+            const p = elapsed / 900;
+            const bounce = Math.abs(Math.sin(p * Math.PI * 3)) * -35;
+            const tilt = Math.sin(p * Math.PI * 4) * 14;
+            petBodyVisual.style.transform = `translateY(${bounce}px) rotate(${tilt}deg) scale(${scaleX * 1.1}, 1.1)`;
+            requestAnimationFrame(anim);
+        } else if (petState === 'tap3') {
+            petState = 'idle';
+            setExpression('normal');
+        }
+    };
+    anim();
+}
+
+// Aksi Tap 5x (Super Mode: Memanah Layar Kamu!)
+function triggerFiveTapAction() {
+    showSpeech("Rasakan panah bintang Spica! 🏹💘", 2600);
+    showStatusEmoji("🏹", "rgba(255, 179, 0, 0.92)");
+    triggerAction('shoot');
 }
 
 function flyAway() {
@@ -816,7 +1131,6 @@ function flyAway() {
     const maxW = Math.max(pad + 10, window.innerWidth - 260);
     const maxH = Math.max(pad + 10, window.innerHeight - 300);
 
-    // Pilih posisi acak yang cukup jauh dari posisi sekarang
     let newX = Math.random() * maxW + pad;
     let newY = Math.random() * maxH + pad;
     if (Math.abs(newX - posX) < 120) {
@@ -826,17 +1140,84 @@ function flyAway() {
     targetY = newY;
 }
 
-function triggerAction(action) {
-    if (petState === 'hiding') {
-        petContainer.style.opacity = '1';
-    }
 
-    if (action === 'roll') {
+// === AKSI TOMBOL BAWAH ===
+function triggerAction(action) {
+    if (action === 'shoot') {
+        // Spica membidik lalu memanah layar seolah pengguna tertembak panah
+        petState = 'shooting';
+        setExpression('tease');
+        playSound('shoot');
+        showSpeech("Siaaap... Bidik... Dor! 🏹💘", 2300);
+        showStatusEmoji("🏹", "rgba(255, 160, 0, 0.92)");
+
+        // Animasi tarik busur
+        spicaArrow.style.transition = 'transform 0.22s ease-out';
+        spicaArrow.style.transform = 'translateX(14px) rotate(-11deg)';
+        petBodyVisual.style.transform = `scale(${scaleX * 1.12}, 0.92)`;
+
+        setTimeout(() => {
+            // Lepas anak panah
+            spicaArrow.style.transform = 'translateX(-180px) rotate(-11deg)';
+            spicaArrow.style.opacity = '0';
+
+            // Efek layar terkena panah!
+            setTimeout(() => {
+                const flash = document.createElement('div');
+                flash.className = 'screen-flash';
+                document.body.appendChild(flash);
+                setTimeout(() => flash.remove(), 450);
+
+                document.body.classList.remove('screen-shake');
+                void document.body.offsetWidth;
+                document.body.classList.add('screen-shake');
+
+                // Munculkan anak panah emas besar menancap di layar
+                const hitX = Math.random() * (window.innerWidth * 0.5) + (window.innerWidth * 0.25);
+                const hitY = Math.random() * (window.innerHeight * 0.45) + (window.innerHeight * 0.2);
+
+                const arrowHit = document.createElement('div');
+                arrowHit.className = 'screen-arrow-hit';
+                arrowHit.style.left = (hitX - 80) + 'px';
+                arrowHit.style.top = (hitY - 80) + 'px';
+                arrowHit.innerHTML = `
+                    <svg width="170" height="170" viewBox="0 0 170 170" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="45" cy="125" r="24" fill="none" stroke="#fff59d" stroke-width="3" opacity="0.8"/>
+                        <circle cx="45" cy="125" r="38" fill="none" stroke="#ff80ab" stroke-width="2" stroke-dasharray="6 4" opacity="0.7"/>
+                        <g transform="rotate(-42 85 85)">
+                            <line x1="25" y1="85" x2="145" y2="85" stroke="#ffd54f" stroke-width="6" stroke-linecap="round"/>
+                            <polygon points="10,85 35,72 30,85 35,98" fill="#fff9c4" stroke="#e69c24" stroke-width="2"/>
+                            <polygon points="132,85 152,70 145,85 152,100" fill="#ff80ab" stroke="#c2185b" stroke-width="1.5"/>
+                            <polygon points="120,85 138,73 132,85 138,97" fill="#ffd54f" stroke="#e69c24" stroke-width="1.5"/>
+                        </g>
+                        <text x="58" y="65" font-size="26">💘</text>
+                        <text x="15" y="100" font-size="22">✨</text>
+                    </svg>
+                `;
+                document.body.appendChild(arrowHit);
+                spawnFloatingEmojis(hitX, hitY, ['💘', '✨', '💫', '❤️'], 9);
+                createSparkles(hitX, hitY, '#fff59d', 24);
+
+                setTimeout(() => arrowHit.remove(), 2600);
+            }, 140);
+
+            // Kembalikan panah ke tangan Spica
+            setTimeout(() => {
+                spicaArrow.style.transition = 'none';
+                spicaArrow.style.transform = 'rotate(-11deg)';
+                spicaArrow.style.opacity = '1';
+                petState = 'idle';
+                setExpression('happy');
+                setTimeout(() => setExpression('normal'), 1200);
+            }, 650);
+        }, 260);
+
+    } else if (action === 'roll') {
         petState = 'roll';
         setExpression('tease');
         playSound('roll');
-        showSpeech("Wuuush! 🤸✨", 1800);
-        showStatusEmoji("🤸", "rgba(0, 188, 212, 0.85)");
+        showSpeech("Wuuush! Salto kosmik! 🤸✨", 1800);
+        showStatusEmoji("🤸", "rgba(0, 188, 212, 0.88)");
 
         let startTime = Date.now();
         const duration = 1100;
@@ -846,14 +1227,15 @@ function triggerAction(action) {
                 const progress = elapsed / duration;
                 const rot = progress * 720;
                 const bounce = Math.sin(progress * Math.PI) * -90;
-                petContainer.style.transform = `translateY(${bounce}px) rotate(${rot}deg)`;
+                petBodyVisual.style.transform = `translateY(${bounce}px) rotate(${rot}deg)`;
                 if (Math.random() < 0.35) {
                     createSparkles(posX + 120, posY + 120, '#fff59d', 2);
                 }
                 requestAnimationFrame(rollAnimate);
             } else if (petState === 'roll') {
-                petContainer.style.transform = 'none';
-                triggerAction('game');
+                petBodyVisual.style.transform = 'none';
+                petState = 'idle';
+                setExpression('normal');
             }
         };
         rollAnimate();
@@ -862,22 +1244,23 @@ function triggerAction(action) {
         petState = 'meledek';
         setExpression('tease');
         playSound('tease');
-        showSpeech("Wleee! 😜😝", 2000);
-        showStatusEmoji("😜", "rgba(255, 193, 7, 0.85)");
+        showSpeech("Wleee! Gak kena! 😜😝", 2000);
+        showStatusEmoji("😜", "rgba(255, 193, 7, 0.88)");
 
         let count = 0;
         const teaseHop = () => {
             if (petState === 'meledek' && count < 6) {
                 scaleX = (count % 2 === 0) ? -1.08 : 1.08;
                 const hopY = (count % 2 === 0) ? -22 : 0;
-                petContainer.style.transform = `scale(${scaleX}, 1.08) translateY(${hopY}px)`;
+                petBodyVisual.style.transform = `scale(${scaleX}, 1.08) translateY(${hopY}px)`;
                 createSparkles(posX + 120, posY + 110, '#ff80ab', 2);
                 count++;
                 setTimeout(teaseHop, 230);
             } else if (petState === 'meledek') {
                 scaleX = 1;
-                petContainer.style.transform = 'none';
-                setTimeout(() => triggerAction('game'), 800);
+                petBodyVisual.style.transform = 'none';
+                petState = 'idle';
+                setExpression('normal');
             }
         };
         teaseHop();
@@ -886,14 +1269,18 @@ function triggerAction(action) {
         petState = 'ngambek';
         setExpression('angry');
         playSound('fart');
-        showSpeech("Puuutt~! 💨🌈", 2200);
-        showStatusEmoji("💨", "rgba(102, 187, 106, 0.85)");
+        showSpeech("Puuutt~! Pelangi kosmik! 💨🌈", 2200);
+        showStatusEmoji("💨", "rgba(102, 187, 106, 0.88)");
 
-        petContainer.style.transform = 'scale(1.1) translateY(-16px)';
-        setTimeout(() => petContainer.style.transform = 'none', 200);
+        petBodyVisual.style.transform = 'scale(1.1) translateY(-16px)';
+        setTimeout(() => {
+            petBodyVisual.style.transform = 'none';
+            petState = 'idle';
+            setExpression('normal');
+        }, 700);
 
         const colors = ['#ff5252', '#ff9800', '#ffeb3b', '#4caf50', '#00bcd4', '#7c4dff', '#ff4081'];
-        const backX = posX + (scaleX > 0 ? 70 : 170);
+        const backX = posX + (scaleX > 0 ? 155 : 85);
         const backY = posY + 165;
 
         for (let i = 0; i < 16; i++) {
@@ -907,7 +1294,7 @@ function triggerAction(action) {
                 f.style.top = backY + 'px';
                 f.style.background = `radial-gradient(circle, ${colors[i % colors.length]} 0%, rgba(255,255,255,0.4) 60%, transparent 80%)`;
 
-                const angle = Math.PI * (scaleX > 0 ? 0.75 : 0.25) + (Math.random() * 0.6 - 0.3);
+                const angle = Math.PI * (scaleX > 0 ? 0.25 : 0.75) + (Math.random() * 0.6 - 0.3);
                 const dist = Math.random() * 95 + 40;
                 f.style.setProperty('--dx', (Math.cos(angle) * dist) + 'px');
                 f.style.setProperty('--dy', (Math.sin(angle) * dist + 15) + 'px');
@@ -918,68 +1305,102 @@ function triggerAction(action) {
         }
 
     } else if (action === 'hide') {
+        // Sembunyi ala Chopper di balik salah satu awan nebula (badan terlihat sebelah!)
         petState = 'hiding';
+        setExpression('tease');
         playSound('hide');
-        createPuff(posX + 120, posY + 120, 7);
-        showSpeech("Sshh... ☁️🙈", 1800);
-        showStatusEmoji("🙈", "rgba(121, 134, 203, 0.85)");
+        createPuff(posX + 120, posY + 120, 6);
+        showSpeech("Sshh... Gak kelihatan kan? ☁️👀", 2300);
+        showStatusEmoji("🙈", "rgba(121, 134, 203, 0.9)");
 
-        petContainer.style.transition = 'opacity 0.5s ease-out';
-        petContainer.style.opacity = '0.07';
+        const chosen = nebulae[Math.floor(Math.random() * nebulae.length)];
+        // Posisikan Spica tepat di tepi awan nebula agar separuh badannya mengintip keluar seperti Chopper
+        if (chosen.side === 'left') {
+            targetX = chosen.x + 95;
+            scaleX = 1; // Menghadap ke kiri (menempel ke awan) sambil melirik
+        } else {
+            targetX = chosen.x - 105;
+            scaleX = -1; // Menghadap ke kanan (menempel ke awan)
+        }
+        targetY = chosen.y - 38;
+        isMoving = true;
 
     } else if (action === 'fly') {
         petState = 'flying';
-        setExpression('normal');
+        setExpression('happy');
         playSound('roll');
-        showSpeech("Wiii~ Terbang! 🚀✨", 2000);
-        showStatusEmoji("🚀", "rgba(41, 182, 246, 0.85)");
+        showSpeech("Wiii~ Terbang bebas! 🚀✨", 2000);
+        showStatusEmoji("🚀", "rgba(41, 182, 246, 0.88)");
         flyAway();
 
-    } else if (action === 'game') {
-        petState = 'idle';
-        setExpression('normal');
-        playSound('game');
-        showSpeech("Asyik, main game lagi! 🎮✨", 2000);
-        showStatusEmoji("🎮", "rgba(126, 87, 194, 0.85)");
-        targetX = window.innerWidth / 2 - 120;
-        targetY = window.innerHeight / 2 - 110;
-        isMoving = true;
+    } else if (action === 'spin') {
+        // Saran fitur tambahan: Putaran Pusing Lucu
+        petState = 'dizzy';
+        setExpression('dizzy');
+        playSound('tease');
+        showSpeech("Aduh pusing muter-muter~ @.@ 🌀", 2300);
+        showStatusEmoji("😵‍💫", "rgba(171, 71, 188, 0.9)");
+        spawnFloatingEmojis(posX + 120, posY + 60, ['💫', '⭐', '🌀'], 6);
+
+        let start = Date.now();
+        const spinAnim = () => {
+            const elapsed = Date.now() - start;
+            if (elapsed < 1200 && petState === 'dizzy') {
+                const p = elapsed / 1200;
+                const wobble = Math.sin(p * Math.PI * 8) * 18;
+                petBodyVisual.style.transform = `rotate(${wobble}deg) scale(${scaleX}, 1)`;
+                requestAnimationFrame(spinAnim);
+            } else if (petState === 'dizzy') {
+                petState = 'idle';
+                setExpression('normal');
+            }
+        };
+        spinAnim();
     }
 }
 
-// Loop Animasi Utama
+
+// === LOOP ANIMASI UTAMA ===
 let lastTime = Date.now();
 function update() {
     const now = Date.now();
     const dt = (now - lastTime) / 1000;
     lastTime = now;
 
-    if (petState !== 'hiding') {
+    if (!isDragging) {
         const dx = targetX - posX;
         const dy = targetY - posY;
         const dist = Math.sqrt(dx * dx + dy * dy);
 
-        if (dist > 4) {
-            posX += dx * 0.085;
-            posY += dy * 0.085;
+        if (dist > 3) {
+            posX += dx * 0.095;
+            posY += dy * 0.095;
 
-            if (dx > 6) scaleX = 1;
-            if (dx < -6) scaleX = -1;
+            if (petState !== 'hiding') {
+                if (dx > 6) scaleX = 1;
+                if (dx < -6) scaleX = -1;
+            }
 
-            petContainer.style.left = posX + 'px';
-            petContainer.style.top = posY + 'px';
+            petWrapper.style.left = posX + 'px';
+            petWrapper.style.top = posY + 'px';
         } else {
             isMoving = false;
         }
     }
 
-    // Melayang lembut di atas awan kosmik
     idleTimer += dt * 2.6;
-    if (!isMoving && petState !== 'roll' && petState !== 'meledek') {
-        const swayY = Math.sin(idleTimer) * 11;
-        const swayX = Math.cos(idleTimer * 0.5) * 4;
-        const tilt = Math.sin(idleTimer * 0.7) * 2.5;
-        petContainer.style.transform = `translate(${swayX}px, ${swayY}px) rotate(${tilt}deg) scale(${scaleX}, 1)`;
+    if (!isMoving && !isDragging && !['roll', 'meledek', 'tap3', 'dizzy', 'refusing', 'shooting'].includes(petState)) {
+        if (petState === 'hiding') {
+            // Gerakan mengintip pelan ala Chopper di balik awan nebula
+            const peekX = Math.sin(idleTimer * 0.8) * 6;
+            const peekTilt = scaleX > 0 ? 12 : -12;
+            petBodyVisual.style.transform = `translateX(${peekX}px) rotate(${peekTilt}deg) scale(${scaleX}, 1)`;
+        } else {
+            const swayY = Math.sin(idleTimer) * 11;
+            const swayX = Math.cos(idleTimer * 0.5) * 4;
+            const tilt = Math.sin(idleTimer * 0.7) * 2.5;
+            petBodyVisual.style.transform = `translate(${swayX}px, ${swayY}px) rotate(${tilt}deg) scale(${scaleX}, 1)`;
+        }
     }
 
     requestAnimationFrame(update);
@@ -987,13 +1408,14 @@ function update() {
 requestAnimationFrame(update);
 
 window.addEventListener('resize', () => {
-    if (!isMoving) {
+    createNebulaSpots();
+    if (!isMoving && !isDragging) {
         posX = window.innerWidth / 2 - 120;
         posY = window.innerHeight / 2 - 110;
         targetX = posX;
         targetY = posY;
-        petContainer.style.left = posX + 'px';
-        petContainer.style.top = posY + 'px';
+        petWrapper.style.left = posX + 'px';
+        petWrapper.style.top = posY + 'px';
     }
 });
 </script>
