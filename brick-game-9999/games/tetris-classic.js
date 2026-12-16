@@ -1,5 +1,5 @@
-// games/tetris-classic.js - Menangani Huruf I sampai P
-const SHAPES = [
+// games/tetris-classic.js - Fase 3: Kloter Tetris Klasik (Huruf I sampai P)
+const TETROMINOES = [
   [[1, 1, 1, 1]],               // I
   [[1, 1], [1, 1]],             // O
   [[0, 1, 0], [1, 1, 1]],       // T
@@ -11,34 +11,50 @@ const SHAPES = [
 
 export function createGame(engine, config) {
   const { mode, speed, level, audio } = config;
+  const COLS = 10;
+  const ROWS = 20;
 
-  // Aturan khusus berdasarkan huruf I - P
+  // Pemetaan aturan berdasarkan huruf I - P
   const rules = {
-    risingFloor: ['J', 'L', 'N', 'P'].includes(mode),
+    risingFloor:   ['J', 'L', 'N', 'P'].includes(mode),
     morphOnRotate: ['K', 'L', 'O', 'P'].includes(mode),
-    terrainShift: ['M', 'N', 'O', 'P'].includes(mode)
+    terrainShift:  ['M', 'N', 'O', 'P'].includes(mode)
   };
 
-  let board = Array.from({ length: 20 }, () => Array(10).fill(0));
+  let board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
   let current = null;
   let nextShape = randomShape();
   let timer = null;
   let dropCount = 0;
+  let linesClearedTotal = 0;
+  let currentSpeed = speed;
 
-  // Isi lantai awal sesuai pilihan Level (1-10)
-  for (let y = 20 - (level - 1); y < 20; y++) {
-    for (let x = 0; x < 10; x++) {
-      board[y][x] = Math.random() > 0.35 ? 1 : 0;
+  // Isi tumpukan awal di dasar layar sesuai pilihan Level (1-10)
+  function initLevelGarbage() {
+    const startRows = Math.min(10, level - 1);
+    for (let y = ROWS - startRows; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        board[y][x] = Math.random() > 0.38 ? 1 : 0;
+      }
+      // Pastikan minimal ada 1 celah kosong per baris
+      board[y][Math.floor(Math.random() * COLS)] = 0;
     }
-    board[y][Math.floor(Math.random() * 10)] = 0; // Sisakan minimal 1 lubang
   }
 
-  function randomShape() {
-    return SHAPES[Math.floor(Math.random() * SHAPES.length)].map((r) => [...r]);
+  function randomShape(excludeShape = null) {
+    let candidate;
+    do {
+      const idx = Math.floor(Math.random() * TETROMINOES.length);
+      candidate = TETROMINOES[idx].map((row) => [...row]);
+    } while (
+      excludeShape &&
+      JSON.stringify(candidate) === JSON.stringify(excludeShape)
+    );
+    return candidate;
   }
 
   function rotateMatrix(mat) {
-    return mat[0].map((_, idx) => mat.map((row) => row[idx]).reverse());
+    return mat[0].map((_, colIdx) => mat.map((row) => row[colIdx]).reverse());
   }
 
   function collide(px, py, shape) {
@@ -47,8 +63,21 @@ export function createGame(engine, config) {
         if (!shape[y][x]) continue;
         const bx = px + x;
         const by = py + y;
-        if (bx < 0 || bx >= 10 || by >= 20) return true;
+        if (bx < 0 || bx >= COLS || by >= ROWS) return true;
         if (by >= 0 && board[by][bx]) return true;
+      }
+    }
+    return false;
+  }
+
+  // Wall kick agar balok tetap bisa berputar / berubah bentuk meski dekat dinding
+  function tryApplyShape(newShape) {
+    const kicks = [0, -1, 1, -2, 2];
+    for (const dx of kicks) {
+      if (!collide(current.x + dx, current.y, newShape)) {
+        current.x += dx;
+        current.shape = newShape;
+        return true;
       }
     }
     return false;
@@ -57,7 +86,7 @@ export function createGame(engine, config) {
   function spawn() {
     current = {
       shape: nextShape,
-      x: Math.floor((10 - nextShape[0].length) / 2),
+      x: Math.floor((COLS - nextShape[0].length) / 2),
       y: 0
     };
     nextShape = randomShape();
@@ -69,21 +98,36 @@ export function createGame(engine, config) {
     }
   }
 
-  function mergeAndClear() {
-    current.shape.forEach((row, y) => {
-      row.forEach((val, x) => {
-        if (val && current.y + y >= 0) {
-          board[current.y + y][current.x + x] = 1;
-        }
-      });
-    });
+  function pushRisingFloor() {
+    // Jika baris paling atas sudah terisi, permainan berakhir
+    if (board[0].some((cell) => cell === 1)) {
+      destroy();
+      engine.triggerGameOver();
+      return false;
+    }
+    board.shift();
+    const newRow = Array.from({ length: COLS }, () => (Math.random() > 0.35 ? 1 : 0));
+    newRow[Math.floor(Math.random() * COLS)] = 0;
+    board.push(newRow);
+    audio.tone(180, 0.08, 'sawtooth');
+    return true;
+  }
 
-    // Cek baris penuh
+  function shiftTerrainRight() {
+    board = board.map((row) => {
+      const last = row.pop();
+      row.unshift(last);
+      return row;
+    });
+    audio.tone(310, 0.04, 'triangle');
+  }
+
+  function clearFullLines() {
     let cleared = 0;
-    for (let y = 19; y >= 0; y--) {
+    for (let y = ROWS - 1; y >= 0; y--) {
       if (board[y].every((cell) => cell === 1)) {
         board.splice(y, 1);
-        board.unshift(Array(10).fill(0));
+        board.unshift(Array(COLS).fill(0));
         cleared++;
         y++;
       }
@@ -91,44 +135,57 @@ export function createGame(engine, config) {
 
     if (cleared > 0) {
       audio.clear();
-      engine.addScore(cleared * cleared * 100);
+      const bonus = [0, 100, 300, 600, 1000][cleared] || cleared * 250;
+      engine.addScore(bonus);
+      linesClearedTotal += cleared;
+
+      // Naik kecepatan setiap 10 baris hancur
+      const targetSpeed = Math.min(10, speed + Math.floor(linesClearedTotal / 10));
+      if (targetSpeed > currentSpeed) {
+        currentSpeed = targetSpeed;
+        engine.speed = currentSpeed;
+        engine.updateHUD();
+        restartLoop();
+      }
     } else {
       audio.drop();
     }
+  }
 
-    // Rule M/N/O/P: Geser susunan dasar ke kanan 1 langkah
-    if (rules.terrainShift) {
-      board = board.map((row) => {
-        const last = row.pop();
-        row.unshift(last);
-        return row;
+  function lockPiece() {
+    current.shape.forEach((row, y) => {
+      row.forEach((val, x) => {
+        if (val && current.y + y >= 0 && current.y + y < ROWS) {
+          board[current.y + y][current.x + x] = 1;
+        }
       });
+    });
+
+    clearFullLines();
+
+    // Aturan M, N, O, P: Geser susunan dasar 1 langkah ke samping
+    if (rules.terrainShift) {
+      shiftTerrainRight();
     }
 
-    // Rule J/L/N/P: Lantai naik tiap 5 balok mendarat
+    // Aturan J, L, N, P: Lantai naik tiap 5 balok mendarat
     dropCount++;
     if (rules.risingFloor && dropCount % 5 === 0) {
-      if (board[0].some((cell) => cell === 1)) {
-        destroy();
-        engine.triggerGameOver();
-        return;
-      }
-      board.shift();
-      const newRow = Array.from({ length: 10 }, () => (Math.random() > 0.35 ? 1 : 0));
-      newRow[Math.floor(Math.random() * 10)] = 0;
-      board.push(newRow);
+      if (!pushRisingFloor()) return;
     }
 
     spawn();
   }
 
   function draw() {
-    const view = board.map((r) => [...r]);
+    const view = board.map((row) => [...row]);
     if (current) {
       current.shape.forEach((row, y) => {
         row.forEach((val, x) => {
-          if (val && current.y + y >= 0 && current.y + y < 20) {
-            view[current.y + y][current.x + x] = 1;
+          const py = current.y + y;
+          const px = current.x + x;
+          if (val && py >= 0 && py < ROWS && px >= 0 && px < COLS) {
+            view[py][px] = 1;
           }
         });
       });
@@ -137,17 +194,23 @@ export function createGame(engine, config) {
   }
 
   function tick() {
+    if (!current) return;
     if (!collide(current.x, current.y + 1, current.shape)) {
       current.y++;
     } else {
-      mergeAndClear();
+      lockPiece();
     }
     draw();
   }
 
   function startLoop() {
-    const interval = Math.max(110, 680 - speed * 55);
+    const interval = Math.max(95, 680 - currentSpeed * 56);
     timer = setInterval(tick, interval);
+  }
+
+  function restartLoop() {
+    destroy();
+    startLoop();
   }
 
   function destroy() {
@@ -157,46 +220,54 @@ export function createGame(engine, config) {
 
   return {
     start() {
+      initLevelGarbage();
       spawn();
       draw();
       startLoop();
     },
-    pause() {
-      destroy();
-    },
-    resume() {
-      startLoop();
-    },
+    pause: destroy,
+    resume: startLoop,
     destroy,
     onInput(btn) {
       if (!current) return;
-      if (btn === 'LEFT' && !collide(current.x - 1, current.y, current.shape)) {
-        current.x--;
-        audio.move();
-      } else if (btn === 'RIGHT' && !collide(current.x + 1, current.y, current.shape)) {
-        current.x++;
-        audio.move();
+
+      if (btn === 'LEFT') {
+        if (!collide(current.x - 1, current.y, current.shape)) {
+          current.x--;
+          audio.move();
+        }
+      } else if (btn === 'RIGHT') {
+        if (!collide(current.x + 1, current.y, current.shape)) {
+          current.x++;
+          audio.move();
+        }
       } else if (btn === 'DOWN') {
         if (!collide(current.x, current.y + 1, current.shape)) {
           current.y++;
           engine.addScore(1);
+          audio.move();
+        } else {
+          lockPiece();
         }
       } else if (btn === 'UP') {
-        // Hard drop langsung jatuh ke dasar
+        // Hard drop langsung ke dasar
+        let dropped = 0;
         while (!collide(current.x, current.y + 1, current.shape)) {
           current.y++;
-          engine.addScore(2);
+          dropped++;
         }
-        mergeAndClear();
+        engine.addScore(dropped * 2);
+        lockPiece();
       } else if (btn === 'ROTATE') {
         const nextCandidate = rules.morphOnRotate
-          ? randomShape()
+          ? randomShape(current.shape)
           : rotateMatrix(current.shape);
-        if (!collide(current.x, current.y, nextCandidate)) {
-          current.shape = nextCandidate;
+
+        if (tryApplyShape(nextCandidate)) {
           audio.rotate();
         }
       }
+
       draw();
     }
   };
