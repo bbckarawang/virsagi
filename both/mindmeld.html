@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VirSagi Mind Meld — Telepathy Whiteboard</title>
+  <!-- PeerJS untuk koneksi P2P -->
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <!-- Google Fonts untuk nuansa Kosmik & Tulisan Tangan Whiteboard -->
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-cosmos: #0d0b1a;
+      --card-cosmos: #181430;
+      --virgo-accent: #6ee7b7;
+      --sagi-accent: #f472b6;
+      --gold: #fbbf24;
+      --board-bg: #fcfbf7;
+      --board-ink: #1e293b;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: radial-gradient(circle at top, #1e1640 0%, var(--bg-cosmos) 70%);
+      color: var(--text-main);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .title-badge {
+      font-weight: 800;
+      font-size: 1.1rem;
+      background: linear-gradient(90deg, var(--virgo-accent), var(--sagi-accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .score-pill {
+      background: rgba(255,255,255,0.08);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    /* Screens */
+    .screen { display: none; flex-direction: column; gap: 14px; flex: 1; }
+    .screen.active { display: flex; }
+
+    /* Card Style */
+    .card {
+      background: var(--card-cosmos);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    }
+
+    /* Role Selector & Lobby */
+    .role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .role-btn {
+      padding: 14px;
+      border-radius: 14px;
+      border: 2px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.03);
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s;
+      text-align: center;
+    }
+    .role-btn.selected.virgo { border-color: var(--virgo-accent); background: rgba(110, 231, 183, 0.15); }
+    .role-btn.selected.sagi { border-color: var(--sagi-accent); background: rgba(244, 114, 182, 0.15); }
+
+    input[type="text"], select {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(0,0,0,0.35);
+      color: white;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #6366f1, #ec4899);
+      color: white;
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: transform 0.15s, opacity 0.2s;
+    }
+    .btn-primary:active { transform: scale(0.97); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Prompt Banner */
+    .prompt-box {
+      text-align: center;
+      padding: 14px;
+      background: linear-gradient(135deg, rgba(99,102,241,0.2), rgba(236,72,153,0.2));
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .prompt-sub { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 4px; }
+    .prompt-keyword {
+      font-size: 1.85rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+    .timer-bar {
+      height: 6px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 6px;
+      margin-top: 10px;
+      overflow: hidden;
+    }
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--virgo-accent), var(--gold));
+      transition: width 0.25s linear;
+    }
+
+    /* Whiteboard Style */
+    .whiteboard {
+      background: var(--board-bg);
+      color: var(--board-ink);
+      border-radius: 16px;
+      border: 5px solid #cbd5e1;
+      box-shadow: inset 0 2px 10px rgba(0,0,0,0.08), 0 8px 20px rgba(0,0,0,0.35);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      min-height: 145px;
+    }
+    .board-label {
+      position: absolute;
+      top: 8px;
+      left: 12px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #64748b;
+    }
+    .board-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-family: 'Caveat', cursive;
+      font-size: 2.5rem;
+      font-weight: 700;
+      color: #0f172a;
+      text-align: center;
+      outline: none;
+      text-transform: uppercase;
+    }
+    .board-display {
+      font-family: 'Caveat', cursive;
+      font-size: 2.6rem;
+      font-weight: 700;
+      text-align: center;
+      word-break: break-word;
+      line-height: 1.1;
+    }
+    .status-chip {
+      font-size: 0.8rem;
+      text-align: center;
+      color: var(--virgo-accent);
+      min-height: 20px;
+    }
+
+    /* Custom Toast Notification (No native alert) */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #1e293b;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.15);
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      z-index: 999;
+      text-align: center;
+      max-width: 90%;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="title-badge">✦ VirSagi Mind Meld</div>
+    <div class="score-pill">Skor: <span id="totalScore">0</span> | Ronde <span id="roundNum">0</span></div>
+  </header>
+
+  <!-- SCREEN 1: LOBBY P2P -->
+  <div id="lobbyScreen" class="screen active">
+    <div class="card">
+      <div style="font-size: 0.85rem; color: var(--text-muted);">1. Pilih Karakter Kamu</div>
+      <div class="role-grid">
+        <div class="role-btn virgo selected" id="btnVirgo" onclick="selectRole('VirgoBoy')">♍ VirgoBoy</div>
+        <div class="role-btn sagi" id="btnSagi" onclick="selectRole('SagiGirl')">♐ SagiGirl</div>
+      </div>
+
+      <div style="margin-top: 16px; font-size: 0.85rem; color: var(--text-muted);">2. Kode Room P2P (Samakan berdua)</div>
+      <div style="display: flex; gap: 8px; margin-top: 6px;">
+        <input type="text" id="roomCodeInput" placeholder="Contoh: virsagi26" value="virsagi26">
+      </div>
+
+      <div style="margin-top: 14px; font-size: 0.85rem; color: var(--text-muted);">3. Tema Kata Kunci (Gemini AI)</div>
+      <select id="categorySelect" style="margin-top: 6px;">
+        <option value="Random Seru & Sehari-hari">🎲 Random Seru & Sehari-hari</option>
+        <option value="Makanan, Jajanan & Minuman">🍜 Makanan, Jajanan & Minuman</option>
+        <option value="Tempat Kencan, Liburan & Suasana">🌅 Tempat Kencan & Suasana</option>
+        <option value="Kebiasaan Pasangan & Romantis">💖 Kebiasaan & Romantis</option>
+        <option value="Film, Musik & Nostalgia">🎬 Film, Musik & Nostalgia</option>
+      </select>
+
+      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 18px;">
+        <button class="btn-primary" id="btnHost" onclick="startAsHost()">Buat Room (Host)</button>
+        <button class="btn-primary" style="background: rgba(255,255,255,0.1);" id="btnJoin" onclick="joinAsGuest()">Gabung Room (Guest)</button>
+      </div>
+      <div id="connStatus" style="margin-top: 12px; font-size: 0.8rem; text-align: center; color: var(--text-muted);">Siap menghubungkan...</div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: WRITING WHITEBOARD -->
+  <div id="gameScreen" class="screen">
+    <div class="prompt-box">
+      <div class="prompt-sub">Apa yang kamu pikirkan saat aku bilang...</div>
+      <div class="prompt-keyword" id="keywordDisplay">MEMUAT...</div>
+      <div class="timer-bar"><div class="timer-fill" id="timerFill"></div></div>
+    </div>
+
+    <div class="whiteboard">
+      <div class="board-label" id="myBoardLabel">Papan Tulis Kamu</div>
+      <input type="text" id="answerInput" class="board-input" placeholder="Tulis di sini..." maxlength="28" autocomplete="off" oninput="handleTyping()">
+    </div>
+
+    <div class="status-chip" id="partnerStatus">Menunggu pasangan menulis...</div>
+
+    <button class="btn-primary" id="btnLock" onclick="lockMyAnswer()">🔒 Kunci Jawaban</button>
+  </div>
+
+  <!-- SCREEN 3: REVEAL COMPARISON -->
+  <div id="revealScreen" class="screen">
+    <div style="text-align: center;">
+      <div style="font-size: 0.8rem; color: var(--text-muted);">Kata Kunci: <strong id="revealKeyword" style="color:var(--gold)"></strong></div>
+      <div id="matchVerdict" style="font-size: 1.25rem; font-weight: 800; margin-top: 4px;">TELEPATI SEMPURNA! +100</div>
+    </div>
+
+    <!-- Papan Pasangan (Atas) -->
+    <div class="whiteboard" style="min-height: 125px;">
+      <div class="board-label" id="partnerBoardName">Papan Pasangan</div>
+      <div class="board-display" id="partnerBoardText" style="color: #be185d;">-</div>
+    </div>
+
+    <!-- Papan Sendiri (Bawah) -->
+    <div class="whiteboard" style="min-height: 125px;">
+      <div class="board-label" id="myBoardNameReveal">Papan Kamu</div>
+      <div class="board-display" id="myBoardText" style="color: #047857;">-</div>
+    </div>
+
+    <button class="btn-primary" id="btnNextRound" onclick="requestNextRound()">Ronde Berikutnya ➔</button>
+  </div>
+</div>
+
+<div id="toast">Notifikasi</div>
+
+<script>
+  // =========================================================================
+  // TEMPEL URL WEB APP GOOGLE APPS SCRIPT KAMU DI BAWAH INI:
+  const GAS_WEB_APP_URL = "https://script.google.com/macros/s/GANTI_DENGAN_ID_DEPLOYMENT_KAMU/exec";
+  // =========================================================================
+
+  let myRole = "VirgoBoy";
+  let partnerRole = "SagiGirl";
+  let peer = null;
+  let conn = null;
+  let isHost = false;
+
+  let wordBank = [];
+  let currentRound = 0;
+  let totalScore = 0;
+  let currentKeyword = "";
+
+  let myAnswer = "";
+  let partnerAnswer = "";
+  let myLocked = false;
+  let partnerLocked = false;
+  let timerInterval = null;
+  const ROUND_SECONDS = 15;
+
+  // Web Audio API Sound Effects
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  function playTone(freq, type = 'sine', duration = 0.15) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(() => t.classList.remove("show"), 3000);
+  }
+
+  function switchScreen(id) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+  }
+
+  function selectRole(role) {
+    myRole = role;
+    partnerRole = (role === "VirgoBoy") ? "SagiGirl" : "VirgoBoy";
+    document.getElementById("btnVirgo").classList.toggle("selected", role === "VirgoBoy");
+    document.getElementById("btnSagi").classList.toggle("selected", role === "SagiGirl");
+  }
+
+  // --- KONEKSI P2P (PeerJS) ---
+  function startAsHost() {
+    const room = document.getElementById("roomCodeInput").value.trim().toLowerCase();
+    if (!room) return showToast("Isi kode room dulu ya!");
+    isHost = true;
+    const hostId = `virsagi-mm-${room}`;
+    document.getElementById("connStatus").textContent = "Membuat room & memanggil Gemini AI...";
+
+    peer = new Peer(hostId);
+    peer.on("open", async () => {
+      document.getElementById("connStatus").textContent = `Room aktif! Menunggu ${partnerRole} bergabung...`;
+      await loadWordsFromGemini();
+    });
+
+    peer.on("connection", (connection) => {
+      conn = connection;
+      setupConnectionHandlers();
+      showToast(`${partnerRole} terhubung!`);
+      setTimeout(() => startNewRoundHost(), 800);
+    });
+
+    peer.on("error", (err) => {
+      showToast("Gagal membuat room. Coba ganti kode room.");
+      console.error(err);
+    });
+  }
+
+  function joinAsGuest() {
+    const room = document.getElementById("roomCodeInput").value.trim().toLowerCase();
+    if (!room) return showToast("Isi kode room yang sama dengan Host!");
+    isHost = false;
+    const hostId = `virsagi-mm-${room}`;
+    document.getElementById("connStatus").textContent = "Menghubungkan ke Host...";
+
+    peer = new Peer();
+    peer.on("open", () => {
+      conn = peer.connect(hostId);
+      setupConnectionHandlers();
+    });
+
+    peer.on("error", (err) => {
+      showToast("Room tidak ditemukan. Pastikan Host sudah klik Buat Room.");
+      console.error(err);
+    });
+  }
+
+  function setupConnectionHandlers() {
+    conn.on("open", () => {
+      playTone(523.25, 'triangle', 0.2);
+      document.getElementById("connStatus").textContent = "Terhubung! Menyiapkan permainan...";
+    });
+
+    conn.on("data", (data) => {
+      if (data.type === "START_ROUND") {
+        beginRoundUI(data.keyword, data.round);
+      } else if (data.type === "TYPING") {
+        document.getElementById("partnerStatus").textContent = `✍️ ${partnerRole} sedang menulis di papan...`;
+      } else if (data.type === "LOCK_ANSWER") {
+        partnerAnswer = data.answer;
+        partnerLocked = true;
+        document.getElementById("partnerStatus").textContent = `✅ ${partnerRole} sudah mengunci jawaban!`;
+        playTone(659.25, 'sine', 0.12);
+        checkBothLocked();
+      } else if (data.type === "NEXT_ROUND_REQ" && isHost) {
+        startNewRoundHost();
+      }
+    });
+  }
+
+  // --- AMBIL KATA KUNCI DARI GEMINI VIA GAS ---
+  async function loadWordsFromGemini() {
+    const cat = encodeURIComponent(document.getElementById("categorySelect").value);
+    try {
+      const res = await fetch(`${GAS_WEB_APP_URL}?category=${cat}&count=10`);
+      const data = await res.json();
+      if (data.words && data.words.length > 0) {
+        wordBank.push(...data.words);
+        showToast("Kata kunci baru dari Gemini siap!");
+      }
+    } catch (e) {
+      wordBank.push("HUJAN", "KOPI", "SENJA", "MARTABAK", "LIBURAN", "KUCING", "MIDNIGHT", "PEDAS");
+      showToast("Mode cadangan aktif (offline/fallback).");
+    }
+  }
+
+  async function startNewRoundHost() {
+    if (wordBank.length <= 2) {
+      await loadWordsFromGemini();
+    }
+    const nextWord = wordBank.shift() || "BINTANG";
+    currentRound++;
+    conn.send({ type: "START_ROUND", keyword: nextWord, round: currentRound });
+    beginRoundUI(nextWord, currentRound);
+  }
+
+  // --- LOGIKA RONDE & WHITEBOARD ---
+  function beginRoundUI(keyword, round) {
+    currentKeyword = keyword;
+    currentRound = round;
+    myAnswer = "";
+    partnerAnswer = "";
+    myLocked = false;
+    partnerLocked = false;
+
+    document.getElementById("roundNum").textContent = currentRound;
+    document.getElementById("keywordDisplay").textContent = currentKeyword;
+    document.getElementById("myBoardLabel").textContent = `Whiteboard ${myRole}`;
+    const inputEl = document.getElementById("answerInput");
+    inputEl.value = "";
+    inputEl.disabled = false;
+    document.getElementById("btnLock").disabled = false;
+    document.getElementById("btnLock").textContent = "🔒 Kunci Jawaban";
+    document.getElementById("partnerStatus").textContent = `Menunggu ${partnerRole}...`;
+
+    switchScreen("gameScreen");
+    inputEl.focus();
+    startRoundTimer();
+  }
+
+  let typingTimeout = null;
+  function handleTyping() {
+    if (myLocked) return;
+    clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(() => {
+      if (conn && conn.open) conn.send({ type: "TYPING" });
+    }, 300);
+  }
+
+  function lockMyAnswer() {
+    if (myLocked) return;
+    const raw = document.getElementById("answerInput").value.trim();
+    myAnswer = raw || "(KOSONG)";
+    myLocked = true;
+
+    document.getElementById("answerInput").disabled = true;
+    document.getElementById("btnLock").disabled = true;
+    document.getElementById("btnLock").textContent = "✅ Terkunci";
+    playTone(440, 'sine', 0.15);
+
+    if (conn && conn.open) {
+      conn.send({ type: "LOCK_ANSWER", answer: myAnswer });
+    }
+    checkBothLocked();
+  }
+
+  function startRoundTimer() {
+    clearInterval(timerInterval);
+    let timeLeft = ROUND_SECONDS;
+    const fill = document.getElementById("timerFill");
+    fill.style.width = "100%";
+
+    timerInterval = setInterval(() => {
+      timeLeft -= 0.25;
+      const pct = Math.max(0, (timeLeft / ROUND_SECONDS) * 100);
+      fill.style.width = pct + "%";
+
+      if (timeLeft <= 0) {
+        clearInterval(timerInterval);
+        if (!myLocked) lockMyAnswer();
+      }
+    }, 250);
+  }
+
+  function checkBothLocked() {
+    if (myLocked && partnerLocked) {
+      clearInterval(timerInterval);
+      setTimeout(revealWhiteboards, 500);
+    }
+  }
+
+  // --- ALGORITMA TOLERANSI TYPO (LEVENSHTEIN DISTANCE) ---
+  function calculateSimilarity(str1, str2) {
+    const a = str1.toLowerCase().replace(/[^a-z0-9\s]/g, "").trim();
+    const b = str2.toLowerCase().replace(/[^a-z0-9\s]/g, "").trim();
+
+    if (!a || !b || a === "kosong" || b === "kosong") return { score: 0, label: "BEDA FREKUENSI 😅" };
+    if (a === b) return { score: 100, label: "TELEPATI SEMPURNA! ✨ (+100)" };
+
+    // Hitung Levenshtein Distance
+    const matrix = Array.from({ length: b.length + 1 }, (_, i) => [i]);
+    for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+
+    for (let i = 1; i <= b.length; i++) {
+      for (let j = 1; j <= a.length; j++) {
+        if (b.charAt(i - 1) === a.charAt(j - 1)) {
+          matrix[i][j] = matrix[i - 1][j - 1];
+        } else {
+          matrix[i][j] = Math.min(
+            matrix[i - 1][j - 1] + 1, // substitusi
+            matrix[i][j - 1] + 1,     // sisip
+            matrix[i - 1][j] + 1      // hapus
+          );
+        }
+      }
+    }
+
+    const distance = matrix[b.length][a.length];
+    const maxLen = Math.max(a.length, b.length);
+    const similarity = (maxLen - distance) / maxLen;
+
+    if (similarity >= 0.75) {
+      return { score: 75, label: "NYARIS SAMA / TOLERANSI TYPO! 🎯 (+75)" };
+    }
+    if ((a.length >= 3 && b.includes(a)) || (b.length >= 3 && a.includes(b))) {
+      return { score: 50, label: "SATU FREKUENSI! 💡 (+50)" };
+    }
+    return { score: 0, label: "BEDA PIKIRAN! 😂 (+0)" };
+  }
+
+  function revealWhiteboards() {
+    const result = calculateSimilarity(myAnswer, partnerAnswer);
+    totalScore += result.score;
+
+    document.getElementById("totalScore").textContent = totalScore;
+    document.getElementById("revealKeyword").textContent = currentKeyword;
+    document.getElementById("matchVerdict").textContent = result.label;
+    document.getElementById("matchVerdict").style.color = result.score > 0 ? "var(--virgo-accent)" : "var(--sagi-accent)";
+
+    document.getElementById("partnerBoardName").textContent = `Whiteboard ${partnerRole}`;
+    document.getElementById("partnerBoardText").textContent = partnerAnswer;
+
+    document.getElementById("myBoardNameReveal").textContent = `Whiteboard ${myRole} (Kamu)`;
+    document.getElementById("myBoardText").textContent = myAnswer;
+
+    if (result.score >= 75) {
+      playTone(523.25, 'triangle', 0.15);
+      setTimeout(() => playTone(659.25, 'triangle', 0.15), 120);
+      setTimeout(() => playTone(783.99, 'triangle', 0.3), 240);
+    } else {
+      playTone(261.63, 'sawtooth', 0.25);
+    }
+
+    switchScreen("revealScreen");
+  }
+
+  function requestNextRound() {
+    if (isHost) {
+      startNewRoundHost();
+    } else {
+      conn.send({ type: "NEXT_ROUND_REQ" });
+      showToast(`Meminta ${partnerRole} lanjut ronde berikutnya...`);
+    }
+  }
+</script>
+</body>
+</html>
