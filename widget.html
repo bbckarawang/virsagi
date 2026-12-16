@@ -914,9 +914,12 @@
       }
     }
 
+// =========================================================================
+    // 4. VIRSAGILAND KOTAK PESAN (ANTI-HILANG & AUTO-RESTORE KE NPOINT)
     // =========================================================================
-    // 4. VIRSAGILAND KOTAK PESAN
-    // =========================================================================
+    const MQTT_HOUSE_TOPIC_V3 = "virsagiland26/karawang/room1/house_state_v3";
+    const MQTT_HOUSE_TOPIC_V2 = "virsagiland26/karawang/room1/house_state_v2";
+
     function escapeHtml(str) {
       return String(str)
         .replace(/&/g, "&amp;")
@@ -925,26 +928,24 @@
         .replace(/"/g, "&quot;");
     }
 
-    function mergeMailboxFromSource(incomingMailbox, incomingDeleted = []) {
-      if (Array.isArray(incomingDeleted)) {
-        incomingDeleted.forEach(id => deletedMailIds.add(id));
-      }
-
-      if (!Array.isArray(incomingMailbox) || incomingMailbox.length === 0) {
-        renderMailbox();
-        return;
+    function mergeMailboxFromSource(incomingMailbox, explicitDeleted = []) {
+      if (Array.isArray(explicitDeleted) && explicitDeleted.length > 0) {
+        explicitDeleted.forEach(id => deletedMailIds.add(id));
       }
 
       const map = new Map();
       mailboxStore.forEach(m => {
-        if (!deletedMailIds.has(m.id)) map.set(m.id, m);
+        if (m && m.id && !deletedMailIds.has(m.id)) map.set(m.id, m);
       });
 
-      incomingMailbox.forEach((m, idx) => {
-        const id = m.id || `mail_${m.date || "0"}_${idx}_${(m.text || "").slice(0, 12)}`;
-        if (deletedMailIds.has(id)) return;
-        map.set(id, { ...m, id });
-      });
+      if (Array.isArray(incomingMailbox)) {
+        incomingMailbox.forEach((m, idx) => {
+          if (!m || typeof m !== "object") return;
+          const id = m.id || `mail_${m.date || "0"}_${idx}_${(m.text || "").slice(0, 12)}`;
+          if (deletedMailIds.has(id)) return;
+          map.set(id, { ...m, id });
+        });
+      }
 
       mailboxStore = Array.from(map.values()).sort((a, b) => {
         const da = String(a.date || "");
@@ -992,6 +993,34 @@
       }).join("");
     }
 
+    async function pushCachedMailboxToNpoint(remoteData) {
+      if (!mailboxStore.length) return;
+      try {
+        const base = (remoteData && typeof remoteData === "object") ? remoteData : {
+          wallNotes: [],
+          mailbox: [],
+          furniture: [],
+          canvasDrawing: "",
+          petName: "Mochi",
+          plushies: []
+        };
+        const mergedMap = new Map();
+        (Array.isArray(base.mailbox) ? base.mailbox : []).forEach(m => {
+          if (m && m.id && !deletedMailIds.has(m.id)) mergedMap.set(m.id, m);
+        });
+        mailboxStore.forEach(m => {
+          if (m && m.id && !deletedMailIds.has(m.id)) mergedMap.set(m.id, m);
+        });
+        base.mailbox = Array.from(mergedMap.values());
+
+        await fetch(VIRSAGILAND_NPOINT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify(base)
+        });
+      } catch (e) {}
+    }
+
     function initMailboxMqttSync() {
       if (typeof mqtt === "undefined") return;
       try {
@@ -1003,15 +1032,16 @@
         });
 
         client.on("connect", () => {
-          client.subscribe(MQTT_HOUSE_STATE_TOPIC, { qos: 1 });
+          client.subscribe(MQTT_HOUSE_TOPIC_V3, { qos: 1 });
+          client.subscribe(MQTT_HOUSE_TOPIC_V2, { qos: 1 });
           client.subscribe(MQTT_ROOM_WILDCARD, { qos: 0 });
         });
 
         client.on("message", (topic, message) => {
           try {
             const data = JSON.parse(message.toString());
-            if (data && (Array.isArray(data.mailbox) || Array.isArray(data.deletedIds))) {
-              mergeMailboxFromSource(data.mailbox || [], data.deletedIds || []);
+            if (data && (Array.isArray(data.mailbox) || Array.isArray(data.explicitDeletedIds))) {
+              mergeMailboxFromSource(data.mailbox || [], data.explicitDeletedIds || []);
             }
           } catch (e) {}
         });
@@ -1019,6 +1049,8 @@
     }
 
     async function loadMailboxData() {
+      // Hapus cache daftar blokir lama agar surat yang masih ada di widget tetap terjaga
+      deletedMailIds.clear();
       if (mailboxStore.length > 0) {
         renderMailbox();
       }
@@ -1029,13 +1061,16 @@
         });
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
-        if (data) {
-          mergeMailboxFromSource(data.mailbox || [], data.deletedIds || []);
+        const remoteMailbox = (data && Array.isArray(data.mailbox)) ? data.mailbox : [];
+
+        mergeMailboxFromSource(remoteMailbox, []);
+
+        // Jika di widget ada surat yang ternyata belum masuk di npoint, dorong ke npoint agar muncul di VirSagiland!
+        if (mailboxStore.length > remoteMailbox.length) {
+          await pushCachedMailboxToNpoint(data);
         }
       } catch (e) {
-        if (mailboxStore.length === 0) {
-          renderMailbox();
-        }
+        renderMailbox();
       }
     }
 
