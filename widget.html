@@ -703,9 +703,31 @@
     }
 
     // =========================================================================
-    // 2. MENU A-CARE-RIUM
+    // 2. MENU A-CARE-RIUM (REALTIME DECAY BERBASIS LAST_UPDATED)
     // =========================================================================
-    function renderFansiHunger(hungerVal, feedsToday = null) {
+    let fansiSnapshot = null;
+
+    function calculateRealtimeHunger(snapshot) {
+      if (!snapshot || typeof snapshot.hunger === "undefined") return 0;
+      const baseHunger = Number(snapshot.hunger) || 0;
+      if (snapshot.status === "gone" || baseHunger <= 0) return 0;
+
+      const lastUpdated = Number(snapshot.last_updated) || Date.now();
+      const elapsedSec = Math.max(0, (Date.now() - lastUpdated) / 1000);
+      const elapsedHours = elapsedSec / 3600;
+
+      // Mengikuti aturan di aquarium update.html: jika > 72 jam tidak dibuka, minimal 60%
+      if (elapsedHours > 72) {
+        return Math.round(Math.max(60, baseHunger));
+      }
+
+      // Mengikuti awayHungerRate di aquarium update.html (0.035 * 0.55 per detik)
+      const awayHungerRate = 0.035 * 0.55;
+      const currentHunger = Math.max(0, baseHunger - (elapsedSec * awayHungerRate));
+      return Math.round(currentHunger);
+    }
+
+    function renderFansiHunger(hungerVal, feedsToday = null, statusOverride = "") {
       const hunger = Math.max(0, Math.min(100, Math.round(Number(hungerVal) || 0)));
       const badge = document.getElementById("fansiBadge");
       const emoji = document.getElementById("fansiEmoji");
@@ -717,7 +739,19 @@
       bar.style.width = `${hunger}%`;
       const mealInfo = feedsToday !== null ? ` • ${feedsToday}/3 makan` : "";
 
-      if (hunger <= 30) {
+      if (statusOverride === "gone") {
+        badge.className = "status-chip alert";
+        emoji.textContent = "✨";
+        stateText.textContent = "Ke Bintang";
+        subText.textContent = "Tetaskan ikan baru";
+        bar.style.background = "var(--sagi)";
+      } else if (hunger <= 0 || statusOverride === "critical") {
+        badge.className = "status-chip alert";
+        emoji.textContent = "🆘";
+        stateText.textContent = "Kritis / Terdampar!";
+        subText.textContent = `0% • Butuh makan segera!`;
+        bar.style.background = "var(--sagi)";
+      } else if (hunger <= 35) {
         badge.className = "status-chip alert";
         emoji.textContent = "🥺";
         stateText.textContent = "Fansi Lapar!";
@@ -738,6 +772,15 @@
       }
     }
 
+    function updateRealtimeFansiUI() {
+      if (!fansiSnapshot) return;
+      const liveHunger = calculateRealtimeHunger(fansiSnapshot);
+      const feedsToday = typeof fansiSnapshot.feeds_today !== "undefined"
+        ? Number(fansiSnapshot.feeds_today)
+        : null;
+      renderFansiHunger(liveHunger, feedsToday, fansiSnapshot.status || "");
+    }
+
     async function loadFansiData() {
       try {
         const res = await fetch(`${ACARERIUM_API_URL}?action=get_aquarium&_nocache=${Date.now()}`, {
@@ -746,12 +789,11 @@
         const json = await res.json();
         const data = json.data || json;
         if (data && typeof data.hunger !== "undefined") {
-          const hunger = Number(data.hunger);
-          const feedsToday = typeof data.feeds_today !== "undefined" ? Number(data.feeds_today) : null;
-          renderFansiHunger(hunger, feedsToday);
+          fansiSnapshot = data;
+          updateRealtimeFansiUI();
         }
       } catch (e) {
-        if (document.getElementById("fansiBadge").textContent === "--%") {
+        if (!fansiSnapshot && document.getElementById("fansiBadge").textContent === "--%") {
           document.getElementById("fansiStateText").textContent = "Offline";
           document.getElementById("fansiSubText").textContent = "Ketuk ↻ untuk cek";
         }
@@ -1114,8 +1156,14 @@
       refreshAll(false);
       setInterval(() => {
         renderMeetUI();
+        updateRealtimeFansiUI();
         if (harvestedPlants.length) renderGreenhouseReminder(harvestedPlants);
-      }, 30000);
+      }, 5000);
+      setInterval(() => {
+        if (document.visibilityState === "visible") {
+          loadFansiData();
+        }
+      }, 60000);
     });
   </script>
 </body>
