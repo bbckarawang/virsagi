@@ -556,13 +556,15 @@ async function openPlushieShelfModal(fetchLatest = true) {
 async function deletePlushieFromShelf(plushieId) {
   if (typeof deletedIds !== "undefined") {
     deletedIds.add(plushieId);
-    localStorage.setItem("virsagi_deleted_ids", JSON.stringify(Array.from(deletedIds)));
+    if (typeof saveDeletedIdsLocal === "function") {
+      saveDeletedIdsLocal();
+    }
   }
   if (typeof houseCloudData !== "undefined" && Array.isArray(houseCloudData.plushies)) {
     houseCloudData.plushies = houseCloudData.plushies.filter(p => p.id !== plushieId);
     openPlushieShelfModal(false);
     if (typeof saveHouseCloudData === "function") {
-      await saveHouseCloudData("🗑️ Boneka dilepas dari rak");
+      await saveHouseCloudData("🗑️ Boneka dilepas dari rak", false, plushieId);
     }
   }
 }
