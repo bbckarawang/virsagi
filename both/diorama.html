@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MiniWorld 3D — Diorama &amp; Pembuat Dunia Miniatur</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      touch-action: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .btn-press:active { transform: scale(0.93); }
+  </style>
+</head>
+<body class="text-slate-100">
+
+  <div id="canvas-container"></div>
+
+  <!-- Top HUD -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 pointer-events-none flex items-center justify-between gap-2">
+    <!-- Brand & Story Title -->
+    <div class="glass rounded-2xl px-3 py-2 flex items-center gap-2.5 pointer-events-auto max-w-[58%] sm:max-w-xs">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-lg shrink-0 shadow">🌍</div>
+      <div class="min-w-0 leading-tight">
+        <div class="text-xs font-bold text-white truncate">MiniWorld 3D</div>
+        <div id="story-subtitle" class="text-[11px] text-emerald-300 truncate">Desa Tepi Sungai</div>
+      </div>
+    </div>
+
+    <!-- Time of Day + Actions -->
+    <div class="glass rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto">
+      <button id="btn-mood-day" title="Pagi Cerah" class="btn-press p-1.5 rounded-xl bg-amber-500/30 text-amber-200 text-sm transition">☀️</button>
+      <button id="btn-mood-sunset" title="Senja" class="btn-press p-1.5 rounded-xl hover:bg-white/10 text-sm transition">🌅</button>
+      <button id="btn-mood-night" title="Malam Berbintang" class="btn-press p-1.5 rounded-xl hover:bg-white/10 text-sm transition">🌙</button>
+      <div class="w-px h-5 bg-white/15 mx-0.5"></div>
+      <button id="btn-undo" title="Undo" class="btn-press p-1.5 rounded-xl hover:bg-white/10 disabled:opacity-35 text-sm">↩️</button>
+      <button id="btn-sound" title="Suara" class="btn-press p-1.5 rounded-xl hover:bg-white/10 text-sm">🔊</button>
+      <button id="btn-menu" title="Menu &amp; Cerita" class="btn-press p-1.5 rounded-xl hover:bg-white/10 text-sm">☰</button>
+    </div>
+  </header>
+
+  <!-- Right Floating Camera Controls -->
+  <aside class="fixed right-2.5 sm:right-4 top-1/2 -translate-y-1/2 z-20 pointer-events-auto">
+    <div class="glass rounded-2xl p-1.5 flex flex-col items-center gap-1">
+      <button id="btn-zoom-in" title="Perbesar" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 font-bold text-lg">+</button>
+      <button id="btn-zoom-out" title="Perkecil" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 font-bold text-lg">−</button>
+      <div class="w-5 h-px bg-white/15 my-0.5"></div>
+      <button id="btn-cam-reset" title="Reset Kamera" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 text-xs font-bold">↺</button>
+    </div>
+  </aside>
+
+  <!-- Bottom Builder Dock -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 pointer-events-none flex justify-center">
+    <div class="glass rounded-3xl p-2.5 sm:p-3 w-full max-w-xl pointer-events-auto flex flex-col gap-2">
+      
+      <!-- Row 1: Mode + Rotate + Category Tabs -->
+      <div class="flex items-center gap-2">
+        <div class="flex bg-slate-900/80 rounded-xl p-1 border border-white/10 shrink-0">
+          <button id="mode-place" class="btn-press px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow transition">✨ Taruh</button>
+          <button id="mode-erase" class="btn-press px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">🗑️ Hapus</button>
+        </div>
+
+        <button id="btn-rotate-obj" title="Putar Objek 90°" class="btn-press shrink-0 px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-semibold">
+          ↻ <span id="rot-label">0°</span>
+        </button>
+
+        <div id="cat-tabs" class="flex items-center gap-1 overflow-x-auto no-scrollbar flex-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Row 2: Item Palette -->
+      <div id="item-list" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </footer>
+
+  <!-- Menu / Presets Modal -->
+  <div id="modal-menu" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+    <div class="glass rounded-3xl w-full max-w-md p-5 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">Menu Diorama MiniWorld 3D</h2>
+        <button id="btn-close-menu" class="btn-press p-1.5 rounded-xl hover:bg-white/10 text-slate-300">✕</button>
+      </div>
+
+      <!-- Story Title Input -->
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Judul Cerita Dioramamu</label>
+        <input id="input-story-title" type="text" value="Desa Tepi Sungai" maxlength="32" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400">
+      </div>
+
+      <!-- Presets -->
+      <div class="flex flex-col gap-2">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Template Dunia</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="preset-village" class="btn-press p-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-left">
+            <div class="text-xs font-bold text-emerald-200">🏡 Desa Tepi Sungai</div>
+            <div class="text-[10px] text-slate-300">Sungai, jembatan &amp; rumah</div>
+          </button>
+          <button id="preset-camp" class="btn-press p-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-left">
+            <div class="text-xs font-bold text-amber-200">🏕️ Kemah Hutan</div>
+            <div class="text-[10px] text-slate-300">Tenda, api unggun &amp; pinus</div>
+          </button>
+          <button id="preset-harbor" class="btn-press p-2.5 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/30 text-left">
+            <div class="text-xs font-bold text-blue-200">⛵ Kota Pelabuhan</div>
+            <div class="text-[10px] text-slate-300">Gedung, perahu &amp; mobil</div>
+          </button>
+          <button id="preset-empty" class="btn-press p-2.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-400/30 text-left">
+            <div class="text-xs font-bold text-red-200">🌱 Pulau Kosong</div>
+            <div class="text-[10px] text-slate-300">Mulai rancang dari nol</div>
+          </button>
+        </div>
+      </div>
+
+      <button id="btn-screenshot" class="btn-press w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">
+        📸 Simpan Foto Diorama (PNG)
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 -translate-y-2">
+    <div id="toast-inner" class="glass px-4 py-2 rounded-full text-xs font-semibold text-white shadow-lg"></div>
+  </div>
+
+  <script>
+    (function() {
+      const GRID = 12;
+      const TILE_SIZE = 1.2;
+
+      const CATEGORIES = [
+        { id: 'terrain', label: 'Lahan' },
+        { id: 'nature', label: 'Alam' },
+        { id: 'city', label: 'Kota' },
+        { id: 'life', label: 'Karakter' }
+      ];
+
+      const ITEMS = [
+        // Terrain
+        { id: 'grass', cat: 'terrain', kind: 'terrain', icon: '🟩', name: 'Rumput' },
+        { id: 'water', cat: 'terrain', kind: 'terrain', icon: '💧', name: 'Sungai' },
+        { id: 'path', cat: 'terrain', kind: 'terrain', icon: '🟫', name: 'Jalan' },
+        { id: 'sand', cat: 'terrain', kind: 'terrain', icon: '🟨', name: 'Pasir' },
+        // Nature
+        { id: 'pine', cat: 'nature', kind: 'prop', icon: '🌲', name: 'Cemara' },
+        { id: 'tree', cat: 'nature', kind: 'prop', icon: '🌳', name: 'Pohon' },
+        { id: 'flower', cat: 'nature', kind: 'prop', icon: '🌸', name: 'Bunga' },
+        { id: 'rock', cat: 'nature', kind: 'prop', icon: '🪨', name: 'Batu' },
+        { id: 'cloud', cat: 'nature', kind: 'prop', icon: '☁️', name: 'Awan' },
+        // City
+        { id: 'house', cat: 'city', kind: 'prop', icon: '🏠', name: 'Rumah' },
+        { id: 'cafe', cat: 'city', kind: 'prop', icon: '🏢', name: 'Gedung' },
+        { id: 'lamp', cat: 'city', kind: 'prop', icon: '🏮', name: 'Lampu' },
+        { id: 'bridge', cat: 'city', kind: 'prop', icon: '🌉', name: 'Jembatan' },
+        { id: 'camp', cat: 'city', kind: 'prop', icon: '⛺', name: 'Kemah' },
+        // Life
+        { id: 'person', cat: 'life', kind: 'prop', icon: '🚶', name: 'Warga' },
+        { id: 'sheep', cat: 'life', kind: 'prop', icon: '🐑', name: 'Domba' },
+        { id: 'boat', cat: 'life', kind: 'prop', icon: '⛵', name: 'Perahu' },
+        { id: 'car', cat: 'life', kind: 'prop', icon: '🚗', name: 'Mobil' }
+      ];
+
+      const state = {
+        mode: 'place', // 'place' | 'erase'
+        activeCat: 'nature',
+        selectedItem: ITEMS[4], // pine
+        rotationStep: 0, // 0, 1, 2, 3 (x 90 deg)
+        mood: 'day', // 'day' | 'sunset' | 'night'
+        soundEnabled: true,
+        tiles: [], // 2D [gx][gz] -> { terrain, mesh, propType, propRot, propMesh }
+        undoStack: []
+      };
+
+      // ==========================================
+      // AUDIO & TOAST
+      // ==========================================
+      let audioCtx = null;
+      function playSound(freq = 480) {
+        if (!state.soundEnabled) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.06);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.075);
+        } catch (e) {}
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const t = document.getElementById('toast');
+        document.getElementById('toast-inner').textContent = msg;
+        t.classList.remove('opacity-0', '-translate-y-2');
+        t.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          t.classList.add('opacity-0', '-translate-y-2');
+          t.classList.remove('opacity-100', 'translate-y-0');
+        }, 2000);
+      }
+
+      // ==========================================
+      // THREE.JS SCENE & LIGHTING
+      // ==========================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#7dd3fc');
+      scene.fog = new THREE.Fog('#7dd3fc', 35, 75);
+
+      const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 150);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+      scene.add(ambientLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+      sunLight.position.set(14, 22, 12);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 2;
+      sunLight.shadow.camera.far = 60;
+      const dSh = 12;
+      sunLight.shadow.camera.left = -dSh;
+      sunLight.shadow.camera.right = dSh;
+      sunLight.shadow.camera.top = dSh;
+      sunLight.shadow.camera.bottom = -dSh;
+      scene.add(sunLight);
+
+      // Stars for night mood
+      const starGeo = new THREE.BufferGeometry();
+      const starPos = [];
+      for (let i = 0; i < 180; i++) {
+        starPos.push((Math.random() - 0.5) * 70, 8 + Math.random() * 25, (Math.random() - 0.5) * 70);
+      }
+      starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+      const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.25, transparent: true, opacity: 0 });
+      const stars = new THREE.Points(starGeo, starMat);
+      scene.add(stars);
+
+      // Orbit Camera
+      const orbit = { theta: Math.PI / 4, phi: Math.PI / 3.1, radius: 19, target: new THREE.Vector3(0, 0.8, 0) };
+      function updateCamera() {
+        orbit.phi = Math.max(0.12, Math.min(Math.PI / 2 - 0.04, orbit.phi));
+        orbit.radius = Math.max(8, Math.min(36, orbit.radius));
+        camera.position.x = orbit.target.x + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta);
+        camera.position.y = orbit.target.y + orbit.radius * Math.cos(orbit.phi);
+        camera.position.z = orbit.target.z + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta);
+        camera.lookAt(orbit.target);
+      }
+      updateCamera();
+
+      // ==========================================
+      // FLOATING DIORAMA PEDESTAL
+      // ==========================================
+      const baseSize = GRID * TILE_SIZE;
+      const earthGeo = new THREE.BoxGeometry(baseSize + 0.5, 1.3, baseSize + 0.5);
+      const earthMat = new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.9 });
+      const earthMesh = new THREE.Mesh(earthGeo, earthMat);
+      earthMesh.position.y = -0.85;
+      earthMesh.receiveShadow = true;
+      scene.add(earthMesh);
+
+      const rockBaseGeo = new THREE.BoxGeometry(baseSize - 0.8, 0.7, baseSize - 0.8);
+      const rockBaseMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.95 });
+      const rockBase = new THREE.Mesh(rockBaseGeo, rockBaseMat);
+      rockBase.position.y = -1.85;
+      scene.add(rockBase);
+
+      // Groups for tiles and props
+      const tileGroup = new THREE.Group();
+      const propGroup = new THREE.Group();
+      scene.add(tileGroup);
+      scene.add(propGroup);
+
+      // Track emissive meshes & point lights for Night Mode
+      const nightGlowMeshes = [];
+      const nightLights = [];
+
+      function getWorldPos(gx, gz) {
+        return {
+          x: (gx - GRID / 2 + 0.5) * TILE_SIZE,
+          z: (gz - GRID / 2 + 0.5) * TILE_SIZE
+        };
+      }
+
+      const TERRAIN_COLORS = {
+        grass: '#4ade80',
+        water: '#38bdf8',
+        path: '#d6b384',
+        sand: '#fde047'
+      };
+
+      function initGrid() {
+        tileGroup.clear();
+        propGroup.clear();
+        nightGlowMeshes.length = 0;
+        nightLights.length = 0;
+        state.tiles = [];
+
+        const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.03, 0.3, TILE_SIZE - 0.03);
+        for (let gx = 0; gx < GRID; gx++) {
+          state.tiles[gx] = [];
+          for (let gz = 0; gz < GRID; gz++) {
+            const mat = new THREE.MeshStandardMaterial({ color: TERRAIN_COLORS.grass, roughness: 0.7 });
+            const mesh = new THREE.Mesh(tileGeo, mat);
+            const wp = getWorldPos(gx, gz);
+            mesh.position.set(wp.x, -0.05, wp.z);
+            mesh.receiveShadow = true;
+            mesh.userData = { gx, gz };
+            tileGroup.add(mesh);
+            state.tiles[gx][gz] = { terrain: 'grass', mesh, propType: null, propRot: 0, propMesh: null };
+          }
+        }
+      }
+
+      function setTileTerrain(gx, gz, terrainType) {
+        const cell = state.tiles[gx]?.[gz];
+        if (!cell) return;
+        cell.terrain = terrainType;
+        cell.mesh.material.color.set(TERRAIN_COLORS[terrainType]);
+        if (terrainType === 'water') {
+          cell.mesh.position.y = -0.16;
+          cell.mesh.material.roughness = 0.15;
+          cell.mesh.material.metalness = 0.2;
+        } else {
+          cell.mesh.position.y = -0.05;
+          cell.mesh.material.roughness = 0.75;
+          cell.mesh.material.metalness = 0.0;
+        }
+      }
+
+      // ==========================================
+      // 3D MINIATURE PROP BUILDERS
+      // ==========================================
+      function createPropMesh(type) {
+        const g = new THREE.Group();
+        const isNight = state.mood === 'night';
+
+        if (type === 'pine') {
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.45, 8), new THREE.MeshStandardMaterial({ color: '#78350f' }));
+          trunk.position.y = 0.22; trunk.castShadow = true; g.add(trunk);
+          const leafMat = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.8 });
+          [0.55, 0.9, 1.25].forEach((y, i) => {
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(0.45 - i * 0.1, 0.55, 7), leafMat);
+            cone.position.y = y; cone.castShadow = true; g.add(cone);
+          });
+        } else if (type === 'tree') {
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.6, 8), new THREE.MeshStandardMaterial({ color: '#78350f' }));
+          trunk.position.y = 0.3; trunk.castShadow = true; g.add(trunk);
+          const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), new THREE.MeshStandardMaterial({ color: '#22c55e', roughness: 0.75 }));
+          crown.position.y = 0.85; crown.castShadow = true; g.add(crown);
+        } else if (type === 'flower') {
+          const bush = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), new THREE.MeshStandardMaterial({ color: '#16a34a' }));
+          bush.position.y = 0.15; bush.scale.y = 0.7; bush.castShadow = true; g.add(bush);
+          const cols = ['#f43f5e', '#facc15', '#ec4899'];
+          cols.forEach((c, i) => {
+            const fl = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), new THREE.MeshStandardMaterial({ color: c }));
+            fl.position.set((i - 1) * 0.14, 0.28, (i % 2 === 0 ? 0.08 : -0.08));
+            g.add(fl);
+          });
+        } else if (type === 'rock') {
+          const mat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.9 });
+          const r1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), mat);
+          r1.position.set(-0.08, 0.16, 0); r1.scale.set(1.1, 0.75, 1); r1.castShadow = true; g.add(r1);
+          const r2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), mat);
+          r2.position.set(0.18, 0.1, 0.1); r2.castShadow = true; g.add(r2);
+        } else if (type === 'cloud') {
+          const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 });
+          [[-0.22, 0], [0, 0.12], [0.24, -0.02]].forEach(([x, y], i) => {
+            const p = new THREE.Mesh(new THREE.SphereGeometry(i === 1 ? 0.28 : 0.2, 10, 10), mat);
+            p.position.set(x, 3.4 + y, 0);
+            p.castShadow = true;
+            g.add(p);
+          });
+        } else if (type === 'house') {
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.62, 0.76), new THREE.MeshStandardMaterial({ color: '#fef3c7' }));
+          wall.position.y = 0.31; wall.castShadow = true; wall.receiveShadow = true; g.add(wall);
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(0.68, 0.48, 4), new THREE.MeshStandardMaterial({ color: '#dc2626' }));
+          roof.position.y = 0.85; roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
+          const door = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.32, 0.05), new THREE.MeshStandardMaterial({ color: '#78350f' }));
+          door.position.set(0, 0.16, 0.38); g.add(door);
+          const winMat = new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#f59e0b', emissiveIntensity: isNight ? 1.4 : 0.1 });
+          const win = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.05), winMat);
+          win.position.set(0.22, 0.38, 0.38); g.add(win);
+          nightGlowMeshes.push(winMat);
+        } else if (type === 'cafe') {
+          const bld = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.35, 0.88), new THREE.MeshStandardMaterial({ color: '#94a3b8' }));
+          bld.position.y = 0.675; bld.castShadow = true; bld.receiveShadow = true; g.add(bld);
+          const winMat = new THREE.MeshStandardMaterial({ color: '#bae6fd', emissive: '#fde047', emissiveIntensity: isNight ? 1.2 : 0.05 });
+          nightGlowMeshes.push(winMat);
+          for (let y = 0.4; y <= 1.05; y += 0.35) {
+            [-0.2, 0.2].forEach(x => {
+              const w = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.9), winMat);
+              w.position.set(x, y, 0); g.add(w);
+            });
+          }
+        } else if (type === 'lamp') {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.95, 8), new THREE.MeshStandardMaterial({ color: '#1e293b' }));
+          pole.position.y = 0.475; pole.castShadow = true; g.add(pole);
+          const bulbMat = new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#facc15', emissiveIntensity: isNight ? 2.0 : 0.2 });
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), bulbMat);
+          bulb.position.y = 0.98; g.add(bulb);
+          nightGlowMeshes.push(bulbMat);
+          const pt = new THREE.PointLight('#fde047', isNight ? 1.4 : 0, 4.5);
+          pt.position.y = 1.05; g.add(pt);
+          nightLights.push(pt);
+        } else if (type === 'bridge') {
+          const wood = new THREE.MeshStandardMaterial({ color: '#92400e' });
+          const deck = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.1, 0.72), wood);
+          deck.position.y = 0.22; deck.castShadow = true; g.add(deck);
+          [-0.3, 0.3].forEach(z => {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.14, 0.06), wood);
+            rail.position.set(0, 0.34, z); g.add(rail);
+          });
+        } else if (type === 'camp') {
+          const tent = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.55, 4), new THREE.MeshStandardMaterial({ color: '#f97316' }));
+          tent.position.set(-0.1, 0.275, -0.1); tent.rotation.y = Math.PI / 4; tent.castShadow = true; g.add(tent);
+          const fireMat = new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#f97316', emissiveIntensity: isNight ? 2.2 : 0.6 });
+          const fire = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.24, 6), fireMat);
+          fire.position.set(0.28, 0.12, 0.28); g.add(fire);
+          nightGlowMeshes.push(fireMat);
+          const pt = new THREE.PointLight('#fb923c', isNight ? 1.3 : 0.2, 4);
+          pt.position.set(0.28, 0.35, 0.28); g.add(pt);
+          nightLights.push(pt);
+        } else if (type === 'person') {
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.35, 8), new THREE.MeshStandardMaterial({ color: '#3b82f6' }));
+          body.position.y = 0.18; body.castShadow = true; g.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), new THREE.MeshStandardMaterial({ color: '#fed7aa' }));
+          head.position.y = 0.44; head.castShadow = true; g.add(head);
+        } else if (type === 'sheep') {
+          const wool = new THREE.MeshStandardMaterial({ color: '#f8fafc' });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.42), wool);
+          body.position.y = 0.22; body.castShadow = true; g.add(body);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), new THREE.MeshStandardMaterial({ color: '#334155' }));
+          head.position.set(0, 0.28, 0.24); g.add(head);
+        } else if (type === 'boat') {
+          const hull = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.78), new THREE.MeshStandardMaterial({ color: '#b45309' }));
+          hull.position.y = 0.05; hull.castShadow = true; g.add(hull);
+          const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 6), new THREE.MeshStandardMaterial({ color: '#78350f' }));
+          mast.position.y = 0.35; g.add(mast);
+          const sail = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.42, 0.36), new THREE.MeshStandardMaterial({ color: '#ffffff' }));
+          sail.position.set(0, 0.38, 0.08); g.add(sail);
+        } else if (type === 'car') {
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.78), new THREE.MeshStandardMaterial({ color: '#ef4444' }));
+          body.position.y = 0.14; body.castShadow = true; g.add(body);
+          const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.18, 0.42), new THREE.MeshStandardMaterial({ color: '#e2e8f0' }));
+          cabin.position.set(0, 0.32, -0.04); g.add(cabin);
+        }
+        return g;
+      }
+
+      function placeProp(gx, gz, propType, rotStep, recordUndo = true) {
+        const cell = state.tiles[gx]?.[gz];
+        if (!cell) return;
+        if (recordUndo) {
+          state.undoStack.push({
+            gx, gz,
+            prevTerrain: cell.terrain,
+            prevProp: cell.propType,
+            prevRot: cell.propRot
+          });
+          document.getElementById('btn-undo').disabled = false;
+        }
+        if (cell.propMesh) {
+          propGroup.remove(cell.propMesh);
+          cell.propMesh = null;
+        }
+        cell.propType = propType;
+        cell.propRot = rotStep;
+        if (propType) {
+          const mesh = createPropMesh(propType);
+          const wp = getWorldPos(gx, gz);
+          const yOffset = cell.terrain === 'water' && propType !== 'bridge' && propType !== 'boat' ? -0.1 : 0.1;
+          mesh.position.set(wp.x, yOffset, wp.z);
+          mesh.rotation.y = (rotStep * Math.PI) / 2;
+          propGroup.add(mesh);
+          cell.propMesh = mesh;
+        }
+      }
+
+      // ==========================================
+      // MOOD (DAY / SUNSET / NIGHT)
+      // ==========================================
+      function setMood(m) {
+        state.mood = m;
+        const isNight = m === 'night';
+        const isSunset = m === 'sunset';
+
+        if (m === 'day') {
+          scene.background.set('#7dd3fc');
+          scene.fog.color.set('#7dd3fc');
+          ambientLight.intensity = 0.65;
+          sunLight.color.set('#fffbeb');
+          sunLight.intensity = 0.95;
+          starMat.opacity = 0;
+        } else if (isSunset) {
+          scene.background.set('#fb923c');
+          scene.fog.color.set('#fb923c');
+          ambientLight.intensity = 0.55;
+          sunLight.color.set('#f97316');
+          sunLight.intensity = 0.85;
+          starMat.opacity = 0.25;
+        } else {
+          scene.background.set('#0f172a');
+          scene.fog.color.set('#0f172a');
+          ambientLight.intensity = 0.28;
+          sunLight.color.set('#93c5fd');
+          sunLight.intensity = 0.35;
+          starMat.opacity = 0.9;
+        }
+
+        nightGlowMeshes.forEach(mat => {
+          mat.emissiveIntensity = isNight ? 1.8 : 0.1;
+        });
+        nightLights.forEach(pt => {
+          pt.intensity = isNight ? 1.4 : 0;
+        });
+
+        ['day', 'sunset', 'night'].forEach(k => {
+          const btn = document.getElementById(`btn-mood-${k}`);
+          btn.className = k === m
+            ? 'btn-press p-1.5 rounded-xl bg-amber-500/30 text-amber-200 text-sm transition'
+            : 'btn-press p-1.5 rounded-xl hover:bg-white/10 text-sm transition';
+        });
+      }
+
+      // ==========================================
+      // PRESETS
+      // ==========================================
+      function loadPreset(name) {
+        initGrid();
+        state.undoStack = [];
+        document.getElementById('btn-undo').disabled = true;
+
+        if (name === 'village') {
+          document.getElementById('story-subtitle').textContent = 'Desa Tepi Sungai';
+          document.getElementById('input-story-title').value = 'Desa Tepi Sungai';
+          for (let z = 0; z < GRID; z++) {
+            setTileTerrain(6, z, 'water');
+            setTileTerrain(7, z, 'water');
+          }
+          for (let x = 2; x <= 9; x++) setTileTerrain(x, 5, 'path');
+          placeProp(6, 5, 'bridge', 0, false);
+          placeProp(7, 5, 'bridge', 0, false);
+          placeProp(3, 3, 'house', 0, false);
+          placeProp(3, 7, 'house', 1, false);
+          placeProp(9, 3, 'cafe', 0, false);
+          placeProp(4, 4, 'lamp', 0, false);
+          placeProp(8, 4, 'lamp', 0, false);
+          placeProp(2, 2, 'pine', 0, false);
+          placeProp(2, 9, 'tree', 0, false);
+          placeProp(10, 8, 'sheep', 2, false);
+          placeProp(9, 9, 'sheep', 1, false);
+          placeProp(6, 9, 'boat', 0, false);
+          placeProp(4, 8, 'cloud', 0, false);
+        } else if (name === 'camp') {
+          document.getElementById('story-subtitle').textContent = 'Kemah Hutan Malam';
+          document.getElementById('input-story-title').value = 'Kemah Hutan Malam';
+          placeProp(5, 5, 'camp', 0, false);
+          placeProp(6, 6, 'person', 2, false);
+          placeProp(3, 4, 'pine', 0, false);
+          placeProp(4, 3, 'pine', 0, false);
+          placeProp(8, 4, 'pine', 0, false);
+          placeProp(7, 8, 'rock', 0, false);
+          placeProp(3, 8, 'tree', 0, false);
+          placeProp(6, 4, 'cloud', 0, false);
+        } else if (name === 'harbor') {
+          document.getElementById('story-subtitle').textContent = 'Kota Pelabuhan Mini';
+          document.getElementById('input-story-title').value = 'Kota Pelabuhan Mini';
+          for (let x = 0; x < GRID; x++) {
+            for (let z = 8; z < GRID; z++) setTileTerrain(x, z, 'water');
+            setTileTerrain(x, 7, 'sand');
+            setTileTerrain(x, 5, 'path');
+          }
+          placeProp(3, 3, 'cafe', 0, false);
+          placeProp(5, 3, 'cafe', 0, false);
+          placeProp(7, 3, 'house', 0, false);
+          placeProp(4, 5, 'car', 1, false);
+          placeProp(8, 5, 'car', 3, false);
+          placeProp(3, 6, 'lamp', 0, false);
+          placeProp(7, 6, 'lamp', 0, false);
+          placeProp(4, 9, 'boat', 1, false);
+          placeProp(8, 10, 'boat', 2, false);
+        } else {
+          document.getElementById('story-subtitle').textContent = 'Pulau Baru';
+          document.getElementById('input-story-title').value = 'Pulau Baru';
+        }
+      }
+
+      // ==========================================
+      // RAYCASTING & INTERACTION
+      // ==========================================
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+      const activePointers = new Map();
+      let isDragging = false, startX = 0, startY = 0, prevPinch = null;
+
+      function handleTap(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        const hits = raycaster.intersectObjects(tileGroup.children, false);
+        if (hits.length === 0) return;
+        const { gx, gz } = hits[0].object.userData;
+        const cell = state.tiles[gx][gz];
+
+        if (state.mode === 'erase') {
+          if (cell.propType) {
+            placeProp(gx, gz, null, 0, true);
+            playSound(300);
+          } else if (cell.terrain !== 'grass') {
+            state.undoStack.push({ gx, gz, prevTerrain: cell.terrain, prevProp: null, prevRot: 0 });
+            document.getElementById('btn-undo').disabled = false;
+            setTileTerrain(gx, gz, 'grass');
+            playSound(300);
+          }
+          return;
+        }
+
+        if (state.selectedItem.kind === 'terrain') {
+          state.undoStack.push({ gx, gz, prevTerrain: cell.terrain, prevProp: cell.propType, prevRot: cell.propRot });
+          document.getElementById('btn-undo').disabled = false;
+          setTileTerrain(gx, gz, state.selectedItem.id);
+          playSound(420);
+        } else {
+          placeProp(gx, gz, state.selectedItem.id, state.rotationStep, true);
+          playSound(560);
+        }
+      }
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 1) {
+          isDragging = false; startX = e.clientX; startY = e.clientY;
+        } else if (activePointers.size === 2) {
+          isDragging = true;
+          const pts = Array.from(activePointers.values());
+          prevPinch = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      });
+
+      renderer.domElement.addEventListener('pointermove', (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        const prev = activePointers.get(e.pointerId);
+        const dx = e.clientX - prev.x;
+        const dy = e.clientY - prev.y;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 1) {
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 7) isDragging = true;
+          if (isDragging) {
+            orbit.theta += dx * 0.0085;
+            orbit.phi -= dy * 0.0085;
+            updateCamera();
+          }
+        } else if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (prevPinch !== null) {
+            orbit.radius += (prevPinch - dist) * 0.045;
+            updateCamera();
+          }
+          prevPinch = dist;
+        }
+      });
+
+      function onEnd(e) {
+        const tap = activePointers.size === 1 && !isDragging;
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) prevPinch = null;
+        if (tap) handleTap(e.clientX, e.clientY);
+      }
+      renderer.domElement.addEventListener('pointerup', onEnd);
+      renderer.domElement.addEventListener('pointercancel', (e) => activePointers.delete(e.pointerId));
+      renderer.domElement.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        orbit.radius += e.deltaY * 0.015;
+        updateCamera();
+      }, { passive: false });
+
+      // ==========================================
+      // UI RENDER & BINDINGS
+      // ==========================================
+      function renderUI() {
+        const catTabs = document.getElementById('cat-tabs');
+        catTabs.innerHTML = '';
+        CATEGORIES.forEach(c => {
+          const b = document.createElement('button');
+          const active = state.activeCat === c.id;
+          b.className = `btn-press shrink-0 px-2.5 py-1 rounded-xl text-[11px] font-semibold border transition ${
+            active ? 'bg-white text-slate-900 border-white' : 'bg-slate-800/80 text-slate-300 border-white/10'
+          }`;
+          b.textContent = c.label;
+          b.addEventListener('click', () => {
+            state.activeCat = c.id;
+            renderUI();
+          });
+          catTabs.appendChild(b);
+        });
+
+        const list = document.getElementById('item-list');
+        list.innerHTML = '';
+        ITEMS.filter(i => i.cat === state.activeCat).forEach(item => {
+          const active = state.selectedItem.id === item.id;
+          const b = document.createElement('button');
+          b.className = `btn-press shrink-0 px-3 py-1.5 rounded-2xl border flex items-center gap-1.5 text-xs font-semibold transition ${
+            active ? 'bg-emerald-500/30 border-emerald-400 text-white' : 'bg-slate-900/70 border-white/10 text-slate-300'
+          }`;
+          b.innerHTML = `<span>${item.icon}</span><span>${item.name}</span>`;
+          b.addEventListener('click', () => {
+            state.selectedItem = item;
+            setMode('place');
+            renderUI();
+            playPopSafe(500);
+          });
+          list.appendChild(b);
+        });
+      }
+
+      function playPopSafe(f) { playSound(f); }
+
+      function setMode(m) {
+        state.mode = m;
+        document.getElementById('mode-place').className = m === 'place'
+          ? 'btn-press px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow transition'
+          : 'btn-press px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+        document.getElementById('mode-erase').className = m === 'erase'
+          ? 'btn-press px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-600 text-white shadow transition'
+          : 'btn-press px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+      }
+
+      document.getElementById('mode-place').addEventListener('click', () => setMode('place'));
+      document.getElementById('mode-erase').addEventListener('click', () => setMode('erase'));
+      document.getElementById('btn-rotate-obj').addEventListener('click', () => {
+        state.rotationStep = (state.rotationStep + 1) % 4;
+        document.getElementById('rot-label').textContent = `${state.rotationStep * 90}°`;
+        playSound(600);
+      });
+
+      document.getElementById('btn-mood-day').addEventListener('click', () => setMood('day'));
+      document.getElementById('btn-mood-sunset').addEventListener('click', () => setMood('sunset'));
+      document.getElementById('btn-mood-night').addEventListener('click', () => setMood('night'));
+
+      document.getElementById('btn-undo').addEventListener('click', () => {
+        if (state.undoStack.length === 0) return;
+        const u = state.undoStack.pop();
+        setTileTerrain(u.gx, u.gz, u.prevTerrain);
+        placeProp(u.gx, u.gz, u.prevProp, u.prevRot, false);
+        document.getElementById('btn-undo').disabled = state.undoStack.length === 0;
+        playSound(340);
+      });
+
+      document.getElementById('btn-sound').addEventListener('click', (e) => {
+        state.soundEnabled = !state.soundEnabled;
+        e.currentTarget.textContent = state.soundEnabled ? '🔊' : '🔇';
+      });
+
+      document.getElementById('btn-zoom-in').addEventListener('click', () => { orbit.radius -= 2.5; updateCamera(); });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => { orbit.radius += 2.5; updateCamera(); });
+      document.getElementById('btn-cam-reset').addEventListener('click', () => {
+        orbit.theta = Math.PI / 4; orbit.phi = Math.PI / 3.1; orbit.radius = 19;
+        updateCamera();
+      });
+
+      const modalMenu = document.getElementById('modal-menu');
+      document.getElementById('btn-menu').addEventListener('click', () => {
+        modalMenu.classList.remove('hidden'); modalMenu.classList.add('flex');
+      });
+      document.getElementById('btn-close-menu').addEventListener('click', () => {
+        modalMenu.classList.add('hidden'); modalMenu.classList.remove('flex');
+      });
+      document.getElementById('input-story-title').addEventListener('input', (e) => {
+        document.getElementById('story-subtitle').textContent = e.target.value || 'MiniWorld 3D';
+      });
+
+      ['village', 'camp', 'harbor', 'empty'].forEach(p => {
+        document.getElementById(`preset-${p}`).addEventListener('click', () => {
+          loadPreset(p);
+          modalMenu.classList.add('hidden'); modalMenu.classList.remove('flex');
+          showToast('Dunia miniatur dimuat!');
+        });
+      });
+
+      document.getElementById('btn-screenshot').addEventListener('click', () => {
+        renderer.render(scene, camera);
+        const link = document.createElement('a');
+        link.download = `miniworld-3d-${Date.now()}.png`;
+        link.href = renderer.domElement.toDataURL('image/png');
+        link.click();
+        showToast('Foto diorama berhasil disimpan!');
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function() {
+        renderUI();
+        loadPreset('village');
+        setMood('day');
+        animate();
+      };
+    })();
+  </script>
+</body>
+</html>
