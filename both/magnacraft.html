@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MagnaCraft 3D — Ubin Magnetik &amp; Tangram 3D</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #090d16; font-family: system-ui, sans-serif; touch-action: none; }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
+    .glass { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.14); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .btn-press:active { transform: scale(0.94); }
+    .swatch-active { transform: scale(1.18); box-shadow: 0 0 0 2.5px #fff; }
+  </style>
+</head>
+<body class="text-slate-100">
+
+  <div id="canvas-container"></div>
+
+  <!-- Top HUD -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-3 pointer-events-none flex items-center justify-between gap-2">
+    <div class="glass rounded-2xl px-3 py-2 flex items-center gap-2 pointer-events-auto">
+      <span class="text-xl">🔷</span>
+      <div class="leading-tight">
+        <div class="text-xs font-bold text-white">MagnaCraft 3D</div>
+        <div class="text-[10px] text-cyan-300">Ubin Terpasang: <strong id="tile-count">0</strong></div>
+      </div>
+    </div>
+
+    <div class="glass rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto">
+      <button id="btn-undo" class="btn-press p-1.5 rounded-xl hover:bg-white/10 disabled:opacity-35 text-sm">↩️</button>
+      <button id="btn-preset" class="btn-press px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold">✨ Contoh</button>
+      <button id="btn-clear" class="btn-press p-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/35 text-red-200 text-sm">🧹</button>
+    </div>
+  </header>
+
+  <!-- Right Zoom Controls -->
+  <aside class="fixed right-3 top-1/2 -translate-y-1/2 z-20 pointer-events-auto">
+    <div class="glass rounded-2xl p-1.5 flex flex-col gap-1">
+      <button id="btn-zoom-in" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 font-bold text-lg">+</button>
+      <button id="btn-zoom-out" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 font-bold text-lg">−</button>
+      <button id="btn-cam-reset" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 text-xs font-bold">↺</button>
+    </div>
+  </aside>
+
+  <!-- Bottom Builder Dock -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 p-3 pointer-events-none flex justify-center">
+    <div class="glass rounded-3xl p-3 w-full max-w-xl pointer-events-auto flex flex-col gap-2">
+      
+      <!-- Row 1: Mode + Tilt + Rotate -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div class="flex bg-slate-900/80 rounded-xl p-1 border border-white/10 shrink-0">
+          <button id="mode-place" class="btn-press px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-600 text-white">🧲 Tempel</button>
+          <button id="mode-erase" class="btn-press px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300">🗑️ Lepas</button>
+        </div>
+
+        <button id="btn-tilt" class="btn-press shrink-0 px-2.5 py-1.5 rounded-xl bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-xs font-semibold">
+          📐 <span id="tilt-label">Tegak (90°)</span>
+        </button>
+
+        <button id="btn-rot" class="btn-press shrink-0 px-2.5 py-1.5 rounded-xl bg-amber-500/25 border border-amber-400/40 text-amber-200 text-xs font-semibold">
+          ↻ <span id="rot-label">0°</span>
+        </button>
+      </div>
+
+      <!-- Row 2: Tile Shapes -->
+      <div id="shape-list" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Row 3: Translucent Jewel Colors -->
+      <div id="color-list" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 px-1">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function() {
+      const TILE_SIZE = 1.4;
+      const GRID = 10;
+
+      const SHAPES = [
+        { id: 'square', icon: '🟦', name: 'Persegi' },
+        { id: 'triangle', icon: '🔺', name: 'Segitiga' },
+        { id: 'rightTri', icon: '📐', name: 'Siku-Siku' },
+        { id: 'pentagon', icon: '⬟', name: 'Segilima' },
+        { id: 'hexagon', icon: '⬡', name: 'Segienam' }
+      ];
+
+      const TILTS = [
+        { deg: 0, label: 'Datar (0°)' },
+        { deg: 90, label: 'Tegak (90°)' },
+        { deg: 45, label: 'Atap (45°)' },
+        { deg: 60, label: 'Piramida (60°)' }
+      ];
+
+      const COLORS = [
+        '#ef4444', '#3b82f6', '#10b981', '#f59e0b',
+        '#a855f7', '#06b6d4', '#ec4899', '#e2e8f0'
+      ];
+
+      const state = {
+        mode: 'place',
+        shape: 'square',
+        tiltIdx: 1, // Default Tegak 90°
+        rotStep: 0, // 0, 1, 2, 3 (x 90°)
+        color: COLORS[1],
+        tiles: [],
+        presetIdx: 0
+      };
+
+      // Three.js Setup
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#090d16');
+
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 120);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      container.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+      const l1 = new THREE.DirectionalLight(0xffffff, 0.85);
+      l1.position.set(10, 16, 12);
+      scene.add(l1);
+
+      // Base Grid Platform
+      const baseGeo = new THREE.BoxGeometry(GRID * TILE_SIZE, 0.25, GRID * TILE_SIZE);
+      const baseMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.7 });
+      const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+      baseMesh.position.y = -0.125;
+      scene.add(baseMesh);
+
+      const gridHelper = new THREE.GridHelper(GRID * TILE_SIZE, GRID, 0x38bdf8, 0x334155);
+      gridHelper.position.y = 0.01;
+      scene.add(gridHelper);
+
+      const tileGroup = new THREE.Group();
+      scene.add(tileGroup);
+
+      // Orbit Camera
+      const orbit = { theta: Math.PI / 4, phi: Math.PI / 3.1, radius: 16 };
+      function updateCamera() {
+        orbit.phi = Math.max(0.12, Math.min(Math.PI / 2 - 0.04, orbit.phi));
+        orbit.radius = Math.max(6, Math.min(32, orbit.radius));
+        camera.position.set(
+          orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta),
+          orbit.radius * Math.cos(orbit.phi),
+          orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta)
+        );
+        camera.lookAt(0, 1.2, 0);
+      }
+      updateCamera();
+
+      // Create Translucent Magnetic Tile Geometry
+      function createTileGeometry(shapeId) {
+        const s = TILE_SIZE;
+        const h = s / 2;
+        const shape = new THREE.Shape();
+        if (shapeId === 'square') {
+          shape.moveTo(-h, 0); shape.lineTo(h, 0); shape.lineTo(h, s); shape.lineTo(-h, s); shape.closePath();
+        } else if (shapeId === 'triangle') {
+          const triH = s * 0.866;
+          shape.moveTo(-h, 0); shape.lineTo(h, 0); shape.lineTo(0, triH); shape.closePath();
+        } else if (shapeId === 'rightTri') {
+          shape.moveTo(-h, 0); shape.lineTo(h, 0); shape.lineTo(-h, s); shape.closePath();
+        } else {
+          const sides = shapeId === 'pentagon' ? 5 : 6;
+          const r = h * 0.95;
+          for (let i = 0; i < sides; i++) {
+            const a = (i * Math.PI * 2) / sides - Math.PI / 2;
+            const px = Math.cos(a) * r, py = Math.sin(a) * r + r;
+            if (i === 0) shape.moveTo(px, py); else shape.lineTo(px, py);
+          }
+          shape.closePath();
+        }
+        return new THREE.ExtrudeGeometry(shape, { depth: 0.06, bevelEnabled: false });
+      }
+
+      function addTile(x, y, z, shapeId, colorHex, tiltDeg, rotStep) {
+        const geo = createTileGeometry(shapeId);
+        const mat = new THREE.MeshPhysicalMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: 0.68,
+          roughness: 0.15,
+          metalness: 0.05,
+          side: THREE.DoubleSide
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+
+        // Glowing magnetic edge frame
+        const edges = new THREE.EdgesGeometry(geo);
+        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 }));
+        mesh.add(line);
+
+        const holder = new THREE.Group();
+        holder.position.set(x, y, z);
+        holder.rotation.y = (rotStep * Math.PI) / 2;
+        mesh.rotation.x = ((90 - tiltDeg) * Math.PI) / 180;
+        holder.add(mesh);
+
+        const id = Date.now() + Math.random();
+        mesh.userData.tileId = id;
+        tileGroup.add(holder);
+        state.tiles.push({ id, holder });
+        document.getElementById('tile-count').textContent = state.tiles.length;
+      }
+
+      function removeLastTile() {
+        if (state.tiles.length === 0) return;
+        const t = state.tiles.pop();
+        tileGroup.remove(t.holder);
+        document.getElementById('tile-count').textContent = state.tiles.length;
+      }
+
+      function clearAll() {
+        tileGroup.clear();
+        state.tiles = [];
+        document.getElementById('tile-count').textContent = '0';
+      }
+
+      function loadPreset(idx) {
+        clearAll();
+        if (idx === 0) {
+          // Kastil Kaca
+          const s = TILE_SIZE;
+          addTile(0, 0, -s / 2, 'square', '#3b82f6', 90, 0);
+          addTile(0, 0, s / 2, 'square', '#3b82f6', 90, 2);
+          addTile(-s / 2, 0, 0, 'square', '#06b6d4', 90, 1);
+          addTile(s / 2, 0, 0, 'square', '#06b6d4', 90, 3);
+          addTile(0, s, -s / 2, 'triangle', '#ec4899', 55, 0);
+          addTile(0, s, s / 2, 'triangle', '#ec4899', 55, 2);
+          addTile(-s / 2, s, 0, 'triangle', '#a855f7', 55, 1);
+          addTile(s / 2, s, 0, 'triangle', '#a855f7', 55, 3);
+        } else if (idx === 1) {
+          // Piramida Kristal
+          const s = TILE_SIZE;
+          addTile(0, 0, -s / 2, 'triangle', '#f59e0b', 55, 0);
+          addTile(0, 0, s / 2, 'triangle', '#ef4444', 55, 2);
+          addTile(-s / 2, 0, 0, 'triangle', '#10b981', 55, 1);
+          addTile(s / 2, 0, 0, 'triangle', '#3b82f6', 55, 3);
+        } else {
+          // Menara Segienam
+          addTile(0, 0, 0, 'hexagon', '#10b981', 0, 0);
+          addTile(0, 0, -0.6, 'square', '#06b6d4', 90, 0);
+          addTile(0, 0, 0.6, 'square', '#a855f7', 90, 2);
+        }
+      }
+
+      // Raycasting & Pointer Orbit
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+      const pointers = new Map();
+      let isDrag = false, sx = 0, sy = 0, prevPinch = null;
+
+      function handleTap(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        if (state.mode === 'erase') {
+          const targets = [];
+          tileGroup.children.forEach(h => h.children.forEach(c => { if (c.isMesh) targets.push(c); }));
+          const hits = raycaster.intersectObjects(targets, false);
+          if (hits.length > 0) {
+            const id = hits[0].object.userData.tileId;
+            const i = state.tiles.findIndex(t => t.id === id);
+            if (i !== -1) {
+              tileGroup.remove(state.tiles[i].holder);
+              state.tiles.splice(i, 1);
+              document.getElementById('tile-count').textContent = state.tiles.length;
+            }
+          }
+          return;
+        }
+
+        // Place mode: snap to grid or top of existing tile
+        const targets = [baseMesh];
+        tileGroup.children.forEach(h => h.children.forEach(c => { if (c.isMesh) targets.push(c); }));
+        const hits = raycaster.intersectObjects(targets, false);
+        if (hits.length === 0) return;
+
+        const p = hits[0].point;
+        const snapX = Math.round(p.x / (TILE_SIZE / 2)) * (TILE_SIZE / 2);
+        const snapZ = Math.round(p.z / (TILE_SIZE / 2)) * (TILE_SIZE / 2);
+        const snapY = Math.max(0, Math.round(p.y / TILE_SIZE) * TILE_SIZE);
+
+        addTile(snapX, snapY, snapZ, state.shape, state.color, TILTS[state.tiltIdx].deg, state.rotStep);
+      }
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 1) { isDrag = false; sx = e.clientX; sy = e.clientY; }
+        else if (pointers.size === 2) {
+          isDrag = true;
+          const pts = Array.from(pointers.values());
+          prevPinch = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      });
+
+      renderer.domElement.addEventListener('pointermove', (e) => {
+        if (!pointers.has(e.pointerId)) return;
+        const prev = pointers.get(e.pointerId);
+        const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 1) {
+          if (Math.hypot(e.clientX - sx, e.clientY - sy) > 7) isDrag = true;
+          if (isDrag) { orbit.theta += dx * 0.0085; orbit.phi -= dy * 0.0085; updateCamera(); }
+        } else if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (prevPinch !== null) { orbit.radius += (prevPinch - d) * 0.04; updateCamera(); }
+          prevPinch = d;
+        }
+      });
+
+      const endP = (e) => {
+        const tap = pointers.size === 1 && !isDrag;
+        pointers.delete(e.pointerId);
+        if (pointers.size < 2) prevPinch = null;
+        if (tap) handleTap(e.clientX, e.clientY);
+      };
+      renderer.domElement.addEventListener('pointerup', endP);
+      renderer.domElement.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId));
+      renderer.domElement.addEventListener('wheel', (e) => { e.preventDefault(); orbit.radius += e.deltaY * 0.012; updateCamera(); }, { passive: false });
+
+      // UI Render
+      function renderUI() {
+        const sList = document.getElementById('shape-list');
+        sList.innerHTML = '';
+        SHAPES.forEach(s => {
+          const active = state.shape === s.id;
+          const b = document.createElement('button');
+          b.className = `btn-press shrink-0 px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1 ${
+            active ? 'bg-white text-slate-900 border-white' : 'bg-slate-800/80 text-slate-300 border-white/10'
+          }`;
+          b.innerHTML = `<span>${s.icon}</span><span>${s.name}</span>`;
+          b.addEventListener('click', () => { state.shape = s.id; state.mode = 'place'; updateModeUI(); renderUI(); });
+          sList.appendChild(b);
+        });
+
+        const cList = document.getElementById('color-list');
+        cList.innerHTML = '';
+        COLORS.forEach(hex => {
+          const active = state.color === hex;
+          const b = document.createElement('button');
+          b.className = `btn-press shrink-0 w-7 h-7 rounded-full border border-white/30 ${active ? 'swatch-active' : ''}`;
+          b.style.backgroundColor = hex;
+          b.addEventListener('click', () => { state.color = hex; state.mode = 'place'; updateModeUI(); renderUI(); });
+          cList.appendChild(b);
+        });
+      }
+
+      function updateModeUI() {
+        document.getElementById('mode-place').className = state.mode === 'place'
+          ? 'btn-press px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-600 text-white'
+          : 'btn-press px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300';
+        document.getElementById('mode-erase').className = state.mode === 'erase'
+          ? 'btn-press px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-600 text-white'
+          : 'btn-press px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300';
+      }
+
+      document.getElementById('mode-place').addEventListener('click', () => { state.mode = 'place'; updateModeUI(); });
+      document.getElementById('mode-erase').addEventListener('click', () => { state.mode = 'erase'; updateModeUI(); });
+      document.getElementById('btn-tilt').addEventListener('click', () => {
+        state.tiltIdx = (state.tiltIdx + 1) % TILTS.length;
+        document.getElementById('tilt-label').textContent = TILTS[state.tiltIdx].label;
+      });
+      document.getElementById('btn-rot').addEventListener('click', () => {
+        state.rotStep = (state.rotStep + 1) % 4;
+        document.getElementById('rot-label').textContent = `${state.rotStep * 90}°`;
+      });
+      document.getElementById('btn-undo').addEventListener('click', removeLastTile);
+      document.getElementById('btn-clear').addEventListener('click', clearAll);
+      document.getElementById('btn-preset').addEventListener('click', () => {
+        state.presetIdx = (state.presetIdx + 1) % 3;
+        loadPreset(state.presetIdx);
+      });
+      document.getElementById('btn-zoom-in').addEventListener('click', () => { orbit.radius -= 2; updateCamera(); });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => { orbit.radius += 2; updateCamera(); });
+      document.getElementById('btn-cam-reset').addEventListener('click', () => { orbit.theta = Math.PI / 4; orbit.phi = Math.PI / 3.1; orbit.radius = 16; updateCamera(); });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        renderer.render(scene, camera);
+      }
+
+      renderUI();
+      loadPreset(0);
+      animate();
+    })();
+  </script>
+</body>
+</html>
