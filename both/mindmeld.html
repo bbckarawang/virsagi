@@ -4,10 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>VirSagi Mind Meld — Telepathy Whiteboard</title>
-  <!-- PeerJS untuk koneksi P2P -->
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-  <!-- Google Fonts untuk nuansa Kosmik & Tulisan Tangan Whiteboard -->
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg-cosmos: #0d0b1a;
@@ -15,6 +13,7 @@
       --virgo-accent: #6ee7b7;
       --sagi-accent: #f472b6;
       --gold: #fbbf24;
+      --danger: #f87171;
       --board-bg: #fcfbf7;
       --board-ink: #1e293b;
       --text-main: #f8fafc;
@@ -32,7 +31,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: 16px;
+      padding: 14px;
       overflow-x: hidden;
     }
 
@@ -41,7 +40,7 @@
       max-width: 440px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
       flex: 1;
     }
 
@@ -50,27 +49,46 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-bottom: 8px;
+      gap: 8px;
+      padding-bottom: 10px;
       border-bottom: 1px solid rgba(255,255,255,0.1);
     }
     .title-badge {
       font-weight: 800;
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       background: linear-gradient(90deg, var(--virgo-accent), var(--sagi-accent));
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
     .score-pill {
       background: rgba(255,255,255,0.08);
-      padding: 6px 12px;
+      padding: 5px 10px;
       border-radius: 20px;
-      font-size: 0.85rem;
+      font-size: 0.78rem;
       font-weight: 700;
       color: var(--gold);
+      white-space: nowrap;
     }
+    .btn-exit {
+      display: none;
+      background: rgba(248, 113, 113, 0.16);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      color: var(--danger);
+      padding: 5px 10px;
+      border-radius: 12px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-exit:active { transform: scale(0.95); }
 
     /* Screens */
-    .screen { display: none; flex-direction: column; gap: 14px; flex: 1; }
+    .screen { display: none; flex-direction: column; gap: 12px; flex: 1; }
     .screen.active { display: flex; }
 
     /* Card Style */
@@ -78,19 +96,29 @@
       background: var(--card-cosmos);
       border: 1px solid rgba(255,255,255,0.1);
       border-radius: 18px;
-      padding: 18px;
+      padding: 16px;
       box-shadow: 0 10px 25px rgba(0,0,0,0.4);
     }
 
+    .field-label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 12px;
+      margin-bottom: 5px;
+      display: block;
+    }
+    .field-label:first-child { margin-top: 0; }
+
     /* Role Selector & Lobby */
-    .role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .role-btn {
-      padding: 14px;
+      padding: 12px;
       border-radius: 14px;
       border: 2px solid rgba(255,255,255,0.15);
       background: rgba(255,255,255,0.03);
       color: white;
       font-weight: 700;
+      font-size: 0.92rem;
       cursor: pointer;
       transition: 0.2s;
       text-align: center;
@@ -98,31 +126,46 @@
     .role-btn.selected.virgo { border-color: var(--virgo-accent); background: rgba(110, 231, 183, 0.15); }
     .role-btn.selected.sagi { border-color: var(--sagi-accent); background: rgba(244, 114, 182, 0.15); }
 
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
     input[type="text"], select {
       width: 100%;
-      padding: 12px 14px;
+      padding: 11px 12px;
       border-radius: 12px;
       border: 1px solid rgba(255,255,255,0.2);
       background: rgba(0,0,0,0.35);
       color: white;
-      font-size: 0.95rem;
+      font-size: 0.9rem;
       outline: none;
     }
 
     .btn-primary {
       width: 100%;
-      padding: 14px;
+      padding: 13px;
       border-radius: 14px;
       border: none;
       background: linear-gradient(135deg, #6366f1, #ec4899);
       color: white;
       font-weight: 800;
-      font-size: 1rem;
+      font-size: 0.95rem;
       cursor: pointer;
       transition: transform 0.15s, opacity 0.2s;
     }
     .btn-primary:active { transform: scale(0.97); }
     .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 11px;
+      border-radius: 12px;
+      border: 1px solid rgba(110, 231, 183, 0.4);
+      background: rgba(110, 231, 183, 0.12);
+      color: var(--virgo-accent);
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .btn-secondary:disabled { opacity: 0.4; cursor: not-allowed; }
 
     /* Prompt Banner */
     .prompt-box {
@@ -132,19 +175,36 @@
       border-radius: 16px;
       border: 1px solid rgba(255,255,255,0.15);
     }
-    .prompt-sub { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 4px; }
+    .prompt-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .timer-badge {
+      font-weight: 800;
+      color: var(--virgo-accent);
+      background: rgba(0,0,0,0.3);
+      padding: 2px 8px;
+      border-radius: 10px;
+    }
+    .timer-badge.urgent { color: var(--danger); }
+
     .prompt-keyword {
       font-size: 1.85rem;
       font-weight: 800;
       letter-spacing: 1px;
       color: var(--gold);
       text-transform: uppercase;
+      margin: 2px 0;
     }
     .timer-bar {
       height: 6px;
       background: rgba(255,255,255,0.1);
       border-radius: 6px;
-      margin-top: 10px;
+      margin-top: 8px;
       overflow: hidden;
     }
     .timer-fill {
@@ -167,13 +227,13 @@
       justify-content: center;
       align-items: center;
       position: relative;
-      min-height: 145px;
+      min-height: 138px;
     }
     .board-label {
       position: absolute;
       top: 8px;
       left: 12px;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.5px;
@@ -193,7 +253,7 @@
     }
     .board-display {
       font-family: 'Caveat', cursive;
-      font-size: 2.6rem;
+      font-size: 2.5rem;
       font-weight: 700;
       text-align: center;
       word-break: break-word;
@@ -206,7 +266,36 @@
       min-height: 20px;
     }
 
-    /* Custom Toast Notification (No native alert) */
+    /* Summary History */
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .history-item {
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+    }
+    .history-kw {
+      font-weight: 800;
+      color: var(--gold);
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .history-ans {
+      display: flex;
+      justify-content: space-between;
+      color: #e2e8f0;
+      font-size: 0.8rem;
+    }
+
+    /* Custom Toast Notification */
     #toast {
       position: fixed;
       bottom: 20px;
@@ -216,14 +305,14 @@
       color: #fff;
       padding: 10px 18px;
       border-radius: 12px;
-      border: 1px solid rgba(255,255,255,0.15);
-      font-size: 0.85rem;
+      border: 1px solid rgba(255,255,255,0.18);
+      font-size: 0.84rem;
       font-weight: 600;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.55);
       transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
       z-index: 999;
       text-align: center;
-      max-width: 90%;
+      max-width: 92%;
     }
     #toast.show { transform: translateX(-50%) translateY(0); }
   </style>
@@ -233,25 +322,26 @@
 <div class="container">
   <header>
     <div class="title-badge">✦ VirSagi Mind Meld</div>
-    <div class="score-pill">Skor: <span id="totalScore">0</span> | Ronde <span id="roundNum">0</span></div>
+    <div class="header-right">
+      <div class="score-pill"><span id="totalScore">0</span> pts • R<span id="roundNum">0</span><span id="maxRoundLabel">/5</span></div>
+      <button class="btn-exit" id="btnExit" onclick="exitRoomManual()">Exit</button>
+    </div>
   </header>
 
   <!-- SCREEN 1: LOBBY P2P -->
   <div id="lobbyScreen" class="screen active">
     <div class="card">
-      <div style="font-size: 0.85rem; color: var(--text-muted);">1. Pilih Karakter Kamu</div>
+      <span class="field-label">1. Pilih Karakter Kamu</span>
       <div class="role-grid">
         <div class="role-btn virgo selected" id="btnVirgo" onclick="selectRole('VirgoBoy')">♍ VirgoBoy</div>
         <div class="role-btn sagi" id="btnSagi" onclick="selectRole('SagiGirl')">♐ SagiGirl</div>
       </div>
 
-      <div style="margin-top: 16px; font-size: 0.85rem; color: var(--text-muted);">2. Kode Room P2P (Samakan berdua)</div>
-      <div style="display: flex; gap: 8px; margin-top: 6px;">
-        <input type="text" id="roomCodeInput" placeholder="Contoh: virsagi26" value="virsagi26">
-      </div>
+      <span class="field-label">2. Kode Room P2P (Samakan berdua)</span>
+      <input type="text" id="roomCodeInput" placeholder="Contoh: virsagi26" value="virsagi26">
 
-      <div style="margin-top: 14px; font-size: 0.85rem; color: var(--text-muted);">3. Tema Kata Kunci (Gemini AI)</div>
-      <select id="categorySelect" style="margin-top: 6px;">
+      <span class="field-label">3. Tema Kata Kunci (Gemini AI)</span>
+      <select id="categorySelect">
         <option value="Random Seru & Sehari-hari">🎲 Random Seru & Sehari-hari</option>
         <option value="Makanan, Jajanan & Minuman">🍜 Makanan, Jajanan & Minuman</option>
         <option value="Tempat Kencan, Liburan & Suasana">🌅 Tempat Kencan & Suasana</option>
@@ -259,18 +349,42 @@
         <option value="Film, Musik & Nostalgia">🎬 Film, Musik & Nostalgia</option>
       </select>
 
-      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 18px;">
+      <div class="two-col">
+        <div>
+          <span class="field-label">4. Jumlah Ronde</span>
+          <select id="maxRoundsSelect">
+            <option value="5" selected>5 Ronde</option>
+            <option value="10">10 Ronde</option>
+            <option value="0">Tanpa Batas</option>
+          </select>
+        </div>
+        <div>
+          <span class="field-label">5. Waktu / Ronde</span>
+          <select id="durationSelect">
+            <option value="10">10 Detik</option>
+            <option value="15" selected>15 Detik</option>
+            <option value="20">20 Detik</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 16px;">
         <button class="btn-primary" id="btnHost" onclick="startAsHost()">Buat Room (Host)</button>
         <button class="btn-primary" style="background: rgba(255,255,255,0.1);" id="btnJoin" onclick="joinAsGuest()">Gabung Room (Guest)</button>
       </div>
-      <div id="connStatus" style="margin-top: 12px; font-size: 0.8rem; text-align: center; color: var(--text-muted);">Siap menghubungkan...</div>
+      <div id="connStatus" style="margin-top: 10px; font-size: 0.78rem; text-align: center; color: var(--text-muted);">
+        Room otomatis bersih jika 5 menit tidak ada aktivitas.
+      </div>
     </div>
   </div>
 
   <!-- SCREEN 2: WRITING WHITEBOARD -->
   <div id="gameScreen" class="screen">
     <div class="prompt-box">
-      <div class="prompt-sub">Apa yang kamu pikirkan saat aku bilang...</div>
+      <div class="prompt-top">
+        <span>Apa yang kamu pikirkan saat aku bilang...</span>
+        <span class="timer-badge" id="timerText">15d</span>
+      </div>
       <div class="prompt-keyword" id="keywordDisplay">MEMUAT...</div>
       <div class="timer-bar"><div class="timer-fill" id="timerFill"></div></div>
     </div>
@@ -288,33 +402,46 @@
   <!-- SCREEN 3: REVEAL COMPARISON -->
   <div id="revealScreen" class="screen">
     <div style="text-align: center;">
-      <div style="font-size: 0.8rem; color: var(--text-muted);">Kata Kunci: <strong id="revealKeyword" style="color:var(--gold)"></strong></div>
-      <div id="matchVerdict" style="font-size: 1.25rem; font-weight: 800; margin-top: 4px;">TELEPATI SEMPURNA! +100</div>
+      <div style="font-size: 0.78rem; color: var(--text-muted);">Kata Kunci: <strong id="revealKeyword" style="color:var(--gold)"></strong></div>
+      <div id="matchVerdict" style="font-size: 1.15rem; font-weight: 800; margin-top: 3px;">TELEPATI SEMPURNA! +100</div>
     </div>
 
-    <!-- Papan Pasangan (Atas) -->
-    <div class="whiteboard" style="min-height: 125px;">
+    <div class="whiteboard" style="min-height: 118px;">
       <div class="board-label" id="partnerBoardName">Papan Pasangan</div>
       <div class="board-display" id="partnerBoardText" style="color: #be185d;">-</div>
     </div>
 
-    <!-- Papan Sendiri (Bawah) -->
-    <div class="whiteboard" style="min-height: 125px;">
+    <div class="whiteboard" style="min-height: 118px;">
       <div class="board-label" id="myBoardNameReveal">Papan Kamu</div>
       <div class="board-display" id="myBoardText" style="color: #047857;">-</div>
     </div>
 
+    <button class="btn-secondary" id="btnAgreeBonus" style="display:none;" onclick="claimMutualAgree()">🤝 Sepakat Maksudnya Sama (+50 pts)</button>
     <button class="btn-primary" id="btnNextRound" onclick="requestNextRound()">Ronde Berikutnya ➔</button>
+  </div>
+
+  <!-- SCREEN 4: MATCH SUMMARY -->
+  <div id="summaryScreen" class="screen">
+    <div class="card" style="text-align: center;">
+      <div style="font-size: 0.8rem; color: var(--text-muted);">SESI SELESAI</div>
+      <div id="finalRankTitle" style="font-size: 1.35rem; font-weight: 800; color: var(--gold); margin: 4px 0;">SOULMATE TELEPATHY ✨</div>
+      <div style="font-size: 0.95rem; font-weight: 700;">Total Skor: <span id="finalTotalScore" style="color:var(--virgo-accent)">0</span> poin</div>
+    </div>
+
+    <div class="card" style="flex: 1; display: flex; flex-direction: column; gap: 8px;">
+      <div style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Rekap Jawaban Kalian:</div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+
+    <button class="btn-primary" onclick="requestRestartSession()">🔄 Main Sesi Baru (Kata Baru)</button>
   </div>
 </div>
 
 <div id="toast">Notifikasi</div>
 
 <script>
-  // =========================================================================
-  // TEMPEL URL WEB APP GOOGLE APPS SCRIPT KAMU DI BAWAH INI:
-  const GAS_WEB_APP_URL = "https://script.google.com/macros/s/GANTI_DENGAN_ID_DEPLOYMENT_KAMU/exec";
-  // =========================================================================
+  // URL Web App Google Apps Script kamu sudah terpasang:
+  const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyX_jsF-fBqhfRadaaGRbHUuQ-P7Dsf4UZldiSIKFaXTua9nc4Axt8gsjmey95aAWMB/exec";
 
   let myRole = "VirgoBoy";
   let partnerRole = "SagiGirl";
@@ -323,7 +450,12 @@
   let isHost = false;
 
   let wordBank = [];
+  let usedWords = new Set();
+  let roundHistory = [];
+
   let currentRound = 0;
+  let maxRounds = 5;
+  let roundSeconds = 15;
   let totalScore = 0;
   let currentKeyword = "";
 
@@ -331,8 +463,11 @@
   let partnerAnswer = "";
   let myLocked = false;
   let partnerLocked = false;
+  let roundBonusClaimed = false;
+
   let timerInterval = null;
-  const ROUND_SECONDS = 15;
+  let idleTimeout = null;
+  const IDLE_LIMIT_MS = 5 * 60 * 1000; // 5 menit tidak ada aktivitas
 
   // Web Audio API Sound Effects
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -354,7 +489,7 @@
     const t = document.getElementById("toast");
     t.textContent = msg;
     t.classList.add("show");
-    setTimeout(() => t.classList.remove("show"), 3000);
+    setTimeout(() => t.classList.remove("show"), 3400);
   }
 
   function switchScreen(id) {
@@ -369,29 +504,89 @@
     document.getElementById("btnSagi").classList.toggle("selected", role === "SagiGirl");
   }
 
+  // --- AUTO CLEANUP 5 MENIT INACTIVITY & EXIT ---
+  function resetIdleTimer() {
+    clearTimeout(idleTimeout);
+    if (!peer) return;
+    idleTimeout = setTimeout(() => {
+      cleanupRoom("⏳ Room ditutup otomatis karena 5 menit tidak ada aktivitas.", true);
+    }, IDLE_LIMIT_MS);
+  }
+
+  function exitRoomManual() {
+    cleanupRoom(`🚪 Kamu (${myRole}) keluar dari room.`, true);
+  }
+
+  function cleanupRoom(reasonMsg, notifyPartner = false) {
+    clearInterval(timerInterval);
+    clearTimeout(idleTimeout);
+
+    if (notifyPartner && conn && conn.open) {
+      try {
+        conn.send({ type: "PLAYER_EXIT", role: myRole });
+      } catch (e) {}
+    }
+
+    setTimeout(() => {
+      if (conn) {
+        try { conn.close(); } catch (e) {}
+        conn = null;
+      }
+      if (peer) {
+        try { peer.destroy(); } catch (e) {}
+        peer = null;
+      }
+
+      isHost = false;
+      currentRound = 0;
+      totalScore = 0;
+      roundHistory = [];
+      document.getElementById("totalScore").textContent = "0";
+      document.getElementById("roundNum").textContent = "0";
+      document.getElementById("btnExit").style.display = "none";
+      document.getElementById("btnHost").disabled = false;
+      document.getElementById("btnJoin").disabled = false;
+      document.getElementById("connStatus").textContent = "Room bersih. Siap membuat atau gabung room baru.";
+
+      switchScreen("lobbyScreen");
+      if (reasonMsg) showToast(reasonMsg);
+    }, 120);
+  }
+
   // --- KONEKSI P2P (PeerJS) ---
   function startAsHost() {
     const room = document.getElementById("roomCodeInput").value.trim().toLowerCase();
     if (!room) return showToast("Isi kode room dulu ya!");
+
+    maxRounds = parseInt(document.getElementById("maxRoundsSelect").value);
+    roundSeconds = parseInt(document.getElementById("durationSelect").value);
+    document.getElementById("maxRoundLabel").textContent = maxRounds > 0 ? `/${maxRounds}` : "";
+
     isHost = true;
+    document.getElementById("btnHost").disabled = true;
+    document.getElementById("btnJoin").disabled = true;
+    document.getElementById("btnExit").style.display = "inline-block";
+
     const hostId = `virsagi-mm-${room}`;
     document.getElementById("connStatus").textContent = "Membuat room & memanggil Gemini AI...";
 
     peer = new Peer(hostId);
     peer.on("open", async () => {
-      document.getElementById("connStatus").textContent = `Room aktif! Menunggu ${partnerRole} bergabung...`;
+      resetIdleTimer();
+      document.getElementById("connStatus").textContent = `Room "${room}" aktif! Menunggu ${partnerRole} bergabung...`;
       await loadWordsFromGemini();
     });
 
     peer.on("connection", (connection) => {
       conn = connection;
       setupConnectionHandlers();
-      showToast(`${partnerRole} terhubung!`);
+      resetIdleTimer();
+      showToast(`✨ ${partnerRole} bergabung ke room!`);
       setTimeout(() => startNewRoundHost(), 800);
     });
 
     peer.on("error", (err) => {
-      showToast("Gagal membuat room. Coba ganti kode room.");
+      cleanupRoom("Gagal membuat room (kode sedang dipakai). Coba ganti kode room.", false);
       console.error(err);
     });
   }
@@ -399,30 +594,42 @@
   function joinAsGuest() {
     const room = document.getElementById("roomCodeInput").value.trim().toLowerCase();
     if (!room) return showToast("Isi kode room yang sama dengan Host!");
+
     isHost = false;
+    document.getElementById("btnHost").disabled = true;
+    document.getElementById("btnJoin").disabled = true;
+    document.getElementById("btnExit").style.display = "inline-block";
+
     const hostId = `virsagi-mm-${room}`;
     document.getElementById("connStatus").textContent = "Menghubungkan ke Host...";
 
     peer = new Peer();
     peer.on("open", () => {
+      resetIdleTimer();
       conn = peer.connect(hostId);
       setupConnectionHandlers();
     });
 
     peer.on("error", (err) => {
-      showToast("Room tidak ditemukan. Pastikan Host sudah klik Buat Room.");
+      cleanupRoom("Room tidak ditemukan. Pastikan Host sudah klik Buat Room.", false);
       console.error(err);
     });
   }
 
   function setupConnectionHandlers() {
     conn.on("open", () => {
+      resetIdleTimer();
       playTone(523.25, 'triangle', 0.2);
       document.getElementById("connStatus").textContent = "Terhubung! Menyiapkan permainan...";
     });
 
     conn.on("data", (data) => {
+      resetIdleTimer();
+
       if (data.type === "START_ROUND") {
+        maxRounds = data.maxRounds;
+        roundSeconds = data.roundSeconds;
+        document.getElementById("maxRoundLabel").textContent = maxRounds > 0 ? `/${maxRounds}` : "";
         beginRoundUI(data.keyword, data.round);
       } else if (data.type === "TYPING") {
         document.getElementById("partnerStatus").textContent = `✍️ ${partnerRole} sedang menulis di papan...`;
@@ -432,8 +639,24 @@
         document.getElementById("partnerStatus").textContent = `✅ ${partnerRole} sudah mengunci jawaban!`;
         playTone(659.25, 'sine', 0.12);
         checkBothLocked();
+      } else if (data.type === "MUTUAL_AGREE") {
+        applyMutualAgreeBonus(false);
+      } else if (data.type === "SHOW_SUMMARY") {
+        renderSummaryScreen();
       } else if (data.type === "NEXT_ROUND_REQ" && isHost) {
-        startNewRoundHost();
+        handleNextStepHost();
+      } else if (data.type === "RESTART_SESSION") {
+        resetSessionStats();
+        if (isHost) startNewRoundHost();
+      } else if (data.type === "PLAYER_EXIT") {
+        const who = data.role || partnerRole;
+        cleanupRoom(`🚪 ${who} keluar dari room.`, false);
+      }
+    });
+
+    conn.on("close", () => {
+      if (peer) {
+        cleanupRoom(`🚪 ${partnerRole} keluar / terputus dari room.`, false);
       }
     });
   }
@@ -445,12 +668,16 @@
       const res = await fetch(`${GAS_WEB_APP_URL}?category=${cat}&count=10`);
       const data = await res.json();
       if (data.words && data.words.length > 0) {
-        wordBank.push(...data.words);
+        const freshWords = data.words
+          .map(w => String(w).toUpperCase().trim())
+          .filter(w => w && !usedWords.has(w));
+        wordBank.push(...freshWords);
         showToast("Kata kunci baru dari Gemini siap!");
       }
     } catch (e) {
-      wordBank.push("HUJAN", "KOPI", "SENJA", "MARTABAK", "LIBURAN", "KUCING", "MIDNIGHT", "PEDAS");
-      showToast("Mode cadangan aktif (offline/fallback).");
+      const fallback = ["HUJAN", "KOPI", "SENJA", "MARTABAK", "LIBURAN", "KUCING", "MIDNIGHT", "PEDAS", "PANTAI", "BEGADANG"];
+      wordBank.push(...fallback.filter(w => !usedWords.has(w)));
+      showToast("Mode cadangan aktif.");
     }
   }
 
@@ -459,8 +686,16 @@
       await loadWordsFromGemini();
     }
     const nextWord = wordBank.shift() || "BINTANG";
+    usedWords.add(nextWord);
     currentRound++;
-    conn.send({ type: "START_ROUND", keyword: nextWord, round: currentRound });
+
+    conn.send({
+      type: "START_ROUND",
+      keyword: nextWord,
+      round: currentRound,
+      maxRounds: maxRounds,
+      roundSeconds: roundSeconds
+    });
     beginRoundUI(nextWord, currentRound);
   }
 
@@ -472,6 +707,7 @@
     partnerAnswer = "";
     myLocked = false;
     partnerLocked = false;
+    roundBonusClaimed = false;
 
     document.getElementById("roundNum").textContent = currentRound;
     document.getElementById("keywordDisplay").textContent = currentKeyword;
@@ -490,6 +726,7 @@
 
   let typingTimeout = null;
   function handleTyping() {
+    resetIdleTimer();
     if (myLocked) return;
     clearTimeout(typingTimeout);
     typingTimeout = setTimeout(() => {
@@ -498,6 +735,7 @@
   }
 
   function lockMyAnswer() {
+    resetIdleTimer();
     if (myLocked) return;
     const raw = document.getElementById("answerInput").value.trim();
     myAnswer = raw || "(KOSONG)";
@@ -516,14 +754,20 @@
 
   function startRoundTimer() {
     clearInterval(timerInterval);
-    let timeLeft = ROUND_SECONDS;
+    let timeLeft = roundSeconds;
     const fill = document.getElementById("timerFill");
+    const badge = document.getElementById("timerText");
     fill.style.width = "100%";
+    badge.textContent = `${Math.ceil(timeLeft)}d`;
+    badge.classList.remove("urgent");
 
     timerInterval = setInterval(() => {
       timeLeft -= 0.25;
-      const pct = Math.max(0, (timeLeft / ROUND_SECONDS) * 100);
+      const pct = Math.max(0, (timeLeft / roundSeconds) * 100);
       fill.style.width = pct + "%";
+      const secCeil = Math.max(0, Math.ceil(timeLeft));
+      badge.textContent = `${secCeil}d`;
+      if (secCeil <= 4) badge.classList.add("urgent");
 
       if (timeLeft <= 0) {
         clearInterval(timerInterval);
@@ -535,7 +779,7 @@
   function checkBothLocked() {
     if (myLocked && partnerLocked) {
       clearInterval(timerInterval);
-      setTimeout(revealWhiteboards, 500);
+      setTimeout(revealWhiteboards, 450);
     }
   }
 
@@ -544,10 +788,9 @@
     const a = str1.toLowerCase().replace(/[^a-z0-9\s]/g, "").trim();
     const b = str2.toLowerCase().replace(/[^a-z0-9\s]/g, "").trim();
 
-    if (!a || !b || a === "kosong" || b === "kosong") return { score: 0, label: "BEDA FREKUENSI 😅" };
+    if (!a || !b || a === "kosong" || b === "kosong") return { score: 0, label: "BEDA FREKUENSI 😅 (+0)" };
     if (a === b) return { score: 100, label: "TELEPATI SEMPURNA! ✨ (+100)" };
 
-    // Hitung Levenshtein Distance
     const matrix = Array.from({ length: b.length + 1 }, (_, i) => [i]);
     for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
 
@@ -557,9 +800,9 @@
           matrix[i][j] = matrix[i - 1][j - 1];
         } else {
           matrix[i][j] = Math.min(
-            matrix[i - 1][j - 1] + 1, // substitusi
-            matrix[i][j - 1] + 1,     // sisip
-            matrix[i - 1][j] + 1      // hapus
+            matrix[i - 1][j - 1] + 1,
+            matrix[i][j - 1] + 1,
+            matrix[i - 1][j] + 1
           );
         }
       }
@@ -582,6 +825,14 @@
     const result = calculateSimilarity(myAnswer, partnerAnswer);
     totalScore += result.score;
 
+    roundHistory.push({
+      round: currentRound,
+      keyword: currentKeyword,
+      myAns: myAnswer,
+      partnerAns: partnerAnswer,
+      points: result.score
+    });
+
     document.getElementById("totalScore").textContent = totalScore;
     document.getElementById("revealKeyword").textContent = currentKeyword;
     document.getElementById("matchVerdict").textContent = result.label;
@@ -592,6 +843,20 @@
 
     document.getElementById("myBoardNameReveal").textContent = `Whiteboard ${myRole} (Kamu)`;
     document.getElementById("myBoardText").textContent = myAnswer;
+
+    // Tampilkan tombol "Sepakat Sama" jika skor masih 0 dan keduanya mengisi jawaban
+    const agreeBtn = document.getElementById("btnAgreeBonus");
+    const bothFilled = myAnswer !== "(KOSONG)" && partnerAnswer !== "(KOSONG)";
+    if (result.score === 0 && bothFilled) {
+      agreeBtn.style.display = "block";
+      agreeBtn.disabled = false;
+      agreeBtn.textContent = "🤝 Sepakat Maksudnya Sama (+50 pts)";
+    } else {
+      agreeBtn.style.display = "none";
+    }
+
+    const isLastRound = maxRounds > 0 && currentRound >= maxRounds;
+    document.getElementById("btnNextRound").textContent = isLastRound ? "Lihat Rekap Akhir 🏆" : "Ronde Berikutnya ➔";
 
     if (result.score >= 75) {
       playTone(523.25, 'triangle', 0.15);
@@ -604,12 +869,94 @@
     switchScreen("revealScreen");
   }
 
+  function claimMutualAgree() {
+    if (roundBonusClaimed) return;
+    resetIdleTimer();
+    applyMutualAgreeBonus(true);
+    if (conn && conn.open) conn.send({ type: "MUTUAL_AGREE" });
+  }
+
+  function applyMutualAgreeBonus(byMe) {
+    if (roundBonusClaimed) return;
+    roundBonusClaimed = true;
+    totalScore += 50;
+    if (roundHistory.length > 0) {
+      roundHistory[roundHistory.length - 1].points += 50;
+    }
+    document.getElementById("totalScore").textContent = totalScore;
+    document.getElementById("matchVerdict").textContent = "SEPAKAT SATU FREKUENSI! 🤝 (+50)";
+    document.getElementById("matchVerdict").style.color = "var(--virgo-accent)";
+    const agreeBtn = document.getElementById("btnAgreeBonus");
+    agreeBtn.disabled = true;
+    agreeBtn.textContent = "✅ Poin Kesepakatan Ditambahkan";
+    playTone(659.25, 'triangle', 0.2);
+    if (!byMe) showToast(`${partnerRole} menyepakati jawaban kalian sama! (+50 pts)`);
+  }
+
   function requestNextRound() {
+    resetIdleTimer();
+    if (isHost) {
+      handleNextStepHost();
+    } else {
+      conn.send({ type: "NEXT_ROUND_REQ" });
+      showToast(`Meminta ${partnerRole} melanjutkan...`);
+    }
+  }
+
+  function handleNextStepHost() {
+    if (maxRounds > 0 && currentRound >= maxRounds) {
+      if (conn && conn.open) conn.send({ type: "SHOW_SUMMARY" });
+      renderSummaryScreen();
+    } else {
+      startNewRoundHost();
+    }
+  }
+
+  function renderSummaryScreen() {
+    const maxPossible = currentRound * 100;
+    const pct = maxPossible > 0 ? Math.round((totalScore / maxPossible) * 100) : 0;
+
+    let rank = "MASIH PERLU NGOPI BARENG ☕";
+    if (pct >= 80) rank = "SOULMATE TELEPATHY! 🌌✨";
+    else if (pct >= 55) rank = "FREKUENSI NYAMBUNG BANGET 💫";
+    else if (pct >= 30) rank = "MULAI SEHATI NIHH 🔮";
+
+    document.getElementById("finalRankTitle").textContent = rank;
+    document.getElementById("finalTotalScore").textContent = `${totalScore} / ${maxPossible}`;
+
+    const listEl = document.getElementById("historyList");
+    listEl.innerHTML = roundHistory.map(item => `
+      <div class="history-item">
+        <div class="history-kw">
+          <span>R${item.round}: ${item.keyword}</span>
+          <span style="color:${item.points > 0 ? 'var(--virgo-accent)' : 'var(--text-muted)'}">+${item.points}</span>
+        </div>
+        <div class="history-ans">
+          <span>${myRole}: <strong>${item.myAns}</strong></span>
+          <span>${partnerRole}: <strong>${item.partnerAns}</strong></span>
+        </div>
+      </div>
+    `).join("");
+
+    switchScreen("summaryScreen");
+  }
+
+  function resetSessionStats() {
+    currentRound = 0;
+    totalScore = 0;
+    roundHistory = [];
+    document.getElementById("totalScore").textContent = "0";
+    document.getElementById("roundNum").textContent = "0";
+  }
+
+  function requestRestartSession() {
+    resetIdleTimer();
+    resetSessionStats();
+    if (conn && conn.open) conn.send({ type: "RESTART_SESSION" });
     if (isHost) {
       startNewRoundHost();
     } else {
-      conn.send({ type: "NEXT_ROUND_REQ" });
-      showToast(`Meminta ${partnerRole} lanjut ronde berikutnya...`);
+      showToast(`Meminta ${partnerRole} memulai sesi baru...`);
     }
   }
 </script>
