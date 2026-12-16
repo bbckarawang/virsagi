@@ -9,7 +9,7 @@ const SUPConsole = (() => {
   const ctx = canvas.getContext('2d');
 
   // State Konsol
-  let state = 'BOOT'; // BOOT | MENU | PLAYING | ERROR
+  let state = 'BOOT'; // BOOT | MENU | LOADING | PLAYING | ERROR
   let gameList = [];
   let selectedIndex = 0;
   let scrollOffset = 0;
@@ -20,9 +20,9 @@ const SUPConsole = (() => {
   let animationFrameId = null;
   let lastTimestamp = 0;
   let bootTimer = 0;
+  let loadTimeoutId = null;
   let errorMessage = '';
 
-  // Sistem Input Terpadu (Touch + Mouse + Keyboard)
   const keysPressed = {};
   const keysJustPressed = {};
 
@@ -46,7 +46,6 @@ const SUPConsole = (() => {
     Escape: 'RESET'
   };
 
-  // Web Audio API (Retro 8-Bit Sound Generator)
   let audioCtx = null;
   function playTone(freq = 520, duration = 0.06, type = 'square', volume = 0.06) {
     try {
@@ -66,12 +65,9 @@ const SUPConsole = (() => {
       gain.connect(audioCtx.destination);
       osc.start();
       osc.stop(audioCtx.currentTime + duration);
-    } catch (e) {
-      // Abaikan jika browser memblokir audio sebelum interaksi pertama
-    }
+    } catch (e) {}
   }
 
-  // Controller API yang dikirim ke setiap Game
   const controls = {
     isPressed: (btn) => !!keysPressed[btn],
     justPressed: (btn) => !!keysJustPressed[btn],
@@ -85,10 +81,8 @@ const SUPConsole = (() => {
     }
     keysPressed[btn] = true;
 
-    // Visual highlight pada tombol fisik
     document.querySelectorAll(`[data-key="${btn}"]`).forEach(el => el.classList.add('active'));
 
-    // Tombol RESET selalu mengembalikan ke Menu Utama
     if (btn === 'RESET') {
       playTone(300, 0.1, 'sawtooth');
       returnToMenu();
@@ -101,7 +95,6 @@ const SUPConsole = (() => {
     document.querySelectorAll(`[data-key="${btn}"]`).forEach(el => el.classList.remove('active'));
   }
 
-  // Setup Event Listener Tombol Layar & Keyboard
   function initControls() {
     document.querySelectorAll('[data-key]').forEach(btnEl => {
       const keyName = btnEl.getAttribute('data-key');
@@ -140,7 +133,6 @@ const SUPConsole = (() => {
     });
   }
 
-  // Memuat daftar game dari games.json
   async function loadCatalog() {
     try {
       const response = await fetch(`games.json?v=${Date.now()}`);
@@ -152,28 +144,37 @@ const SUPConsole = (() => {
     }
   }
 
-  // Memuat file JS game secara dinamis
   function launchGame(gameMeta) {
     playTone(660, 0.08);
     setTimeout(() => playTone(880, 0.12), 80);
 
-    // Jika game sudah pernah dimuat ke memori
     if (window.SUP_GAMES[gameMeta.id]) {
       startLoadedGame(gameMeta.id);
       return;
     }
 
     state = 'LOADING';
+    clearTimeout(loadTimeoutId);
+
+    // Timeout 5 detik jika jaringan lambat atau file macet
+    loadTimeoutId = setTimeout(() => {
+      if (state === 'LOADING') {
+        showError(`Gagal memuat:\n${gameMeta.file}\nCek nama file / sintaks`);
+      }
+    }, 5000);
+
     const script = document.createElement('script');
     script.src = `${gameMeta.file}?v=${Date.now()}`;
     script.onload = () => {
+      clearTimeout(loadTimeoutId);
       if (window.SUP_GAMES[gameMeta.id]) {
         startLoadedGame(gameMeta.id);
       } else {
-        showError(`Module "${gameMeta.id}" invalid`);
+        showError(`Kode error / ID salah:\n${gameMeta.file}`);
       }
     };
     script.onerror = () => {
+      clearTimeout(loadTimeoutId);
       showError(`File tidak ditemukan:\n${gameMeta.file}`);
     };
     document.body.appendChild(script);
@@ -190,6 +191,7 @@ const SUPConsole = (() => {
   }
 
   function returnToMenu() {
+    clearTimeout(loadTimeoutId);
     if (activeGame && typeof activeGame.destroy === 'function') {
       activeGame.destroy();
     }
@@ -204,7 +206,6 @@ const SUPConsole = (() => {
     playTone(180, 0.25, 'sawtooth');
   }
 
-  // Update Logika Menu Utama
   function updateMenu() {
     if (gameList.length === 0) return;
 
@@ -217,7 +218,6 @@ const SUPConsole = (() => {
       playTone(580, 0.04);
     }
 
-    // Atur scroll otomatis
     if (selectedIndex < scrollOffset) {
       scrollOffset = selectedIndex;
     } else if (selectedIndex >= scrollOffset + VISIBLE_ITEMS) {
@@ -229,7 +229,6 @@ const SUPConsole = (() => {
     }
   }
 
-  // Render Boot Screen
   function renderBoot() {
     ctx.fillStyle = '#071324';
     ctx.fillRect(0, 0, 320, 240);
@@ -248,13 +247,10 @@ const SUPConsole = (() => {
     ctx.fillText('LOADING CARTRIDGE...', 160, 175);
   }
 
-  // Render Menu Utama Retro 400-in-1
   function renderMenu() {
-    // Background biru klasik gimbot
     ctx.fillStyle = '#0b2240';
     ctx.fillRect(0, 0, 320, 240);
 
-    // Header Banner
     ctx.fillStyle = '#e62429';
     ctx.fillRect(0, 0, 320, 34);
     ctx.fillStyle = '#ffde00';
@@ -270,7 +266,6 @@ const SUPConsole = (() => {
       return;
     }
 
-    // Daftar Game
     ctx.textAlign = 'left';
     for (let i = 0; i < VISIBLE_ITEMS; i++) {
       const itemIdx = scrollOffset + i;
@@ -292,7 +287,6 @@ const SUPConsole = (() => {
       }
     }
 
-    // Footer Bar
     ctx.fillStyle = '#061529';
     ctx.fillRect(0, 214, 320, 26);
     ctx.fillStyle = '#7fdbff';
@@ -316,20 +310,19 @@ const SUPConsole = (() => {
     ctx.fillStyle = '#ff5555';
     ctx.font = '9px "Press Start 2P", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('GAME BELUM TERPASANG', 160, 85);
+    ctx.fillText('GAGAL MEMUAT GAME', 160, 75);
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '7px "Press Start 2P", monospace';
     const lines = errorMessage.split('\n');
     lines.forEach((line, idx) => {
-      ctx.fillText(line, 160, 115 + idx * 16);
+      ctx.fillText(line, 160, 105 + idx * 16);
     });
 
     ctx.fillStyle = '#ffde00';
     ctx.fillText('TEKAN [R] UNTUK KEMBALI', 160, 185);
   }
 
-  // Main Game Loop
   function loop(timestamp) {
     const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.1);
     lastTimestamp = timestamp;
@@ -360,7 +353,6 @@ const SUPConsole = (() => {
       }
     }
 
-    // Reset state justPressed di akhir frame
     for (const k in keysJustPressed) {
       keysJustPressed[k] = false;
     }
