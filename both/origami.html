@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>OrigamiCraft 3D — Lipat Kertas Virtual</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f172a; font-family: system-ui, sans-serif; touch-action: none; }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
+    .glass { background: rgba(15, 23, 42, 0.82); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.14); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .btn-press:active { transform: scale(0.94); }
+  </style>
+</head>
+<body class="text-slate-100">
+
+  <div id="canvas-container"></div>
+
+  <!-- Top HUD -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-3 pointer-events-none flex items-center justify-between gap-2">
+    <div class="glass rounded-2xl px-3 py-2 flex items-center gap-2 pointer-events-auto">
+      <span class="text-xl">🦢</span>
+      <div class="leading-tight">
+        <div class="text-xs font-bold text-white">OrigamiCraft 3D</div>
+        <div id="hud-subtitle" class="text-[10px] text-amber-300">Mode: Panduan Pesawat</div>
+      </div>
+    </div>
+
+    <div class="glass rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto">
+      <button id="btn-mode-guided" class="btn-press px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-600 text-white">📖 Panduan</button>
+      <button id="btn-mode-free" class="btn-press px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-white/10">✂️ Bebas</button>
+      <button id="btn-reset" title="Ulangi Kertas" class="btn-press p-1.5 rounded-xl hover:bg-white/10 text-sm">↺</button>
+    </div>
+  </header>
+
+  <!-- Right Zoom Controls -->
+  <aside class="fixed right-3 top-1/2 -translate-y-1/2 z-20 pointer-events-auto">
+    <div class="glass rounded-2xl p-1.5 flex flex-col gap-1">
+      <button id="btn-zoom-in" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 font-bold text-lg">+</button>
+      <button id="btn-zoom-out" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 font-bold text-lg">−</button>
+      <button id="btn-cam-reset" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 text-xs font-bold">🎥</button>
+    </div>
+  </aside>
+
+  <!-- Bottom Controls -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 p-3 pointer-events-none flex justify-center">
+    <div class="glass rounded-3xl p-3 w-full max-w-xl pointer-events-auto flex flex-col gap-2.5">
+      
+      <!-- Guided Mode Panel -->
+      <div id="panel-guided" class="flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+            <button data-model="plane" class="model-btn btn-press px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-900">✈️ Pesawat</button>
+            <button data-model="bird" class="model-btn btn-press px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">🐦 Burung</button>
+            <button data-model="tulip" class="model-btn btn-press px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">🌷 Tulip</button>
+            <button data-model="star" class="model-btn btn-press px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">💎 Permata</button>
+          </div>
+          <span id="step-counter" class="text-[11px] font-bold text-amber-300 shrink-0">Langkah 0/5</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-prev-step" class="btn-press px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold disabled:opacity-35">← Kembali</button>
+          <div id="step-desc" class="flex-1 text-center text-xs text-slate-200 font-medium">Siap melipat kertas dari awal</div>
+          <button id="btn-next-step" class="btn-press px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white disabled:opacity-35">Lipat →</button>
+        </div>
+      </div>
+
+      <!-- Free Fold Mode Panel -->
+      <div id="panel-free" class="hidden flex-col gap-2">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button data-fold="tl" class="fold-btn btn-press shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold">◤ Sudut Kiri-Atas</button>
+          <button data-fold="tr" class="fold-btn btn-press shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold">◥ Sudut Kanan-Atas</button>
+          <button data-fold="bl" class="fold-btn btn-press shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold">◣ Sudut Kiri-Bawah</button>
+          <button data-fold="br" class="fold-btn btn-press shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold">◢ Sudut Kanan-Bawah</button>
+          <button data-fold="halfH" class="fold-btn btn-press shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold">⬒ Lipat Tengah</button>
+        </div>
+        <div class="flex items-center gap-2 bg-slate-900/70 px-3 py-1.5 rounded-xl">
+          <span class="text-[11px] text-slate-400 font-semibold">Sudut Lipatan</span>
+          <input id="slider-angle" type="range" min="0" max="175" value="165" class="flex-1 accent-amber-400">
+          <span id="val-angle" class="text-xs font-bold w-9 text-right">165°</span>
+        </div>
+      </div>
+
+      <!-- Paper Pattern Selector -->
+      <div class="flex items-center gap-2 border-t border-white/10 pt-2 overflow-x-auto no-scrollbar">
+        <span class="text-[10px] font-bold uppercase text-slate-400 shrink-0">Motif Kertas:</span>
+        <button data-pat="sakura" class="pat-btn btn-press shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-pink-500/30 border border-pink-400 text-pink-100">🌸 Sakura</button>
+        <button data-pat="cosmic" class="pat-btn btn-press shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 text-slate-300">✨ Kosmik</button>
+        <button data-pat="geo" class="pat-btn btn-press shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 text-slate-300">🔷 Geometris</button>
+        <button data-pat="gold" class="pat-btn btn-press shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 text-slate-300">🟨 Emas Polos</button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function() {
+      const state = {
+        mode: 'guided', // 'guided' | 'free'
+        model: 'plane',
+        step: 0,
+        pattern: 'sakura',
+        freeFolds: { tl: false, tr: false, bl: false, br: false, halfH: false },
+        freeAngle: 165
+      };
+
+      const MODELS = {
+        plane: {
+          name: 'Pesawat Terbang',
+          steps: [
+            'Kertas datar siap dilipat',
+            'Lipat dua memanjang untuk membuat garis tengah',
+            'Lipat sudut kiri & kanan atas ke garis tengah',
+            'Lipat sayap kiri & kanan ke bawah',
+            'Angkat ujung sayap agar seimbang',
+            'Pesawat Origami siap terbang!'
+          ]
+        },
+        bird: {
+          name: 'Burung Bangau',
+          steps: [
+            'Mulai dengan kertas persegi bermotif',
+            'Lipat diagonal menjadi segitiga',
+            'Lipat dua sudut samping ke atas membentuk sayap',
+            'Tarik ujung kepala & ekor ke atas',
+            'Tekuk ujung paruh ke depan',
+            'Burung Origami selesai!'
+          ]
+        },
+        tulip: {
+          name: 'Bunga Tulip',
+          steps: [
+            'Mulai dari kertas persegi',
+            'Lipat diagonal menjadi segitiga dasar',
+            'Lipat sisi kiri & kanan ke atas membentuk kelopak',
+            'Tekuk sedikit sudut bawah agar rata',
+            'Buka sedikit kelopak bagian atas',
+            'Bunga Tulip Origami mekar!'
+          ]
+        },
+        star: {
+          name: 'Permata Geometris',
+          steps: [
+            'Mulai dari kertas persegi',
+            'Lipat keempat sudut menuju titik tengah',
+            'Lipat kembali tepi samping ke dalam',
+            'Angkat sudut tengah membentuk relief 3D',
+            'Kunci lipatan sisi belakang',
+            'Bentuk Permata Geometris selesai!'
+          ]
+        }
+      };
+
+      // Three.js Setup
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#0f172a');
+
+      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
+      dirLight.position.set(5, 10, 7);
+      dirLight.castShadow = true;
+      scene.add(dirLight);
+
+      const orbit = { theta: Math.PI / 4, phi: Math.PI / 3.2, radius: 7.2 };
+      function updateCamera() {
+        orbit.phi = Math.max(0.15, Math.min(Math.PI - 0.15, orbit.phi));
+        orbit.radius = Math.max(3.5, Math.min(14, orbit.radius));
+        camera.position.set(
+          orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta),
+          orbit.radius * Math.cos(orbit.phi),
+          orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta)
+        );
+        camera.lookAt(0, 0, 0);
+      }
+      updateCamera();
+
+      // Procedural Pattern Texture
+      function makePatternTexture(pat) {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d');
+        if (pat === 'sakura') {
+          ctx.fillStyle = '#fbcfe8'; ctx.fillRect(0, 0, 512, 512);
+          ctx.fillStyle = '#ec4899';
+          for (let i = 0; i < 32; i++) {
+            const x = (i * 97) % 480 + 16, y = (i * 151) % 480 + 16;
+            for (let p = 0; p < 5; p++) {
+              const a = (p * Math.PI * 2) / 5;
+              ctx.beginPath(); ctx.arc(x + Math.cos(a) * 10, y + Math.sin(a) * 10, 7, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        } else if (pat === 'cosmic') {
+          ctx.fillStyle = '#1e1b4b'; ctx.fillRect(0, 0, 512, 512);
+          ctx.fillStyle = '#fde047';
+          for (let i = 0; i < 65; i++) {
+            ctx.beginPath(); ctx.arc((i * 73) % 500, (i * 137) % 500, (i % 4) + 2, 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (pat === 'geo') {
+          ctx.fillStyle = '#e0f2fe'; ctx.fillRect(0, 0, 512, 512);
+          ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 6;
+          for (let x = 0; x < 512; x += 64) {
+            for (let y = 0; y < 512; y += 64) {
+              ctx.strokeRect(x + 8, y + 8, 48, 48);
+            }
+          }
+        } else {
+          ctx.fillStyle = '#f59e0b'; ctx.fillRect(0, 0, 512, 512);
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      let frontMat = new THREE.MeshStandardMaterial({ map: makePatternTexture('sakura'), roughness: 0.55, side: THREE.FrontSide });
+      const backMat = new THREE.MeshStandardMaterial({ color: '#fafaf9', roughness: 0.65, side: THREE.BackSide });
+
+      // Foldable Mesh (Subdivided 2x2m square)
+      const SEG = 28;
+      const baseGeo = new THREE.PlaneGeometry(3.2, 3.2, SEG, SEG);
+      baseGeo.rotateX(-Math.PI / 2);
+      const origPos = new Float32Array(baseGeo.attributes.position.array);
+      const targetPos = new Float32Array(origPos.length);
+      targetPos.set(origPos);
+
+      const paperGroup = new THREE.Group();
+      const meshFront = new THREE.Mesh(baseGeo, frontMat);
+      const meshBack = new THREE.Mesh(baseGeo, backMat);
+      meshFront.castShadow = true;
+      paperGroup.add(meshFront);
+      paperGroup.add(meshBack);
+      scene.add(paperGroup);
+
+      // Helper: fold vertices across a 2D line (nx*x + nz*z > d) by angle (radians)
+      function foldAcrossLine(arr, nx, nz, d, angleRad, yAxis = true) {
+        const cosA = Math.cos(angleRad), sinA = Math.sin(angleRad);
+        for (let i = 0; i < arr.length; i += 3) {
+          const x = arr[i], y = arr[i + 1], z = arr[i + 2];
+          const dist = nx * x + nz * z - d;
+          if (dist > 0) {
+            const px = x - nx * dist;
+            const pz = z - nz * dist;
+            const newDist = dist * cosA;
+            const newY = y + dist * sinA * (yAxis ? 1 : -1);
+            arr[i] = px + nx * newDist;
+            arr[i + 1] = newY;
+            arr[i + 2] = pz + nz * newDist;
+          }
+        }
+      }
+
+      function computeTargetVertices() {
+        targetPos.set(origPos);
+        const rad = (state.freeAngle * Math.PI) / 180;
+
+        if (state.mode === 'free') {
+          if (state.freeFolds.tl) foldAcrossLine(targetPos, -0.707, -0.707, 0.7, rad);
+          if (state.freeFolds.tr) foldAcrossLine(targetPos, 0.707, -0.707, 0.7, rad);
+          if (state.freeFolds.bl) foldAcrossLine(targetPos, -0.707, 0.707, 0.7, rad);
+          if (state.freeFolds.br) foldAcrossLine(targetPos, 0.707, 0.707, 0.7, rad);
+          if (state.freeFolds.halfH) foldAcrossLine(targetPos, 0, 1, 0, rad);
+        } else {
+          const s = state.step;
+          if (state.model === 'plane') {
+            if (s >= 1) {
+              foldAcrossLine(targetPos, 1, 0, 0, 0.35);
+              foldAcrossLine(targetPos, -1, 0, 0, 0.35);
+            }
+            if (s >= 2) {
+              foldAcrossLine(targetPos, -0.707, -0.707, 0.55, 2.95);
+              foldAcrossLine(targetPos, 0.707, -0.707, 0.55, 2.95);
+            }
+            if (s >= 3) {
+              foldAcrossLine(targetPos, -1, 0, 0.25, 1.35);
+              foldAcrossLine(targetPos, 1, 0, 0.25, 1.35);
+            }
+            if (s >= 4) {
+              foldAcrossLine(targetPos, -1, 0, 0.75, -0.6);
+              foldAcrossLine(targetPos, 1, 0, 0.75, -0.6);
+            }
+          } else if (state.model === 'bird') {
+            if (s >= 1) foldAcrossLine(targetPos, 0.707, 0.707, 0, 2.9);
+            if (s >= 2) {
+              foldAcrossLine(targetPos, -0.85, -0.52, 0.2, 1.1);
+              foldAcrossLine(targetPos, 0.52, -0.85, 0.2, 1.1);
+            }
+            if (s >= 3) foldAcrossLine(targetPos, -0.7, 0.7, 0.65, 1.2);
+            if (s >= 4) foldAcrossLine(targetPos, 0.7, -0.7, 0.9, 1.4);
+          } else if (state.model === 'tulip') {
+            if (s >= 1) foldAcrossLine(targetPos, 0, 1, 0, 2.95);
+            if (s >= 2) {
+              foldAcrossLine(targetPos, -0.85, 0.52, 0.15, 2.75);
+              foldAcrossLine(targetPos, 0.85, 0.52, 0.15, 2.75);
+            }
+            if (s >= 3) foldAcrossLine(targetPos, 0, -1, 0.6, 2.8);
+            if (s >= 4) foldAcrossLine(targetPos, 0, -1, 0.15, 0.35);
+          } else if (state.model === 'star') {
+            if (s >= 1) {
+              foldAcrossLine(targetPos, -0.707, -0.707, 0.75, 2.95);
+              foldAcrossLine(targetPos, 0.707, -0.707, 0.75, 2.95);
+              foldAcrossLine(targetPos, -0.707, 0.707, 0.75, 2.95);
+              foldAcrossLine(targetPos, 0.707, 0.707, 0.75, 2.95);
+            }
+            if (s >= 2) {
+              foldAcrossLine(targetPos, 1, 0, 0.55, 2.5);
+              foldAcrossLine(targetPos, -1, 0, 0.55, 2.5);
+            }
+            if (s >= 3) {
+              foldAcrossLine(targetPos, 0, 1, 0.4, 1.2);
+              foldAcrossLine(targetPos, 0, -1, 0.4, 1.2);
+            }
+          }
+        }
+      }
+
+      // Pointer Orbit + Zoom
+      const pointers = new Map();
+      let prevPinch = null;
+      renderer.domElement.addEventListener('pointerdown', (e) => pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }));
+      renderer.domElement.addEventListener('pointermove', (e) => {
+        if (!pointers.has(e.pointerId)) return;
+        const prev = pointers.get(e.pointerId);
+        const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 1) {
+          orbit.theta += dx * 0.009;
+          orbit.phi -= dy * 0.009;
+          updateCamera();
+        } else if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (prevPinch !== null) { orbit.radius += (prevPinch - d) * 0.025; updateCamera(); }
+          prevPinch = d;
+        }
+      });
+      const endP = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) prevPinch = null; };
+      renderer.domElement.addEventListener('pointerup', endP);
+      renderer.domElement.addEventListener('pointercancel', endP);
+      renderer.domElement.addEventListener('wheel', (e) => { e.preventDefault(); orbit.radius += e.deltaY * 0.01; updateCamera(); }, { passive: false });
+
+      // UI Sync
+      function syncUI() {
+        const m = MODELS[state.model];
+        document.getElementById('hud-subtitle').textContent = state.mode === 'guided'
+          ? `Panduan: ${m.name}`
+          : 'Mode: Lipat Bebas';
+        document.getElementById('step-counter').textContent = `Langkah ${state.step}/${m.steps.length - 1}`;
+        document.getElementById('step-desc').textContent = m.steps[state.step];
+        document.getElementById('btn-prev-step').disabled = state.step === 0;
+        document.getElementById('btn-next-step').disabled = state.step === m.steps.length - 1;
+        computeTargetVertices();
+      }
+
+      document.getElementById('btn-mode-guided').addEventListener('click', () => {
+        state.mode = 'guided';
+        document.getElementById('panel-guided').classList.remove('hidden');
+        document.getElementById('panel-free').classList.add('hidden');
+        document.getElementById('btn-mode-guided').className = 'btn-press px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-600 text-white';
+        document.getElementById('btn-mode-free').className = 'btn-press px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-white/10';
+        syncUI();
+      });
+
+      document.getElementById('btn-mode-free').addEventListener('click', () => {
+        state.mode = 'free';
+        document.getElementById('panel-guided').classList.add('hidden');
+        document.getElementById('panel-free').classList.remove('hidden');
+        document.getElementById('panel-free').classList.add('flex');
+        document.getElementById('btn-mode-free').className = 'btn-press px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-600 text-white';
+        document.getElementById('btn-mode-guided').className = 'btn-press px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-white/10';
+        syncUI();
+      });
+
+      document.querySelectorAll('.model-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.model = btn.dataset.model;
+          state.step = 0;
+          document.querySelectorAll('.model-btn').forEach(b => {
+            b.className = b === btn
+              ? 'model-btn btn-press px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-900'
+              : 'model-btn btn-press px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300';
+          });
+          syncUI();
+        });
+      });
+
+      document.getElementById('btn-prev-step').addEventListener('click', () => { if (state.step > 0) { state.step--; syncUI(); } });
+      document.getElementById('btn-next-step').addEventListener('click', () => {
+        if (state.step < MODELS[state.model].steps.length - 1) { state.step++; syncUI(); }
+      });
+
+      document.querySelectorAll('.fold-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.dataset.fold;
+          state.freeFolds[k] = !state.freeFolds[k];
+          btn.classList.toggle('bg-amber-600', state.freeFolds[k]);
+          btn.classList.toggle('text-white', state.freeFolds[k]);
+          computeTargetVertices();
+        });
+      });
+
+      document.getElementById('slider-angle').addEventListener('input', (e) => {
+        state.freeAngle = parseInt(e.target.value, 10);
+        document.getElementById('val-angle').textContent = `${state.freeAngle}°`;
+        computeTargetVertices();
+      });
+
+      document.querySelectorAll('.pat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.pattern = btn.dataset.pat;
+          frontMat.map = makePatternTexture(state.pattern);
+          frontMat.needsUpdate = true;
+          document.querySelectorAll('.pat-btn').forEach(b => b.classList.remove('border', 'border-pink-400', 'bg-pink-500/30'));
+          btn.classList.add('border', 'border-pink-400', 'bg-pink-500/30');
+        });
+      });
+
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        state.step = 0;
+        Object.keys(state.freeFolds).forEach(k => state.freeFolds[k] = false);
+        document.querySelectorAll('.fold-btn').forEach(b => b.classList.remove('bg-amber-600', 'text-white'));
+        syncUI();
+      });
+
+      document.getElementById('btn-zoom-in').addEventListener('click', () => { orbit.radius -= 1; updateCamera(); });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => { orbit.radius += 1; updateCamera(); });
+      document.getElementById('btn-cam-reset').addEventListener('click', () => { orbit.theta = Math.PI / 4; orbit.phi = Math.PI / 3.2; orbit.radius = 7.2; updateCamera(); });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const pos = baseGeo.attributes.position.array;
+        let changed = false;
+        for (let i = 0; i < pos.length; i++) {
+          const diff = targetPos[i] - pos[i];
+          if (Math.abs(diff) > 0.001) {
+            pos[i] += diff * 0.14;
+            changed = true;
+          }
+        }
+        if (changed) {
+          baseGeo.attributes.position.needsUpdate = true;
+          baseGeo.computeVertexNormals();
+        }
+        renderer.render(scene, camera);
+      }
+
+      syncUI();
+      animate();
+    })();
+  </script>
+</body>
+</html>

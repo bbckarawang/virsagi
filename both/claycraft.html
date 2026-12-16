@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ClayCraft 3D — Patung Tanah Liat Virtual</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #1c1917;
+      touch-action: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .glass {
+      background: rgba(28, 25, 23, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .btn-press:active { transform: scale(0.93); }
+    .swatch-active {
+      transform: scale(1.18);
+      box-shadow: 0 0 0 2.5px #fff, 0 4px 10px rgba(0,0,0,0.5);
+    }
+  </style>
+</head>
+<body class="text-stone-100">
+
+  <div id="canvas-container"></div>
+
+  <!-- Top HUD -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 pointer-events-none flex items-center justify-between gap-2">
+    <div class="glass rounded-2xl px-3 py-2 flex items-center gap-2.5 pointer-events-auto">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center text-lg shadow">🏺</div>
+      <div class="leading-tight">
+        <div class="text-xs font-bold text-white">ClayCraft 3D</div>
+        <div class="text-[10px] text-amber-300">Pahat &amp; Warnai Tanah Liat</div>
+      </div>
+    </div>
+
+    <div class="glass rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto">
+      <button id="btn-mirror" title="Simetri Kiri-Kanan" class="btn-press px-2 py-1.5 rounded-xl bg-amber-500/25 border border-amber-400/40 text-amber-200 text-[11px] font-semibold">
+        🪞 Simetri
+      </button>
+      <button id="btn-turntable" title="Putar Meja Otomatis" class="btn-press p-1.5 rounded-xl hover:bg-white/10 text-sm">🎡</button>
+      <button id="btn-undo" title="Undo" class="btn-press p-1.5 rounded-xl hover:bg-white/10 disabled:opacity-35 text-sm">↩️</button>
+      <button id="btn-redo" title="Redo" class="btn-press p-1.5 rounded-xl hover:bg-white/10 disabled:opacity-35 text-sm">↪️</button>
+      <button id="btn-menu" title="Bentuk &amp; Simpan" class="btn-press p-1.5 rounded-xl hover:bg-white/10 text-sm">☰</button>
+    </div>
+  </header>
+
+  <!-- Right Floating Camera Controls -->
+  <aside class="fixed right-2.5 sm:right-4 top-1/2 -translate-y-1/2 z-20 pointer-events-auto">
+    <div class="glass rounded-2xl p-1.5 flex flex-col items-center gap-1">
+      <button id="btn-orbit-toggle" title="Mode Putar Kamera" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 text-sm font-bold">🔄</button>
+      <div class="w-5 h-px bg-white/15 my-0.5"></div>
+      <button id="btn-zoom-in" title="Perbesar" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 font-bold text-lg">+</button>
+      <button id="btn-zoom-out" title="Perkecil" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 font-bold text-lg">−</button>
+      <button id="btn-cam-reset" title="Reset Kamera" class="btn-press w-9 h-9 rounded-xl hover:bg-white/10 text-xs font-bold">↺</button>
+    </div>
+  </aside>
+
+  <!-- Bottom Sculpting Dock -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 pointer-events-none flex justify-center">
+    <div class="glass rounded-3xl p-2.5 sm:p-3 w-full max-w-xl pointer-events-auto flex flex-col gap-2">
+      
+      <!-- Row 1: Sculpt Tools -->
+      <div id="tool-list" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Row 2: Brush Size & Strength -->
+      <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-1.5 flex-1 bg-stone-950/60 px-2.5 py-1.5 rounded-xl border border-white/10">
+          <span class="text-[10px] text-stone-400 font-semibold shrink-0">Ukuran</span>
+          <input id="slider-radius" type="range" min="25" max="130" value="65" class="w-full accent-orange-400 cursor-pointer">
+        </div>
+        <div class="flex items-center gap-1.5 flex-1 bg-stone-950/60 px-2.5 py-1.5 rounded-xl border border-white/10">
+          <span class="text-[10px] text-stone-400 font-semibold shrink-0">Kuat</span>
+          <input id="slider-strength" type="range" min="10" max="100" value="45" class="w-full accent-amber-400 cursor-pointer">
+        </div>
+      </div>
+
+      <!-- Row 3: Paint Colors (Visible always for quick painting) -->
+      <div class="flex items-center gap-2">
+        <label title="Warna Bebas" class="btn-press shrink-0 w-7 h-7 rounded-full border-2 border-white/40 overflow-hidden cursor-pointer relative">
+          <input id="custom-color" type="color" value="#ef4444" class="absolute -inset-2 w-12 h-12 opacity-0 cursor-pointer">
+          <div id="custom-color-preview" class="w-full h-full bg-gradient-to-tr from-red-500 via-yellow-400 to-blue-500"></div>
+        </label>
+        <div id="color-list" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 flex-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+    </div>
+  </footer>
+
+  <!-- Menu Modal -->
+  <div id="modal-menu" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+    <div class="glass rounded-3xl w-full max-w-md p-5 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">Studio ClayCraft 3D</h2>
+        <button id="btn-close-menu" class="btn-press p-1.5 rounded-xl hover:bg-white/10 text-stone-300">✕</button>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-stone-400">Bentuk Dasar Tanah Liat</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="shape-sphere" class="btn-press p-2.5 rounded-xl bg-orange-500/20 hover:bg-orange-500/30 border border-orange-400/30 text-center">
+            <div class="text-2xl">⚪</div>
+            <div class="text-[11px] font-bold text-white mt-1">Bola</div>
+          </button>
+          <button id="shape-egg" class="btn-press p-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-center">
+            <div class="text-2xl">🥚</div>
+            <div class="text-[11px] font-bold text-white mt-1">Telur / Figur</div>
+          </button>
+          <button id="shape-vase" class="btn-press p-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-center">
+            <div class="text-2xl">🏺</div>
+            <div class="text-[11px] font-bold text-white mt-1">Vas / Tabung</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-stone-400">Warna Dasar Tanah Liat</div>
+        <div class="grid grid-cols-4 gap-2">
+          <button data-clay="#d97757" class="clay-base-btn btn-press py-2 rounded-xl text-[11px] font-semibold border border-white/15" style="background:#d97757;color:#fff">Terakota</button>
+          <button data-clay="#f1f5f9" class="clay-base-btn btn-press py-2 rounded-xl text-[11px] font-semibold border border-white/15" style="background:#f1f5f9;color:#1e293b">Putih</button>
+          <button data-clay="#94a3b8" class="clay-base-btn btn-press py-2 rounded-xl text-[11px] font-semibold border border-white/15" style="background:#94a3b8;color:#0f172a">Abu-abu</button>
+          <button data-clay="#86efac" class="clay-base-btn btn-press py-2 rounded-xl text-[11px] font-semibold border border-white/15" style="background:#86efac;color:#064e3b">Pastel</button>
+        </div>
+      </div>
+
+      <button id="btn-screenshot" class="btn-press w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-xs font-bold text-white">
+        📸 Simpan Foto Patung (PNG)
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 -translate-y-2">
+    <div id="toast-inner" class="glass px-4 py-2 rounded-full text-xs font-semibold text-white shadow-lg"></div>
+  </div>
+
+  <script>
+    (function() {
+      const TOOLS = [
+        { id: 'pull', icon: '⛰️', label: 'Tarik' },
+        { id: 'push', icon: '🕳️', label: 'Tekan' },
+        { id: 'pinch', icon: '🤏', label: 'Cubit' },
+        { id: 'smooth', icon: '✨', label: 'Haluskan' },
+        { id: 'paint', icon: '🎨', label: 'Warnai' }
+      ];
+
+      const PAINT_COLORS = [
+        '#ef4444', '#f97316', '#facc15', '#22c55e',
+        '#06b6d4', '#3b82f6', '#a855f7', '#ec4899',
+        '#78350f', '#ffffff', '#1e293b', '#d97757'
+      ];
+
+      const state = {
+        tool: 'pull',
+        radius: 0.65,
+        strength: 0.45,
+        mirror: true,
+        turntable: false,
+        orbitMode: false,
+        paintColor: '#ef4444',
+        baseClayColor: '#d97757',
+        shape: 'sphere',
+        undoStack: [],
+        redoStack: []
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const t = document.getElementById('toast');
+        document.getElementById('toast-inner').textContent = msg;
+        t.classList.remove('opacity-0', '-translate-y-2');
+        t.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          t.classList.add('opacity-0', '-translate-y-2');
+          t.classList.remove('opacity-100', 'translate-y-0');
+        }, 2000);
+      }
+
+      // ==========================================
+      // THREE.JS STUDIO SETUP
+      // ==========================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#1c1917');
+
+      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+      const keyLight = new THREE.DirectionalLight(0xfff7ed, 0.9);
+      keyLight.position.set(6, 10, 8);
+      keyLight.castShadow = true;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.35);
+      rimLight.position.set(-7, 4, -6);
+      scene.add(rimLight);
+
+      // Pottery Turntable Pedestal
+      const pedestal = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.6, 2.8, 0.35, 48),
+        new THREE.MeshStandardMaterial({ color: '#44403c', roughness: 0.6 })
+      );
+      pedestal.position.y = -2.35;
+      pedestal.receiveShadow = true;
+      scene.add(pedestal);
+
+      // Orbit Camera
+      const orbit = { theta: Math.PI / 2, phi: Math.PI / 2.2, radius: 8.5, target: new THREE.Vector3(0, -0.1, 0) };
+      function updateCamera() {
+        orbit.phi = Math.max(0.15, Math.min(Math.PI - 0.25, orbit.phi));
+        orbit.radius = Math.max(4.5, Math.min(16, orbit.radius));
+        camera.position.x = orbit.target.x + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta);
+        camera.position.y = orbit.target.y + orbit.radius * Math.cos(orbit.phi);
+        camera.position.z = orbit.target.z + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta);
+        camera.lookAt(orbit.target);
+      }
+      updateCamera();
+
+      // ==========================================
+      // SCULPTABLE CLAY MESH
+      // ==========================================
+      let clayMesh = null;
+      const clayMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.42,
+        metalness: 0.04
+      });
+
+      function buildClayMesh(shapeType, baseHex) {
+        if (clayMesh) {
+          scene.remove(clayMesh);
+          clayMesh.geometry.dispose();
+        }
+        state.shape = shapeType;
+        state.baseClayColor = baseHex;
+        state.undoStack = [];
+        state.redoStack = [];
+        updateUndoButtons();
+
+        let geo;
+        if (shapeType === 'vase') {
+          geo = new THREE.CylinderGeometry(1.4, 1.4, 3.4, 60, 28, false);
+        } else {
+          geo = new THREE.SphereGeometry(2.05, 64, 48);
+          if (shapeType === 'egg') geo.scale(0.88, 1.18, 0.88);
+        }
+
+        const pos = geo.attributes.position;
+        const colors = new Float32Array(pos.count * 3);
+        const col = new THREE.Color(baseHex);
+        for (let i = 0; i < pos.count; i++) {
+          colors[i * 3] = col.r;
+          colors[i * 3 + 1] = col.g;
+          colors[i * 3 + 2] = col.b;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        geo.computeVertexNormals();
+
+        clayMesh = new THREE.Mesh(geo, clayMat);
+        clayMesh.castShadow = true;
+        clayMesh.receiveShadow = true;
+        scene.add(clayMesh);
+      }
+
+      // Brush 3D Ring Indicator
+      const brushRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.92, 1.0, 32),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+      );
+      brushRing.visible = false;
+      scene.add(brushRing);
+
+      // ==========================================
+      // UNDO / REDO SNAPSHOTS
+      // ==========================================
+      function saveSnapshot() {
+        if (!clayMesh) return;
+        const pos = clayMesh.geometry.attributes.position.array;
+        const col = clayMesh.geometry.attributes.color.array;
+        state.undoStack.push({
+          pos: new Float32Array(pos),
+          col: new Float32Array(col)
+        });
+        if (state.undoStack.length > 15) state.undoStack.shift();
+        state.redoStack = [];
+        updateUndoButtons();
+      }
+
+      function applySnapshot(snap) {
+        clayMesh.geometry.attributes.position.array.set(snap.pos);
+        clayMesh.geometry.attributes.color.array.set(snap.col);
+        clayMesh.geometry.attributes.position.needsUpdate = true;
+        clayMesh.geometry.attributes.color.needsUpdate = true;
+        clayMesh.geometry.computeVertexNormals();
+      }
+
+      function updateUndoButtons() {
+        document.getElementById('btn-undo').disabled = state.undoStack.length === 0;
+        document.getElementById('btn-redo').disabled = state.redoStack.length === 0;
+      }
+
+      // ==========================================
+      // SCULPTING ENGINE
+      // ==========================================
+      function applyBrushAt(worldPoint, worldNormal) {
+        const localPt = clayMesh.worldToLocal(worldPoint.clone());
+        const localNorm = worldNormal.clone().normalize();
+        // Transform world normal into local space
+        const invMat = new THREE.Matrix3().getNormalMatrix(clayMesh.matrixWorld).invert();
+        localNorm.applyMatrix3(invMat).normalize();
+
+        const points = [localPt];
+        const norms = [localNorm];
+        if (state.mirror) {
+          points.push(new THREE.Vector3(-localPt.x, localPt.y, localPt.z));
+          norms.push(new THREE.Vector3(-localNorm.x, localNorm.y, localNorm.z));
+        }
+
+        const posAttr = clayMesh.geometry.attributes.position;
+        const colAttr = clayMesh.geometry.attributes.color;
+        const r = state.radius;
+        const r2 = r * r;
+        const strength = state.strength * 0.16;
+        const targetCol = new THREE.Color(state.paintColor);
+
+        for (let pIdx = 0; pIdx < points.length; pIdx++) {
+          const center = points[pIdx];
+          const norm = norms[pIdx];
+
+          // For smooth tool, compute average position inside brush
+          let avgX = 0, avgY = 0, avgZ = 0, count = 0;
+          if (state.tool === 'smooth') {
+            for (let i = 0; i < posAttr.count; i++) {
+              const vx = posAttr.getX(i), vy = posAttr.getY(i), vz = posAttr.getZ(i);
+              const d2 = (vx - center.x) ** 2 + (vy - center.y) ** 2 + (vz - center.z) ** 2;
+              if (d2 < r2) {
+                avgX += vx; avgY += vy; avgZ += vz; count++;
+              }
+            }
+            if (count > 0) { avgX /= count; avgY /= count; avgZ /= count; }
+          }
+
+          for (let i = 0; i < posAttr.count; i++) {
+            const vx = posAttr.getX(i), vy = posAttr.getY(i), vz = posAttr.getZ(i);
+            const dx = vx - center.x, dy = vy - center.y, dz = vz - center.z;
+            const d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 >= r2) continue;
+
+            const dist = Math.sqrt(d2);
+            const falloff = 0.5 * (1 + Math.cos((Math.PI * dist) / r));
+
+            if (state.tool === 'pull') {
+              posAttr.setXYZ(i, vx + norm.x * strength * falloff, vy + norm.y * strength * falloff, vz + norm.z * strength * falloff);
+            } else if (state.tool === 'push') {
+              posAttr.setXYZ(i, vx - norm.x * strength * falloff, vy - norm.y * strength * falloff, vz - norm.z * strength * falloff);
+            } else if (state.tool === 'pinch') {
+              const pFactor = strength * 0.65 * falloff;
+              posAttr.setXYZ(i, vx + (center.x - vx) * pFactor + norm.x * pFactor * 0.5, vy + (center.y - vy) * pFactor + norm.y * pFactor * 0.5, vz + (center.z - vz) * pFactor + norm.z * pFactor * 0.5);
+            } else if (state.tool === 'smooth' && count > 0) {
+              const sFactor = Math.min(0.6, state.strength * 0.55 * falloff);
+              posAttr.setXYZ(i, vx + (avgX - vx) * sFactor, vy + (avgY - vy) * sFactor, vz + (avgZ - vz) * sFactor);
+            } else if (state.tool === 'paint') {
+              const cFactor = Math.min(1, state.strength * 0.9 * falloff);
+              const cr = colAttr.getX(i), cg = colAttr.getY(i), cb = colAttr.getZ(i);
+              colAttr.setXYZ(
+                i,
+                cr + (targetCol.r - cr) * cFactor,
+                cg + (targetCol.g - cg) * cFactor,
+                cb + (targetCol.b - cb) * cFactor
+              );
+            }
+          }
+        }
+
+        if (state.tool === 'paint') {
+          colAttr.needsUpdate = true;
+        } else {
+          posAttr.needsUpdate = true;
+          clayMesh.geometry.computeVertexNormals();
+        }
+      }
+
+      // ==========================================
+      // POINTER & TOUCH INTERACTION
+      // ==========================================
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+      const activePointers = new Map();
+      let modeAction = null; // 'sculpt' | 'orbit' | null
+      let prevPinch = null;
+
+      function raycastClay(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObject(clayMesh, false);
+        return hits.length > 0 ? hits[0] : null;
+      }
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 2) {
+          modeAction = 'pinch';
+          const pts = Array.from(activePointers.values());
+          prevPinch = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          brushRing.visible = false;
+          return;
+        }
+
+        if (state.orbitMode) {
+          modeAction = 'orbit';
+          return;
+        }
+
+        const hit = raycastClay(e.clientX, e.clientY);
+        if (hit) {
+          modeAction = 'sculpt';
+          saveSnapshot();
+          const norm = hit.face.normal.clone().transformDirection(clayMesh.matrixWorld);
+          applyBrushAt(hit.point, norm);
+        } else {
+          modeAction = 'orbit';
+        }
+      });
+
+      renderer.domElement.addEventListener('pointermove', (e) => {
+        if (!activePointers.has(e.pointerId)) {
+          if (e.pointerType === 'mouse' && !state.orbitMode) {
+            const hit = raycastClay(e.clientX, e.clientY);
+            if (hit) {
+              brushRing.visible = true;
+              brushRing.position.copy(hit.point).addScaledVector(hit.face.normal.clone().transformDirection(clayMesh.matrixWorld), 0.03);
+              brushRing.lookAt(hit.point.clone().add(hit.face.normal.clone().transformDirection(clayMesh.matrixWorld)));
+              brushRing.scale.setScalar(state.radius);
+            } else {
+              brushRing.visible = false;
+            }
+          }
+          return;
+        }
+
+        const prev = activePointers.get(e.pointerId);
+        const dx = e.clientX - prev.x;
+        const dy = e.clientY - prev.y;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (prevPinch !== null) {
+            orbit.radius += (prevPinch - dist) * 0.025;
+            updateCamera();
+          }
+          prevPinch = dist;
+          return;
+        }
+
+        if (modeAction === 'orbit') {
+          orbit.theta += dx * 0.009;
+          orbit.phi -= dy * 0.009;
+          updateCamera();
+        } else if (modeAction === 'sculpt') {
+          const hit = raycastClay(e.clientX, e.clientY);
+          if (hit) {
+            const norm = hit.face.normal.clone().transformDirection(clayMesh.matrixWorld);
+            applyBrushAt(hit.point, norm);
+          }
+        }
+      });
+
+      function onEnd(e) {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) prevPinch = null;
+        if (activePointers.size === 0) modeAction = null;
+      }
+      renderer.domElement.addEventListener('pointerup', onEnd);
+      renderer.domElement.addEventListener('pointercancel', (e) => activePointers.delete(e.pointerId));
+      renderer.domElement.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        orbit.radius += e.deltaY * 0.01;
+        updateCamera();
+      }, { passive: false });
+
+      // ==========================================
+      // UI RENDER & BINDINGS
+      // ==========================================
+      function renderUI() {
+        const tList = document.getElementById('tool-list');
+        tList.innerHTML = '';
+        TOOLS.forEach(t => {
+          const active = state.tool === t.id && !state.orbitMode;
+          const b = document.createElement('button');
+          b.className = `btn-press shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition ${
+            active ? 'bg-orange-600 text-white border-orange-400 shadow' : 'bg-stone-900/80 text-stone-300 border-white/10 hover:bg-stone-800'
+          }`;
+          b.innerHTML = `<span>${t.icon}</span><span>${t.label}</span>`;
+          b.addEventListener('click', () => {
+            state.tool = t.id;
+            state.orbitMode = false;
+            document.getElementById('btn-orbit-toggle').classList.remove('bg-orange-600', 'text-white');
+            renderUI();
+          });
+          tList.appendChild(b);
+        });
+
+        const cList = document.getElementById('color-list');
+        cList.innerHTML = '';
+        PAINT_COLORS.forEach(hex => {
+          const active = state.paintColor.toLowerCase() === hex.toLowerCase();
+          const b = document.createElement('button');
+          b.className = `btn-press shrink-0 w-7 h-7 rounded-full border border-white/25 transition ${active ? 'swatch-active' : ''}`;
+          b.style.backgroundColor = hex;
+          b.addEventListener('click', () => {
+            state.paintColor = hex;
+            state.tool = 'paint';
+            state.orbitMode = false;
+            document.getElementById('btn-orbit-toggle').classList.remove('bg-orange-600', 'text-white');
+            renderUI();
+          });
+          cList.appendChild(b);
+        });
+      }
+
+      document.getElementById('slider-radius').addEventListener('input', (e) => {
+        state.radius = parseInt(e.target.value, 10) / 100;
+      });
+      document.getElementById('slider-strength').addEventListener('input', (e) => {
+        state.strength = parseInt(e.target.value, 10) / 100;
+      });
+      document.getElementById('custom-color').addEventListener('input', (e) => {
+        state.paintColor = e.target.value;
+        document.getElementById('custom-color-preview').style.background = state.paintColor;
+        state.tool = 'paint';
+        renderUI();
+      });
+
+      document.getElementById('btn-mirror').addEventListener('click', (e) => {
+        state.mirror = !state.mirror;
+        e.currentTarget.className = state.mirror
+          ? 'btn-press px-2 py-1.5 rounded-xl bg-amber-500/25 border border-amber-400/40 text-amber-200 text-[11px] font-semibold'
+          : 'btn-press px-2 py-1.5 rounded-xl bg-white/5 border border-white/10 text-stone-400 text-[11px] font-semibold';
+        showToast(state.mirror ? 'Simetri Kiri-Kanan aktif' : 'Simetri dimatikan');
+      });
+
+      document.getElementById('btn-turntable').addEventListener('click', (e) => {
+        state.turntable = !state.turntable;
+        e.currentTarget.classList.toggle('bg-orange-600', state.turntable);
+        showToast(state.turntable ? 'Meja putar aktif' : 'Meja putar berhenti');
+      });
+
+      document.getElementById('btn-orbit-toggle').addEventListener('click', (e) => {
+        state.orbitMode = !state.orbitMode;
+        e.currentTarget.classList.toggle('bg-orange-600', state.orbitMode);
+        e.currentTarget.classList.toggle('text-white', state.orbitMode);
+        renderUI();
+        showToast(state.orbitMode ? 'Mode Putar Kamera aktif' : 'Mode Pahat aktif');
+      });
+
+      document.getElementById('btn-undo').addEventListener('click', () => {
+        if (state.undoStack.length === 0) return;
+        state.redoStack.push({
+          pos: new Float32Array(clayMesh.geometry.attributes.position.array),
+          col: new Float32Array(clayMesh.geometry.attributes.color.array)
+        });
+        applySnapshot(state.undoStack.pop());
+        updateUndoButtons();
+      });
+      document.getElementById('btn-redo').addEventListener('click', () => {
+        if (state.redoStack.length === 0) return;
+        state.undoStack.push({
+          pos: new Float32Array(clayMesh.geometry.attributes.position.array),
+          col: new Float32Array(clayMesh.geometry.attributes.color.array)
+        });
+        applySnapshot(state.redoStack.pop());
+        updateUndoButtons();
+      });
+
+      document.getElementById('btn-zoom-in').addEventListener('click', () => { orbit.radius -= 1.2; updateCamera(); });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => { orbit.radius += 1.2; updateCamera(); });
+      document.getElementById('btn-cam-reset').addEventListener('click', () => {
+        orbit.theta = Math.PI / 2; orbit.phi = Math.PI / 2.2; orbit.radius = 8.5;
+        updateCamera();
+      });
+
+      const modalMenu = document.getElementById('modal-menu');
+      document.getElementById('btn-menu').addEventListener('click', () => {
+        modalMenu.classList.remove('hidden'); modalMenu.classList.add('flex');
+      });
+      document.getElementById('btn-close-menu').addEventListener('click', () => {
+        modalMenu.classList.add('hidden'); modalMenu.classList.remove('flex');
+      });
+
+      ['sphere', 'egg', 'vase'].forEach(s => {
+        document.getElementById(`shape-${s}`).addEventListener('click', () => {
+          buildClayMesh(s, state.baseClayColor);
+          modalMenu.classList.add('hidden'); modalMenu.classList.remove('flex');
+          showToast('Bentuk tanah liat baru siap dipahat!');
+        });
+      });
+
+      document.querySelectorAll('.clay-base-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          buildClayMesh(state.shape, btn.dataset.clay);
+          modalMenu.classList.add('hidden'); modalMenu.classList.remove('flex');
+          showToast('Warna dasar tanah liat diubah!');
+        });
+      });
+
+      document.getElementById('btn-screenshot').addEventListener('click', () => {
+        brushRing.visible = false;
+        renderer.render(scene, camera);
+        const link = document.createElement('a');
+        link.download = `claycraft-3d-${Date.now()}.png`;
+        link.href = renderer.domElement.toDataURL('image/png');
+        link.click();
+        showToast('Foto patung berhasil disimpan!');
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        if (state.turntable && clayMesh) {
+          clayMesh.rotation.y += 0.008;
+        }
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function() {
+        renderUI();
+        buildClayMesh('sphere', state.baseClayColor);
+        animate();
+      };
+    })();
+  </script>
+</body>
+</html>
