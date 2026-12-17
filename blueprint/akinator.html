@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cosmic Mind — Akinator & Tebak Kata</title>
+  <style>
+    :root {
+      --bg-deep: #070b1a;
+      --card: rgba(255, 255, 255, 0.08);
+      --card-solid: rgba(20, 29, 60, 0.92);
+      --border: rgba(255, 255, 255, 0.16);
+      --accent: #7c5cff;
+      --accent-2: #38bdf8;
+      --gold: #fbbf24;
+      --green: #22c55e;
+      --red: #f43f5e;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-deep);
+      color: var(--text);
+    }
+
+    /* COSMIC BACKGROUND */
+    .cosmos-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background: linear-gradient(180deg, #070b1a 0%, #10183a 55%, #0a1026 100%);
+    }
+    .nebula {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(75px);
+      opacity: 0.36;
+      animation: drift 24s ease-in-out infinite alternate;
+    }
+    .n1 { width: 340px; height: 340px; background: radial-gradient(circle, #7c5cff, transparent 70%); top: -60px; left: -60px; }
+    .n2 { width: 320px; height: 320px; background: radial-gradient(circle, #38bdf8, transparent 70%); bottom: 10%; right: -70px; animation-duration: 28s; }
+    @keyframes drift {
+      from { transform: translate(0, 0) scale(1); }
+      to { transform: translate(32px, 28px) scale(1.1); }
+    }
+    #star-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    /* HEADER */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: rgba(7, 11, 26, 0.68);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon { font-size: 24px; filter: drop-shadow(0 0 10px rgba(124, 92, 255, 0.8)); }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    .brand span { display: block; font-size: 11px; color: var(--muted); }
+    .header-actions { display: flex; gap: 6px; }
+    .icon-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .icon-btn:active { transform: scale(0.94); }
+
+    /* VIEWS */
+    .view {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 16px;
+    }
+    .view.active { display: flex; }
+
+    /* MENU */
+    #menu-view {
+      justify-content: center;
+      gap: 14px;
+      overflow-y: auto;
+    }
+    .hero {
+      text-align: center;
+      margin-bottom: 4px;
+    }
+    .hero .orb {
+      width: 78px;
+      height: 78px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 38px;
+      background: radial-gradient(circle at 35% 30%, rgba(56, 189, 248, 0.45), rgba(124, 92, 255, 0.35));
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 0 36px rgba(124, 92, 255, 0.45);
+      animation: float 3s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-7px); }
+    }
+    .hero h2 { margin: 0 0 6px; font-size: 21px; }
+    .hero p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+    .cat-box {
+      background: var(--card-solid);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .cat-box label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .cat-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .cat-pill {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .cat-pill.active {
+      background: rgba(124, 92, 255, 0.35);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .mode-card {
+      background: linear-gradient(145deg, rgba(30, 42, 86, 0.9), rgba(17, 24, 52, 0.9));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.15s ease;
+    }
+    .mode-card:active { transform: scale(0.98); border-color: var(--accent-2); }
+    .mode-emoji { font-size: 32px; flex-shrink: 0; }
+    .mode-info h3 { margin: 0 0 4px; font-size: 15px; }
+    .mode-info p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+    /* GAME STATUS BAR */
+    .status-bar {
+      background: var(--card-solid);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      flex-shrink: 0;
+    }
+    .status-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .badge-mode {
+      color: var(--accent-2);
+    }
+    .q-left {
+      color: var(--gold);
+    }
+    .progress-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.35s ease;
+    }
+
+    /* AKINATOR (AI GUESS) */
+    .oracle-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 12px;
+      background: var(--card-solid);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      margin-bottom: 12px;
+      position: relative;
+      overflow-y: auto;
+    }
+    .oracle-emoji {
+      font-size: 56px;
+      margin-bottom: 10px;
+      filter: drop-shadow(0 0 18px rgba(124, 92, 255, 0.55));
+    }
+    .oracle-text {
+      font-size: 19px;
+      font-weight: 700;
+      line-height: 1.45;
+      max-width: 340px;
+      margin: 0 0 12px;
+    }
+    .confidence-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #bae6fd;
+    }
+
+    .ans-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      flex-shrink: 0;
+    }
+    .btn-ans {
+      padding: 14px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--card-solid);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .btn-ans:active { transform: scale(0.96); }
+    .btn-ans.yes { border-color: rgba(34, 197, 94, 0.55); background: rgba(34, 197, 94, 0.16); }
+    .btn-ans.no { border-color: rgba(244, 63, 94, 0.55); background: rgba(244, 63, 94, 0.16); }
+    .btn-ans.maybe { border-color: rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.15); }
+    .btn-ans.idk { border-color: rgba(148, 163, 184, 0.45); background: rgba(148, 163, 184, 0.14); }
+    .btn-ans:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* REVERSE MODE (CHAT) */
+    .chat-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 4px 2px 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .bubble {
+      max-width: 86%;
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.45;
+      animation: popUp 0.22s ease;
+    }
+    @keyframes popUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .bubble.ai {
+      align-self: flex-start;
+      background: var(--card-solid);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 5px;
+    }
+    .bubble.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #6d28d9, #4f46e5);
+      color: #fff;
+      border-bottom-right-radius: 5px;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .tag.YA, .tag.BENAR { background: rgba(34, 197, 94, 0.25); color: #86efac; }
+    .tag.TIDAK, .tag.SALAH { background: rgba(244, 63, 94, 0.25); color: #fda4af; }
+    .tag.MUNGKIN { background: rgba(251, 191, 36, 0.25); color: #fde68a; }
+
+    .chat-input-bar {
+      display: flex;
+      gap: 8px;
+      padding-top: 8px;
+      flex-shrink: 0;
+    }
+    .chat-input-bar input {
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    .chat-input-bar button {
+      padding: 12px 18px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .chat-input-bar button:disabled { opacity: 0.45; }
+
+    /* LOADER SPINNER */
+    .vortex-mini {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.14);
+      border-top-color: var(--accent-2);
+      border-right-color: var(--accent);
+      animation: spin 0.75s linear infinite;
+      margin-bottom: 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* MODAL */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 18, 0.74);
+      backdrop-filter: blur(7px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #141d3d;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px 18px;
+      width: 100%;
+      max-width: 340px;
+      text-align: center;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+    }
+    .modal .big-em { font-size: 48px; margin-bottom: 8px; }
+    .modal h2 { margin: 0 0 8px; font-size: 19px; }
+    .modal p { margin: 0 0 18px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .modal .btn-primary {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* TOAST */
+    #toast-wrap {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 200;
+      pointer-events: none;
+      width: calc(100% - 28px);
+      max-width: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .toast {
+      background: rgba(16, 23, 51, 0.96);
+      border: 1px solid rgba(244, 63, 94, 0.7);
+      color: #fecdd3;
+      padding: 9px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="cosmos-bg">
+    <div class="nebula n1"></div>
+    <div class="nebula n2"></div>
+    <canvas id="star-canvas"></canvas>
+  </div>
+
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="brand-icon">🔮</div>
+        <div>
+          <h1>Cosmic Mind</h1>
+          <span>Akinator & Tebak Kata</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="home-btn" title="Menu utama" style="display:none;">🏠</button>
+        <button class="icon-btn" id="sound-btn" title="Suara">🔊</button>
+      </div>
+    </header>
+
+    <!-- MENU VIEW -->
+    <section class="view active" id="menu-view">
+      <div class="hero">
+        <div class="orb">🔮</div>
+        <h2>Siap Adu Pikiran?</h2>
+        <p>Pilih kategori dan mode permainan. Kamu punya 20 pertanyaan untuk setiap ronde!</p>
+      </div>
+
+      <div class="cat-box">
+        <label>Pilih Kategori</label>
+        <div class="cat-pills" id="cat-pills">
+          <button class="cat-pill active" data-cat="Umum (benda, makanan, hewan, atau tokoh)">🌟 Umum</button>
+          <button class="cat-pill" data-cat="Makanan dan Minuman">🍜 Makanan</button>
+          <button class="cat-pill" data-cat="Hewan">🐾 Hewan</button>
+          <button class="cat-pill" data-cat="Benda Rumah Tangga">🏠 Benda</button>
+          <button class="cat-pill" data-cat="Tokoh Terkenal atau Karakter Fiksi">🧑‍🎤 Tokoh</button>
+        </div>
+      </div>
+
+      <div class="mode-card" id="start-guess">
+        <div class="mode-emoji">🧞</div>
+        <div class="mode-info">
+          <h3>Mode Akinator (AI Menebak)</h3>
+          <p>Pikirkan 1 benda/tokoh. AI akan bertanya Ya/Tidak sampai berhasil menebaknya!</p>
+        </div>
+      </div>
+
+      <div class="mode-card" id="start-reverse">
+        <div class="mode-emoji">🕵️</div>
+        <div class="mode-info">
+          <h3>Mode Terbalik (Kamu Menebak)</h3>
+          <p>AI menyembunyikan kata rahasia. Ajukan pertanyaan Ya/Tidak atau langsung tebak!</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- AI GUESS VIEW -->
+    <section class="view" id="guess-view">
+      <div class="status-bar">
+        <div class="status-top">
+          <span class="badge-mode" id="guess-cat-label">Mode Akinator</span>
+          <span class="q-left" id="guess-left">Sisa: 20</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="guess-bar"></div></div>
+      </div>
+
+      <div class="oracle-stage" id="oracle-stage">
+        <div class="oracle-emoji" id="oracle-emoji">🤔</div>
+        <div class="vortex-mini" id="oracle-spinner" style="display:none;"></div>
+        <p class="oracle-text" id="oracle-text">Menyiapkan pertanyaan pertama...</p>
+        <div class="confidence-pill" id="oracle-conf">Keyakinan: 0%</div>
+      </div>
+
+      <div class="ans-grid" id="ans-grid">
+        <button class="btn-ans yes" data-ans="Ya">👍 Ya</button>
+        <button class="btn-ans no" data-ans="Tidak">👎 Tidak</button>
+        <button class="btn-ans maybe" data-ans="Mungkin">🤷 Mungkin</button>
+        <button class="btn-ans idk" data-ans="Tidak Tahu">❓ Tidak Tahu</button>
+      </div>
+    </section>
+
+    <!-- REVERSE VIEW -->
+    <section class="view" id="reverse-view">
+      <div class="status-bar">
+        <div class="status-top">
+          <span class="badge-mode" id="rev-cat-label">Mode Terbalik</span>
+          <span class="q-left" id="rev-left">Sisa: 20</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="rev-bar"></div></div>
+      </div>
+
+      <div class="chat-list" id="chat-list"></div>
+
+      <form class="chat-input-bar" id="chat-form">
+        <input type="text" id="chat-input" placeholder="Tanya Ya/Tidak atau tebak jawabannya..." autocomplete="off" />
+        <button type="submit" id="chat-send">Kirim</button>
+      </form>
+    </section>
+  </div>
+
+  <!-- RESULT MODAL -->
+  <div class="modal-backdrop" id="result-modal">
+    <div class="modal">
+      <div class="big-em" id="res-emoji">🎉</div>
+      <h2 id="res-title">Berhasil!</h2>
+      <p id="res-desc"></p>
+      <button class="btn-primary" id="res-btn">Main Lagi</button>
+    </div>
+  </div>
+
+  <div id="toast-wrap"></div>
+
+  <script>
+    const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwaw8fBfLY4Kbaf-RtUp_-TSNn6hmfGTEuQJSfwZqo97SGJGicFbAmx_zQzyInWnCt6/exec";
+    const MAX_Q = 20;
+
+    // Starfield
+    (function initStars() {
+      const sc = document.getElementById("star-canvas");
+      const ctx = sc.getContext("2d");
+      let w = 0, h = 0, stars = [];
+      function resize() {
+        w = sc.width = window.innerWidth;
+        h = sc.height = window.innerHeight;
+        stars = Array.from({ length: Math.min(80, Math.floor((w * h) / 11000)) }, () => ({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: Math.random() * 1.5 + 0.3,
+          p: Math.random() * Math.PI * 2,
+          s: Math.random() * 0.02 + 0.008
+        }));
+      }
+      window.addEventListener("resize", resize);
+      resize();
+      function tick() {
+        ctx.clearRect(0, 0, w, h);
+        for (const s of stars) {
+          s.p += s.s;
+          const a = 0.25 + (Math.sin(s.p) * 0.5 + 0.5) * 0.7;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255,255,255,${a.toFixed(2)})`;
+          ctx.fill();
+        }
+        requestAnimationFrame(tick);
+      }
+      tick();
+    })();
+
+    // Web Audio API
+    let soundOn = true;
+    let audioCtx = null;
+    function tone(freq, dur = 0.09, type = "sine", vol = 0.07, slide = null) {
+      if (!soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (slide) o.frequency.exponentialRampToValueAtTime(slide, audioCtx.currentTime + dur);
+        g.gain.setValueAtTime(vol, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start();
+        o.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+    const sfx = {
+      click: () => tone(440, 0.06, "triangle", 0.07, 560),
+      think: () => tone(360, 0.12, "sine", 0.04, 480),
+      win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.22, "triangle", 0.08), i * 85)),
+      lose: () => tone(220, 0.28, "sawtooth", 0.04, 130)
+    };
+
+    // State
+    let selectedCategory = "Umum (benda, makanan, hewan, atau tokoh)";
+    let guessHistory = [];
+    let guessLeft = MAX_Q;
+    let currentGuess = null;
+    let isGuessingNow = false;
+
+    let revSecret = "";
+    let revEmoji = "🎁";
+    let revLeft = MAX_Q;
+    let revBusy = false;
+
+    // DOM
+    const views = {
+      menu: document.getElementById("menu-view"),
+      guess: document.getElementById("guess-view"),
+      reverse: document.getElementById("reverse-view")
+    };
+    const homeBtn = document.getElementById("home-btn");
+    const soundBtn = document.getElementById("sound-btn");
+    const resultModal = document.getElementById("result-modal");
+    const resEmoji = document.getElementById("res-emoji");
+    const resTitle = document.getElementById("res-title");
+    const resDesc = document.getElementById("res-desc");
+    const resBtn = document.getElementById("res-btn");
+    const toastWrap = document.getElementById("toast-wrap");
+
+    function showView(name) {
+      Object.values(views).forEach(v => v.classList.remove("active"));
+      views[name].classList.add("active");
+      homeBtn.style.display = name === "menu" ? "none" : "inline-flex";
+    }
+
+    function showToast(msg) {
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.textContent = msg;
+      toastWrap.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    function openResult(emoji, title, desc, isWin) {
+      resEmoji.textContent = emoji;
+      resTitle.textContent = title;
+      resDesc.textContent = desc;
+      resultModal.classList.add("open");
+      isWin ? sfx.win() : sfx.lose();
+    }
+
+    async function callApi(payload) {
+      const res = await fetch(WEBAPP_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ game: "akinator", ...payload })
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      return data;
+    }
+
+    // Menu events
+    document.querySelectorAll(".cat-pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".cat-pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedCategory = btn.dataset.cat;
+        sfx.click();
+      });
+    });
+
+    homeBtn.addEventListener("click", () => {
+      sfx.click();
+      showView("menu");
+    });
+
+    soundBtn.addEventListener("click", () => {
+      soundOn = !soundOn;
+      soundBtn.textContent = soundOn ? "🔊" : "🔇";
+      if (soundOn) sfx.click();
+    });
+
+    resBtn.addEventListener("click", () => {
+      resultModal.classList.remove("open");
+      sfx.click();
+      showView("menu");
+    });
+
+    // === MODE 1: AKINATOR (AI GUESS) ===
+    const oracleEmoji = document.getElementById("oracle-emoji");
+    const oracleSpinner = document.getElementById("oracle-spinner");
+    const oracleText = document.getElementById("oracle-text");
+    const oracleConf = document.getElementById("oracle-conf");
+    const ansGrid = document.getElementById("ans-grid");
+    const guessLeftEl = document.getElementById("guess-left");
+    const guessBar = document.getElementById("guess-bar");
+
+    document.getElementById("start-guess").addEventListener("click", async () => {
+      sfx.click();
+      guessHistory = [];
+      guessLeft = MAX_Q;
+      currentGuess = null;
+      isGuessingNow = false;
+      updateGuessBar();
+      renderAnswerButtons(false);
+      showView("guess");
+      await nextAkinatorTurn();
+    });
+
+    function updateGuessBar() {
+      guessLeftEl.textContent = `Sisa: ${guessLeft}`;
+      guessBar.style.width = `${(guessLeft / MAX_Q) * 100}%`;
+    }
+
+    function setOracleLoading(loading, label = "Membaca pikiranmu...") {
+      oracleSpinner.style.display = loading ? "block" : "none";
+      oracleEmoji.style.display = loading ? "none" : "block";
+      if (loading) oracleText.textContent = label;
+      ansGrid.querySelectorAll("button").forEach(b => (b.disabled = loading));
+    }
+
+    function renderAnswerButtons(guessMode) {
+      if (guessMode) {
+        ansGrid.innerHTML = `
+          <button class="btn-ans yes" data-ans="__WIN__">🎯 Benar!</button>
+          <button class="btn-ans no" data-ans="__WRONG__">❌ Salah, lanjut</button>
+        `;
+      } else {
+        ansGrid.innerHTML = `
+          <button class="btn-ans yes" data-ans="Ya">👍 Ya</button>
+          <button class="btn-ans no" data-ans="Tidak">👎 Tidak</button>
+          <button class="btn-ans maybe" data-ans="Mungkin">🤷 Mungkin</button>
+          <button class="btn-ans idk" data-ans="Tidak Tahu">❓ Tidak Tahu</button>
+        `;
+      }
+      ansGrid.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => handleGuessAnswer(btn.dataset.ans));
+      });
+    }
+
+    async function nextAkinatorTurn() {
+      setOracleLoading(true);
+      sfx.think();
+      try {
+        const data = await callApi({
+          mode: "guess",
+          category: selectedCategory,
+          history: guessHistory,
+          remaining: guessLeft
+        });
+
+        oracleEmoji.textContent = data.emoji || "🤔";
+        oracleText.textContent = data.text || "Apakah ini benda nyata?";
+        oracleConf.textContent = `Keyakinan: ${Math.min(99, data.confidence || 20)}%`;
+
+        isGuessingNow = data.type === "guess";
+        currentGuess = isGuessingNow ? (data.guess || data.text) : null;
+        renderAnswerButtons(isGuessingNow);
+      } catch (err) {
+        showToast("Error: " + err.message);
+        oracleText.textContent = "Koneksi terganggu. Coba tekan jawaban lagi.";
+      } finally {
+        setOracleLoading(false);
+      }
+    }
+
+    async function handleGuessAnswer(ans) {
+      sfx.click();
+      if (ans === "__WIN__") {
+        openResult("🎉", "Tebakan Benar!", `AI berhasil menebak "${currentGuess}" dengan sisa ${guessLeft} pertanyaan!`, true);
+        return;
+      }
+
+      if (ans === "__WRONG__") {
+        guessHistory.push({ q: oracleText.textContent, a: "Bukan itu / Salah tebak" });
+      } else {
+        guessHistory.push({ q: oracleText.textContent, a: ans });
+      }
+
+      guessLeft--;
+      updateGuessBar();
+
+      if (guessLeft <= 0) {
+        openResult("😅", "Kamu Menang!", "Pertanyaan AI sudah habis. Pikiranmu terlalu sulit ditebak!", false);
+        return;
+      }
+
+      await nextAkinatorTurn();
+    }
+
+    // === MODE 2: REVERSE (USER GUESSES) ===
+    const chatList = document.getElementById("chat-list");
+    const chatForm = document.getElementById("chat-form");
+    const chatInput = document.getElementById("chat-input");
+    const chatSend = document.getElementById("chat-send");
+    const revLeftEl = document.getElementById("rev-left");
+    const revBar = document.getElementById("rev-bar");
+
+    function updateRevBar() {
+      revLeftEl.textContent = `Sisa: ${revLeft}`;
+      revBar.style.width = `${(revLeft / MAX_Q) * 100}%`;
+    }
+
+    function addBubble(text, who, badge = "") {
+      const div = document.createElement("div");
+      div.className = `bubble ${who}`;
+      if (badge) {
+        div.innerHTML = `<span class="tag ${badge}">${badge}</span>${text}`;
+      } else {
+        div.textContent = text;
+      }
+      chatList.appendChild(div);
+      chatList.scrollTop = chatList.scrollHeight;
+    }
+
+    document.getElementById("start-reverse").addEventListener("click", async () => {
+      sfx.click();
+      revSecret = "";
+      revLeft = MAX_Q;
+      revBusy = true;
+      updateRevBar();
+      chatList.innerHTML = "";
+      showView("reverse");
+      addBubble("Memilih kata rahasia... tunggu sebentar ya!", "ai");
+      chatSend.disabled = true;
+      sfx.think();
+
+      try {
+        const data = await callApi({ mode: "reverse_start", category: selectedCategory });
+        revSecret = data.secret || "Kucing";
+        revEmoji = data.emoji || "🎁";
+        chatList.innerHTML = "";
+        addBubble(`Aku sudah menyimpan 1 kata rahasia! 💡 Petunjuk: ${data.hint}`, "ai");
+      } catch (err) {
+        showToast("Error: " + err.message);
+        addBubble("Gagal memuat kata rahasia. Silakan kembali ke menu dan coba lagi.", "ai");
+      } finally {
+        revBusy = false;
+        chatSend.disabled = false;
+        chatInput.focus();
+      }
+    });
+
+    chatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (revBusy || !revSecret) return;
+      const q = chatInput.value.trim();
+      if (!q) return;
+
+      chatInput.value = "";
+      addBubble(q, "user");
+      revBusy = true;
+      chatSend.disabled = true;
+      sfx.click();
+
+      try {
+        const data = await callApi({
+          mode: "reverse_ask",
+          secret: revSecret,
+          question: q
+        });
+
+        revLeft--;
+        updateRevBar();
+
+        const badge = data.badge || (data.solved ? "BENAR" : "TIDAK");
+        addBubble(data.answer || "...", "ai", badge);
+
+        if (data.solved) {
+          openResult(revEmoji, "Tepat Sekali!", `Jawabannya memang "${revSecret}"! Kamu berhasil dengan sisa ${revLeft} pertanyaan.`, true);
+        } else if (revLeft <= 0) {
+          openResult(revEmoji, "Kesempatan Habis!", `Kata rahasianya adalah "${revSecret}". Coba lagi di ronde berikutnya!`, false);
+        }
+      } catch (err) {
+        showToast("Error: " + err.message);
+      } finally {
+        revBusy = false;
+        chatSend.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
