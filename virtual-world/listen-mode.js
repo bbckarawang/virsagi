@@ -248,8 +248,18 @@
         this.playNextTrack(true);
       });
 
+      // Buka kunci AudioContext jika sempat suspended saat tombol disentuh
+      const unlockAudioCtx = () => {
+        if (this.audioCtx && this.audioCtx.state === 'suspended') {
+          this.audioCtx.resume().catch(() => {});
+        }
+      };
+      audio.addEventListener('click', unlockAudioCtx);
+      audio.addEventListener('touchstart', unlockAudioCtx, { passive: true });
+
       // Manual Sync
       document.getElementById('ls-btn-sync-audio').addEventListener('click', () => {
+        unlockAudioCtx();
         if (!audio.src) {
           WatchListenHub.toast('Belum ada lagu yang dimuat');
           return;
@@ -264,7 +274,10 @@
       });
 
       // Tambah / Putar Lagu
-      document.getElementById('ls-btn-play-now').addEventListener('click', () => this.handleAddTrack(true));
+      document.getElementById('ls-btn-play-now').addEventListener('click', () => {
+        unlockAudioCtx();
+        this.handleAddTrack(true);
+      });
       document.getElementById('ls-btn-save-track').addEventListener('click', () => this.handleAddTrack(false));
     },
 
@@ -298,17 +311,20 @@
 
     /* 4. Web Audio API Circular Visualizer & Bass Note Spawner */
     ensureAudioAnalyser(audioEl) {
-      if (this.sourceConnected) {
-        if (this.audioCtx && this.audioCtx.state === 'suspended') {
-          this.audioCtx.resume().catch(() => {});
-        }
-        return;
-      }
-
       try {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         if (!AudioContext) return;
-        this.audioCtx = new AudioContext();
+        if (!this.audioCtx) {
+          this.audioCtx = new AudioContext();
+        }
+        if (this.audioCtx.state === 'suspended') {
+          this.audioCtx.resume().catch(() => {});
+          // Jangan sambungkan media element dulu selama masih suspended
+          // agar suara asli <audio> tidak ikut bisu di perangkat penerima
+          return;
+        }
+        if (this.sourceConnected) return;
+
         const source = this.audioCtx.createMediaElementSource(audioEl);
         this.analyser = this.audioCtx.createAnalyser();
         this.analyser.fftSize = 128;
@@ -583,11 +599,16 @@
       this.currentTrack = track;
       this.suppressSyncUntil = Date.now() + 900;
 
-      // Aktifkan crossOrigin sebelum src untuk membaca gelombang frekuensi Audio Visualizer
-      audio.crossOrigin = 'anonymous';
+      audio.muted = false;
+      audio.volume = 1;
+      audio.removeAttribute('crossorigin');
       audio.src = track.url;
       audio.load();
-      audio.play().catch(() => {});
+      audio.play().catch(() => {
+        if (global.WatchListenHub) {
+          global.WatchListenHub.toast('Ketuk tombol Play sekali di pemutar untuk mendengar lagu 🎵');
+        }
+      });
 
       // Perbarui label pada Vinyl, Kaset Pita & Caption
       const captionEl = document.getElementById('ls-track-caption');
@@ -688,3 +709,4 @@
 
   global.ListenMode = ListenMode;
 })(window);
+```[cite: 8]
