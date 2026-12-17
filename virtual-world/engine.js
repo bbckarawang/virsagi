@@ -603,6 +603,14 @@ function handleIncomingData(data) {
     }
     return;
   }
+  // [TAMBAHAN] Rute paket Ruang Ngobrol
+  if (data && data.module === "ruang_ngobrol") {
+    markPartnerOnline(true);
+    if (typeof RuangNgobrol !== "undefined") {
+      RuangNgobrol.onPeerData(data);
+    }
+    return;
+  }
   if (!data || !data.type) return;
 
   if (data.type === "leave") {
