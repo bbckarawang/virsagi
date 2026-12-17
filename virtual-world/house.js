@@ -1713,8 +1713,12 @@ function handleHouseZoneAction(zone) {
     openDiningTableModal();
     return true;
   }
-  if (zone.actionType === "house_tv") {
-    openTvMediaModal();
+ if (zone.actionType === "house_tv") {
+    if (typeof WatchListenHub !== "undefined") {
+      WatchListenHub.open('watching');
+    } else {
+      openTvMediaModal();
+    }
     return true;
   }
   if (zone.actionType === "house_capsule") {
