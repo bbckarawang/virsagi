@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cosmic Alchemy — Infinite Craft</title>
+  <style>
+    :root {
+      --bg-deep: #0b1021;
+      --bg-mid: #141c38;
+      --card: rgba(255, 255, 255, 0.08);
+      --card-solid: #1b2547;
+      --card-border: rgba(255, 255, 255, 0.14);
+      --accent: #7c5cff;
+      --accent-2: #38bdf8;
+      --gold: #fbbf24;
+      --danger: #f43f5e;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(124, 92, 255, 0.25), transparent 45%),
+        radial-gradient(circle at 85% 25%, rgba(56, 189, 248, 0.18), transparent 40%),
+        linear-gradient(180deg, var(--bg-deep) 0%, var(--bg-mid) 100%);
+      color: var(--text);
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100%;
+    }
+
+    /* HEADER */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: rgba(11, 16, 33, 0.72);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--card-border);
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-icon {
+      font-size: 22px;
+      filter: drop-shadow(0 0 8px rgba(124, 92, 255, 0.7));
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .brand span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .icon-btn.muted {
+      opacity: 0.6;
+    }
+
+    /* WORKSPACE CANVAS */
+    #canvas {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .canvas-hint {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      color: rgba(255, 255, 255, 0.28);
+      pointer-events: none;
+      max-width: 260px;
+      line-height: 1.5;
+      font-size: 14px;
+      transition: opacity 0.25s ease;
+    }
+
+    .canvas-hint .big {
+      font-size: 38px;
+      display: block;
+      margin-bottom: 6px;
+      opacity: 0.45;
+    }
+
+    /* TRASH ZONE */
+    #trash-zone {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(90px);
+      background: rgba(244, 63, 94, 0.18);
+      border: 1.5px dashed rgba(244, 63, 94, 0.7);
+      color: #fecdd3;
+      padding: 10px 22px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      opacity: 0;
+      transition: transform 0.2s ease, opacity 0.2s ease, background 0.15s ease;
+      z-index: 5;
+      backdrop-filter: blur(8px);
+    }
+
+    #trash-zone.visible {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    #trash-zone.hot {
+      background: rgba(244, 63, 94, 0.5);
+      transform: translateX(-50%) scale(1.08);
+      color: #fff;
+    }
+
+    /* ELEMENT CHIPS */
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: var(--card-solid);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .chip .em {
+      font-size: 17px;
+      line-height: 1;
+    }
+
+    .chip.on-canvas {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -50%);
+      transition: box-shadow 0.15s ease, border-color 0.15s ease;
+      z-index: 10;
+    }
+
+    .chip.dragging {
+      cursor: grabbing;
+      z-index: 100 !important;
+      border-color: var(--accent-2);
+      box-shadow: 0 12px 28px rgba(56, 189, 248, 0.32), 0 0 0 2px rgba(56, 189, 248, 0.35);
+      transform: translate(-50%, -50%) scale(1.07);
+    }
+
+    .chip.merge-target {
+      border-color: var(--gold) !important;
+      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.45), 0 10px 26px rgba(251, 191, 36, 0.28) !important;
+      transform: translate(-50%, -50%) scale(1.08);
+    }
+
+    .chip.pop-in {
+      animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes popIn {
+      0% { transform: translate(-50%, -50%) scale(0.35); opacity: 0; }
+      70% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+
+    /* LOADING ORB */
+    .merge-loader {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      background: rgba(124, 92, 255, 0.26);
+      border: 1px solid rgba(124, 92, 255, 0.65);
+      backdrop-filter: blur(8px);
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 60;
+      pointer-events: none;
+      box-shadow: 0 0 24px rgba(124, 92, 255, 0.45);
+    }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* SPARKLE PARTICLES */
+    .particle {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 50;
+      animation: burst 0.65s ease-out forwards;
+    }
+
+    @keyframes burst {
+      0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+      100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0); opacity: 0; }
+    }
+
+    /* BOTTOM TRAY */
+    .tray {
+      background: rgba(11, 16, 33, 0.88);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--card-border);
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      z-index: 25;
+      flex-shrink: 0;
+    }
+
+    .tray-top {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 9px;
+    }
+
+    .search-wrap {
+      position: relative;
+      flex: 1;
+    }
+
+    .search-wrap input {
+      width: 100%;
+      padding: 8px 12px 8px 34px;
+      border-radius: 11px;
+      border: 1px solid var(--card-border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .search-wrap input::placeholder {
+      color: var(--muted);
+    }
+
+    .search-wrap .s-icon {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      opacity: 0.6;
+      pointer-events: none;
+    }
+
+    .count-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 11px;
+      border-radius: 11px;
+      background: rgba(124, 92, 255, 0.22);
+      border: 1px solid rgba(124, 92, 255, 0.4);
+      color: #ddd6fe;
+      white-space: nowrap;
+    }
+
+    .tray-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      max-height: 24dvh;
+      overflow-y: auto;
+      padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .tray-list .chip {
+      padding: 7px 11px;
+      font-size: 13px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .tray-list .chip.is-new {
+      border-color: rgba(251, 191, 36, 0.6);
+      background: rgba(251, 191, 36, 0.12);
+    }
+
+    /* TOAST */
+    #toast-wrap {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 200;
+      pointer-events: none;
+      width: calc(100% - 28px);
+      max-width: 360px;
+    }
+
+    .toast {
+      background: rgba(20, 28, 56, 0.95);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+      animation: toastIn 0.25s ease, toastOut 0.3s ease 2.4s forwards;
+      text-align: center;
+    }
+
+    .toast.first {
+      border-color: rgba(251, 191, 36, 0.8);
+      background: linear-gradient(135deg, rgba(66, 48, 12, 0.95), rgba(30, 27, 75, 0.95));
+      color: #fef3c7;
+    }
+
+    .toast.error {
+      border-color: rgba(244, 63, 94, 0.8);
+      color: #fecdd3;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-10px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes toastOut {
+      to { opacity: 0; transform: translateY(-8px); }
+    }
+
+    /* MODAL */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 18, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 300;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #141c38;
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 18px;
+      width: 100%;
+      max-width: 340px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+
+    .modal h2 {
+      margin: 0 0 8px;
+      font-size: 17px;
+    }
+
+    .modal p {
+      margin: 0 0 16px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 10px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn.danger {
+      background: var(--danger);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="brand-icon">⚗️</div>
+        <div>
+          <h1>Cosmic Alchemy</h1>
+          <span id="status-text">Cloud Ready</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="sound-btn" title="Suara">🔊</button>
+        <button class="icon-btn" id="clear-btn" title="Bersihkan kanvas">🧹</button>
+        <button class="icon-btn" id="reset-btn" title="Reset progres">↺</button>
+      </div>
+    </header>
+
+    <main id="canvas">
+      <div class="canvas-hint" id="canvas-hint">
+        <span class="big">✨</span>
+        Tarik (atau ketuk) elemen dari bawah ke sini, lalu tumpuk dua elemen untuk menciptakan sesuatu yang baru!
+      </div>
+      <div id="trash-zone">🗑️ Lepas di sini untuk hapus</div>
+    </main>
+
+    <section class="tray">
+      <div class="tray-top">
+        <div class="search-wrap">
+          <span class="s-icon">🔍</span>
+          <input type="text" id="search-input" placeholder="Cari elemen yang sudah ditemukan..." autocomplete="off" />
+        </div>
+        <div class="count-pill" id="count-pill">4 Item</div>
+      </div>
+      <div class="tray-list" id="tray-list"></div>
+    </section>
+  </div>
+
+  <div id="toast-wrap"></div>
+
+  <div class="modal-backdrop" id="confirm-modal">
+    <div class="modal">
+      <h2 id="modal-title">Reset Progres?</h2>
+      <p id="modal-desc">Daftar elemen di perangkat ini akan kembali ke 4 elemen dasar. Data kombinasi di Google Sheets tetap aman.</p>
+      <div class="modal-actions">
+        <button class="btn" id="modal-cancel">Batal</button>
+        <button class="btn danger" id="modal-confirm">Ya, Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwaw8fBfLY4Kbaf-RtUp_-TSNn6hmfGTEuQJSfwZqo97SGJGicFbAmx_zQzyInWnCt6/exec";
+
+    const BASE_ELEMENTS = [
+      { name: "Air", emoji: "💧", isNew: false },
+      { name: "Api", emoji: "🔥", isNew: false },
+      { name: "Tanah", emoji: "🌍", isNew: false },
+      { name: "Angin", emoji: "💨", isNew: false }
+    ];
+
+    const STORAGE_DISCOVERED = "cosmic_alchemy_discovered_v1";
+    const STORAGE_CACHE = "cosmic_alchemy_cache_v1";
+
+    // State
+    let discovered = loadJSON(STORAGE_DISCOVERED, BASE_ELEMENTS);
+    let localCache = loadJSON(STORAGE_CACHE, {});
+    let boardItems = [];
+    let nextId = 1;
+    let soundOn = true;
+    let activeDrag = null;
+    let pendingModalAction = null;
+
+    // DOM
+    const canvas = document.getElementById("canvas");
+    const canvasHint = document.getElementById("canvas-hint");
+    const trashZone = document.getElementById("trash-zone");
+    const trayList = document.getElementById("tray-list");
+    const searchInput = document.getElementById("search-input");
+    const countPill = document.getElementById("count-pill");
+    const statusText = document.getElementById("status-text");
+    const soundBtn = document.getElementById("sound-btn");
+    const clearBtn = document.getElementById("clear-btn");
+    const resetBtn = document.getElementById("reset-btn");
+    const toastWrap = document.getElementById("toast-wrap");
+    const confirmModal = document.getElementById("confirm-modal");
+    const modalTitle = document.getElementById("modal-title");
+    const modalDesc = document.getElementById("modal-desc");
+    const modalCancel = document.getElementById("modal-cancel");
+    const modalConfirm = document.getElementById("modal-confirm");
+
+    // Web Audio API
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playTone(freq, duration = 0.08, type = "sine", vol = 0.08, slideTo = null) {
+      if (!soundOn) return;
+      try {
+        const ctx = getAudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, ctx.currentTime + duration);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    const sfx = {
+      pick: () => playTone(420, 0.06, "triangle", 0.07, 560),
+      drop: () => playTone(260, 0.07, "sine", 0.06, 190),
+      trash: () => playTone(220, 0.14, "sawtooth", 0.04, 90),
+      loading: () => playTone(520, 0.1, "sine", 0.04, 620),
+      discover: () => {
+        playTone(523, 0.12, "triangle", 0.08);
+        setTimeout(() => playTone(659, 0.15, "triangle", 0.08), 80);
+      },
+      first: () => {
+        [523, 659, 784, 1046].forEach((f, i) => {
+          setTimeout(() => playTone(f, 0.22, "triangle", 0.09), i * 85);
+        });
+      },
+      error: () => playTone(180, 0.18, "square", 0.04, 120)
+    };
+
+    // Helpers
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(fallback));
+      } catch {
+        return JSON.parse(JSON.stringify(fallback));
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_DISCOVERED, JSON.stringify(discovered));
+        localStorage.setItem(STORAGE_CACHE, JSON.stringify(localCache));
+      } catch (e) {}
+    }
+
+    function comboKey(a, b) {
+      return [a.trim().toLowerCase(), b.trim().toLowerCase()].sort().join(" + ");
+    }
+
+    function showToast(msg, type = "") {
+      const el = document.createElement("div");
+      el.className = "toast " + type;
+      el.textContent = msg;
+      toastWrap.appendChild(el);
+      setTimeout(() => el.remove(), 2750);
+    }
+
+    function updateHint() {
+      canvasHint.style.opacity = boardItems.length === 0 ? "1" : "0";
+    }
+
+    function spawnParticles(x, y, color = "#fbbf24") {
+      const colors = [color, "#38bdf8", "#a78bfa", "#ffffff"];
+      for (let i = 0; i < 14; i++) {
+        const p = document.createElement("div");
+        p.className = "particle";
+        const angle = (Math.PI * 2 * i) / 14 + Math.random() * 0.25;
+        const dist = 36 + Math.random() * 38;
+        p.style.left = x + "px";
+        p.style.top = y + "px";
+        p.style.background = colors[i % colors.length];
+        p.style.setProperty("--dx", Math.cos(angle) * dist + "px");
+        p.style.setProperty("--dy", Math.sin(angle) * dist + "px");
+        canvas.appendChild(p);
+        setTimeout(() => p.remove(), 680);
+      }
+    }
+
+    // Render Tray
+    function renderTray() {
+      const q = searchInput.value.trim().toLowerCase();
+      trayList.innerHTML = "";
+      const filtered = discovered.filter(item =>
+        item.name.toLowerCase().includes(q)
+      );
+
+      countPill.textContent = `${discovered.length} Item`;
+
+      filtered.forEach(item => {
+        const chip = document.createElement("div");
+        chip.className = "chip" + (item.isNew ? " is-new" : "");
+        chip.innerHTML = `<span class="em">${item.emoji}</span><span>${item.name}</span>`;
+
+        // Pointer drag from tray OR tap to spawn
+        chip.addEventListener("pointerdown", (e) => {
+          if (e.button !== 0 && e.pointerType === "mouse") return;
+          const startX = e.clientX;
+          const startY = e.clientY;
+          let spawned = null;
+          let moved = false;
+
+          const onMove = (ev) => {
+            const dx = ev.clientX - startX;
+            const dy = ev.clientY - startY;
+            if (!moved && Math.hypot(dx, dy) > 8) {
+              moved = true;
+              const rect = canvas.getBoundingClientRect();
+              spawned = createBoardItem(
+                item.name,
+                item.emoji,
+                ev.clientX - rect.left,
+                ev.clientY - rect.top
+              );
+              startDrag(spawned, ev, true);
+            } else if (moved && activeDrag) {
+              moveDrag(ev);
+            }
+          };
+
+          const onUp = (ev) => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+
+            if (!moved) {
+              // Tap-to-spawn near center with slight offset
+              const rect = canvas.getBoundingClientRect();
+              const rx = rect.width / 2 + (Math.random() - 0.5) * 90;
+              const ry = rect.height / 2 + (Math.random() - 0.5) * 80;
+              createBoardItem(item.name, item.emoji, rx, ry, true);
+              sfx.pick();
+            } else if (activeDrag) {
+              endDrag(ev);
+            }
+          };
+
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+          window.addEventListener("pointercancel", onUp);
+        });
+
+        trayList.appendChild(chip);
+      });
+    }
+
+    // Create Board Element
+    function createBoardItem(name, emoji, x, y, animate = false) {
+      const id = nextId++;
+      const el = document.createElement("div");
+      el.className = "chip on-canvas" + (animate ? " pop-in" : "");
+      el.innerHTML = `<span class="em">${emoji}</span><span>${name}</span>`;
+
+      const rect = canvas.getBoundingClientRect();
+      const clampedX = Math.max(46, Math.min(rect.width - 46, x));
+      const clampedY = Math.max(28, Math.min(rect.height - 28, y));
+
+      el.style.left = clampedX + "px";
+      el.style.top = clampedY + "px";
+
+      const item = { id, name, emoji, x: clampedX, y: clampedY, el, merging: false };
+      boardItems.push(item);
+      canvas.appendChild(el);
+      updateHint();
+
+      el.addEventListener("pointerdown", (e) => {
+        if (item.merging) return;
+        e.stopPropagation();
+        e.preventDefault();
+        startDrag(item, e, false);
+        const onMove = (ev) => moveDrag(ev);
+        const onUp = (ev) => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+          endDrag(ev);
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+      });
+
+      return item;
+    }
+
+    function removeBoardItem(item) {
+      item.el.remove();
+      boardItems = boardItems.filter(i => i.id !== item.id);
+      updateHint();
+    }
+
+    // Drag Logic
+    function startDrag(item, e, fromTray) {
+      const rect = canvas.getBoundingClientRect();
+      activeDrag = {
+        item,
+        offsetX: fromTray ? 0 : item.x - (e.clientX - rect.left),
+        offsetY: fromTray ? 0 : item.y - (e.clientY - rect.top),
+        target: null
+      };
+      item.el.classList.add("dragging");
+      trashZone.classList.add("visible");
+      sfx.pick();
+    }
+
+    function moveDrag(e) {
+      if (!activeDrag) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left + activeDrag.offsetX;
+      const y = e.clientY - rect.top + activeDrag.offsetY;
+
+      activeDrag.item.x = x;
+      activeDrag.item.y = y;
+      activeDrag.item.el.style.left = x + "px";
+      activeDrag.item.el.style.top = y + "px";
+
+      // Check trash zone
+      const trashRect = trashZone.getBoundingClientRect();
+      const overTrash =
+        e.clientX >= trashRect.left - 16 &&
+        e.clientX <= trashRect.right + 16 &&
+        e.clientY >= trashRect.top - 16 &&
+        e.clientY <= trashRect.bottom + 16;
+
+      trashZone.classList.toggle("hot", overTrash);
+      activeDrag.overTrash = overTrash;
+
+      // Highlight nearest merge target
+      if (activeDrag.target) {
+        activeDrag.target.el.classList.remove("merge-target");
+        activeDrag.target = null;
+      }
+
+      if (!overTrash) {
+        const target = findOverlapTarget(activeDrag.item);
+        if (target) {
+          target.el.classList.add("merge-target");
+          activeDrag.target = target;
+        }
+      }
+    }
+
+    function endDrag(e) {
+      if (!activeDrag) return;
+      const { item, target, overTrash } = activeDrag;
+      item.el.classList.remove("dragging");
+      if (target) target.el.classList.remove("merge-target");
+      trashZone.classList.remove("visible", "hot");
+      activeDrag = null;
+
+      const rect = canvas.getBoundingClientRect();
+      const droppedOutside = e.clientY > rect.bottom;
+
+      if (overTrash || droppedOutside) {
+        removeBoardItem(item);
+        sfx.trash();
+        return;
+      }
+
+      // Clamp inside canvas
+      item.x = Math.max(46, Math.min(rect.width - 46, item.x));
+      item.y = Math.max(28, Math.min(rect.height - 28, item.y));
+      item.el.style.left = item.x + "px";
+      item.el.style.top = item.y + "px";
+
+      if (target && !target.merging) {
+        combineItems(item, target);
+      } else {
+        sfx.drop();
+      }
+    }
+
+    function findOverlapTarget(dragItem) {
+      const aRect = dragItem.el.getBoundingClientRect();
+      let best = null;
+      let bestDist = Infinity;
+
+      for (const other of boardItems) {
+        if (other.id === dragItem.id || other.merging) continue;
+        const bRect = other.el.getBoundingClientRect();
+        const overlap = !(
+          aRect.right < bRect.left + 12 ||
+          aRect.left > bRect.right - 12 ||
+          aRect.bottom < bRect.top + 8 ||
+          aRect.top > bRect.bottom - 8
+        );
+        if (overlap) {
+          const dist = Math.hypot(dragItem.x - other.x, dragItem.y - other.y);
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = other;
+          }
+        }
+      }
+      return best;
+    }
+
+    // Combine via Cache / Apps Script Gemini
+    async function combineItems(itemA, itemB) {
+      const midX = (itemA.x + itemB.x) / 2;
+      const midY = (itemA.y + itemB.y) / 2;
+      const nameA = itemA.name;
+      const nameB = itemB.name;
+      const key = comboKey(nameA, nameB);
+
+      itemA.merging = true;
+      itemB.merging = true;
+      itemA.el.style.opacity = "0.35";
+      itemB.el.style.opacity = "0.35";
+
+      // 1. Check local cache first
+      if (localCache[key]) {
+        const cached = localCache[key];
+        removeBoardItem(itemA);
+        removeBoardItem(itemB);
+        finishCombine(cached.result, cached.emoji, midX, midY, false, "cache");
+        return;
+      }
+
+      // 2. Show loader & call Google Apps Script
+      const loader = document.createElement("div");
+      loader.className = "merge-loader";
+      loader.style.left = midX + "px";
+      loader.style.top = midY + "px";
+      loader.innerHTML = `<div class="spinner"></div><span>Meracik...</span>`;
+      canvas.appendChild(loader);
+      statusText.textContent = "Menghubungi Gemini...";
+      sfx.loading();
+
+      try {
+        const res = await fetch(WEBAPP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ a: nameA, b: nameB })
+        });
+
+        const data = await res.json();
+        loader.remove();
+
+        if (data.error) {
+          throw new Error(data.error);
+        }
+
+        const resultName = (data.result || "Misteri").trim();
+        const resultEmoji = (data.emoji || "✨").trim();
+
+        localCache[key] = { result: resultName, emoji: resultEmoji };
+        saveState();
+
+        removeBoardItem(itemA);
+        removeBoardItem(itemB);
+        finishCombine(resultName, resultEmoji, midX, midY, Boolean(data.isNew), data.source || "cloud");
+        statusText.textContent = data.source === "cloud" ? "Dari Cloud Sheet" : "Diciptakan Gemini";
+      } catch (err) {
+        loader.remove();
+        itemA.merging = false;
+        itemB.merging = false;
+        itemA.el.style.opacity = "1";
+        itemB.el.style.opacity = "1";
+        statusText.textContent = "Gagal meracik";
+        sfx.error();
+        showToast("Gagal meracik: " + err.message, "error");
+      }
+    }
+
+    function finishCombine(name, emoji, x, y, isCloudFirst, source) {
+      createBoardItem(name, emoji, x, y, true);
+
+      const exists = discovered.some(d => d.name.toLowerCase() === name.toLowerCase());
+      if (!exists) {
+        discovered.push({ name, emoji, isNew: isCloudFirst });
+        saveState();
+        renderTray();
+      }
+
+      if (isCloudFirst) {
+        spawnParticles(x, y, "#fbbf24");
+        sfx.first();
+        showToast(`🌟 Penemuan Pertama! ${emoji} ${name}`, "first");
+      } else if (!exists) {
+        spawnParticles(x, y, "#38bdf8");
+        sfx.discover();
+        showToast(`Baru ditemukan: ${emoji} ${name}`);
+      } else {
+        spawnParticles(x, y, "#a78bfa");
+        sfx.discover();
+      }
+    }
+
+    // UI Controls
+    searchInput.addEventListener("input", renderTray);
+
+    soundBtn.addEventListener("click", () => {
+      soundOn = !soundOn;
+      soundBtn.textContent = soundOn ? "🔊" : "🔇";
+      soundBtn.classList.toggle("muted", !soundOn);
+      if (soundOn) sfx.pick();
+    });
+
+    clearBtn.addEventListener("click", () => {
+      if (boardItems.length === 0) return;
+      [...boardItems].forEach(removeBoardItem);
+      sfx.trash();
+      showToast("Kanvas dibersihkan");
+    });
+
+    resetBtn.addEventListener("click", () => {
+      modalTitle.textContent = "Reset Progres Lokal?";
+      modalDesc.textContent = "Daftar elemen di perangkat ini akan kembali ke 4 elemen dasar. Database di Google Sheets tetap tersimpan.";
+      confirmModal.classList.add("open");
+      pendingModalAction = () => {
+        discovered = JSON.parse(JSON.stringify(BASE_ELEMENTS));
+        localCache = {};
+        saveState();
+        [...boardItems].forEach(removeBoardItem);
+        renderTray();
+        sfx.trash();
+        showToast("Progres direset ke 4 elemen dasar");
+      };
+    });
+
+    modalCancel.addEventListener("click", () => {
+      confirmModal.classList.remove("open");
+      pendingModalAction = null;
+    });
+
+    modalConfirm.addEventListener("click", () => {
+      confirmModal.classList.remove("open");
+      if (pendingModalAction) pendingModalAction();
+      pendingModalAction = null;
+    });
+
+    // Init
+    renderTray();
+    updateHint();
+  </script>
+</body>
+</html>
