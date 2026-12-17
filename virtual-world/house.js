@@ -472,6 +472,12 @@ function registerHouseWorld() {
         color: "#ec4899",
         actionType: "sit",
         message: "Bersantai bareng di sofa Rumah Virsagi 💕"
+      }, 
+      {
+        x: 30, y: 184, width: 94, height: 54,
+        label: "💬 Ruang Ngobrol",
+        color: "#ec4899",
+        actionType: "house_chatroom"
       },
       {
         x: 134, y: 184, width: 90, height: 54,
@@ -1723,6 +1729,12 @@ function handleHouseZoneAction(zone) {
   }
   if (zone.actionType === "house_capsule") {
     openDailyCapsuleModal();
+    return true;
+  }
+  if (zone.actionType === "house_chatroom") {
+    if (typeof RuangNgobrol !== "undefined") {
+      RuangNgobrol.open();
+    }
     return true;
   }
   return false;
