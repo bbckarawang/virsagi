@@ -709,4 +709,3 @@
 
   global.ListenMode = ListenMode;
 })(window);
-```[cite: 8]
