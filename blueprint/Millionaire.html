@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Who Wants to Be a Millionaire — Co-op Edition</title>
+  <style>
+    :root {
+      --bg-deep: #040718;
+      --bg-mid: #0a1438;
+      --bg-glow: #1b2f78;
+      --gold: #f5b942;
+      --gold-soft: #ffd97d;
+      --blue-edge: #4e80ff;
+      --cyan: #5ce1ff;
+      --green: #16a34a;
+      --green-glow: #4ade80;
+      --red: #dc2626;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 18%, var(--bg-glow) 0%, var(--bg-mid) 40%, var(--bg-deep) 85%);
+      color: var(--text);
+      min-height: 100dvh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Subtle spotlight beams */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        conic-gradient(from 165deg at 15% -10%, rgba(92, 225, 255, 0.08), transparent 22%),
+        conic-gradient(from 195deg at 85% -10%, rgba(245, 185, 66, 0.07), transparent 22%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Buttons */
+    .btn-primary {
+      background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+      color: #fff;
+      border: 2px solid var(--cyan);
+      padding: 14px 32px;
+      border-radius: 999px;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(92, 225, 255, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 32px rgba(92, 225, 255, 0.55); }
+    .btn-primary:active { transform: scale(0.97); }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #d97706, #f5b942);
+      color: #111827;
+      border: 2px solid #fef08a;
+      padding: 12px 26px;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(245, 185, 66, 0.4);
+      transition: transform 0.15s ease;
+    }
+    .btn-gold:active { transform: scale(0.96); }
+
+    .btn-ghost {
+      background: rgba(15, 23, 42, 0.65);
+      color: var(--text);
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-ghost:hover { border-color: var(--cyan); }
+
+    /* Screens */
+    .screen {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* START SCREEN */
+    #startScreen {
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 20px;
+      padding: 28px 18px;
+    }
+
+    .logo-ring {
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      border: 4px solid var(--gold);
+      background: radial-gradient(circle, #1e3a8a 0%, #091338 68%, #030616 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 40px rgba(78, 128, 255, 0.55), inset 0 0 30px rgba(245, 185, 66, 0.25);
+      position: relative;
+      animation: pulseRing 3s ease-in-out infinite;
+    }
+    .logo-ring::after {
+      content: '';
+      position: absolute;
+      inset: 10px;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(245, 185, 66, 0.65);
+      animation: spinSlow 24s linear infinite;
+    }
+    .logo-ring span.small {
+      font-size: 0.68rem;
+      letter-spacing: 0.18em;
+      color: var(--gold-soft);
+      font-weight: 700;
+    }
+    .logo-ring span.big {
+      font-size: 1.25rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      margin: 4px 0;
+      color: #fff;
+      text-shadow: 0 0 14px rgba(92, 225, 255, 0.7);
+    }
+
+    @keyframes pulseRing {
+      0%, 100% { box-shadow: 0 0 34px rgba(78, 128, 255, 0.45), inset 0 0 24px rgba(245, 185, 66, 0.2); }
+      50% { box-shadow: 0 0 54px rgba(92, 225, 255, 0.7), inset 0 0 36px rgba(245, 185, 66, 0.35); }
+    }
+    @keyframes spinSlow { to { transform: rotate(360deg); } }
+
+    .start-subtitle {
+      max-width: 480px;
+      color: #cbd5e1;
+      font-size: 0.96rem;
+      line-height: 1.55;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(245, 185, 66, 0.45);
+      color: var(--gold-soft);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    /* LOADING SCREEN */
+    #loadingScreen {
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 18px;
+    }
+    .loader-orb {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: 4px solid rgba(92, 225, 255, 0.2);
+      border-top-color: var(--gold);
+      border-right-color: var(--cyan);
+      animation: spinFast 1s linear infinite;
+      box-shadow: 0 0 30px rgba(92, 225, 255, 0.35);
+    }
+    @keyframes spinFast { to { transform: rotate(360deg); } }
+    #loadingTip {
+      color: var(--gold-soft);
+      font-size: 0.92rem;
+      min-height: 1.4em;
+    }
+
+    /* GAME SCREEN */
+    #gameScreen {
+      gap: 12px;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .status-chip {
+      background: rgba(7, 14, 42, 0.85);
+      border: 1px solid rgba(92, 225, 255, 0.45);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--gold-soft);
+    }
+    .top-actions { display: flex; gap: 6px; align-items: center; }
+
+    .game-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 860px) {
+      .game-layout {
+        grid-template-columns: 1fr 250px;
+        align-items: start;
+      }
+    }
+
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Lifelines */
+    .lifelines {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .life-btn {
+      background: radial-gradient(circle at 50% 30%, #1e3a8a, #091338);
+      border: 2px solid var(--blue-edge);
+      color: #fff;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 0 14px rgba(78, 128, 255, 0.35);
+      transition: transform 0.15s, opacity 0.2s, border-color 0.2s;
+    }
+    .life-btn:hover:not(:disabled) { border-color: var(--gold); transform: translateY(-1px); }
+    .life-btn:disabled {
+      opacity: 0.32;
+      cursor: not-allowed;
+      filter: grayscale(1);
+      text-decoration: line-through;
+    }
+
+    /* Question Hex Box */
+    .q-wrap {
+      position: relative;
+      margin-top: 8px;
+    }
+    .q-box {
+      background: linear-gradient(180deg, #0b194d 0%, #060d2b 100%);
+      border: 2px solid var(--blue-edge);
+      border-radius: 18px;
+      padding: 24px 22px;
+      text-align: center;
+      font-size: 1.08rem;
+      line-height: 1.5;
+      font-weight: 600;
+      min-height: 106px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 26px rgba(78, 128, 255, 0.28), inset 0 0 18px rgba(92, 225, 255, 0.12);
+    }
+
+    /* Options Grid */
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 600px) {
+      .options-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+    }
+
+    .opt-btn {
+      background: linear-gradient(180deg, #0d1f5c 0%, #071033 100%);
+      border: 2px solid var(--blue-edge);
+      color: var(--text);
+      padding: 14px 18px;
+      border-radius: 999px;
+      font-size: 0.96rem;
+      font-weight: 600;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.2s, border-color 0.2s, box-shadow 0.2s, opacity 0.3s;
+      box-shadow: inset 0 0 10px rgba(92, 225, 255, 0.12);
+    }
+    .opt-btn:hover:not(:disabled) {
+      border-color: var(--gold);
+      background: linear-gradient(180deg, #172e7a 0%, #0c1845 100%);
+    }
+    .opt-letter {
+      color: var(--gold);
+      font-weight: 900;
+      min-width: 22px;
+    }
+    .opt-btn.selected {
+      background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+      border-color: #fef08a;
+      color: #0b1020;
+      box-shadow: 0 0 24px rgba(245, 185, 66, 0.7);
+    }
+    .opt-btn.selected .opt-letter { color: #0b1020; }
+
+    .opt-btn.correct {
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      border-color: #bbf7d0;
+      color: #052e16;
+      box-shadow: 0 0 28px rgba(74, 222, 128, 0.75);
+      animation: flashWin 0.45s ease 2;
+    }
+    .opt-btn.correct .opt-letter { color: #052e16; }
+
+    .opt-btn.wrong {
+      background: linear-gradient(180deg, #ef4444 0%, #991b1b 100%);
+      border-color: #fecaca;
+      color: #fff;
+      box-shadow: 0 0 22px rgba(239, 68, 68, 0.6);
+    }
+    .opt-btn.eliminated {
+      opacity: 0.15;
+      pointer-events: none;
+    }
+    @keyframes flashWin {
+      50% { filter: brightness(1.35); }
+    }
+
+    /* Confirm Bar */
+    .confirm-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      min-height: 48px;
+    }
+
+    /* Explanation Banner */
+    .explain-box {
+      background: rgba(6, 15, 48, 0.92);
+      border: 1.5px solid var(--gold);
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 0 24px rgba(245, 185, 66, 0.22);
+      animation: fadeUp 0.25s ease;
+    }
+    .explain-title { font-weight: 800; font-size: 0.95rem; }
+    .explain-title.win { color: var(--green-glow); }
+    .explain-title.lose { color: #f87171; }
+    .explain-text { font-size: 0.92rem; line-height: 1.5; color: #e2e8f0; }
+
+    /* Prize Ladder */
+    .ladder-card {
+      background: rgba(5, 10, 32, 0.85);
+      border: 1.5px solid rgba(78, 128, 255, 0.45);
+      border-radius: 16px;
+      padding: 12px 10px;
+    }
+    .ladder-title {
+      text-align: center;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      color: var(--cyan);
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .ladder-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 3px;
+    }
+    .ladder-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      color: var(--gold-soft);
+      font-variant-numeric: tabular-nums;
+    }
+    .ladder-item.safe {
+      color: #fff;
+      font-weight: 800;
+    }
+    .ladder-item.passed {
+      color: var(--green-glow);
+      opacity: 0.7;
+    }
+    .ladder-item.current {
+      background: linear-gradient(90deg, #d97706, #f5b942);
+      color: #0b1020;
+      font-weight: 900;
+      box-shadow: 0 0 12px rgba(245, 185, 66, 0.6);
+    }
+
+    /* Hide ladder on very small screens unless toggled */
+    .ladder-toggle-btn { display: inline-flex; }
+    @media (min-width: 860px) {
+      .ladder-toggle-btn { display: none; }
+      .ladder-card { display: block !important; }
+    }
+    @media (max-width: 859px) {
+      .ladder-card { display: none; }
+      .ladder-card.open { display: block; }
+    }
+
+    /* Modal Overlay */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.8);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+      animation: fadeIn 0.2s ease;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: linear-gradient(180deg, #0d1c52 0%, #060d29 100%);
+      border: 2px solid var(--gold);
+      border-radius: 20px;
+      padding: 22px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 0 40px rgba(78, 128, 255, 0.45);
+      text-align: center;
+    }
+    .modal-title {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: var(--gold-soft);
+    }
+    .modal-body {
+      font-size: 0.94rem;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+    .persona-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .persona-btn {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1.5px solid var(--blue-edge);
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 12px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .persona-btn:hover { border-color: var(--gold); }
+    .persona-btn strong { color: var(--gold-soft); font-size: 0.92rem; }
+    .persona-btn span { color: var(--muted); font-size: 0.78rem; }
+
+    .timer-badge {
+      display: inline-block;
+      margin: 0 auto;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(245, 185, 66, 0.16);
+      border: 1.5px solid var(--gold);
+      color: var(--gold-soft);
+      font-weight: 900;
+      font-size: 1.1rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* End Screen */
+    #endScreen {
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 18px;
+      padding: 32px 18px;
+    }
+    .prize-big {
+      font-size: clamp(1.9rem, 6vw, 3rem);
+      font-weight: 900;
+      color: var(--gold);
+      text-shadow: 0 0 26px rgba(245, 185, 66, 0.55);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95);
+      border: 1.5px solid var(--cyan);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      z-index: 80;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      animation: fadeUp 0.2s ease;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+
+  <!-- START SCREEN -->
+  <section id="startScreen" class="screen">
+    <div class="logo-ring">
+      <span class="small">CO-OP EDITION</span>
+      <span class="big">MILLIONAIRE</span>
+      <span class="small">FUN FACT & DAILY</span>
+    </div>
+    <p class="start-subtitle">
+      Duduk bareng di <strong>kursi panas</strong> sebagai satu tim! Diskusikan 15 pertanyaan <em>fun fact</em>, mitos vs fakta, dan logika keseharian yang selalu baru langsung dari Gemini.
+    </p>
+    <div class="badge-row">
+      <span class="pill">Hadiah Utama: Rp1.000.000.000</span>
+      <span class="pill">Titik Aman: Q5 & Q10</span>
+      <span class="pill">3 Bantuan Tim</span>
+    </div>
+    <button id="btnStart" class="btn-primary">MULAI PERMAINAN</button>
+    <button id="btnSoundStart" class="btn-ghost">🔊 Suara: ON</button>
+  </section>
+
+  <!-- LOADING SCREEN -->
+  <section id="loadingScreen" class="screen hidden">
+    <div class="loader-orb"></div>
+    <h2 style="font-size: 1.25rem; letter-spacing: 0.04em;">Menyiapkan Kursi Panas...</h2>
+    <p id="loadingTip">Gemini sedang meracik 15 pertanyaan baru untuk kalian berdua.</p>
+  </section>
+
+  <!-- GAME SCREEN -->
+  <section id="gameScreen" class="screen hidden">
+    <div class="top-bar">
+      <div class="status-chip" id="topPrizeChip">Q1/15 • Rp50.000</div>
+      <div class="top-actions">
+        <button id="btnToggleLadder" class="btn-ghost ladder-toggle-btn">Tangga</button>
+        <button id="btnWalkAway" class="btn-ghost">Berhenti</button>
+        <button id="btnSoundGame" class="btn-ghost">🔊</button>
+      </div>
+    </div>
+
+    <div class="game-layout">
+      <div class="stage-col">
+        <div class="lifelines">
+          <button id="life5050" class="life-btn">50:50</button>
+          <button id="lifeHost" class="life-btn">🎙 Ask the Host</button>
+          <button id="lifePhone" class="life-btn">📞 Phone a Friend</button>
+        </div>
+
+        <div class="q-wrap">
+          <div id="questionBox" class="q-box">Memuat pertanyaan...</div>
+        </div>
+
+        <div id="optionsGrid" class="options-grid">
+          <button class="opt-btn" data-index="0"><span class="opt-letter">A:</span><span class="opt-text"></span></button>
+          <button class="opt-btn" data-index="1"><span class="opt-letter">B:</span><span class="opt-text"></span></button>
+          <button class="opt-btn" data-index="2"><span class="opt-letter">C:</span><span class="opt-text"></span></button>
+          <button class="opt-btn" data-index="3"><span class="opt-letter">D:</span><span class="opt-text"></span></button>
+        </div>
+
+        <div id="confirmBar" class="confirm-bar hidden">
+          <button id="btnLockAnswer" class="btn-gold">Final Answer?</button>
+          <button id="btnCancelSelect" class="btn-ghost">Ganti Pilihan</button>
+        </div>
+
+        <div id="explainBox" class="explain-box hidden">
+          <div id="explainTitle" class="explain-title"></div>
+          <div id="explainText" class="explain-text"></div>
+          <div>
+            <button id="btnNext" class="btn-primary" style="padding: 10px 24px; font-size: 0.9rem;">Lanjut</button>
+          </div>
+        </div>
+      </div>
+
+      <aside id="ladderCard" class="ladder-card">
+        <div class="ladder-title">TANGGA HADIAH</div>
+        <ul id="ladderList" class="ladder-list"></ul>
+      </aside>
+    </div>
+  </section>
+
+  <!-- END SCREEN -->
+  <section id="endScreen" class="screen hidden">
+    <h2 id="endTitle" style="font-size: 1.45rem;">Permainan Selesai!</h2>
+    <p id="endSubtitle" class="start-subtitle"></p>
+    <div id="endPrize" class="prize-big">Rp0</div>
+    <button id="btnRestart" class="btn-primary">MAIN LAGI (SOAL BARU)</button>
+  </section>
+
+  <!-- MODAL -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div id="modalTitle" class="modal-title"></div>
+      <div id="modalTimer" class="timer-badge hidden">30</div>
+      <div id="modalBody" class="modal-body"></div>
+      <div id="modalCustom"></div>
+      <button id="btnModalClose" class="btn-gold">Tutup</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwgDMppI1P_cUGvid1Lhs6tOZaGLprf9WvxYbJPrIKkWcTRbKPOcLc0RgQ2CZmDzAA/exec';
+
+    const PRIZES = [
+      'Rp50.000', 'Rp100.000', 'Rp200.000', 'Rp300.000', 'Rp1.000.000',
+      'Rp2.000.000', 'Rp4.000.000', 'Rp8.000.000', 'Rp16.000.000', 'Rp32.000.000',
+      'Rp64.000.000', 'Rp125.000.000', 'Rp250.000.000', 'Rp500.000.000', 'Rp1.000.000.000'
+    ];
+    const SAFE_LEVELS = [4, 9]; // 0-indexed: Q5 (4) and Q10 (9)
+    const LETTERS = ['A', 'B', 'C', 'D'];
+
+    let questions = [];
+    let currentIdx = 0;
+    let selectedIdx = null;
+    let isLocked = false;
+    let soundOn = true;
+    let phoneTimerId = null;
+    let usedLifelines = { fifty: false, host: false, phone: false };
+
+    // Audio synthesizer (Web Audio API)
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+    function playTone(freq, dur, type = 'sine', vol = 0.08, delay = 0) {
+      if (!soundOn) return;
+      try {
+        const ctx = getAudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(vol, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + dur);
+      } catch (_) {}
+    }
+    const sfx = {
+      click: () => playTone(520, 0.07, 'triangle', 0.06),
+      select: () => playTone(392, 0.14, 'sine', 0.08),
+      lock: () => {
+        playTone(196, 0.25, 'sawtooth', 0.05, 0);
+        playTone(146.8, 0.45, 'sawtooth', 0.05, 0.22);
+      },
+      correct: () => {
+        playTone(523.25, 0.18, 'triangle', 0.1, 0);
+        playTone(659.25, 0.18, 'triangle', 0.1, 0.14);
+        playTone(783.99, 0.35, 'triangle', 0.1, 0.28);
+      },
+      wrong: () => {
+        playTone(220, 0.28, 'sawtooth', 0.07, 0);
+        playTone(185, 0.45, 'sawtooth', 0.07, 0.22);
+      },
+      ring: () => {
+        playTone(440, 0.18, 'sine', 0.07, 0);
+        playTone(480, 0.18, 'sine', 0.07, 0.05);
+      },
+      winGrand: () => {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.4, 'triangle', 0.11, i * 0.14));
+      }
+    };
+
+    // Helpers
+    const $ = (id) => document.getElementById(id);
+    function showScreen(id) {
+      ['startScreen', 'loadingScreen', 'gameScreen', 'endScreen'].forEach(s => {
+        $(s).classList.toggle('hidden', s !== id);
+      });
+    }
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.add('hidden'), 3200);
+    }
+
+    async function callBackend(payload) {
+      const res = await fetch(WEB_APP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Terjadi kesalahan dari server.');
+      return data;
+    }
+
+    function renderLadder() {
+      const ul = $('ladderList');
+      ul.innerHTML = '';
+      PRIZES.forEach((p, idx) => {
+        const li = document.createElement('li');
+        li.className = 'ladder-item';
+        if (SAFE_LEVELS.includes(idx)) li.classList.add('safe');
+        if (idx < currentIdx) li.classList.add('passed');
+        if (idx === currentIdx) li.classList.add('current');
+        li.innerHTML = `<span>${idx + 1}</span><span>${p}</span>`;
+        ul.appendChild(li);
+      });
+    }
+
+    function updateSoundButtons() {
+      $('btnSoundStart').textContent = soundOn ? '🔊 Suara: ON' : '🔇 Suara: OFF';
+      $('btnSoundGame').textContent = soundOn ? '🔊' : '🔇';
+    }
+
+    function startPhoneTimer() {
+      stopPhoneTimer();
+      let sec = 30;
+      const badge = $('modalTimer');
+      badge.textContent = `${sec}s`;
+      badge.classList.remove('hidden');
+      phoneTimerId = setInterval(() => {
+        sec -= 1;
+        badge.textContent = `${sec}s`;
+        if (sec <= 0) {
+          stopPhoneTimer();
+          badge.textContent = 'Waktu Habis';
+        }
+      }, 1000);
+    }
+    function stopPhoneTimer() {
+      if (phoneTimerId) {
+        clearInterval(phoneTimerId);
+        phoneTimerId = null;
+      }
+      $('modalTimer').classList.add('hidden');
+    }
+
+    function openModal(title, body, customHtml = '') {
+      $('modalTitle').textContent = title;
+      $('modalBody').textContent = body;
+      $('modalCustom').innerHTML = customHtml;
+      $('modalBackdrop').classList.remove('hidden');
+    }
+    function closeModal() {
+      stopPhoneTimer();
+      $('modalBackdrop').classList.add('hidden');
+    }
+
+    // Loading tips rotation
+    const tips = [
+      'Menyalakan lampu sorot studio...',
+      'Gemini sedang meracik 15 fun fact terbaru untuk kalian berdua...',
+      'Menghubungi 3 teman virtual untuk bersiaga di telepon...',
+      'Menyiapkan kursi panas & tangga hadiah Rp1.000.000.000...'
+    ];
+    let tipTimer = null;
+
+    async function startGame() {
+      sfx.click();
+      showScreen('loadingScreen');
+      let tIdx = 0;
+      $('loadingTip').textContent = tips[0];
+      tipTimer = setInterval(() => {
+        tIdx = (tIdx + 1) % tips.length;
+        $('loadingTip').textContent = tips[tIdx];
+      }, 2400);
+
+      try {
+        const res = await callBackend({ action: 'getQuestions' });
+        questions = res.questions;
+        currentIdx = 0;
+        selectedIdx = null;
+        isLocked = false;
+        usedLifelines = { fifty: false, host: false, phone: false };
+        $('life5050').disabled = false;
+        $('lifeHost').disabled = false;
+        $('lifePhone').disabled = false;
+        clearInterval(tipTimer);
+        showScreen('gameScreen');
+        renderQuestion();
+      } catch (err) {
+        clearInterval(tipTimer);
+        showScreen('startScreen');
+        showToast('Gagal memuat soal: ' + err.message);
+      }
+    }
+
+    function renderQuestion() {
+      const q = questions[currentIdx];
+      selectedIdx = null;
+      isLocked = false;
+      $('topPrizeChip').textContent = `Q${currentIdx + 1}/15 • ${PRIZES[currentIdx]}`;
+      $('questionBox').textContent = q.question;
+      $('confirmBar').classList.add('hidden');
+      $('explainBox').classList.add('hidden');
+
+      document.querySelectorAll('.opt-btn').forEach((btn, i) => {
+        btn.className = 'opt-btn';
+        btn.disabled = false;
+        btn.querySelector('.opt-text').textContent = q.options[i];
+      });
+      renderLadder();
+    }
+
+    function selectOption(idx) {
+      if (isLocked) return;
+      const btn = document.querySelector(`.opt-btn[data-index="${idx}"]`);
+      if (btn.classList.contains('eliminated')) return;
+      sfx.select();
+      selectedIdx = idx;
+      document.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      $('confirmBar').classList.remove('hidden');
+    }
+
+    function lockAnswer() {
+      if (selectedIdx === null || isLocked) return;
+      isLocked = true;
+      sfx.lock();
+      $('confirmBar').classList.add('hidden');
+      document.querySelectorAll('.opt-btn').forEach(b => b.disabled = true);
+
+      const q = questions[currentIdx];
+      const chosenBtn = document.querySelector(`.opt-btn[data-index="${selectedIdx}"]`);
+      const correctBtn = document.querySelector(`.opt-btn[data-index="${q.correctIndex}"]`);
+
+      setTimeout(() => {
+        const isCorrect = selectedIdx === q.correctIndex;
+        if (isCorrect) {
+          chosenBtn.classList.remove('selected');
+          chosenBtn.classList.add('correct');
+          if (currentIdx === 14) sfx.winGrand(); else sfx.correct();
+          $('explainTitle').className = 'explain-title win';
+          $('explainTitle').textContent = currentIdx === 14
+            ? 'LUAR BIASA! Rp1.000.000.000!'
+            : `Benar! Kalian mengamankan ${PRIZES[currentIdx]}`;
+          $('btnNext').textContent = currentIdx === 14 ? 'Lihat Kemenangan' : 'Pertanyaan Berikutnya';
+          $('btnNext').onclick = () => {
+            sfx.click();
+            if (currentIdx === 14) {
+              endGame('JUARA MILLIAR!', 'Kalian berdua kompak banget menaklukkan semua 15 pertanyaan kursi panas!', PRIZES[14]);
+            } else {
+              currentIdx += 1;
+              renderQuestion();
+            }
+          };
+        } else {
+          chosenBtn.classList.remove('selected');
+          chosenBtn.classList.add('wrong');
+          correctBtn.classList.add('correct');
+          sfx.wrong();
+          const safePrize = getSafePrize();
+          $('explainTitle').className = 'explain-title lose';
+          $('explainTitle').textContent = `Yah, belum tepat! Jawaban benar: ${LETTERS[q.correctIndex]}`;
+          $('btnNext').textContent = 'Lihat Hasil';
+          $('btnNext').onclick = () => {
+            sfx.click();
+            endGame('Permainan Berakhir', 'Tidak apa-apa, fun fact ini memang bikin ketipu! Hadiah aman yang kalian bawa pulang:', safePrize);
+          };
+        }
+        $('explainText').textContent = q.explanation;
+        $('explainBox').classList.remove('hidden');
+      }, 950);
+    }
+
+    function getSafePrize() {
+      if (currentIdx > 9) return PRIZES[9];
+      if (currentIdx > 4) return PRIZES[4];
+      return 'Rp0';
+    }
+
+    function endGame(title, subtitle, prize) {
+      $('endTitle').textContent = title;
+      $('endSubtitle').textContent = subtitle;
+      $('endPrize').textContent = prize;
+      showScreen('endScreen');
+    }
+
+    // Lifelines
+    function use5050() {
+      if (usedLifelines.fifty || isLocked) return;
+      usedLifelines.fifty = true;
+      $('life5050').disabled = true;
+      sfx.click();
+
+      const q = questions[currentIdx];
+      const wrongs = [0, 1, 2, 3].filter(i => i !== q.correctIndex);
+      wrongs.sort(() => Math.random() - 0.5);
+      wrongs.slice(0, 2).forEach(i => {
+        const btn = document.querySelector(`.opt-btn[data-index="${i}"]`);
+        btn.classList.add('eliminated');
+        if (selectedIdx === i) {
+          selectedIdx = null;
+          btn.classList.remove('selected');
+          $('confirmBar').classList.add('hidden');
+        }
+      });
+      showToast('50:50 dipakai! 2 pilihan salah dihilangkan.');
+    }
+
+    async function useAskHost() {
+      if (usedLifelines.host || isLocked) return;
+      usedLifelines.host = true;
+      $('lifeHost').disabled = true;
+      sfx.click();
+
+      const q = questions[currentIdx];
+      openModal('🎙 Ask the Host', 'Host sedang berpikir memberi petunjuk tersirat untuk kalian berdua...');
+      try {
+        const res = await callBackend({
+          action: 'askHost',
+          question: q.question,
+          options: q.options,
+          correctIndex: q.correctIndex
+        });
+        openModal('🎙 Kata Host', res.text);
+      } catch (err) {
+        openModal('🎙 Host Terputus', 'Gagal menghubungi host: ' + err.message);
+        usedLifelines.host = false;
+        $('lifeHost').disabled = false;
+      }
+    }
+
+    function usePhoneFriend() {
+      if (usedLifelines.phone || isLocked) return;
+      sfx.click();
+      const html = `
+        <div class="persona-list">
+          <button class="persona-btn" data-persona="jajan">
+            <strong>🍔 Si Tukang Jajan</strong>
+            <span>Akrab dengan fakta makanan, minuman & kebiasaan harian</span>
+          </button>
+          <button class="persona-btn" data-persona="alam">
+            <strong>🌿 Si Pecinta Alam</strong>
+            <span>Suka fun fact unik hewan, tumbuhan & cuaca</span>
+          </button>
+          <button class="persona-btn" data-persona="logis">
+            <strong>🧠 Si Logis</strong>
+            <span>Kalem & suka membedah pilihan pakai logika sederhana</span>
+          </button>
+        </div>
+      `;
+      openModal('📞 Phone a Friend', 'Pilih siapa teman virtual yang ingin kalian telepon:', html);
+      document.querySelectorAll('.persona-btn').forEach(btn => {
+        btn.onclick = () => callVirtualFriend(btn.dataset.persona, btn.querySelector('strong').textContent);
+      });
+    }
+
+    async function callVirtualFriend(persona, label) {
+      usedLifelines.phone = true;
+      $('lifePhone').disabled = true;
+      sfx.ring();
+      const q = questions[currentIdx];
+      openModal(`📞 Menghubungi ${label}...`, 'Tersambung! Mendengarkan pendapat temanmu...');
+      startPhoneTimer();
+
+      try {
+        const res = await callBackend({
+          action: 'phoneFriend',
+          persona,
+          question: q.question,
+          options: q.options,
+          correctIndex: q.correctIndex
+        });
+        $('modalTitle').textContent = `📞 ${label} (On Call)`;
+        $('modalBody').textContent = res.text;
+        $('modalCustom').innerHTML = '';
+      } catch (err) {
+        stopPhoneTimer();
+        openModal('📞 Panggilan Gagal', 'Koneksi terputus: ' + err.message);
+        usedLifelines.phone = false;
+        $('lifePhone').disabled = false;
+      }
+    }
+
+    // Event bindings
+    $('btnStart').onclick = startGame;
+    $('btnRestart').onclick = startGame;
+    $('btnSoundStart').onclick = () => { soundOn = !soundOn; updateSoundButtons(); sfx.click(); };
+    $('btnSoundGame').onclick = () => { soundOn = !soundOn; updateSoundButtons(); sfx.click(); };
+    $('btnToggleLadder').onclick = () => { sfx.click(); $('ladderCard').classList.toggle('open'); };
+    $('btnWalkAway').onclick = () => {
+      const won = currentIdx === 0 ? 'Rp0' : PRIZES[currentIdx - 1];
+      endGame('Berhenti Aman', 'Keputusan tim yang bijak! Kalian membawa pulang:', won);
+    };
+    $('btnLockAnswer').onclick = lockAnswer;
+    $('btnCancelSelect').onclick = () => {
+      sfx.click();
+      selectedIdx = null;
+      document.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('selected'));
+      $('confirmBar').classList.add('hidden');
+    };
+    $('life5050').onclick = use5050;
+    $('lifeHost').onclick = useAskHost;
+    $('lifePhone').onclick = usePhoneFriend;
+    $('btnModalClose').onclick = closeModal;
+
+    document.querySelectorAll('.opt-btn').forEach(btn => {
+      btn.onclick = () => selectOption(Number(btn.dataset.index));
+    });
+  </script>
+</body>
+</html>
