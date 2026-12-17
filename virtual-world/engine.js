@@ -439,6 +439,19 @@ function forceResetAndReconnect() {
 }
 
 function initMultiplayer(role, isAutoRetry = false) {
+  // Pastikan data cloud rumah (npoint.io) selalu dimuat segar saat masuk
+  if (typeof loadHouseCloudData === "function") {
+    loadHouseCloudData();
+  }
+
+  // [TAMBAHAN] Sambungkan Watch & Listen Together ke jalur MQTT
+  if (typeof WatchListenHub !== "undefined") {
+    WatchListenHub.init({
+      userRole: role === "irfan" ? "Irfan" : "Desy",
+      sendPeer: (packet) => sendPacket(packet),
+      isConnected: isPartnerConnected
+    });
+  }
   myRole = role;
   document.getElementById("login-overlay").style.display = "none";
 
@@ -582,6 +595,14 @@ function markPartnerOnline(announce = true) {
 }
 
 function handleIncomingData(data) {
+  // [TAMBAHAN] Rute paket Watch, Listen & Karaoke
+  if (data && data.module === "watch-listen") {
+    markPartnerOnline(true);
+    if (typeof WatchListenHub !== "undefined") {
+      WatchListenHub.onPeerData(data);
+    }
+    return;
+  }
   if (!data || !data.type) return;
 
   if (data.type === "leave") {
@@ -740,6 +761,11 @@ function updateConnectionUI(online, text) {
   if (!badge) return;
   badge.textContent = text;
   badge.className = "badge " + (online ? "online" : "offline");
+
+  // [TAMBAHAN] Perbarui status koneksi di layar Watch & Listen
+  if (typeof WatchListenHub !== "undefined") {
+    WatchListenHub.setConnectionStatus(online);
+  }
 }
 
 // ==========================================
