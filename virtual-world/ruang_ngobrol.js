@@ -1,12 +1,15 @@
 // ==========================================
-// RUANG NGOBROL VIRSAGI — TAHAP 2
+// RUANG NGOBROL VIRSAGI — TAHAP 3
 // Panggung Split Vertikal, Jendela Auto-Sync (Virgo & Sagittarius),
 // Beanbag + Avatar Asli, Meja Minuman & Lilin Interaktif, Audio Ambient,
-// + Interaksi Avatar Ekspresif, Meteran Geli, Indikator Ngetik & Kata Kunci
+// Interaksi Avatar Ekspresif, Meteran Geli, Indikator Ngetik & Kata Kunci,
+// + Chat (retensi 5 pesan) & Pertanyaan 1 Arah (Quiz / Non-Quiz / Essay)
 // ==========================================
 
 (function () {
   "use strict";
+
+  const MAX_MESSAGES = 5;
 
   const VIEW_MODES = [
     { id: "auto", label: "🕒 Auto", title: "Otomatis ikut jam" },
@@ -35,7 +38,7 @@
       patTimer: 0,
       laughTimer: 0,
       tickleTimer: 0,
-      tickleMeter: 0,       // 0..100 (kalau penuh -> guling-guling di beanbag)
+      tickleMeter: 0,
       rollTimer: 0,
       blanketOn: false,
       typing: false,
@@ -61,13 +64,18 @@
     smokePuffs: [],
     particles: [],
     pillows: [],
+    messages: [],         // Maksimal MAX_MESSAGES (5) pesan terbaru
+    activeQuestion: null, // 1 kartu pertanyaan aktif sampai dijawab
+    qDraft: {
+      kind: "choice",     // "choice" | "essay"
+      mode: "quiz"        // "quiz" | "non_quiz"
+    },
     avatars: {
       irfan: createAvatarMood(),
       desy: createAvatarMood()
     }
   };
 
-  // Hitbox interaktif di atas kanvas logis (360 x 260)
   const HITBOX = {
     candle: { x: 194, y: 186, r: 22 },
     drink: { x: 151, y: 186, r: 18 }
@@ -78,13 +86,15 @@
     desy: { x: 272, y: 184 }
   };
 
-  // Web Audio API untuk ambient & efek suara ringan
   const audio = {
     ctx: null,
     noiseNode: null,
     filterNode: null,
     gainNode: null
   };
+
+  let typingStopTimeout = null;
+  let rnToastTimer = null;
 
   function getRole() {
     return typeof myRole !== "undefined" ? myRole : "irfan";
@@ -101,6 +111,15 @@
 
   function getName(who) {
     return who === "irfan" ? "Irfan" : "Desy";
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function notify(msg) {
@@ -258,7 +277,7 @@
   }
 
   // ==========================================
-  // 2. UI OVERLAY SPLIT VERTIKAL + MENU AKSI COMPACT
+  // 2. UI OVERLAY SPLIT VERTIKAL + CHAT & PERTANYAAN
   // ==========================================
   function injectUI() {
     if (document.getElementById("rn-overlay")) return;
@@ -315,9 +334,9 @@
       }
       .rn-stage-wrap {
         position: relative;
-        height: 44dvh;
-        min-height: 230px;
-        max-height: 360px;
+        height: 41dvh;
+        min-height: 220px;
+        max-height: 320px;
         background: #0f172a;
         display: flex;
         align-items: center;
@@ -364,7 +383,6 @@
         border-color: #fbcfe8;
         color: #fff;
       }
-      /* Menu Aksi Compact Mengambang */
       .rn-action-fab-wrap {
         position: absolute;
         right: 8px;
@@ -413,7 +431,6 @@
         cursor: pointer;
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
       }
-      /* Meteran Ketahanan Geli */
       .rn-tickle-meter-box {
         position: absolute;
         left: 8px;
@@ -452,8 +469,8 @@
         flex-direction: column;
         background: #0d1220;
         overflow: hidden;
-        padding: 10px;
-        gap: 8px;
+        padding: 8px 10px 10px;
+        gap: 7px;
       }
       .rn-table-controls { display: flex; gap: 6px; flex-shrink: 0; }
       .rn-pill-btn {
@@ -461,9 +478,9 @@
         background: #1e293b;
         color: #f8fafc;
         border: 1px solid #334155;
-        border-radius: 12px;
-        padding: 8px 10px;
-        font-size: 11.5px;
+        border-radius: 10px;
+        padding: 6px 8px;
+        font-size: 11px;
         font-weight: 600;
         cursor: pointer;
       }
@@ -472,27 +489,261 @@
         border-color: #f59e0b;
         color: #fde68a;
       }
-      .rn-placeholder-body {
-        flex: 1;
-        border: 1px dashed #334155;
-        border-radius: 14px;
+      /* Slot Kartu Pertanyaan Aktif */
+      #rn-active-q-slot {
+        flex-shrink: 0;
+        display: none;
+      }
+      #rn-active-q-slot.show { display: block; }
+      .rn-q-card {
+        background: linear-gradient(135deg, rgba(49, 46, 129, 0.7), rgba(131, 24, 67, 0.55));
+        border: 1px solid rgba(165, 180, 252, 0.45);
+        border-radius: 13px;
+        padding: 9px 10px;
         display: flex;
         flex-direction: column;
+        gap: 6px;
+      }
+      .rn-q-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 10px;
+        color: #fbcfe8;
+        font-weight: 700;
+      }
+      .rn-q-badge {
+        background: rgba(15, 23, 42, 0.6);
+        border-radius: 999px;
+        padding: 2px 7px;
+        font-size: 9.5px;
+        color: #e0e7ff;
+      }
+      .rn-q-text {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #fff;
+        line-height: 1.35;
+      }
+      .rn-q-opts {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .rn-q-opt-btn {
+        background: rgba(15, 23, 42, 0.72);
+        color: #f8fafc;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        border-radius: 9px;
+        padding: 6px 9px;
+        text-align: left;
+        font-size: 11.5px;
+        cursor: pointer;
+      }
+      .rn-q-opt-btn:active { background: #ec4899; border-color: #fbcfe8; }
+      .rn-q-essay-row { display: flex; gap: 5px; }
+      .rn-q-essay-row input {
+        flex: 1;
+        min-width: 0;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid #475569;
+        border-radius: 9px;
+        color: #fff;
+        padding: 6px 9px;
+        font-size: 11.5px;
+        user-select: text;
+        outline: none;
+      }
+      .rn-q-wait {
+        font-size: 10.5px;
+        color: #e2e8f0;
+        opacity: 0.9;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .rn-q-cancel {
+        background: rgba(239, 68, 68, 0.2);
+        color: #fecaca;
+        border: 1px solid rgba(239, 68, 68, 0.4);
+        border-radius: 8px;
+        padding: 2px 7px;
+        font-size: 10px;
+        cursor: pointer;
+      }
+      /* Area Pesan (Retensi 5 Terakhir) */
+      #rn-chat-list {
+        flex: 1;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: 6px;
+        padding: 4px 2px;
+      }
+      .rn-chat-empty {
+        text-align: center;
+        color: #64748b;
+        font-size: 11.5px;
+        margin: auto 0;
+        line-height: 1.45;
+      }
+      .rn-msg {
+        max-width: 84%;
+        padding: 7px 10px;
+        border-radius: 13px;
+        font-size: 12px;
+        line-height: 1.38;
+        word-break: break-word;
+        user-select: text;
+      }
+      .rn-msg.me {
+        align-self: flex-end;
+        background: #3730a3;
+        color: #f8fafc;
+        border-bottom-right-radius: 4px;
+      }
+      .rn-msg.partner {
+        align-self: flex-start;
+        background: #1e293b;
+        color: #f8fafc;
+        border: 1px solid #334155;
+        border-bottom-left-radius: 4px;
+      }
+      .rn-msg.qa {
+        align-self: center;
+        max-width: 96%;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(244, 114, 182, 0.4);
+        border-radius: 12px;
+        font-size: 11px;
+        color: #e2e8f0;
+      }
+      .rn-msg-sender {
+        font-size: 9.5px;
+        font-weight: 700;
+        color: #c7d2fe;
+        margin-bottom: 2px;
+      }
+      .rn-msg.partner .rn-msg-sender { color: #f9a8d4; }
+      .rn-qa-tag {
+        display: inline-block;
+        font-size: 9.5px;
+        font-weight: 700;
+        padding: 1px 6px;
+        border-radius: 999px;
+        margin-bottom: 3px;
+      }
+      .rn-qa-tag.ok { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
+      .rn-qa-tag.no { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
+      .rn-qa-tag.free { background: rgba(99, 102, 241, 0.28); color: #c7d2fe; }
+      /* Form Input Chat */
+      .rn-composer {
+        display: flex;
+        gap: 5px;
+        align-items: center;
+        flex-shrink: 0;
+      }
+      #rn-btn-ask {
+        background: #7c3aed;
+        color: #fff;
+        border: none;
+        border-radius: 14px;
+        padding: 8px 10px;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      #rn-chat-input {
+        flex: 1;
+        min-width: 0;
+        background: #1e293b;
+        border: 1px solid #334155;
+        border-radius: 14px;
+        padding: 8px 11px;
+        color: #f8fafc;
+        font-size: 12px;
+        outline: none;
+        user-select: text;
+      }
+      #rn-chat-input:focus { border-color: #ec4899; }
+      #rn-chat-send {
+        background: #ec4899;
+        color: #fff;
+        border: none;
+        border-radius: 14px;
+        padding: 8px 12px;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      /* Modal Buat Pertanyaan 1 Arah */
+      #rn-q-modal {
+        position: fixed;
+        inset: 0;
+        background: rgba(5, 8, 17, 0.8);
+        display: none;
         align-items: center;
         justify-content: center;
-        text-align: center;
         padding: 14px;
-        color: #94a3b8;
-        font-size: 11.5px;
-        line-height: 1.5;
-        gap: 8px;
+        z-index: 9600;
+        backdrop-filter: blur(4px);
       }
-      .rn-placeholder-body strong { color: #e2e8f0; font-size: 13px; }
-      .rn-quick-test-row {
+      #rn-q-modal.open { display: flex; }
+      .rn-q-modal-card {
+        width: 100%;
+        max-width: 340px;
+        background: #131826;
+        border: 1px solid #334155;
+        border-radius: 16px;
+        padding: 14px;
         display: flex;
-        flex-wrap: wrap;
-        gap: 5px;
-        justify-content: center;
+        flex-direction: column;
+        gap: 9px;
+        max-height: 86dvh;
+        overflow-y: auto;
+      }
+      .rn-q-seg-row { display: flex; gap: 6px; }
+      .rn-q-seg {
+        flex: 1;
+        background: #1e293b;
+        color: #cbd5e1;
+        border: 1px solid #334155;
+        border-radius: 10px;
+        padding: 6px 8px;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .rn-q-seg.active {
+        background: #4f46e5;
+        border-color: #818cf8;
+        color: #fff;
+      }
+      .rn-q-field {
+        width: 100%;
+        background: #0f172a;
+        border: 1px solid #334155;
+        border-radius: 10px;
+        color: #f8fafc;
+        padding: 7px 10px;
+        font-size: 12px;
+        outline: none;
+        user-select: text;
+      }
+      .rn-q-opt-edit {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .rn-q-opt-edit input[type="radio"] {
+        accent-color: #10b981;
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
       }
       .rn-toast {
         position: absolute;
@@ -548,7 +799,7 @@
             <button type="button" class="rn-act-btn" data-rn-act="pat">🤚 Head Pat</button>
             <button type="button" class="rn-act-btn amber" data-rn-act="pillow">🛋️ Lempar Bantal</button>
             <button type="button" class="rn-act-btn" data-rn-act="highfive">🙌 Tos</button>
-            <button type="button" class="rn-act-btn" data-rn-act="blanket">Blanket</button>
+            <button type="button" class="rn-act-btn" data-rn-act="blanket">🧣 Tarik Selimut</button>
           </div>
           <button type="button" class="rn-fab-toggle" id="rn-fab-toggle">✨ Aksi</button>
         </div>
@@ -560,23 +811,71 @@
           <button type="button" class="rn-pill-btn lit" id="rn-btn-candle">🕯️ Tiup Lilin</button>
         </div>
 
-        <div class="rn-placeholder-body" id="rn-stage-placeholder">
-          <strong>Interaksi Tahap 2 Aktif ✨</strong>
-          <span>Buka tombol <b>✨ Aksi</b> di pojok kanan bawah jendela untuk gelitik, blush, head pat, lempar bantal, tos, & tarik selimut.</span>
-          <div class="rn-quick-test-row">
-            <button type="button" class="rn-act-btn" id="rn-test-typing">Tes Balon "..."</button>
-            <button type="button" class="rn-act-btn pink" id="rn-test-keyword">Tes Kata "kangen"</button>
-          </div>
-          <small style="color:#64748b;">Area ini akan berubah jadi Chat (3–5 pesan) & Kartu Pertanyaan 1 Arah di Tahap 3.</small>
+        <div id="rn-active-q-slot"></div>
+
+        <div id="rn-chat-list">
+          <div class="rn-chat-empty">Obrolan santai tersimpan sementara (maks. ${MAX_MESSAGES} pesan terakhir).<br/>Mulai sapa atau kirim pertanyaan lewat tombol <b>❓ Tanya</b>!</div>
         </div>
+
+        <form class="rn-composer" id="rn-chat-form" autocomplete="off">
+          <button type="button" id="rn-btn-ask">❓ Tanya</button>
+          <input type="text" id="rn-chat-input" maxlength="140" placeholder="Tulis pesan..." />
+          <button type="submit" id="rn-chat-send">Kirim</button>
+        </form>
       </div>
     `;
     document.body.appendChild(overlay);
 
-    // Label tombol selimut agar konsisten
-    const blanketBtn = overlay.querySelector('[data-rn-act="blanket"]');
-    if (blanketBtn) blanketBtn.textContent = "🧣 Selimut";
+    // Modal Buat Pertanyaan 1 Arah
+    const qModal = document.createElement("div");
+    qModal.id = "rn-q-modal";
+    qModal.innerHTML = `
+      <div class="rn-q-modal-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:14px;">❓ Buat Pertanyaan 1 Arah</strong>
+          <button type="button" class="rn-icon-btn" id="rn-q-close">✕</button>
+        </div>
 
+        <div class="rn-q-seg-row">
+          <button type="button" class="rn-q-seg active" data-rn-qkind="choice">🔘 Pilihan Ganda</button>
+          <button type="button" class="rn-q-seg" data-rn-qkind="essay">✍️ Essay</button>
+        </div>
+
+        <div class="rn-q-seg-row" id="rn-q-mode-row">
+          <button type="button" class="rn-q-seg active" data-rn-qmode="quiz">🎯 Mode Quiz</button>
+          <button type="button" class="rn-q-seg" data-rn-qmode="non_quiz">💬 Non-Quiz</button>
+        </div>
+
+        <textarea class="rn-q-field" id="rn-q-text" rows="2" maxlength="160" placeholder="Tulis pertanyaanmu untuk pasangan..."></textarea>
+
+        <div id="rn-q-options-wrap" style="display:flex;flex-direction:column;gap:6px;">
+          <small id="rn-q-opt-hint" style="color:#94a3b8;font-size:10.5px;">Pilih lingkaran di kiri untuk menandai jawaban benar:</small>
+          <div class="rn-q-opt-edit">
+            <input type="radio" name="rn-correct" value="0" checked />
+            <input type="text" class="rn-q-field rn-opt-input" maxlength="60" placeholder="Pilihan A (wajib)" />
+          </div>
+          <div class="rn-q-opt-edit">
+            <input type="radio" name="rn-correct" value="1" />
+            <input type="text" class="rn-q-field rn-opt-input" maxlength="60" placeholder="Pilihan B (wajib)" />
+          </div>
+          <div class="rn-q-opt-edit">
+            <input type="radio" name="rn-correct" value="2" />
+            <input type="text" class="rn-q-field rn-opt-input" maxlength="60" placeholder="Pilihan C (opsional)" />
+          </div>
+          <div class="rn-q-opt-edit">
+            <input type="radio" name="rn-correct" value="3" />
+            <input type="text" class="rn-q-field rn-opt-input" maxlength="60" placeholder="Pilihan D (opsional)" />
+          </div>
+        </div>
+
+        <button type="button" id="rn-q-submit" style="background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border:none;border-radius:12px;padding:9px;font-weight:700;font-size:12px;cursor:pointer;">
+          📨 Kirim Pertanyaan
+        </button>
+      </div>
+    `;
+    document.body.appendChild(qModal);
+
+    // Strip view jendela
     const strip = document.getElementById("rn-view-strip");
     VIEW_MODES.forEach((m) => {
       const btn = document.createElement("button");
@@ -589,24 +888,56 @@
       strip.appendChild(btn);
     });
 
+    // Event listeners utama
     document.getElementById("rn-btn-close").onclick = close;
     document.getElementById("rn-btn-ambient").onclick = toggleAmbient;
     document.getElementById("rn-btn-drink").onclick = () => cycleDrink(true);
     document.getElementById("rn-btn-candle").onclick = () => toggleCandle(true);
     document.getElementById("rn-fab-toggle").onclick = toggleActionTray;
+    document.getElementById("rn-btn-ask").onclick = openQuestionModal;
+    document.getElementById("rn-q-close").onclick = closeQuestionModal;
+    document.getElementById("rn-q-submit").onclick = submitNewQuestion;
 
     overlay.querySelectorAll("[data-rn-act]").forEach((btn) => {
       btn.onclick = () => performAction(btn.dataset.rnAct, true);
     });
 
-    document.getElementById("rn-test-typing").onclick = () => {
-      const target = getPartnerRole();
-      const next = !state.avatars[target].typing;
-      setTyping(target, next, false);
-    };
-    document.getElementById("rn-test-keyword").onclick = () => {
-      checkKeywordReaction(getRole(), "kangen hehe", false);
-    };
+    qModal.querySelectorAll("[data-rn-qkind]").forEach((btn) => {
+      btn.onclick = () => {
+        state.qDraft.kind = btn.dataset.rnQkind;
+        syncQuestionModalUI();
+      };
+    });
+
+    qModal.querySelectorAll("[data-rn-qmode]").forEach((btn) => {
+      btn.onclick = () => {
+        state.qDraft.mode = btn.dataset.rnQmode;
+        syncQuestionModalUI();
+      };
+    });
+
+    // Input chat & indikator ngetik
+    const chatInput = document.getElementById("rn-chat-input");
+    chatInput.addEventListener("input", () => {
+      const hasText = chatInput.value.trim().length > 0;
+      setTyping(getRole(), hasText, true);
+      if (typingStopTimeout) clearTimeout(typingStopTimeout);
+      if (hasText) {
+        typingStopTimeout = setTimeout(() => {
+          setTyping(getRole(), false, true);
+        }, 2500);
+      }
+    });
+
+    document.getElementById("rn-chat-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text) return;
+      chatInput.value = "";
+      if (typingStopTimeout) clearTimeout(typingStopTimeout);
+      setTyping(getRole(), false, true);
+      sendChatMessage(text, true);
+    });
 
     document.getElementById("rn-canvas").addEventListener("pointerdown", handleCanvasTap);
 
@@ -618,6 +949,9 @@
     }));
 
     syncHeaderControls();
+    syncQuestionModalUI();
+    renderChatMessages();
+    renderActiveQuestion();
   }
 
   function toggleActionTray(forceState) {
@@ -628,14 +962,13 @@
     if (fab) fab.textContent = state.actionsExpanded ? "✕ Tutup" : "✨ Aksi";
   }
 
-  let rnToastTimer = null;
   function showLocalToast(msg) {
     const el = document.getElementById("rn-toast");
     if (!el) return;
     el.textContent = msg;
     el.classList.add("show");
     if (rnToastTimer) clearTimeout(rnToastTimer);
-    rnToastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+    rnToastTimer = setTimeout(() => el.classList.remove("show"), 2300);
   }
 
   function syncHeaderControls() {
@@ -676,7 +1009,319 @@
   }
 
   // ==========================================
-  // 3. PARTIKEL & INTERAKSI AVATAR
+  // 3. CHAT (RETENSI 5 PESAN) & PERTANYAAN 1 ARAH
+  // ==========================================
+  function pushMessage(msg) {
+    state.messages.push(msg);
+    while (state.messages.length > MAX_MESSAGES) {
+      state.messages.shift();
+    }
+    renderChatMessages();
+  }
+
+  function sendChatMessage(text, broadcast = true) {
+    const sender = getRole();
+    pushMessage({ kind: "text", from: sender, text });
+    checkKeywordReaction(sender, text, false);
+    sfx(640);
+
+    if (broadcast) {
+      sendRoomPacket({ type: "rn_chat", from: sender, text });
+    }
+  }
+
+  function renderChatMessages() {
+    const list = document.getElementById("rn-chat-list");
+    if (!list) return;
+
+    if (!state.messages.length) {
+      list.innerHTML = `<div class="rn-chat-empty">Obrolan santai tersimpan sementara (maks. ${MAX_MESSAGES} pesan terakhir).<br/>Mulai sapa atau kirim pertanyaan lewat tombol <b>❓ Tanya</b>!</div>`;
+      return;
+    }
+
+    const meRole = getRole();
+    list.innerHTML = state.messages
+      .map((m) => {
+        if (m.kind === "qa") {
+          const badgeClass = m.status === "correct" ? "ok" : m.status === "wrong" ? "no" : "free";
+          const badgeText =
+            m.status === "correct"
+              ? "✅ Jawaban Benar!"
+              : m.status === "wrong"
+              ? `❌ Belum tepat (Benar: ${escapeHtml(m.correctText)})`
+              : m.mode === "essay"
+              ? "✍️ Jawaban Essay"
+              : "💬 Non-Quiz";
+          return `
+            <div class="rn-msg qa">
+              <div class="rn-qa-tag ${badgeClass}">${badgeText}</div>
+              <div><strong>${escapeHtml(getName(m.from))}:</strong> ${escapeHtml(m.question)}</div>
+              <div style="margin-top:2px;color:#fbcfe8;"><strong>${escapeHtml(getName(m.answeredBy))}:</strong> ${escapeHtml(m.answer)}</div>
+            </div>
+          `;
+        }
+        const cls = m.from === meRole ? "me" : "partner";
+        return `
+          <div class="rn-msg ${cls}">
+            <div class="rn-msg-sender">${escapeHtml(getName(m.from))}</div>
+            <div>${escapeHtml(m.text)}</div>
+          </div>
+        `;
+      })
+      .join("");
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function openQuestionModal() {
+    if (state.activeQuestion) {
+      showLocalToast("Masih ada 1 pertanyaan aktif yang belum dijawab");
+      return;
+    }
+    const modal = document.getElementById("rn-q-modal");
+    if (modal) modal.classList.add("open");
+    syncQuestionModalUI();
+  }
+
+  function closeQuestionModal() {
+    const modal = document.getElementById("rn-q-modal");
+    if (modal) modal.classList.remove("open");
+  }
+
+  function syncQuestionModalUI() {
+    const modal = document.getElementById("rn-q-modal");
+    if (!modal) return;
+    const isChoice = state.qDraft.kind === "choice";
+    const isQuiz = isChoice && state.qDraft.mode === "quiz";
+
+    modal.querySelectorAll("[data-rn-qkind]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.rnQkind === state.qDraft.kind);
+    });
+    modal.querySelectorAll("[data-rn-qmode]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.rnQmode === state.qDraft.mode);
+    });
+
+    const modeRow = document.getElementById("rn-q-mode-row");
+    const optsWrap = document.getElementById("rn-q-options-wrap");
+    const hint = document.getElementById("rn-q-opt-hint");
+    if (modeRow) modeRow.style.display = isChoice ? "flex" : "none";
+    if (optsWrap) optsWrap.style.display = isChoice ? "flex" : "none";
+    if (hint) {
+      hint.textContent = isQuiz
+        ? "Pilih lingkaran di kiri untuk menandai jawaban benar:"
+        : "Mode Non-Quiz: pasangan bebas memilih jawaban mana saja.";
+    }
+
+    modal.querySelectorAll('input[name="rn-correct"]').forEach((r) => {
+      r.style.display = isQuiz ? "inline-block" : "none";
+    });
+  }
+
+  function submitNewQuestion() {
+    const textEl = document.getElementById("rn-q-text");
+    const questionText = textEl ? textEl.value.trim() : "";
+    if (!questionText) {
+      showLocalToast("Tulis pertanyaannya dulu ya");
+      return;
+    }
+
+    const kind = state.qDraft.kind;
+    const mode = kind === "essay" ? "non_quiz" : state.qDraft.mode;
+    let options = [];
+    let correctIndex = -1;
+
+    if (kind === "choice") {
+      const inputs = Array.from(document.querySelectorAll(".rn-opt-input"));
+      const rawOpts = inputs.map((i) => i.value.trim());
+      const checkedRadio = document.querySelector('input[name="rn-correct"]:checked');
+      const rawCorrectIdx = checkedRadio ? Number(checkedRadio.value) : 0;
+
+      const filled = [];
+      let mappedCorrect = -1;
+      rawOpts.forEach((val, idx) => {
+        if (!val) return;
+        if (idx === rawCorrectIdx) mappedCorrect = filled.length;
+        filled.push(val);
+      });
+
+      if (filled.length < 2) {
+        showLocalToast("Isi minimal 2 pilihan jawaban");
+        return;
+      }
+      if (mode === "quiz" && mappedCorrect < 0) {
+        showLocalToast("Tandai pilihan yang benar untuk mode Quiz");
+        return;
+      }
+      options = filled;
+      correctIndex = mode === "quiz" ? mappedCorrect : -1;
+    }
+
+    const q = {
+      id: "q_" + Date.now(),
+      from: getRole(),
+      to: getPartnerRole(),
+      kind,
+      mode,
+      text: questionText,
+      options,
+      correctIndex
+    };
+
+    // Bersihkan form
+    if (textEl) textEl.value = "";
+    document.querySelectorAll(".rn-opt-input").forEach((i) => (i.value = ""));
+    closeQuestionModal();
+
+    state.activeQuestion = q;
+    renderActiveQuestion();
+    sfx(760);
+    showLocalToast(`📨 Pertanyaan terkirim ke ${getName(q.to)}!`);
+    sendRoomPacket({ type: "rn_question", question: q });
+  }
+
+  function renderActiveQuestion() {
+    const slot = document.getElementById("rn-active-q-slot");
+    if (!slot) return;
+
+    const q = state.activeQuestion;
+    if (!q) {
+      slot.classList.remove("show");
+      slot.innerHTML = "";
+      return;
+    }
+
+    slot.classList.add("show");
+    const isSender = q.from === getRole();
+    const badge = q.kind === "essay" ? "✍️ Essay" : q.mode === "quiz" ? "🎯 Quiz" : "💬 Non-Quiz";
+
+    if (isSender) {
+      slot.innerHTML = `
+        <div class="rn-q-card">
+          <div class="rn-q-meta">
+            <span>Pertanyaanmu untuk ${escapeHtml(getName(q.to))}</span>
+            <span class="rn-q-badge">${badge}</span>
+          </div>
+          <div class="rn-q-text">${escapeHtml(q.text)}</div>
+          <div class="rn-q-wait">
+            <span>Menunggu jawaban ${escapeHtml(getName(q.to))}...</span>
+            <button type="button" class="rn-q-cancel" id="rn-q-cancel-btn">Batal</button>
+          </div>
+        </div>
+      `;
+      const cancelBtn = document.getElementById("rn-q-cancel-btn");
+      if (cancelBtn) {
+        cancelBtn.onclick = () => {
+          state.activeQuestion = null;
+          renderActiveQuestion();
+          sendRoomPacket({ type: "rn_question_cancel" });
+        };
+      }
+      return;
+    }
+
+    // Penerima: bisa menjawab
+    if (q.kind === "essay") {
+      slot.innerHTML = `
+        <div class="rn-q-card">
+          <div class="rn-q-meta">
+            <span>Dari ${escapeHtml(getName(q.from))}</span>
+            <span class="rn-q-badge">${badge}</span>
+          </div>
+          <div class="rn-q-text">${escapeHtml(q.text)}</div>
+          <div class="rn-q-essay-row">
+            <input type="text" id="rn-q-essay-input" maxlength="160" placeholder="Tulis jawabanmu..." />
+            <button type="button" id="rn-q-essay-send" style="background:#ec4899;color:#fff;border:none;border-radius:9px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;">Kirim</button>
+          </div>
+        </div>
+      `;
+      const essayInput = document.getElementById("rn-q-essay-input");
+      const essaySend = document.getElementById("rn-q-essay-send");
+      const submitEssay = () => {
+        const ans = essayInput ? essayInput.value.trim() : "";
+        if (!ans) {
+          showLocalToast("Tulis jawabanmu dulu ya");
+          return;
+        }
+        resolveActiveQuestion(ans, -1, true);
+      };
+      if (essaySend) essaySend.onclick = submitEssay;
+      if (essayInput) {
+        essayInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            submitEssay();
+          }
+        });
+      }
+    } else {
+      const optBtns = q.options
+        .map((opt, idx) => `<button type="button" class="rn-q-opt-btn" data-rn-ans-idx="${idx}">${escapeHtml(opt)}</button>`)
+        .join("");
+      slot.innerHTML = `
+        <div class="rn-q-card">
+          <div class="rn-q-meta">
+            <span>Dari ${escapeHtml(getName(q.from))}</span>
+            <span class="rn-q-badge">${badge}</span>
+          </div>
+          <div class="rn-q-text">${escapeHtml(q.text)}</div>
+          <div class="rn-q-opts">${optBtns}</div>
+        </div>
+      `;
+      slot.querySelectorAll("[data-rn-ans-idx]").forEach((btn) => {
+        btn.onclick = () => {
+          const idx = Number(btn.dataset.rnAnsIdx);
+          resolveActiveQuestion(q.options[idx], idx, true);
+        };
+      });
+    }
+  }
+
+  function resolveActiveQuestion(answerText, chosenIndex, broadcast = true) {
+    const q = state.activeQuestion;
+    if (!q) return;
+
+    let status = "free";
+    let correctText = "";
+    if (q.kind === "choice" && q.mode === "quiz" && q.correctIndex >= 0) {
+      correctText = q.options[q.correctIndex] || "";
+      status = chosenIndex === q.correctIndex ? "correct" : "wrong";
+      if (status === "correct") {
+        const pos = SEAT_POS[q.to];
+        spawnEmojiBurst(pos.x, pos.y - 30, ["🎉", "💖", "✨"], 7);
+        sfx(860);
+      } else {
+        sfx(320);
+      }
+    } else {
+      sfx(700);
+    }
+
+    pushMessage({
+      kind: "qa",
+      from: q.from,
+      answeredBy: q.to,
+      question: q.text,
+      answer: answerText,
+      mode: q.kind === "essay" ? "essay" : q.mode,
+      status,
+      correctText
+    });
+
+    state.activeQuestion = null;
+    renderActiveQuestion();
+
+    if (broadcast) {
+      sendRoomPacket({
+        type: "rn_question_answer",
+        answerText,
+        chosenIndex
+      });
+    } else if (state.isOpen) {
+      showLocalToast(`💬 ${getName(q.to)} sudah menjawab pertanyaan!`);
+    }
+  }
+
+  // ==========================================
+  // 4. PARTIKEL & INTERAKSI AVATAR
   // ==========================================
   function spawnEmojiBurst(x, y, emojis, count = 5) {
     for (let i = 0; i < count; i++) {
@@ -771,11 +1416,9 @@
     const meRole = getRole();
     const me = state.avatars[meRole];
     const now = Date.now();
-    // Cooldown ringan biar animasi tidak bertumpuk kacau
     const cooldown = action === "tickle" ? 320 : 280;
     if (now - me.lastActionAt < cooldown) return;
     me.lastActionAt = now;
-
     applyActionEffect(action, meRole, broadcast);
   }
 
@@ -783,13 +1426,12 @@
     const av = state.avatars[who];
     if (!av) return;
     av.typing = Boolean(isTyping);
-    av.typingTimer = isTyping ? 210 : 0; // otomatis hilang ~3.5 detik jika berhenti
+    av.typingTimer = isTyping ? 210 : 0;
     if (broadcast) {
       sendRoomPacket({ type: "rn_typing", who, typing: Boolean(isTyping) });
     }
   }
 
-  // Dipanggil dari Tahap 3 saat ada pesan baru masuk/terkirim
   function checkKeywordReaction(who, text, broadcast = false) {
     if (!text) return;
     const lower = text.toLowerCase();
@@ -816,7 +1458,7 @@
   }
 
   // ==========================================
-  // 4. INTERAKSI JENDELA, LILIN & MINUMAN
+  // 5. INTERAKSI JENDELA, LILIN & MINUMAN
   // ==========================================
   function setViewMode(modeId, broadcast = true) {
     if (!VIEW_MODES.some((v) => v.id === modeId)) return;
@@ -891,7 +1533,7 @@
   }
 
   // ==========================================
-  // 5. RENDER PANGGUNG RUANG NGOBROL
+  // 6. RENDER PANGGUNG RUANG NGOBROL
   // ==========================================
   function drawConstellation(ctx, points, lines, color, pulse) {
     ctx.save();
@@ -1202,7 +1844,6 @@
     const mood = state.avatars[who];
     const base = SEAT_POS[who];
 
-    // Geser sementara saat tos
     let x = base.x;
     let y = base.y + Math.sin(t * 2.1 + (who === "desy" ? 1.4 : 0)) * 1.1;
     let rot = 0;
@@ -1229,7 +1870,6 @@
       drawCharacterSprite(ctx, buildAvatarPreview(who, 0, 0, mood), 1);
     }
 
-    // Selimut hangat di atas pangkuan
     if (mood.blanketOn) {
       ctx.fillStyle = who === "irfan" ? "rgba(79, 70, 229, 0.9)" : "rgba(190, 24, 93, 0.9)";
       ctx.strokeStyle = "rgba(255,255,255,0.45)";
@@ -1240,7 +1880,6 @@
       ctx.stroke();
     }
 
-    // Efek pipi blush lembut
     if (mood.blushTimer > 0) {
       ctx.fillStyle = "rgba(244, 63, 94, 0.58)";
       ctx.beginPath();
@@ -1249,7 +1888,6 @@
       ctx.fill();
     }
 
-    // Animasi tangan mengelus kepala (head pat)
     if (mood.patTimer > 0) {
       const patX = Math.sin(t * 14) * 5;
       ctx.font = "16px sans-serif";
@@ -1259,7 +1897,6 @@
 
     ctx.restore();
 
-    // Balon indikator lagi ngetik (...)
     if (mood.typing) {
       const bx = base.x;
       const by = base.y - 58;
@@ -1292,7 +1929,6 @@
         m.typingTimer--;
         if (m.typingTimer === 0) m.typing = false;
       }
-      // Meteran geli turun pelan-pelan kalau tidak digelitik
       if (m.tickleMeter > 0 && m.tickleTimer === 0 && state.tick % 20 === 0) {
         m.tickleMeter = Math.max(0, m.tickleMeter - 1.5);
         if (who === getPartnerRole()) syncTickleMeterUI();
@@ -1304,7 +1940,6 @@
       if (state.shakeTimer === 0) state.shakeIntensity = 0;
     }
 
-    // Animasi bantal terbang
     for (let i = state.pillows.length - 1; i >= 0; i--) {
       const p = state.pillows[i];
       p.progress += 0.055;
@@ -1318,7 +1953,6 @@
       }
     }
 
-    // Animasi partikel emoji
     for (let i = state.particles.length - 1; i >= 0; i--) {
       const pt = state.particles[i];
       pt.x += pt.vx;
@@ -1349,7 +1983,6 @@
       ctx.translate(sx, sy);
     }
 
-    // Dinding & lantai hangat
     ctx.fillStyle = view === "morning" ? "#33293f" : view === "sunset" ? "#2f2036" : "#1f1930";
     ctx.fillRect(0, 0, W, 174);
     ctx.fillStyle = "#3b2418";
@@ -1366,10 +1999,8 @@
 
     drawAvatarWithEffects(ctx, "irfan", t);
     drawAvatarWithEffects(ctx, "desy", t);
-
     drawSmallTableAndProps(ctx, t);
 
-    // Bantal terbang di udara
     state.pillows.forEach((p) => {
       const x = p.fromX + (p.toX - p.fromX) * p.progress;
       const arc = Math.sin(p.progress * Math.PI) * 56;
@@ -1387,7 +2018,6 @@
       ctx.restore();
     });
 
-    // Partikel emoji melayang
     state.particles.forEach((pt) => {
       ctx.save();
       ctx.globalAlpha = pt.alpha;
@@ -1407,7 +2037,7 @@
   }
 
   // ==========================================
-  // 6. PUBLIC API & HOOK SYNC ENGINE.JS
+  // 7. PUBLIC API & HOOK SYNC ENGINE.JS
   // ==========================================
   function open() {
     injectUI();
@@ -1415,6 +2045,8 @@
     document.getElementById("rn-overlay").classList.add("open");
     syncHeaderControls();
     syncTickleMeterUI();
+    renderActiveQuestion();
+    renderChatMessages();
     updateAmbientProfile();
     if (state.rafId) cancelAnimationFrame(state.rafId);
     renderFrame();
@@ -1422,6 +2054,7 @@
 
   function close() {
     state.isOpen = false;
+    closeQuestionModal();
     const overlay = document.getElementById("rn-overlay");
     if (overlay) overlay.classList.remove("open");
     if (state.rafId) {
@@ -1433,6 +2066,7 @@
 
   function onPeerData(data) {
     if (!data || !data.type) return;
+
     if (data.type === "rn_view" && data.mode) {
       setViewMode(data.mode, false);
       if (state.isOpen) showLocalToast(`✨ ${getPartnerName()} ganti view jendela`);
@@ -1455,6 +2089,29 @@
       setTyping(data.who, data.typing, false);
     } else if (data.type === "rn_keyword" && data.who && data.text) {
       checkKeywordReaction(data.who, data.text, false);
+    } else if (data.type === "rn_chat" && data.from && data.text) {
+      setTyping(data.from, false, false);
+      pushMessage({ kind: "text", from: data.from, text: data.text });
+      checkKeywordReaction(data.from, data.text, false);
+      sfx(700);
+      if (!state.isOpen) {
+        notify(`💬 ${getName(data.from)} (Ruang Ngobrol): ${data.text.slice(0, 32)}`);
+      }
+    } else if (data.type === "rn_question" && data.question) {
+      state.activeQuestion = data.question;
+      renderActiveQuestion();
+      sfx(800);
+      if (state.isOpen) {
+        showLocalToast(`❓ Pertanyaan baru dari ${getName(data.question.from)}!`);
+      } else {
+        notify(`❓ ${getName(data.question.from)} mengirim pertanyaan di Ruang Ngobrol`);
+      }
+    } else if (data.type === "rn_question_cancel") {
+      state.activeQuestion = null;
+      renderActiveQuestion();
+      if (state.isOpen) showLocalToast(`Pertanyaan dibatalkan oleh ${getPartnerName()}`);
+    } else if (data.type === "rn_question_answer") {
+      resolveActiveQuestion(data.answerText || "", data.chosenIndex ?? -1, false);
     }
   }
 
@@ -1469,6 +2126,7 @@
     performAction,
     setTyping,
     checkKeywordReaction,
+    sendChatMessage,
     getState: () => state,
     sendRoomPacket
   };
