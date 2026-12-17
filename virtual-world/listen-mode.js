@@ -248,18 +248,8 @@
         this.playNextTrack(true);
       });
 
-      // Buka kunci AudioContext jika sempat suspended saat tombol disentuh
-      const unlockAudioCtx = () => {
-        if (this.audioCtx && this.audioCtx.state === 'suspended') {
-          this.audioCtx.resume().catch(() => {});
-        }
-      };
-      audio.addEventListener('click', unlockAudioCtx);
-      audio.addEventListener('touchstart', unlockAudioCtx, { passive: true });
-
       // Manual Sync
       document.getElementById('ls-btn-sync-audio').addEventListener('click', () => {
-        unlockAudioCtx();
         if (!audio.src) {
           WatchListenHub.toast('Belum ada lagu yang dimuat');
           return;
@@ -274,10 +264,7 @@
       });
 
       // Tambah / Putar Lagu
-      document.getElementById('ls-btn-play-now').addEventListener('click', () => {
-        unlockAudioCtx();
-        this.handleAddTrack(true);
-      });
+      document.getElementById('ls-btn-play-now').addEventListener('click', () => this.handleAddTrack(true));
       document.getElementById('ls-btn-save-track').addEventListener('click', () => this.handleAddTrack(false));
     },
 
@@ -309,33 +296,12 @@
       }
     },
 
-    /* 4. Web Audio API Circular Visualizer & Bass Note Spawner */
-    ensureAudioAnalyser(audioEl) {
-      try {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContext) return;
-        if (!this.audioCtx) {
-          this.audioCtx = new AudioContext();
-        }
-        if (this.audioCtx.state === 'suspended') {
-          this.audioCtx.resume().catch(() => {});
-          // Jangan sambungkan media element dulu selama masih suspended
-          // agar suara asli <audio> tidak ikut bisu di perangkat penerima
-          return;
-        }
-        if (this.sourceConnected) return;
-
-        const source = this.audioCtx.createMediaElementSource(audioEl);
-        this.analyser = this.audioCtx.createAnalyser();
-        this.analyser.fftSize = 128;
-        source.connect(this.analyser);
-        this.analyser.connect(this.audioCtx.destination);
-        this.dataArray = new Uint8Array(this.analyser.frequencyBinCount);
-        this.sourceConnected = true;
-      } catch (_) {
-        // Jika sumber audio tanpa CORS header, visualizer tetap jalan via gelombang simulasi
-        this.analyser = null;
-      }
+    /* 4. Circular Visualizer (Mode Gelombang Ritmis Aman CORS & Autoplay) */
+    ensureAudioAnalyser() {
+      // Tidak memakai createMediaElementSource agar suara <audio>
+      // tidak pernah dibisukan oleh CORS atau status AudioContext suspended.
+      // Visualizer tetap bergerak mulus dengan gelombang ritmis otomatis.
+      this.analyser = null;
     },
 
     startVisualizerLoop() {
@@ -365,7 +331,6 @@
           if (bassSum > 0) hasLiveData = true;
         }
 
-        // Trigger ekstra emoji nada saat dentuman bass tinggi
         if (hasLiveData && bassSum / 10 > 185 && Math.random() < 0.16) {
           this.spawnMusicNote();
         }
@@ -395,7 +360,6 @@
               const val = this.dataArray[i % this.dataArray.length] || 0;
               barHeight = 6 + (val / 255) * 36;
             } else {
-              // Simulasi gelombang ritmis saat CORS tidak tersedia
               barHeight = 8 + Math.abs(Math.sin(phase + i * 0.35) * Math.cos(phase * 0.7 - i * 0.2)) * 28;
             }
           }
@@ -709,3 +673,4 @@
 
   global.ListenMode = ListenMode;
 })(window);
+```[cite: 8]
