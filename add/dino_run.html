@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Dino Run — Classic T-Rex</title>
+  <style>
+    :root {
+      --bg-page: #f0f0f0;
+      --bg-card: #f7f7f7;
+      --ink: #535353;
+      --ink-muted: #7a7a7a;
+      --border: #dcdcdc;
+      --btn-bg: #ffffff;
+      --btn-active: #e6e6e6;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      --accent: #535353;
+    }
+
+    body.night {
+      --bg-page: #121316;
+      --bg-card: #1c1e24;
+      --ink: #e8eaed;
+      --ink-muted: #9aa0a6;
+      --border: #323640;
+      --btn-bg: #262932;
+      --btn-active: #343946;
+      --shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+      --accent: #e8eaed;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background-color: var(--bg-page);
+      color: var(--ink);
+      font-family: 'Courier New', Courier, monospace;
+      transition: background-color 0.6s ease, color 0.6s ease;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 12px max(16px, env(safe-area-inset-bottom));
+    }
+
+    .app {
+      width: 100%;
+      max-width: 760px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 2px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      font-size: 16px;
+    }
+
+    .brand-badge {
+      display: inline-block;
+      padding: 2px 6px;
+      font-size: 10px;
+      border: 1.5px solid var(--ink);
+      border-radius: 4px;
+      letter-spacing: 0.5px;
+    }
+
+    .icon-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 1.5px solid var(--border);
+      background: var(--btn-bg);
+      color: var(--ink);
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.1s ease, border-color 0.6s ease, color 0.6s ease;
+      padding: 0;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--ink-muted);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+      background: var(--btn-active);
+    }
+
+    .icon-btn[aria-pressed="true"] {
+      border-color: var(--ink);
+    }
+
+    .stage-card {
+      position: relative;
+      width: 100%;
+      background: var(--bg-card);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      transition: background-color 0.6s ease, border-color 0.6s ease, box-shadow 0.6s ease;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: clamp(190px, 34vw, 280px);
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 0 4px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      transition: color 0.6s ease;
+    }
+
+    .hints {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border: 1px solid var(--border);
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      background: var(--btn-bg);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 700;
+      transition: background-color 0.6s ease, border-color 0.6s ease, color 0.6s ease;
+    }
+
+    .speed-pill {
+      font-weight: 700;
+      color: var(--ink);
+      transition: color 0.6s ease;
+    }
+
+    .touch-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 2px;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 2px solid var(--border);
+      border-bottom-width: 4px;
+      background: var(--btn-bg);
+      color: var(--ink);
+      border-radius: 14px;
+      padding: 16px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      touch-action: none;
+      transition: transform 0.08s ease, background-color 0.1s ease, border-color 0.6s ease, color 0.6s ease;
+    }
+
+    .ctrl-btn.pressed,
+    .ctrl-btn:active {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+      background: var(--btn-active);
+    }
+
+    @media (min-width: 720px) {
+      .ctrl-btn {
+        padding: 12px;
+        font-size: 13px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .brand {
+        font-size: 14px;
+      }
+      .hints {
+        font-size: 11px;
+        gap: 6px;
+      }
+      .ctrl-btn {
+        padding: 18px 10px;
+        font-size: 13px;
+      }
+      #gameCanvas {
+        height: 210px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M9 2h8v6h-4v2h2v2h-2v6h-2v-3H9v3H7v-4H5v-2H3v-2h2V8h2V6h2V2zm4 2v1h1V4h-1z" fill="currentColor"/>
+        </svg>
+        <span>DINO RUN</span>
+        <span class="brand-badge">8-BIT</span>
+      </div>
+      <div class="icon-group">
+        <button id="pauseBtn" class="icon-btn" type="button" title="Jeda / Lanjut (P)" aria-label="Jeda atau lanjutkan game" aria-pressed="false">
+          <svg id="pauseIcon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1"/>
+            <rect x="14" y="4" width="4" height="16" rx="1"/>
+          </svg>
+          <svg id="playIcon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:none">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+        </button>
+        <button id="muteBtn" class="icon-btn" type="button" title="Suara (M)" aria-label="Aktifkan atau matikan suara" aria-pressed="false">
+          <svg id="soundOnIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="soundOffIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="stage-card" aria-label="Area permainan Dino Run">
+      <canvas id="gameCanvas"></canvas>
+    </section>
+
+    <div class="status-row">
+      <div class="hints">
+        <span><span class="kbd">SPASI</span> / <span class="kbd">↑</span> Lompat</span>
+        <span><span class="kbd">↓</span> Merunduk / Jatuh cepat</span>
+        <span><span class="kbd">P</span> Jeda</span>
+      </div>
+      <div>Kecepatan: <span id="speedLabel" class="speed-pill">1.0x</span></div>
+    </div>
+
+    <div class="touch-controls" aria-label="Kontrol sentuh">
+      <button id="duckBtn" class="ctrl-btn" type="button" aria-label="Merunduk">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 5v14"/>
+          <path d="m19 12-7 7-7-7"/>
+        </svg>
+        <span>MERUNDUK</span>
+      </button>
+      <button id="jumpBtn" class="ctrl-btn" type="button" aria-label="Lompat">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 19V5"/>
+          <path d="m5 12 7-7 7 7"/>
+        </svg>
+        <span>LOMPAT</span>
+      </button>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. Storage Helper (sandbox-safe)
+      // ============================================================
+      const STORAGE_KEY_HI = 'dino_run_high_score_v1';
+      const STORAGE_KEY_MUTE = 'dino_run_muted_v1';
+
+      function safeGet(key, fallback) {
+        try {
+          const val = window.localStorage.getItem(key);
+          return val !== null ? val : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function safeSet(key, val) {
+        try {
+          window.localStorage.setItem(key, String(val));
+        } catch (e) {
+          // Ignore storage restrictions
+        }
+      }
+
+      // ============================================================
+      // 2. Web Audio API Synthesizer (Retro 8-bit SFX)
+      // ============================================================
+      const SoundFX = (() => {
+        let ctx = null;
+        let muted = safeGet(STORAGE_KEY_MUTE, '0') === '1';
+
+        function ensureContext() {
+          if (muted) return null;
+          if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            ctx = new AudioCtx();
+          }
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        }
+
+        function playTone({ type = 'square', freqStart, freqEnd, duration, gainStart = 0.08, gainEnd = 0.001, delay = 0 }) {
+          const ac = ensureContext();
+          if (!ac) return;
+          const now = ac.currentTime + delay;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freqStart, now);
+          if (freqEnd !== undefined && freqEnd !== freqStart) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+          }
+          gain.gain.setValueAtTime(gainStart, now);
+          gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, gainEnd), now + duration);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        }
+
+        return {
+          unlock() {
+            ensureContext();
+          },
+          isMuted() {
+            return muted;
+          },
+          toggleMute() {
+            muted = !muted;
+            safeSet(STORAGE_KEY_MUTE, muted ? '1' : '0');
+            if (!muted) {
+              ensureContext();
+              this.blip();
+            }
+            return muted;
+          },
+          jump() {
+            // Classic Chrome Dino upward chirp
+            playTone({ type: 'square', freqStart: 220, freqEnd: 520, duration: 0.095, gainStart: 0.065, gainEnd: 0.001 });
+            playTone({ type: 'triangle', freqStart: 440, freqEnd: 660, duration: 0.06, gainStart: 0.04, gainEnd: 0.001, delay: 0.02 });
+          },
+          fastLand() {
+            playTone({ type: 'triangle', freqStart: 130, freqEnd: 52, duration: 0.08, gainStart: 0.1, gainEnd: 0.001 });
+          },
+          duckTick() {
+            playTone({ type: 'triangle', freqStart: 180, freqEnd: 120, duration: 0.035, gainStart: 0.035, gainEnd: 0.001 });
+          },
+          milestone() {
+            // Classic 100-point two-tone chime (B5 -> E6)
+            playTone({ type: 'square', freqStart: 987.77, freqEnd: 987.77, duration: 0.075, gainStart: 0.055, gainEnd: 0.001, delay: 0 });
+            playTone({ type: 'square', freqStart: 1318.51, freqEnd: 1318.51, duration: 0.19, gainStart: 0.06, gainEnd: 0.001, delay: 0.085 });
+          },
+          newHighScore() {
+            // Celebratory short 8-bit arpeggio
+            const notes = [523.25, 659.25, 783.99, 1046.5];
+            notes.forEach((freq, i) => {
+              playTone({ type: 'square', freqStart: freq, freqEnd: freq, duration: 0.12, gainStart: 0.05, gainEnd: 0.001, delay: i * 0.07 });
+            });
+          },
+          gameOver() {
+            // Classic descending crash crunch
+            playTone({ type: 'sawtooth', freqStart: 190, freqEnd: 65, duration: 0.22, gainStart: 0.08, gainEnd: 0.001 });
+            playTone({ type: 'square', freqStart: 120, freqEnd: 45, duration: 0.28, gainStart: 0.06, gainEnd: 0.001, delay: 0.04 });
+          },
+          blip() {
+            playTone({ type: 'triangle', freqStart: 560, freqEnd: 420, duration: 0.05, gainStart: 0.045, gainEnd: 0.001 });
+          }
+        };
+      })();
+
+      // ============================================================
+      // 3. Pixel-Art Sprite Matrices
+      //    '.' = transparent, 'X' = primary ink, 'O' = background (eye cut)
+      // ============================================================
+      function drawMatrix(ctx, matrix, x, y, pixelSize, color, bgColor) {
+        for (let r = 0; r < matrix.length; r++) {
+          const row = matrix[r];
+          for (let c = 0; c < row.length; c++) {
+            const ch = row[c];
+            if (ch === 'X') {
+              ctx.fillStyle = color;
+              ctx.fillRect(Math.round(x + c * pixelSize), Math.round(y + r * pixelSize), pixelSize, pixelSize);
+            } else if (ch === 'O' && bgColor) {
+              ctx.fillStyle = bgColor;
+              ctx.fillRect(Math.round(x + c * pixelSize), Math.round(y + r * pixelSize), pixelSize, pixelSize);
+            }
+          }
+        }
+      }
+
+      const SPRITES = {
+        dinoRun1: [
+          '..........XXXXXXXX..',
+          '.........XXOXXXXXXX.',
+          '.........XXXXXXXXXX.',
+          '.........XXXXXXXXXX.',
+          '.........XXXXX......',
+          '.........XXXXXXXX...',
+          'X.......XXXXXX......',
+          'X......XXXXXXXXX....',
+          'XX....XXXXXXXX.X....',
+          'XXX..XXXXXXXXX......',
+          'XXXXXXXXXXXXXX......',
+          '.XXXXXXXXXXXX.......',
+          '..XXXXXXXXXXX.......',
+          '...XXXXXXXXX........',
+          '....XXXX.XXX........',
+          '....XXX...XX........',
+          '....XX....XXX.......',
+          '....XXX.............'
+        ],
+        dinoRun2: [
+          '..........XXXXXXXX..',
+          '.........XXOXXXXXXX.',
+          '.........XXXXXXXXXX.',
+          '.........XXXXXXXXXX.',
+          '.........XXXXX......',
+          '.........XXXXXXXX...',
+          'X.......XXXXXX......',
+          'X......XXXXXXXXX....',
+          'XX....XXXXXXXX.X....',
+          'XXX..XXXXXXXXX......',
+          'XXXXXXXXXXXXXX......',
+          '.XXXXXXXXXXXX.......',
+          '..XXXXXXXXXXX.......',
+          '...XXXXXXXXX........',
+          '....XXXX.XXX........',
+          '....XX....XXX.......',
+          '....XXX.............',
+          '....................'
+        ],
+        dinoJump: [
+          '..........XXXXXXXX..',
+          '.........XXOXXXXXXX.',
+          '.........XXXXXXXXXX.',
+          '.........XXXXXXXXXX.',
+          '.........XXXXX......',
+          '.........XXXXXXXX...',
+          'X.......XXXXXX......',
+          'X......XXXXXXXXX....',
+          'XX....XXXXXXXX.X....',
+          'XXX..XXXXXXXXX......',
+          'XXXXXXXXXXXXXX......',
+          '.XXXXXXXXXXXX.......',
+          '..XXXXXXXXXXX.......',
+          '...XXXXXXXXX........',
+          '....XXXX.XXX........',
+          '....XX....XX........',
+          '....XXX...XXX.......',
+          '....................'
+        ],
+        dinoBlink: [
+          '..........XXXXXXXX..',
+          '.........XXXXXXXXXX.',
+          '.........XXXXXXXXXX.',
+          '.........XXXXXXXXXX.',
+          '.........XXXXX......',
+          '.........XXXXXXXX...',
+          'X.......XXXXXX......',
+          'X......XXXXXXXXX....',
+          'XX....XXXXXXXX.X....',
+          'XXX..XXXXXXXXX......',
+          'XXXXXXXXXXXXXX......',
+          '.XXXXXXXXXXXX.......',
+          '..XXXXXXXXXXX.......',
+          '...XXXXXXXXX........',
+          '....XXXX.XXX........',
+          '....XX....XX........',
+          '....XXX...XXX.......',
+          '....................'
+        ],
+        dinoDead: [
+          '..........XXXXXXXX..',
+          '.........XXOOXXXXXX.',
+          '.........XXOOXXXXXX.',
+          '.........XXXXXXXXXX.',
+          '.........XXXXX......',
+          '.........XXXXXXXX...',
+          'X.......XXXXXX......',
+          'X......XXXXXXXXX....',
+          'XX....XXXXXXXX.X....',
+          'XXX..XXXXXXXXX......',
+          'XXXXXXXXXXXXXX......',
+          '.XXXXXXXXXXXX.......',
+          '..XXXXXXXXXXX.......',
+          '...XXXXXXXXX........',
+          '....XXXX.XXX........',
+          '....XX....XX........',
+          '....XXX...XXX.......',
+          '....................'
+        ],
+        dinoDuck1: [
+          '......................XXXXXXX..',
+          '.....................XXOXXXXXX.',
+          'XXXXXXXXXXXXXXXXX...XXXXXXXXXX.',
+          '.XXXXXXXXXXXXXXXXXXXXXXXXXXXXX.',
+          '..XXXXXXXXXXXXXXXXXXXXXXXX.....',
+          '...XXXXXXXXXXXXXXXXXXXXXXXX....',
+          '....XXXXXXXXXXXXXXXXXXXX..X....',
+          '.....XXXXXXX.XXXXX.............',
+          '......XXX.....XX...............',
+          '......XXXX....XXX..............',
+          '...............................'
+        ],
+        dinoDuck2: [
+          '......................XXXXXXX..',
+          '.....................XXOXXXXXX.',
+          'XXXXXXXXXXXXXXXXX...XXXXXXXXXX.',
+          '.XXXXXXXXXXXXXXXXXXXXXXXXXXXXX.',
+          '..XXXXXXXXXXXXXXXXXXXXXXXX.....',
+          '...XXXXXXXXXXXXXXXXXXXXXXXX....',
+          '....XXXXXXXXXXXXXXXXXXXX..X....',
+          '.....XXXXXXX.XXXXX.............',
+          '......XX......XXX..............',
+          '......XXXX.....................',
+          '...............................'
+        ],
+        cactusSmall: [
+          '...XX...',
+          '...XX...',
+          'X..XX..X',
+          'X..XX..X',
+          'X..XX..X',
+          'XXXXX..X',
+          '..XXXXXX',
+          '...XX...',
+          '...XX...',
+          '...XX...',
+          '...XX...',
+          '...XX...'
+        ],
+        cactusLarge: [
+          '....XXX....',
+          '....XXX....',
+          'X...XXX...X',
+          'X...XXX...X',
+          'X...XXX...X',
+          'X...XXX...X',
+          'X...XXX...X',
+          'XXXXX.X...X',
+          '...XXXXXXXX',
+          '....XXX....',
+          '....XXX....',
+          '....XXX....',
+          '....XXX....',
+          '....XXX....',
+          '....XXX....',
+          '....XXX....'
+        ],
+        ptero1: [
+          '.......XX...........',
+          '......XXXX..........',
+          '.....XXXXXX.........',
+          '....XXXXXXXX........',
+          '...XXXX.XXXXX.......',
+          '..XXXX...XXXXXX.....',
+          '.XXXX..XXXXXXXXXXX..',
+          'XXXXXXXXXXXXXXXXXXXX',
+          '.......XXXXXXXXXX...',
+          '........XXXXXX......',
+          '.........XXXX.......'
+        ],
+        ptero2: [
+          '....................',
+          '....................',
+          '....XXX.............',
+          '...XXXXXX...........',
+          '..XXXXXXXXX..XXXX...',
+          '.XXXXXXXXXXXXXXXXXX.',
+          'XXXXXXXXXXXXXXXXXXXX',
+          '.......XXXXXXXXXX...',
+          '........XXXXXXX.....',
+          '.......XXXXX........',
+          '......XXXX..........'
+        ],
+        cloud: [
+          '.......XXXXXX.........',
+          '.....XXXXXXXXXX.......',
+          '....XXXXXXXXXXXX......',
+          '..XXXXXXXXXXXXXXXXXX..',
+          '.XXXXXXXXXXXXXXXXXXXX.',
+          'XXXXXXXXXXXXXXXXXXXXXX'
+        ],
+        restartIcon: [
+          '..XXXXXXXX..',
+          '.XX......XX.',
+          'XX...XX...XX',
+          'XX..XXXX..XX',
+          'XX...XX...XX',
+          'XX..XX......',
+          'XX..XX....XX',
+          'XX..XX....XX',
+          'XX...XX..XX.',
+          '.XX...XXXX..',
+          '..XXXXXXXX..'
+        ]
+      };
+
+      // ============================================================
+      // 4. DOM References & Canvas Setup
+      // ============================================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const pauseIcon = document.getElementById('pauseIcon');
+      const playIcon = document.getElementById('playIcon');
+      const muteBtn = document.getElementById('muteBtn');
+      const soundOnIcon = document.getElementById('soundOnIcon');
+      const soundOffIcon = document.getElementById('soundOffIcon');
+      const speedLabel = document.getElementById('speedLabel');
+      const duckBtn = document.getElementById('duckBtn');
+      const jumpBtn = document.getElementById('jumpBtn');
+
+      // Logical scene dimensions (dynamically adjusted on resize)
+      let viewW = 680;
+      let viewH = 230;
+      let dpr = 1;
+      const GROUND_OFFSET = 34; // Distance from bottom to ground baseline
+      const PIXEL_SIZE = 2;     // Base pixel scale for sprites
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = Math.max(320, Math.round(rect.width));
+        viewH = Math.max(180, Math.round(rect.height));
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+        // Ensure dino stays aligned with new ground Y
+        dino.y = getGroundY() - dino.h;
+        if (state === STATE_PLAYING && !dino.grounded) {
+          dino.y = Math.min(dino.y, getGroundY() - dino.h);
+        }
+        render();
+      }
+
+      function getGroundY() {
+        return viewH - GROUND_OFFSET;
+      }
+
+      // ============================================================
+      // 5. Game State & Entities
+      // ============================================================
+      const STATE_IDLE = 'idle';
+      const STATE_PLAYING = 'playing';
+      const STATE_PAUSED = 'paused';
+      const STATE_OVER = 'over';
+
+      let state = STATE_IDLE;
+      let rafId = null;
+      let lastTime = 0;
+
+      // Speeds in px/second (logical units)
+      const BASE_SPEED = 290;
+      const MAX_SPEED = 690;
+      const ACCEL_PER_SEC = 10.5;
+      const GRAVITY = 1950;
+      const FAST_DROP_FORCE = 2950;
+      const JUMP_VELOCITY = -620;
+      const JUMP_CUT_MULT = 0.52;
+
+      let speed = BASE_SPEED;
+      let score = 0;
+      let highScore = parseInt(safeGet(STORAGE_KEY_HI, '0'), 10) || 0;
+      let lastMilestone = 0;
+      let beatHighScoreThisRun = false;
+      let flashTimer = 0;
+      let flashScoreText = '';
+      let nightMode = false;
+      let nextNightToggle = 700;
+      let gameOverLockUntil = 0;
+      let shakeTimer = 0;
+
+      const dino = {
+        x: 42,
+        y: 0,
+        w: 20 * PIXEL_SIZE,
+        h: 18 * PIXEL_SIZE,
+        vy: 0,
+        grounded: true,
+        ducking: false,
+        animTimer: 0,
+        animFrame: 0,
+        blinkTimer: 2.2,
+        isBlinking: false
+      };
+
+      const input = {
+        jumpHeld: false,
+        duckHeld: false
+      };
+
+      let obstacles = [];
+      let spawnTimer = 1.0;
+      let clouds = [];
+      let pebbles = [];
+      let stars = [];
+      let particles = [];
+      let moonPhase = 0;
+      let moonX = 0;
+
+      function initWorldDecor() {
+        clouds = [];
+        for (let i = 0; i < 4; i++) {
+          clouds.push({
+            x: 80 + i * (viewW / 3.2) + Math.random() * 50,
+            y: 26 + Math.random() * 62,
+            speed: 22 + Math.random() * 18,
+            scale: Math.random() > 0.45 ? 2 : 1.5
+          });
+        }
+
+        pebbles = [];
+        for (let i = 0; i < 28; i++) {
+          pebbles.push({
+            x: Math.random() * (viewW + 60),
+            w: 2 + Math.floor(Math.random() * 6),
+            dy: 4 + Math.floor(Math.random() * 10),
+            h: 2
+          });
+        }
+
+        stars = [];
+        for (let i = 0; i < 16; i++) {
+          stars.push({
+            x: Math.random() * viewW,
+            y: 16 + Math.random() * (getGroundY() - 75),
+            phase: Math.random() * Math.PI * 2,
+            size: Math.random() > 0.5 ? 2 : 3
+          });
+        }
+        moonX = viewW - 110;
+      }
+
+      function syncDinoDimensions() {
+        const groundY = getGroundY();
+        const prevBottom = dino.y + dino.h;
+        if (dino.ducking && dino.grounded) {
+          dino.w = 31 * PIXEL_SIZE;
+          dino.h = 11 * PIXEL_SIZE;
+        } else {
+          dino.w = 20 * PIXEL_SIZE;
+          dino.h = 18 * PIXEL_SIZE;
+        }
+        if (dino.grounded) {
+          dino.y = groundY - dino.h;
+        } else {
+          dino.y = prevBottom - dino.h;
+        }
+      }
+
+      function spawnParticles(x, y, count = 6, color = null) {
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x: x + (Math.random() - 0.5) * 14,
+            y: y + (Math.random() - 0.5) * 4,
+            vx: -speed * 0.25 + (Math.random() - 0.5) * 70,
+            vy: -40 - Math.random() * 75,
+            size: Math.random() > 0.5 ? 3 : 2,
+            life: 0.28 + Math.random() * 0.22,
+            maxLife: 0.5,
+            color
+          });
+        }
+      }
+
+      function updateThemeClass() {
+        document.body.classList.toggle('night', nightMode);
+      }
+
+      function updateUIControls() {
+        const muted = SoundFX.isMuted();
+        muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+        soundOnIcon.style.display = muted ? 'none' : 'block';
+        soundOffIcon.style.display = muted ? 'block' : 'none';
+
+        const paused = state === STATE_PAUSED;
+        pauseBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+        pauseIcon.style.display = paused ? 'none' : 'block';
+        playIcon.style.display = paused ? 'block' : 'none';
+
+        speedLabel.textContent = (speed / BASE_SPEED).toFixed(1) + 'x';
+      }
+
+      // ============================================================
+      // 6. Actions & State Transitions
+      // ============================================================
+      function startGame() {
+        SoundFX.unlock();
+        if (state === STATE_OVER && performance.now() < gameOverLockUntil) return;
+
+        state = STATE_PLAYING;
+        speed = BASE_SPEED;
+        score = 0;
+        lastMilestone = 0;
+        beatHighScoreThisRun = false;
+        flashTimer = 0;
+        nightMode = false;
+        nextNightToggle = 700;
+        shakeTimer = 0;
+        updateThemeClass();
+
+        obstacles = [];
+        particles = [];
+        spawnTimer = 1.05;
+
+        dino.ducking = input.duckHeld;
+        dino.vy = 0;
+        dino.grounded = true;
+        dino.animTimer = 0;
+        dino.animFrame = 0;
+        syncDinoDimensions();
+
+        // Give an initial jump if triggered via jump action
+        SoundFX.blip();
+        updateUIControls();
+      }
+
+      function triggerJump() {
+        SoundFX.unlock();
+        if (state === STATE_IDLE || state === STATE_OVER) {
+          startGame();
+          return;
+        }
+        if (state === STATE_PAUSED) {
+          togglePause();
+          return;
+        }
+        if (state === STATE_PLAYING && dino.grounded) {
+          dino.ducking = false;
+          syncDinoDimensions();
+          dino.grounded = false;
+          dino.vy = JUMP_VELOCITY;
+          spawnParticles(dino.x + 12, getGroundY() - 2, 5);
+          SoundFX.jump();
+        }
+      }
+
+      function releaseJump() {
+        input.jumpHeld = false;
+        // Variable jump height: release early for smaller hop
+        if (state === STATE_PLAYING && !dino.grounded && dino.vy < -240) {
+          dino.vy *= JUMP_CUT_MULT;
+        }
+      }
+
+      function setDuck(active) {
+        if (active && !input.duckHeld && state === STATE_PLAYING && dino.grounded) {
+          SoundFX.duckTick();
+        }
+        input.duckHeld = active;
+        duckBtn.classList.toggle('pressed', active);
+        if (state === STATE_PLAYING) {
+          if (dino.grounded) {
+            dino.ducking = active;
+            syncDinoDimensions();
+          }
+        }
+      }
+
+      function togglePause() {
+        if (state === STATE_PLAYING) {
+          state = STATE_PAUSED;
+          SoundFX.blip();
+          updateUIControls();
+          render();
+        } else if (state === STATE_PAUSED) {
+          state = STATE_PLAYING;
+          lastTime = performance.now();
+          SoundFX.blip();
+          updateUIControls();
+        }
+      }
+
+      function triggerGameOver() {
+        state = STATE_OVER;
+        gameOverLockUntil = performance.now() + 360;
+        shakeTimer = 0.25;
+        dino.ducking = false;
+        syncDinoDimensions();
+        spawnParticles(dino.x + dino.w * 0.5, dino.y + dino.h * 0.5, 10);
+
+        const intScore = Math.floor(score);
+        if (intScore > highScore) {
+          highScore = intScore;
+          beatHighScoreThisRun = true;
+          safeSet(STORAGE_KEY_HI, highScore);
+          SoundFX.gameOver();
+          setTimeout(() => {
+            if (state === STATE_OVER) SoundFX.newHighScore();
+          }, 260);
+        } else {
+          SoundFX.gameOver();
+        }
+        updateUIControls();
+      }
+
+      // ============================================================
+      // 7. Obstacle Spawning
+      // ============================================================
+      function spawnObstacle() {
+        const groundY = getGroundY();
+        const intScore = Math.floor(score);
+        const allowPtero = intScore >= 250;
+        const roll = Math.random();
+
+        if (allowPtero && roll < 0.26) {
+          // Pterodactyl at 3 classic heights
+          const levels = [
+            groundY - 26, // low (jump over)
+            groundY - 50, // mid (duck under or jump)
+            groundY - 76  // high (run under safely)
+          ];
+          const chosenY = levels[Math.floor(Math.random() * levels.length)];
+          obstacles.push({
+            kind: 'ptero',
+            x: viewW + 20,
+            y: chosenY - 11 * PIXEL_SIZE,
+            w: 20 * PIXEL_SIZE,
+            h: 11 * PIXEL_SIZE,
+            animTimer: 0,
+            animFrame: 0
+          });
+        } else {
+          // Cactus variants: small or large, 1–3 cluster
+          const isLarge = Math.random() > 0.45;
+          const sprite = isLarge ? SPRITES.cactusLarge : SPRITES.cactusSmall;
+          const maxCluster = speed > 440 ? 3 : 2;
+          const count = Math.random() < 0.48 ? 1 : (Math.random() < 0.72 ? 2 : maxCluster);
+          const unitW = sprite[0].length * PIXEL_SIZE;
+          const unitH = sprite.length * PIXEL_SIZE;
+          const gap = isLarge ? -2 : 0;
+          const totalW = count * unitW + (count - 1) * gap;
+
+          obstacles.push({
+            kind: isLarge ? 'cactusLarge' : 'cactusSmall',
+            count,
+            gap,
+            unitW,
+            x: viewW + 20,
+            y: groundY - unitH,
+            w: totalW,
+            h: unitH
+          });
+        }
+
+        // Dynamic gap keeps game challenging yet always fair
+        const minGap = Math.max(0.72, 1.38 - (speed - BASE_SPEED) / 680);
+        const variance = 0.5 + Math.random() * 0.75;
+        spawnTimer = minGap * variance;
+      }
+
+      // ============================================================
+      // 8. Collision Detection (Forgiving AABB)
+      // ============================================================
+      function getDinoHitbox() {
+        if (dino.ducking && dino.grounded) {
+          return {
+            x: dino.x + 8,
+            y: dino.y + 4,
+            w: dino.w - 14,
+            h: dino.h - 6
+          };
+        }
+        return {
+          x: dino.x + 9,
+          y: dino.y + 5,
+          w: dino.w - 18,
+          h: dino.h - 8
+        };
+      }
+
+      function intersects(a, b) {
+        return (
+          a.x < b.x + b.w &&
+          a.x + a.w > b.x &&
+          a.y < b.y + b.h &&
+          a.y + a.h > b.y
+        );
+      }
+
+      // ============================================================
+      // 9. Update Loop
+      // ============================================================
+      function update(dt) {
+        if (state === STATE_IDLE) {
+          // Subtle idle blink animation
+          dino.blinkTimer -= dt;
+          if (dino.blinkTimer <= 0) {
+            if (dino.isBlinking) {
+              dino.isBlinking = false;
+              dino.blinkTimer = 2.0 + Math.random() * 2.5;
+            } else {
+              dino.isBlinking = true;
+              dino.blinkTimer = 0.14;
+            }
+          }
+          return;
+        }
+
+        if (state === STATE_OVER) {
+          if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+          updateParticles(dt);
+          return;
+        }
+
+        if (state !== STATE_PLAYING) return;
+
+        // Progressive speed ramp
+        if (speed < MAX_SPEED) {
+          speed = Math.min(MAX_SPEED, speed + ACCEL_PER_SEC * dt);
+        }
+
+        // Score advances with distance
+        score += (speed / 28) * dt;
+        const intScore = Math.floor(score);
+
+        // 100-point milestone chime & blink
+        const milestone = Math.floor(intScore / 100) * 100;
+        if (milestone >= 100 && milestone > lastMilestone) {
+          lastMilestone = milestone;
+          flashTimer = 1.25;
+          flashScoreText = String(milestone).padStart(5, '0');
+          SoundFX.milestone();
+        }
+
+        // Automatic Day <-> Night cycle every 700 points
+        if (intScore >= nextNightToggle) {
+          nightMode = !nightMode;
+          nextNightToggle += 700;
+          if (nightMode) {
+            moonPhase = (moonPhase + 1) % 4;
+            moonX = viewW - 70;
+          }
+          updateThemeClass();
+        }
+
+        if (flashTimer > 0) {
+          flashTimer = Math.max(0, flashTimer - dt);
+        }
+
+        // Update Dino physics
+        if (!dino.grounded) {
+          const grav = input.duckHeld ? FAST_DROP_FORCE : GRAVITY;
+          dino.vy += grav * dt;
+          dino.y += dino.vy * dt;
+
+          const groundTop = getGroundY() - dino.h;
+          if (dino.y >= groundTop) {
+            dino.y = groundTop;
+            dino.vy = 0;
+            dino.grounded = true;
+            if (input.duckHeld) {
+              dino.ducking = true;
+              syncDinoDimensions();
+              SoundFX.fastLand();
+              spawnParticles(dino.x + 18, getGroundY() - 2, 7);
+            } else {
+              spawnParticles(dino.x + 12, getGroundY() - 2, 4);
+            }
+          }
+        } else {
+          dino.ducking = input.duckHeld;
+          syncDinoDimensions();
+          dino.animTimer += dt * (speed / BASE_SPEED);
+          if (dino.animTimer >= 0.088) {
+            dino.animTimer = 0;
+            dino.animFrame = (dino.animFrame + 1) % 2;
+          }
+        }
+
+        // Update Clouds
+        for (const c of clouds) {
+          c.x -= (c.speed + speed * 0.06) * dt;
+          if (c.x < -70) {
+            c.x = viewW + 40 + Math.random() * 60;
+            c.y = 24 + Math.random() * Math.max(25, getGroundY() - 125);
+          }
+        }
+
+        // Update Stars & Moon
+        if (nightMode) {
+          moonX -= 10 * dt;
+          if (moonX < -40) moonX = viewW + 40;
+          for (const s of stars) {
+            s.x -= 16 * dt;
+            s.phase += dt * 2.5;
+            if (s.x < -10) s.x = viewW + 10;
+          }
+        }
+
+        // Update Pebbles
+        for (const p of pebbles) {
+          p.x -= speed * dt;
+          if (p.x < -15) {
+            p.x = viewW + 10 + Math.random() * 40;
+            p.dy = 4 + Math.floor(Math.random() * 10);
+            p.w = 2 + Math.floor(Math.random() * 6);
+          }
+        }
+
+        // Spawn & Update Obstacles
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnObstacle();
+        }
+
+        const dinoBox = getDinoHitbox();
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const ob = obstacles[i];
+          const obSpeed = ob.kind === 'ptero' ? speed * 1.1 : speed;
+          ob.x -= obSpeed * dt;
+
+          if (ob.kind === 'ptero') {
+            ob.animTimer += dt;
+            if (ob.animTimer >= 0.14) {
+              ob.animTimer = 0;
+              ob.animFrame = (ob.animFrame + 1) % 2;
+            }
+          }
+
+          // Forgiving obstacle hitbox
+          const insetX = ob.kind === 'ptero' ? 6 : 5;
+          const insetY = ob.kind === 'ptero' ? 5 : 4;
+          const obBox = {
+            x: ob.x + insetX,
+            y: ob.y + insetY,
+            w: Math.max(6, ob.w - insetX * 2),
+            h: Math.max(6, ob.h - insetY * 2)
+          };
+
+          if (intersects(dinoBox, obBox)) {
+            triggerGameOver();
+            return;
+          }
+
+          if (ob.x + ob.w < -40) {
+            obstacles.splice(i, 1);
+          }
+        }
+
+        updateParticles(dt);
+
+        // Update speed pill occasionally without heavy DOM thrash
+        speedLabel.textContent = (speed / BASE_SPEED).toFixed(1) + 'x';
+      }
+
+      function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life -= dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 420 * dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+      }
+
+      // ============================================================
+      // 10. Render Loop
+      // ============================================================
+      function render() {
+        const bg = nightMode ? '#1c1e24' : '#f7f7f7';
+        const fg = nightMode ? '#e8eaed' : '#535353';
+        const muted = nightMode ? '#6b7280' : '#a8a8a8';
+        const groundY = getGroundY();
+
+        ctx.save();
+        if (shakeTimer > 0) {
+          const mag = 4 * (shakeTimer / 0.25);
+          ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+        }
+
+        // Background
+        ctx.fillStyle = bg;
+        ctx.fillRect(-10, -10, viewW + 20, viewH + 20);
+
+        // Stars & Moon (Night mode)
+        if (nightMode) {
+          for (const s of stars) {
+            const alpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(s.phase));
+            ctx.fillStyle = `rgba(232, 234, 237, ${alpha.toFixed(2)})`;
+            ctx.fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
+          }
+          // Pixel moon
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(Math.round(moonX), 44, 12, 0, Math.PI * 2);
+          ctx.fill();
+          if (moonPhase !== 2) {
+            ctx.fillStyle = bg;
+            const offset = moonPhase === 0 ? 5 : (moonPhase === 1 ? 8 : -5);
+            ctx.beginPath();
+            ctx.arc(Math.round(moonX + offset), 42, 10, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Clouds
+        for (const c of clouds) {
+          drawMatrix(ctx, SPRITES.cloud, c.x, c.y, c.scale, nightMode ? '#333846' : '#dfdfdf');
+        }
+
+        // Ground Line
+        ctx.fillStyle = fg;
+        ctx.fillRect(0, Math.round(groundY), viewW, 2);
+
+        // Ground Pebbles
+        for (const p of pebbles) {
+          ctx.fillStyle = muted;
+          ctx.fillRect(Math.round(p.x), Math.round(groundY + p.dy), p.w, p.h);
+        }
+
+        // Obstacles
+        for (const ob of obstacles) {
+          if (ob.kind === 'ptero') {
+            const spr = ob.animFrame === 0 ? SPRITES.ptero1 : SPRITES.ptero2;
+            drawMatrix(ctx, spr, ob.x, ob.y, PIXEL_SIZE, fg);
+          } else {
+            const spr = ob.kind === 'cactusLarge' ? SPRITES.cactusLarge : SPRITES.cactusSmall;
+            for (let k = 0; k < ob.count; k++) {
+              drawMatrix(ctx, spr, ob.x + k * (ob.unitW + ob.gap), ob.y, PIXEL_SIZE, fg);
+            }
+          }
+        }
+
+        // Dust / Impact Particles
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color || muted;
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+        }
+        ctx.globalAlpha = 1;
+
+        // Dino Sprite
+        let dinoSprite;
+        if (state === STATE_OVER) {
+          dinoSprite = SPRITES.dinoDead;
+        } else if (state === STATE_IDLE) {
+          dinoSprite = dino.isBlinking ? SPRITES.dinoBlink : SPRITES.dinoJump;
+        } else if (!dino.grounded) {
+          dinoSprite = SPRITES.dinoJump;
+        } else if (dino.ducking) {
+          dinoSprite = dino.animFrame === 0 ? SPRITES.dinoDuck1 : SPRITES.dinoDuck2;
+        } else {
+          dinoSprite = dino.animFrame === 0 ? SPRITES.dinoRun1 : SPRITES.dinoRun2;
+        }
+        drawMatrix(ctx, dinoSprite, dino.x, dino.y, PIXEL_SIZE, fg, bg);
+
+        // Score HUD (Top Right)
+        ctx.textBaseline = 'top';
+        ctx.textAlign = 'right';
+        ctx.font = 'bold 16px "Courier New", Courier, monospace';
+
+        const intScore = Math.floor(score);
+        const hiDisplay = String(Math.max(highScore, intScore)).padStart(5, '0');
+        let scoreDisplay = String(intScore).padStart(5, '0');
+        let showScore = true;
+
+        if (flashTimer > 0) {
+          scoreDisplay = flashScoreText;
+          showScore = Math.floor(flashTimer * 7) % 2 === 0;
+        }
+
+        if (showScore) {
+          ctx.fillStyle = fg;
+          ctx.fillText(scoreDisplay, viewW - 18, 16);
+        }
+        ctx.fillStyle = muted;
+        ctx.fillText('HI ' + hiDisplay, viewW - 82, 16);
+
+        // Center Overlays
+        ctx.textAlign = 'center';
+        if (state === STATE_IDLE) {
+          ctx.fillStyle = fg;
+          ctx.font = 'bold 17px "Courier New", Courier, monospace';
+          ctx.fillText('SIAP BERLARI?', viewW / 2, groundY * 0.42);
+          ctx.fillStyle = muted;
+          ctx.font = '12px "Courier New", Courier, monospace';
+          ctx.fillText('Ketuk layar, tombol LOMPAT, atau tekan SPASI', viewW / 2, groundY * 0.42 + 24);
+        } else if (state === STATE_PAUSED) {
+          ctx.fillStyle = fg;
+          ctx.font = 'bold 20px "Courier New", Courier, monospace';
+          ctx.fillText('DIJEDA', viewW / 2, groundY * 0.42);
+          ctx.fillStyle = muted;
+          ctx.font = '12px "Courier New", Courier, monospace';
+          ctx.fillText('Tekan P atau ketuk untuk melanjutkan', viewW / 2, groundY * 0.42 + 26);
+        } else if (state === STATE_OVER) {
+          ctx.fillStyle = fg;
+          ctx.font = 'bold 22px "Courier New", Courier, monospace';
+          ctx.fillText('G A M E   O V E R', viewW / 2, groundY * 0.30);
+
+          if (beatHighScoreThisRun) {
+            ctx.fillStyle = fg;
+            ctx.font = 'bold 12px "Courier New", Courier, monospace';
+            ctx.fillText('★ REKOR BARU! ★', viewW / 2, groundY * 0.30 + 26);
+          }
+
+          // Restart button icon box
+          const iconPx = 2.5;
+          const iconW = SPRITES.restartIcon[0].length * iconPx;
+          const iconX = viewW / 2 - iconW / 2;
+          const iconY = groundY * 0.30 + (beatHighScoreThisRun ? 44 : 34);
+          drawMatrix(ctx, SPRITES.restartIcon, iconX, iconY, iconPx, fg);
+
+          ctx.fillStyle = muted;
+          ctx.font = '11px "Courier New", Courier, monospace';
+          ctx.fillText('Ketuk atau tekan SPASI untuk ulang', viewW / 2, iconY + 36);
+        }
+
+        ctx.restore();
+      }
+
+      function loop(now) {
+        if (!lastTime) lastTime = now;
+        const rawDt = (now - lastTime) / 1000;
+        lastTime = now;
+        const dt = Math.min(rawDt, 0.05);
+
+        update(dt);
+        render();
+        rafId = window.requestAnimationFrame(loop);
+      }
+
+      // ============================================================
+      // 11. Event Listeners (Keyboard + Pointer / Touch)
+      // ============================================================
+      window.addEventListener('keydown', (e) => {
+        const code = e.code;
+        if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
+          e.preventDefault();
+          if (!e.repeat) {
+            input.jumpHeld = true;
+            triggerJump();
+          }
+        } else if (code === 'ArrowDown' || code === 'KeyS') {
+          e.preventDefault();
+          setDuck(true);
+        } else if (code === 'KeyP' || code === 'Escape') {
+          if (state === STATE_PLAYING || state === STATE_PAUSED) {
+            e.preventDefault();
+            togglePause();
+          }
+        } else if (code === 'KeyM') {
+          SoundFX.toggleMute();
+          updateUIControls();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const code = e.code;
+        if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
+          releaseJump();
+        } else if (code === 'ArrowDown' || code === 'KeyS') {
+          setDuck(false);
+        }
+      });
+
+      // Canvas tap/hold to jump (or start/restart/resume)
+      canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        input.jumpHeld = true;
+        triggerJump();
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (input.jumpHeld) releaseJump();
+      });
+
+      // Dedicated mobile touch buttons
+      jumpBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        jumpBtn.classList.add('pressed');
+        input.jumpHeld = true;
+        triggerJump();
+      });
+
+      const endJumpBtn = () => {
+        jumpBtn.classList.remove('pressed');
+        if (input.jumpHeld) releaseJump();
+      };
+      jumpBtn.addEventListener('pointerup', endJumpBtn);
+      jumpBtn.addEventListener('pointercancel', endJumpBtn);
+      jumpBtn.addEventListener('pointerleave', endJumpBtn);
+
+      duckBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        SoundFX.unlock();
+        if (state === STATE_IDLE || state === STATE_OVER) {
+          startGame();
+        }
+        setDuck(true);
+      });
+
+      const endDuckBtn = () => {
+        setDuck(false);
+      };
+      duckBtn.addEventListener('pointerup', endDuckBtn);
+      duckBtn.addEventListener('pointercancel', endDuckBtn);
+      duckBtn.addEventListener('pointerleave', endDuckBtn);
+
+      // Header buttons
+      pauseBtn.addEventListener('click', () => {
+        SoundFX.unlock();
+        if (state === STATE_PLAYING || state === STATE_PAUSED) {
+          togglePause();
+        }
+      });
+
+      muteBtn.addEventListener('click', () => {
+        SoundFX.toggleMute();
+        updateUIControls();
+      });
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+      });
+
+      // Prevent stuck keys when tab loses focus
+      window.addEventListener('blur', () => {
+        input.jumpHeld = false;
+        setDuck(false);
+        if (state === STATE_PLAYING) {
+          togglePause();
+        }
+      });
+
+      // ============================================================
+      // 12. Initialize & Start Loop
+      // ============================================================
+      function init() {
+        resizeCanvas();
+        initWorldDecor();
+        dino.y = getGroundY() - dino.h;
+        updateUIControls();
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(loop);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
