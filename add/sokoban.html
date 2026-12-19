@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Sokoban — Puzzle Gudang Klasik</title>
+  <style>
+    :root {
+      --bg-page: #ede3d0;
+      --bg-card: #f8f3e8;
+      --ink: #2f2a24;
+      --ink-muted: #766a5b;
+      --border: #d5c5ab;
+      --accent: #c86d3b;
+      --accent-dark: #a65429;
+      --ok: #2a9d8f;
+      --btn-bg: #fffdf8;
+      --btn-active: #ebe0cc;
+      --shadow: 0 12px 30px rgba(64, 46, 28, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background-color: var(--bg-page);
+      background-image: radial-gradient(rgba(130, 102, 70, 0.12) 1px, transparent 1px);
+      background-size: 18px 18px;
+      color: var(--ink);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 10px max(14px, env(safe-area-inset-bottom));
+    }
+
+    .app {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(145deg, #d89b63, #b5733b);
+      border: 2px solid #7d4e25;
+      display: grid;
+      place-items: center;
+      color: #fff6e9;
+      box-shadow: 0 3px 0 #7d4e25;
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      line-height: 1.1;
+    }
+
+    .brand-text p {
+      margin: 0;
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 1.5px solid var(--border);
+      border-bottom-width: 3px;
+      background: var(--btn-bg);
+      color: var(--ink);
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.08s ease, background-color 0.12s ease;
+    }
+
+    .icon-btn:active {
+      transform: translateY(2px);
+      border-bottom-width: 1.5px;
+      background: var(--btn-active);
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 1fr 0.9fr;
+      gap: 8px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .stat-card.level-trigger {
+      cursor: pointer;
+      background: #fffaf0;
+      border-bottom-width: 3px;
+      transition: transform 0.08s ease, background-color 0.12s ease;
+    }
+
+    .stat-card.level-trigger:active {
+      transform: translateY(1.5px);
+      border-bottom-width: 1.5px;
+      background: var(--btn-active);
+    }
+
+    .stat-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+    }
+
+    .stat-val {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink);
+      margin-top: 1px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .stat-val.ok {
+      color: var(--ok);
+    }
+
+    .board-wrap {
+      position: relative;
+      width: 100%;
+      background: #3d352e;
+      border: 3px solid #2b241e;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      padding: 6px;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: clamp(290px, 54vw, 390px);
+      border-radius: 10px;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #gameCanvas:active {
+      cursor: grabbing;
+    }
+
+    .controls-panel {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 2px 2px 0;
+    }
+
+    .side-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .action-btn {
+      appearance: none;
+      border: 1.5px solid var(--border);
+      border-bottom-width: 3px;
+      background: var(--btn-bg);
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 12px 10px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: transform 0.08s ease, background-color 0.12s ease;
+    }
+
+    .action-btn:active {
+      transform: translateY(2px);
+      border-bottom-width: 1.5px;
+      background: var(--btn-active);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 54px);
+      grid-template-rows: repeat(3, 46px);
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .dpad-btn {
+      appearance: none;
+      border: 1.5px solid #bfa988;
+      border-bottom-width: 4px;
+      background: var(--btn-bg);
+      color: var(--ink);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+      padding: 0;
+      transition: transform 0.07s ease, background-color 0.1s ease;
+    }
+
+    .dpad-btn:active,
+    .dpad-btn.pressed {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+      background: var(--btn-active);
+    }
+
+    .dpad-up { grid-column: 2; grid-row: 1; }
+    .dpad-left { grid-column: 1; grid-row: 2; }
+    .dpad-center {
+      grid-column: 2;
+      grid-row: 2;
+      border-radius: 50%;
+      background: #e5d8c0;
+      border: 1.5px solid #cbb798;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-muted);
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .dpad-right { grid-column: 3; grid-row: 2; }
+    .dpad-down { grid-column: 2; grid-row: 3; }
+
+    .hint-line {
+      text-align: center;
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      border: 1px solid var(--border);
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      background: var(--btn-bg);
+      color: var(--ink);
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(34, 27, 20, 0.58);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--bg-card);
+      border: 2.5px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+      padding: 20px;
+      text-align: center;
+      animation: popIn 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.9); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .modal-title {
+      margin: 0 0 6px;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .modal-sub {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .stars-row {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin: 8px 0 14px;
+    }
+
+    .star-svg {
+      width: 34px;
+      height: 34px;
+      color: #d6cbb7;
+      transition: transform 0.2s ease, color 0.2s ease;
+    }
+
+    .star-svg.earned {
+      color: #f4a261;
+      filter: drop-shadow(0 2px 4px rgba(244, 162, 97, 0.45));
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .summary-cell {
+      background: #fffaf0;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 6px;
+    }
+
+    .summary-cell small {
+      display: block;
+      font-size: 10px;
+      color: var(--ink-muted);
+      font-weight: 700;
+    }
+
+    .summary-cell strong {
+      font-size: 17px;
+      color: var(--ink);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .primary-btn {
+      flex: 1;
+      appearance: none;
+      border: none;
+      border-bottom: 3px solid var(--accent-dark);
+      background: var(--accent);
+      color: #fff;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      padding: 12px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .primary-btn:active {
+      transform: translateY(2px);
+      border-bottom-width: 1px;
+    }
+
+    .secondary-btn {
+      flex: 0.7;
+      appearance: none;
+      border: 1.5px solid var(--border);
+      border-bottom-width: 3px;
+      background: var(--btn-bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 12px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      max-height: 55vh;
+      overflow-y: auto;
+      margin-bottom: 14px;
+      text-align: left;
+    }
+
+    .lvl-item {
+      appearance: none;
+      border: 1.5px solid var(--border);
+      border-bottom-width: 3px;
+      background: #fffdf8;
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 10px 11px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-family: inherit;
+    }
+
+    .lvl-item.active {
+      border-color: var(--accent);
+      background: #fff4e8;
+    }
+
+    .lvl-item.done {
+      border-color: var(--ok);
+    }
+
+    .lvl-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .lvl-meta {
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+
+    .lvl-stars {
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: #e69546;
+    }
+
+    @media (max-width: 420px) {
+      .dpad {
+        grid-template-columns: repeat(3, 50px);
+        grid-template-rows: repeat(3, 44px);
+      }
+      .stat-val {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"/>
+            <path d="M3 9h18"/>
+            <path d="M9 21V9"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>SOKOBAN</h1>
+          <p id="levelNameLabel">Level 1 · Pemula</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button id="levelListBtn" class="icon-btn" type="button" title="Pilih Level" aria-label="Pilih level">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <rect x="14" y="14" width="7" height="7" rx="1"/>
+          </svg>
+        </button>
+        <button id="muteBtn" class="icon-btn" type="button" title="Suara (M)" aria-label="Aktifkan atau matikan suara" aria-pressed="false">
+          <svg id="soundOnIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="soundOffIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="stats-bar" aria-label="Statistik permainan">
+      <button id="levelCardBtn" class="stat-card level-trigger" type="button" aria-label="Ganti level">
+        <span class="stat-label">Level</span>
+        <span id="levelNumVal" class="stat-val">1 / 10</span>
+      </button>
+      <div class="stat-card">
+        <span class="stat-label">Langkah</span>
+        <span id="movesVal" class="stat-val">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Target</span>
+        <span id="goalsVal" class="stat-val">0 / 3</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Par</span>
+        <span id="parVal" class="stat-val">8</span>
+      </div>
+    </section>
+
+    <section class="board-wrap" aria-label="Papan Sokoban">
+      <canvas id="gameCanvas"></canvas>
+    </section>
+
+    <section class="controls-panel" aria-label="Kontrol permainan">
+      <div class="side-actions">
+        <button id="undoBtn" class="action-btn" type="button" aria-label="Urungkan langkah">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 14 4 9l5-5"/>
+            <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
+          </svg>
+          <span>Urungkan</span>
+        </button>
+        <button id="resetBtn" class="action-btn" type="button" aria-label="Ulang level">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+            <path d="M3 3v5h5"/>
+          </svg>
+          <span>Ulang</span>
+        </button>
+      </div>
+
+      <div class="dpad" aria-label="Tombol arah">
+        <button class="dpad-btn dpad-up" data-dir="up" type="button" aria-label="Ke atas">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+        </button>
+        <button class="dpad-btn dpad-left" data-dir="left" type="button" aria-label="Ke kiri">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div class="dpad-center" aria-hidden="true">D</div>
+        <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="Ke kanan">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+        <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="Ke bawah">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <div class="hint-line">
+      Geser papan atau gunakan D-pad · <span class="kbd">↑↓←→</span> / <span class="kbd">WASD</span> · <span class="kbd">Z</span> Urungkan · <span class="kbd">R</span> Ulang
+    </div>
+  </main>
+
+  <!-- Modal Pilih Level -->
+  <div id="levelModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="levelModalTitle">
+    <div class="modal-card">
+      <h2 id="levelModalTitle" class="modal-title">Pilih Level</h2>
+      <p class="modal-sub">Semua 10 level terverifikasi bisa diselesaikan.</p>
+      <div id="levelGrid" class="level-grid"></div>
+      <div class="modal-actions">
+        <button id="closeLevelModalBtn" class="primary-btn" type="button">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Menang Level -->
+  <div id="winModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="winModalTitle">
+    <div class="modal-card">
+      <h2 id="winModalTitle" class="modal-title">Level Selesai!</h2>
+      <p id="winModalSub" class="modal-sub">Semua kotak berada di titik target.</p>
+      <div id="winStars" class="stars-row" aria-label="Bintang"></div>
+      <div class="summary-grid">
+        <div class="summary-cell">
+          <small>LANGKAH</small>
+          <strong id="winMoves">0</strong>
+        </div>
+        <div class="summary-cell">
+          <small>DORONG</small>
+          <strong id="winPushes">0</strong>
+        </div>
+        <div class="summary-cell">
+          <small>PAR</small>
+          <strong id="winPar">0</strong>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="replayLevelBtn" class="secondary-btn" type="button">Ulangi</button>
+        <button id="nextLevelBtn" class="primary-btn" type="button">Level Berikutnya</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. Storage Helper (sandbox-safe)
+      // ============================================================
+      const STORAGE_PROGRESS = 'sokoban_progress_v1';
+      const STORAGE_MUTE = 'sokoban_muted_v1';
+
+      function safeGetJSON(key, fallback) {
+        try {
+          const raw = window.localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function safeSetJSON(key, val) {
+        try {
+          window.localStorage.setItem(key, JSON.stringify(val));
+        } catch (e) {
+          // Ignore storage restrictions
+        }
+      }
+
+      // ============================================================
+      // 2. Web Audio API Synthesizer (Warm Tactile Wood & Bell SFX)
+      // ============================================================
+      const SoundFX = (() => {
+        let ctx = null;
+        let muted = safeGetJSON(STORAGE_MUTE, false) === true;
+
+        function ac() {
+          if (muted) return null;
+          if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            ctx = new AudioCtx();
+          }
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        }
+
+        function tone({ type = 'triangle', f1, f2, dur, g1 = 0.08, g2 = 0.001, delay = 0 }) {
+          const c = ac();
+          if (!c) return;
+          const now = c.currentTime + delay;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(f1, now);
+          if (f2 !== undefined && f2 !== f1) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
+          }
+          gain.gain.setValueAtTime(g1, now);
+          gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, g2), now + dur);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        }
+
+        return {
+          unlock() { ac(); },
+          isMuted() { return muted; },
+          toggleMute() {
+            muted = !muted;
+            safeSetJSON(STORAGE_MUTE, muted);
+            if (!muted) {
+              ac();
+              this.step();
+            }
+            return muted;
+          },
+          step() {
+            tone({ type: 'triangle', f1: 240, f2: 140, dur: 0.04, g1: 0.04, g2: 0.001 });
+          },
+          push() {
+            // Warm wooden crate slide thud
+            tone({ type: 'square', f1: 135, f2: 80, dur: 0.075, g1: 0.055, g2: 0.001 });
+            tone({ type: 'triangle', f1: 190, f2: 95, dur: 0.09, g1: 0.08, g2: 0.001, delay: 0.01 });
+          },
+          goalIn() {
+            // Sparkling target chime
+            tone({ type: 'sine', f1: 587.33, f2: 587.33, dur: 0.14, g1: 0.09, g2: 0.001 });
+            tone({ type: 'sine', f1: 880, f2: 880, dur: 0.22, g1: 0.08, g2: 0.001, delay: 0.06 });
+          },
+          goalOut() {
+            tone({ type: 'triangle', f1: 320, f2: 200, dur: 0.07, g1: 0.05, g2: 0.001 });
+          },
+          bump() {
+            tone({ type: 'sawtooth', f1: 95, f2: 55, dur: 0.065, g1: 0.06, g2: 0.001 });
+          },
+          undo() {
+            tone({ type: 'triangle', f1: 420, f2: 290, dur: 0.06, g1: 0.05, g2: 0.001 });
+          },
+          reset() {
+            tone({ type: 'triangle', f1: 360, f2: 180, dur: 0.14, g1: 0.06, g2: 0.001 });
+          },
+          win() {
+            const notes = [523.25, 659.25, 783.99, 1046.5];
+            notes.forEach((n, idx) => {
+              tone({ type: 'triangle', f1: n, f2: n, dur: 0.24, g1: 0.09, g2: 0.001, delay: idx * 0.085 });
+            });
+            tone({ type: 'sine', f1: 1046.5, f2: 1046.5, dur: 0.45, g1: 0.07, g2: 0.001, delay: 0.34 });
+          }
+        };
+      })();
+
+      // ============================================================
+      // 3. Verified-Solvable Levels (BFS-checked with exact par)
+      //    '#' wall | ' ' floor | '.' goal | '$' box | '@' player
+      // ============================================================
+      const LEVELS = [
+        {
+          name: 'Pemula',
+          par: 8,
+          map: [
+            '#######',
+            '# . . #',
+            '# $#$ #',
+            '#  @  #',
+            '#  $  #',
+            '#  .  #',
+            '#######'
+          ]
+        },
+        {
+          name: 'Simpang',
+          par: 10,
+          map: [
+            '  ###   ',
+            '  #.#   ',
+            '  # ####',
+            '###$ $.#',
+            '#. $@###',
+            '####$#  ',
+            '   #.#  ',
+            '   ###  '
+          ]
+        },
+        {
+          name: 'Gudang Kecil',
+          par: 14,
+          map: [
+            ' #######',
+            ' #  .  #',
+            '## $#  #',
+            '# . $@ #',
+            '#  $$.##',
+            '#   . # ',
+            '####### '
+          ]
+        },
+        {
+          name: 'Sudut',
+          par: 21,
+          map: [
+            ' ######',
+            ' #    #',
+            '## $$ #',
+            '#  $ ##',
+            '# ..@.#',
+            '#######'
+          ]
+        },
+        {
+          name: 'Zigzag',
+          par: 21,
+          map: [
+            '####### ',
+            '#  @  # ',
+            '# $$$ # ',
+            '# #.# ##',
+            '#  .   #',
+            '## .   #',
+            ' #######'
+          ]
+        },
+        {
+          name: 'Lorong Sempit',
+          par: 22,
+          map: [
+            '  ##### ',
+            '###   # ',
+            '#.$ $ # ',
+            '# #.# ##',
+            '#   $  #',
+            '### .@ #',
+            '  ######'
+          ]
+        },
+        {
+          name: 'Salib',
+          par: 26,
+          map: [
+            '  #####  ',
+            '  #   #  ',
+            '### # ###',
+            '#  $.$  #',
+            '# #.@.# #',
+            '#  $.$  #',
+            '### # ###',
+            '  #   #  ',
+            '  #####  '
+          ]
+        },
+        {
+          name: 'Dua Ruang',
+          par: 26,
+          map: [
+            '######  ',
+            '#    ###',
+            '# ##   #',
+            '#  $ $ #',
+            '#  #$. #',
+            '#  @.. #',
+            '########'
+          ]
+        },
+        {
+          name: 'Gang Kayu',
+          par: 35,
+          map: [
+            '  ##### ',
+            '  #   # ',
+            '###$  # ',
+            '#  $  # ',
+            '# #.# ##',
+            '# ..$  #',
+            '#  @   #',
+            '########'
+          ]
+        },
+        {
+          name: 'Master',
+          par: 44,
+          map: [
+            '########',
+            '#   #  #',
+            '# $  $ #',
+            '# # ##.#',
+            '#  $  .#',
+            '# @#$ .#',
+            '#     .#',
+            '########'
+          ]
+        }
+      ];
+
+      // ============================================================
+      // 4. DOM References
+      // ============================================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const levelNameLabel = document.getElementById('levelNameLabel');
+      const levelNumVal = document.getElementById('levelNumVal');
+      const movesVal = document.getElementById('movesVal');
+      const goalsVal = document.getElementById('goalsVal');
+      const parVal = document.getElementById('parVal');
+      const undoBtn = document.getElementById('undoBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const muteBtn = document.getElementById('muteBtn');
+      const soundOnIcon = document.getElementById('soundOnIcon');
+      const soundOffIcon = document.getElementById('soundOffIcon');
+      const levelListBtn = document.getElementById('levelListBtn');
+      const levelCardBtn = document.getElementById('levelCardBtn');
+      const levelModal = document.getElementById('levelModal');
+      const levelGrid = document.getElementById('levelGrid');
+      const closeLevelModalBtn = document.getElementById('closeLevelModalBtn');
+      const winModal = document.getElementById('winModal');
+      const winModalTitle = document.getElementById('winModalTitle');
+      const winModalSub = document.getElementById('winModalSub');
+      const winStars = document.getElementById('winStars');
+      const winMoves = document.getElementById('winMoves');
+      const winPushes = document.getElementById('winPushes');
+      const winPar = document.getElementById('winPar');
+      const replayLevelBtn = document.getElementById('replayLevelBtn');
+      const nextLevelBtn = document.getElementById('nextLevelBtn');
+
+      // ============================================================
+      // 5. Game State
+      // ============================================================
+      let progress = safeGetJSON(STORAGE_PROGRESS, {});
+      let currentIdx = 0;
+      let gridW = 0;
+      let gridH = 0;
+      let walls = new Set();
+      let goals = new Set();
+      let boxes = new Set();
+      let floorMask = new Set();
+      let player = { x: 0, y: 0, dir: 'down' };
+      let moves = 0;
+      let pushes = 0;
+      let history = [];
+      let levelWon = false;
+
+      // Rendering & animation
+      let viewW = 480;
+      let viewH = 340;
+      let dpr = 1;
+      let tileSize = 42;
+      let offsetX = 0;
+      let offsetY = 0;
+      let playerVisual = { x: 0, y: 0 };
+      let bumpOffset = { x: 0, y: 0, t: 0 };
+      let boxTweens = []; // { fromX, fromY, toX, toY, key, progress }
+      let particles = [];
+      let rafId = null;
+      let lastTime = 0;
+
+      const keyOf = (x, y) => x + ',' + y;
+
+      function calcStars(usedMoves, par) {
+        if (usedMoves <= par) return 3;
+        if (usedMoves <= Math.ceil(par * 1.45)) return 2;
+        return 1;
+      }
+
+      // Flood-fill interior floor so exterior void stays clean dark slate
+      function computeInteriorFloor(startX, startY) {
+        floorMask = new Set();
+        const queue = [[startX, startY]];
+        floorMask.add(keyOf(startX, startY));
+        while (queue.length > 0) {
+          const [cx, cy] = queue.shift();
+          const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+          for (const [dx, dy] of dirs) {
+            const nx = cx + dx;
+            const ny = cy + dy;
+            const k = keyOf(nx, ny);
+            if (nx < 0 || ny < 0 || nx >= gridW || ny >= gridH) continue;
+            if (walls.has(k) || floorMask.has(k)) continue;
+            floorMask.add(k);
+            queue.push([nx, ny]);
+          }
+        }
+      }
+
+      function loadLevel(idx, playSound = false) {
+        currentIdx = (idx + LEVELS.length) % LEVELS.length;
+        const lvl = LEVELS[currentIdx];
+        gridH = lvl.map.length;
+        gridW = Math.max(...lvl.map.map(r => r.length));
+        walls = new Set();
+        goals = new Set();
+        boxes = new Set();
+        history = [];
+        boxTweens = [];
+        particles = [];
+        moves = 0;
+        pushes = 0;
+        levelWon = false;
+        bumpOffset = { x: 0, y: 0, t: 0 };
+
+        for (let y = 0; y < gridH; y++) {
+          const row = lvl.map[y];
+          for (let x = 0; x < row.length; x++) {
+            const ch = row[x];
+            const k = keyOf(x, y);
+            if (ch === '#') walls.add(k);
+            else if (ch === '.') goals.add(k);
+            else if (ch === '$') boxes.add(k);
+            else if (ch === '*') { boxes.add(k); goals.add(k); }
+            else if (ch === '@') { player = { x, y, dir: 'down' }; }
+            else if (ch === '+') { player = { x, y, dir: 'down' }; goals.add(k); }
+          }
+        }
+
+        computeInteriorFloor(player.x, player.y);
+        playerVisual = { x: player.x, y: player.y };
+        computeLayout();
+        updateHUD();
+        if (playSound) SoundFX.reset();
+      }
+
+      function computeLayout() {
+        const pad = 16;
+        const maxTileW = (viewW - pad * 2) / Math.max(1, gridW);
+        const maxTileH = (viewH - pad * 2) / Math.max(1, gridH);
+        tileSize = Math.floor(Math.min(maxTileW, maxTileH, 62));
+        tileSize = Math.max(24, tileSize);
+        offsetX = Math.floor((viewW - gridW * tileSize) / 2);
+        offsetY = Math.floor((viewH - gridH * tileSize) / 2);
+      }
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = Math.max(280, Math.round(rect.width));
+        viewH = Math.max(240, Math.round(rect.height));
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        computeLayout();
+        render();
+      }
+
+      function countBoxesOnGoals() {
+        let count = 0;
+        for (const b of boxes) {
+          if (goals.has(b)) count++;
+        }
+        return count;
+      }
+
+      function updateHUD() {
+        const lvl = LEVELS[currentIdx];
+        const done = countBoxesOnGoals();
+        const total = goals.size;
+        levelNameLabel.textContent = `Level ${currentIdx + 1} · ${lvl.name}`;
+        levelNumVal.textContent = `${currentIdx + 1} / ${LEVELS.length}`;
+        movesVal.textContent = String(moves);
+        goalsVal.textContent = `${done} / ${total}`;
+        goalsVal.classList.toggle('ok', done === total && total > 0);
+        parVal.textContent = String(lvl.par);
+        undoBtn.disabled = history.length === 0 || levelWon;
+
+        const muted = SoundFX.isMuted();
+        muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+        soundOnIcon.style.display = muted ? 'none' : 'block';
+        soundOffIcon.style.display = muted ? 'block' : 'none';
+      }
+
+      function spawnSparkles(gridX, gridY, color, count = 10) {
+        const cx = offsetX + (gridX + 0.5) * tileSize;
+        const cy = offsetY + (gridY + 0.5) * tileSize;
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+          const spd = 45 + Math.random() * 90;
+          particles.push({
+            x: cx,
+            y: cy,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd,
+            size: 3 + Math.random() * 3,
+            color,
+            life: 0.45 + Math.random() * 0.25,
+            maxLife: 0.7
+          });
+        }
+      }
+
+      // ============================================================
+      // 6. Core Movement, Undo & Win Logic
+      // ============================================================
+      function attemptMove(dx, dy, dirName) {
+        if (levelWon || levelModal.classList.contains('open') || winModal.classList.contains('open')) return;
+        SoundFX.unlock();
+        player.dir = dirName;
+
+        const nx = player.x + dx;
+        const ny = player.y + dy;
+        const nextKey = keyOf(nx, ny);
+
+        if (walls.has(nextKey)) {
+          bumpOffset = { x: dx, y: dy, t: 1 };
+          SoundFX.bump();
+          return;
+        }
+
+        if (boxes.has(nextKey)) {
+          const bx = nx + dx;
+          const by = ny + dy;
+          const beyondKey = keyOf(bx, by);
+          if (walls.has(beyondKey) || boxes.has(beyondKey)) {
+            bumpOffset = { x: dx, y: dy, t: 1 };
+            SoundFX.bump();
+            return;
+          }
+
+          // Save undo snapshot
+          history.push({
+            px: player.x,
+            py: player.y,
+            dir: player.dir,
+            boxes: Array.from(boxes),
+            moves,
+            pushes
+          });
+
+          const wasOnGoal = goals.has(nextKey);
+          const nowOnGoal = goals.has(beyondKey);
+
+          boxes.delete(nextKey);
+          boxes.add(beyondKey);
+          player.x = nx;
+          player.y = ny;
+          moves++;
+          pushes++;
+
+          boxTweens.push({
+            key: beyondKey,
+            fromX: nx,
+            fromY: ny,
+            toX: bx,
+            toY: by,
+            t: 0
+          });
+
+          if (nowOnGoal) {
+            SoundFX.goalIn();
+            spawnSparkles(bx, by, '#2a9d8f', 12);
+          } else if (wasOnGoal) {
+            SoundFX.goalOut();
+          } else {
+            SoundFX.push();
+          }
+        } else {
+          // Simple step
+          history.push({
+            px: player.x,
+            py: player.y,
+            dir: player.dir,
+            boxes: Array.from(boxes),
+            moves,
+            pushes
+          });
+          player.x = nx;
+          player.y = ny;
+          moves++;
+          SoundFX.step();
+        }
+
+        updateHUD();
+        checkWin();
+      }
+
+      function undoMove() {
+        if (history.length === 0 || levelWon) return;
+        SoundFX.unlock();
+        const prev = history.pop();
+        player.x = prev.px;
+        player.y = prev.py;
+        player.dir = prev.dir;
+        boxes = new Set(prev.boxes);
+        moves = prev.moves;
+        pushes = prev.pushes;
+        boxTweens = [];
+        SoundFX.undo();
+        updateHUD();
+      }
+
+      function checkWin() {
+        if (countBoxesOnGoals() !== goals.size || goals.size === 0) return;
+        levelWon = true;
+        const lvl = LEVELS[currentIdx];
+        const stars = calcStars(moves, lvl.par);
+
+        // Save best result
+        const prev = progress[currentIdx];
+        if (!prev || moves < prev.bestMoves || stars > prev.stars) {
+          progress[currentIdx] = {
+            bestMoves: prev ? Math.min(prev.bestMoves, moves) : moves,
+            stars: prev ? Math.max(prev.stars, stars) : stars
+          };
+          safeSetJSON(STORAGE_PROGRESS, progress);
+        }
+
+        // Celebration particles across board
+        for (const g of goals) {
+          const [gx, gy] = g.split(',').map(Number);
+          spawnSparkles(gx, gy, '#f4a261', 10);
+        }
+
+        SoundFX.win();
+        updateHUD();
+
+        setTimeout(() => {
+          showWinModal(stars);
+        }, 380);
+      }
+
+      function showWinModal(stars) {
+        const lvl = LEVELS[currentIdx];
+        const isLast = currentIdx === LEVELS.length - 1;
+        winModalTitle.textContent = isLast ? 'Semua Level Tamat!' : `Level ${currentIdx + 1} Selesai!`;
+        winModalSub.textContent = isLast
+          ? 'Hebat! Kamu menaklukkan seluruh 10 gudang Sokoban.'
+          : `${lvl.name} berhasil diselesaikan.`;
+        winMoves.textContent = String(moves);
+        winPushes.textContent = String(pushes);
+        winPar.textContent = String(lvl.par);
+        nextLevelBtn.textContent = isLast ? 'Main Lagi dari Awal' : 'Level Berikutnya';
+
+        winStars.innerHTML = '';
+        for (let i = 1; i <= 3; i++) {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('fill', 'currentColor');
+          svg.classList.add('star-svg');
+          if (i <= stars) svg.classList.add('earned');
+          const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          p.setAttribute('d', 'M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l6.91-1.01L12 2z');
+          svg.appendChild(p);
+          winStars.appendChild(svg);
+        }
+        winModal.classList.add('open');
+      }
+
+      function openLevelModal() {
+        levelGrid.innerHTML = '';
+        LEVELS.forEach((lvl, idx) => {
+          const info = progress[idx];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'lvl-item';
+          if (idx === currentIdx) btn.classList.add('active');
+          if (info) btn.classList.add('done');
+
+          const top = document.createElement('div');
+          top.className = 'lvl-top';
+          const title = document.createElement('span');
+          title.textContent = `${idx + 1}. ${lvl.name}`;
+          top.appendChild(title);
+
+          if (info) {
+            const st = document.createElement('span');
+            st.className = 'lvl-stars';
+            st.textContent = '★'.repeat(info.stars) + '☆'.repeat(3 - info.stars);
+            top.appendChild(st);
+          }
+
+          const meta = document.createElement('div');
+          meta.className = 'lvl-meta';
+          meta.textContent = info
+            ? `Terbaik: ${info.bestMoves} · Par: ${lvl.par}`
+            : `Par: ${lvl.par} langkah`;
+
+          btn.appendChild(top);
+          btn.appendChild(meta);
+          btn.addEventListener('click', () => {
+            SoundFX.unlock();
+            levelModal.classList.remove('open');
+            loadLevel(idx, true);
+          });
+          levelGrid.appendChild(btn);
+        });
+        levelModal.classList.add('open');
+      }
+
+      // ============================================================
+      // 7. Canvas Rendering
+      // ============================================================
+      function roundRectPath(ctx, x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.lineTo(x + w - rad, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+        ctx.lineTo(x + w, y + h - rad);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+        ctx.lineTo(x + rad, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+        ctx.lineTo(x, y + rad);
+        ctx.quadraticCurveTo(x, y, x + rad, y);
+        ctx.closePath();
+      }
+
+      function drawWall(x, y, s) {
+        // Outer stone bevel
+        ctx.fillStyle = '#536073';
+        roundRectPath(ctx, x + 1, y + 1, s - 2, s - 2, 6);
+        ctx.fill();
+
+        // Top sunlit brick face
+        ctx.fillStyle = '#68768c';
+        roundRectPath(ctx, x + 2, y + 2, s - 4, s - 8, 5);
+        ctx.fill();
+
+        // Subtle brick mortar lines
+        ctx.strokeStyle = 'rgba(38, 45, 56, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x + 3, y + s * 0.44);
+        ctx.lineTo(x + s - 3, y + s * 0.44);
+        ctx.moveTo(x + s * 0.5, y + 3);
+        ctx.lineTo(x + s * 0.5, y + s * 0.44);
+        ctx.moveTo(x + s * 0.25, y + s * 0.44);
+        ctx.lineTo(x + s * 0.25, y + s - 7);
+        ctx.moveTo(x + s * 0.75, y + s * 0.44);
+        ctx.lineTo(x + s * 0.75, y + s - 7);
+        ctx.stroke();
+
+        // Bottom dark rim
+        ctx.fillStyle = '#3b4554';
+        ctx.fillRect(x + 2, y + s - 6, s - 4, 4);
+      }
+
+      function drawGoal(x, y, s, time) {
+        const cx = x + s / 2;
+        const cy = y + s / 2;
+        const pulse = 1 + 0.08 * Math.sin(time * 4.5);
+        const r = s * 0.22 * pulse;
+
+        ctx.fillStyle = 'rgba(224, 122, 95, 0.22)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 1.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#d46246';
+        ctx.lineWidth = Math.max(2, s * 0.06);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#e07a5f';
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function drawBox(x, y, s, onGoal) {
+        const pad = Math.max(3, Math.floor(s * 0.08));
+        const bx = x + pad;
+        const by = y + pad;
+        const bw = s - pad * 2;
+        const bh = s - pad * 2;
+
+        // Soft drop shadow
+        ctx.fillStyle = 'rgba(40, 28, 16, 0.22)';
+        roundRectPath(ctx, bx + 1, by + 3, bw, bh, 6);
+        ctx.fill();
+
+        // Crate outer frame
+        ctx.fillStyle = onGoal ? '#1f7f73' : '#9c6230';
+        roundRectPath(ctx, bx, by, bw, bh, 6);
+        ctx.fill();
+
+        // Inner plank face
+        ctx.fillStyle = onGoal ? '#2a9d8f' : '#cf9359';
+        roundRectPath(ctx, bx + 3, by + 3, bw - 6, bh - 7, 4);
+        ctx.fill();
+
+        // Cross brace / Checkmark
+        if (onGoal) {
+          ctx.strokeStyle = '#f0fffc';
+          ctx.lineWidth = Math.max(2.5, s * 0.08);
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(bx + bw * 0.28, by + bh * 0.52);
+          ctx.lineTo(bx + bw * 0.44, by + bh * 0.68);
+          ctx.lineTo(bx + bw * 0.74, by + bh * 0.34);
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = 'rgba(110, 65, 25, 0.55)';
+          ctx.lineWidth = Math.max(1.8, s * 0.05);
+          ctx.beginPath();
+          ctx.moveTo(bx + 5, by + 5);
+          ctx.lineTo(bx + bw - 5, by + bh - 8);
+          ctx.moveTo(bx + bw - 5, by + 5);
+          ctx.lineTo(bx + 5, by + bh - 8);
+          ctx.stroke();
+
+          // Top highlight
+          ctx.fillStyle = 'rgba(255, 240, 215, 0.28)';
+          ctx.fillRect(bx + 4, by + 4, bw - 8, 3);
+        }
+      }
+
+      function drawPlayer(x, y, s, dir) {
+        const cx = x + s / 2;
+        const cy = y + s / 2;
+        const r = s * 0.35;
+
+        // Ground shadow
+        ctx.fillStyle = 'rgba(40, 28, 16, 0.24)';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + r * 0.82, r * 0.85, r * 0.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Body (blue overalls)
+        ctx.fillStyle = '#3b6ea5';
+        ctx.beginPath();
+        ctx.arc(cx, cy + r * 0.24, r * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Head
+        ctx.fillStyle = '#ffd5b2';
+        ctx.beginPath();
+        ctx.arc(cx, cy - r * 0.14, r * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hard hat (yellow-orange safety helmet)
+        ctx.fillStyle = '#f4a261';
+        ctx.beginPath();
+        ctx.arc(cx, cy - r * 0.24, r * 0.64, Math.PI, 0, false);
+        ctx.fill();
+        ctx.fillStyle = '#e76f51';
+        roundRectPath(ctx, cx - r * 0.76, cy - r * 0.28, r * 1.52, r * 0.22, 3);
+        ctx.fill();
+
+        // Directional eyes
+        let ex = 0;
+        let ey = 0;
+        if (dir === 'left') ex = -r * 0.22;
+        if (dir === 'right') ex = r * 0.22;
+        if (dir === 'up') ey = -r * 0.18;
+        if (dir === 'down') ey = r * 0.08;
+
+        ctx.fillStyle = '#2b241e';
+        const eyeSize = Math.max(2, s * 0.065);
+        if (dir !== 'up') {
+          ctx.beginPath();
+          ctx.arc(cx - r * 0.2 + ex * 0.6, cy - r * 0.02 + ey, eyeSize, 0, Math.PI * 2);
+          ctx.arc(cx + r * 0.2 + ex * 0.6, cy - r * 0.02 + ey, eyeSize, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function render(nowMs = performance.now()) {
+        const time = nowMs / 1000;
+        // Exterior background
+        ctx.fillStyle = '#3d352e';
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // Floors & Goals
+        for (let y = 0; y < gridH; y++) {
+          for (let x = 0; x < gridW; x++) {
+            const k = keyOf(x, y);
+            const px = offsetX + x * tileSize;
+            const py = offsetY + y * tileSize;
+
+            if (walls.has(k)) {
+              drawWall(px, py, tileSize);
+            } else if (floorMask.has(k)) {
+              ctx.fillStyle = (x + y) % 2 === 0 ? '#f3ead8' : '#eae0cb';
+              ctx.fillRect(px, py, tileSize, tileSize);
+              ctx.strokeStyle = 'rgba(130, 108, 82, 0.1)';
+              ctx.lineWidth = 1;
+              ctx.strokeRect(px + 0.5, py + 0.5, tileSize - 1, tileSize - 1);
+              if (goals.has(k)) {
+                drawGoal(px, py, tileSize, time);
+              }
+            }
+          }
+        }
+
+        // Map active box tweens by destination key
+        const tweenMap = new Map();
+        for (const tw of boxTweens) tweenMap.set(tw.key, tw);
+
+        // Boxes
+        for (const k of boxes) {
+          const [bx, by] = k.split(',').map(Number);
+          let rx = bx;
+          let ry = by;
+          const tw = tweenMap.get(k);
+          if (tw) {
+            const ease = 1 - Math.pow(1 - tw.t, 3);
+            rx = tw.fromX + (tw.toX - tw.fromX) * ease;
+            ry = tw.fromY + (tw.toY - tw.fromY) * ease;
+          }
+          drawBox(offsetX + rx * tileSize, offsetY + ry * tileSize, tileSize, goals.has(k));
+        }
+
+        // Player
+        const bumpMag = bumpOffset.t * 4;
+        const px = offsetX + playerVisual.x * tileSize + bumpOffset.x * bumpMag;
+        const py = offsetY + playerVisual.y * tileSize + bumpOffset.y * bumpMag;
+        drawPlayer(px, py, tileSize, player.dir);
+
+        // Particles
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function loop(now) {
+        if (!lastTime) lastTime = now;
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        // Smooth player tween
+        const lerpRate = Math.min(1, dt * 20);
+        playerVisual.x += (player.x - playerVisual.x) * lerpRate;
+        playerVisual.y += (player.y - playerVisual.y) * lerpRate;
+
+        // Bump decay
+        if (bumpOffset.t > 0) {
+          bumpOffset.t = Math.max(0, bumpOffset.t - dt * 9);
+        }
+
+        // Box slide tweens
+        for (let i = boxTweens.length - 1; i >= 0; i--) {
+          boxTweens[i].t += dt * 11;
+          if (boxTweens[i].t >= 1) boxTweens.splice(i, 1);
+        }
+
+        // Particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life -= dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= 0.94;
+          p.vy *= 0.94;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        render(now);
+        rafId = window.requestAnimationFrame(loop);
+      }
+
+      // ============================================================
+      // 8. Input Handlers (Keyboard, Swipe & D-pad)
+      // ============================================================
+      window.addEventListener('keydown', (e) => {
+        if (levelModal.classList.contains('open') || winModal.classList.contains('open')) {
+          if (e.code === 'Escape') {
+            levelModal.classList.remove('open');
+          } else if (e.code === 'Enter' && winModal.classList.contains('open')) {
+            winModal.classList.remove('open');
+            loadLevel(currentIdx + 1, false);
+          }
+          return;
+        }
+
+        switch (e.code) {
+          case 'ArrowUp':
+          case 'KeyW':
+            e.preventDefault();
+            attemptMove(0, -1, 'up');
+            break;
+          case 'ArrowDown':
+          case 'KeyS':
+            e.preventDefault();
+            attemptMove(0, 1, 'down');
+            break;
+          case 'ArrowLeft':
+          case 'KeyA':
+            e.preventDefault();
+            attemptMove(-1, 0, 'left');
+            break;
+          case 'ArrowRight':
+          case 'KeyD':
+            e.preventDefault();
+            attemptMove(1, 0, 'right');
+            break;
+          case 'KeyZ':
+          case 'Backspace':
+            e.preventDefault();
+            undoMove();
+            break;
+          case 'KeyR':
+            e.preventDefault();
+            loadLevel(currentIdx, true);
+            break;
+          case 'KeyM':
+            SoundFX.toggleMute();
+            updateHUD();
+            break;
+        }
+      });
+
+      // Swipe gesture on canvas
+      let swipeStart = null;
+      canvas.addEventListener('pointerdown', (e) => {
+        SoundFX.unlock();
+        swipeStart = { x: e.clientX, y: e.clientY };
+      });
+      canvas.addEventListener('pointerup', (e) => {
+        if (!swipeStart) return;
+        const dx = e.clientX - swipeStart.x;
+        const dy = e.clientY - swipeStart.y;
+        swipeStart = null;
+        const threshold = 24;
+        if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          attemptMove(dx > 0 ? 1 : -1, 0, dx > 0 ? 'right' : 'left');
+        } else {
+          attemptMove(0, dy > 0 ? 1 : -1, dy > 0 ? 'down' : 'up');
+        }
+      });
+      canvas.addEventListener('pointercancel', () => { swipeStart = null; });
+
+      // D-pad buttons
+      const dirMap = {
+        up: [0, -1],
+        down: [0, 1],
+        left: [-1, 0],
+        right: [1, 0]
+      };
+      document.querySelectorAll('.dpad-btn').forEach((btn) => {
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          const dir = btn.dataset.dir;
+          const [dx, dy] = dirMap[dir];
+          btn.classList.add('pressed');
+          attemptMove(dx, dy, dir);
+        });
+        const release = () => btn.classList.remove('pressed');
+        btn.addEventListener('pointerup', release);
+        btn.addEventListener('pointercancel', release);
+        btn.addEventListener('pointerleave', release);
+      });
+
+      // Action buttons
+      undoBtn.addEventListener('click', undoMove);
+      resetBtn.addEventListener('click', () => {
+        SoundFX.unlock();
+        loadLevel(currentIdx, true);
+      });
+      muteBtn.addEventListener('click', () => {
+        SoundFX.toggleMute();
+        updateHUD();
+      });
+
+      // Modal controls
+      levelListBtn.addEventListener('click', () => {
+        SoundFX.unlock();
+        openLevelModal();
+      });
+      levelCardBtn.addEventListener('click', () => {
+        SoundFX.unlock();
+        openLevelModal();
+      });
+      closeLevelModalBtn.addEventListener('click', () => {
+        levelModal.classList.remove('open');
+      });
+      levelModal.addEventListener('click', (e) => {
+        if (e.target === levelModal) levelModal.classList.remove('open');
+      });
+
+      replayLevelBtn.addEventListener('click', () => {
+        winModal.classList.remove('open');
+        loadLevel(currentIdx, true);
+      });
+      nextLevelBtn.addEventListener('click', () => {
+        winModal.classList.remove('open');
+        loadLevel(currentIdx + 1, false);
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // ============================================================
+      // 9. Initialize
+      // ============================================================
+      function init() {
+        resizeCanvas();
+        loadLevel(0, false);
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(loop);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
