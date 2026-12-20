@@ -1,0 +1,1971 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#03040a" />
+  <title>Interactive App</title>
+  <style>
+    :root {
+      --bg-void: #03040a;
+      --bg-deep: #070914;
+      --amber: #ffb347;
+      --gold: #ffd97d;
+      --orange: #ff6b2b;
+      --cyan: #38e8ff;
+      --violet: #a855f7;
+      --pink: #f472b6;
+      --glass: rgba(10, 14, 28, 0.72);
+      --glass-strong: rgba(12, 16, 32, 0.90);
+      --border: rgba(255, 217, 125, 0.22);
+      --border-soft: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #fb7185;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 50%, #0d0a1f 0%, #050611 45%, #020307 100%);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Fullscreen cosmic black hole canvas */
+    #spaceCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* Orbital cards layer */
+    #orbitLayer {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .orb-card {
+      position: absolute;
+      left: 0;
+      top: 0;
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 126px;
+      max-width: 184px;
+      padding: 9px 12px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, rgba(16, 20, 40, 0.86), rgba(9, 11, 24, 0.78));
+      border: 1px solid rgba(255, 198, 102, 0.34);
+      box-shadow:
+        0 8px 24px rgba(0, 0, 0, 0.52),
+        0 0 18px rgba(168, 85, 247, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transform: translate(-9999px, -9999px);
+      will-change: transform, opacity;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .orb-card:hover,
+    .orb-card.is-locked {
+      border-color: rgba(56, 232, 255, 0.8);
+      box-shadow:
+        0 10px 30px rgba(0, 0, 0, 0.65),
+        0 0 26px rgba(56, 232, 255, 0.38),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      z-index: 20;
+    }
+
+    .orb-card.is-new {
+      border-color: rgba(52, 211, 153, 0.9);
+      box-shadow:
+        0 0 28px rgba(52, 211, 153, 0.45),
+        0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    .orb-icon {
+      flex-shrink: 0;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, 0.04);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.08);
+    }
+
+    .orb-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .orb-title {
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .orb-badge-new {
+      position: absolute;
+      top: -7px;
+      right: -6px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+      color: #031318;
+      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.55);
+    }
+
+    /* Top HUD */
+    .hud-top {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      padding: calc(12px + var(--safe-top)) 14px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .brand-pill {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 13px 8px 10px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+      min-width: 0;
+    }
+
+    .brand-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: radial-gradient(circle, #000 30%, #ffb347 68%, #ff6b2b 100%);
+      box-shadow: 0 0 12px rgba(255, 179, 71, 0.9);
+      animation: pulseDot 2.2s ease-in-out infinite;
+    }
+
+    .brand-dot.syncing {
+      background: radial-gradient(circle, #000 25%, #38e8ff 70%, #a855f7 100%);
+      box-shadow: 0 0 14px rgba(56, 232, 255, 0.95);
+    }
+
+    .brand-dot.error {
+      background: radial-gradient(circle, #000 25%, #fb7185 75%);
+      box-shadow: 0 0 12px rgba(251, 113, 133, 0.85);
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.18); opacity: 0.78; }
+    }
+
+    .brand-text {
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .count-chip {
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .hud-actions {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid var(--border-soft);
+      background: var(--glass);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--amber);
+      color: var(--gold);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .icon-btn.active {
+      border-color: rgba(56, 232, 255, 0.75);
+      background: rgba(56, 232, 255, 0.14);
+      color: var(--cyan);
+    }
+
+    .spin {
+      animation: spin360 0.85s linear infinite;
+    }
+
+    @keyframes spin360 {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Center empty/status floating chip (shown only when 0 files or loading/error) */
+    #statusOverlay {
+      position: fixed;
+      left: 50%;
+      bottom: calc(104px + var(--safe-bottom));
+      transform: translateX(-50%);
+      z-index: 15;
+      width: min(320px, calc(100vw - 32px));
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: var(--glass-strong);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      text-align: center;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
+      display: none;
+    }
+
+    #statusOverlay.show {
+      display: block;
+    }
+
+    .status-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--gold);
+      margin-bottom: 5px;
+    }
+
+    .status-desc {
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--muted);
+      margin-bottom: 11px;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0b0714;
+      background: linear-gradient(135deg, #ffd97d, #ff8c3a);
+      box-shadow: 0 4px 16px rgba(255, 140, 58, 0.35);
+      transition: transform 0.15s ease, filter 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.95);
+    }
+
+    .btn-ghost {
+      appearance: none;
+      cursor: pointer;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border-soft);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    /* Bottom Control Dock */
+    .hud-bottom {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      padding: 10px 14px calc(14px + var(--safe-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .dock-pill {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border-soft);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      padding: 7px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      background: transparent;
+      white-space: nowrap;
+      transition: all 0.18s ease;
+    }
+
+    .seg-btn.active {
+      color: #0b0714;
+      background: linear-gradient(135deg, var(--gold), var(--amber));
+      box-shadow: 0 2px 12px rgba(255, 179, 71, 0.42);
+    }
+
+    .source-hint {
+      pointer-events: auto;
+      font-size: 10px;
+      color: rgba(148, 163, 184, 0.85);
+      background: rgba(5, 7, 16, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 4px 10px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      max-width: calc(100vw - 28px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* List / Grid Drawer View */
+    #listOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      background: rgba(3, 5, 12, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: calc(70px + var(--safe-top)) 14px calc(92px + var(--safe-bottom));
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    #listOverlay.open {
+      display: flex;
+    }
+
+    .search-row {
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      gap: 8px;
+    }
+
+    .search-input {
+      flex: 1;
+      height: 42px;
+      padding: 0 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(12, 16, 32, 0.85);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      user-select: text;
+    }
+
+    .search-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(56, 232, 255, 0.16);
+    }
+
+    .file-grid {
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      flex: 1;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+      gap: 10px;
+      align-content: start;
+      padding-bottom: 12px;
+    }
+
+    .grid-card {
+      position: relative;
+      background: linear-gradient(150deg, rgba(16, 22, 42, 0.88), rgba(8, 10, 22, 0.86));
+      border: 1px solid rgba(255, 217, 125, 0.22);
+      border-radius: 16px;
+      padding: 13px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    .grid-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--cyan);
+    }
+
+    .grid-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .grid-card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    /* Preview & Info Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(2, 3, 8, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: calc(14px + var(--safe-top)) 12px calc(14px + var(--safe-bottom));
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: min(520px, 100%);
+      max-height: 88vh;
+      border-radius: 22px;
+      background: linear-gradient(160deg, rgba(16, 20, 38, 0.96), rgba(8, 10, 20, 0.98));
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75), 0 0 40px rgba(168, 85, 247, 0.16);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-sheet.viewer-mode {
+      width: min(960px, 100%);
+      height: min(88vh, 820px);
+    }
+
+    .modal-head {
+      padding: 13px 15px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--gold);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .modal-body {
+      padding: 14px 15px;
+      overflow-y: auto;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: #dbe3f0;
+    }
+
+    .modal-body.frame-body {
+      padding: 0;
+      flex: 1;
+      background: #020308;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #previewFrame {
+      width: 100%;
+      height: 100%;
+      flex: 1;
+      border: none;
+      background: #090b12;
+    }
+
+    .modal-actions {
+      padding: 11px 15px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 12px;
+    }
+
+    .info-row:last-child {
+      border-bottom: none;
+    }
+
+    .info-label {
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .info-val {
+      color: var(--text);
+      font-weight: 600;
+      text-align: right;
+      word-break: break-all;
+      user-select: text;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      margin-top: 10px;
+    }
+
+    .switch {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.3);
+      cursor: pointer;
+      border: none;
+      transition: background 0.2s ease;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.2s ease;
+    }
+
+    .switch.on {
+      background: linear-gradient(135deg, var(--ok), var(--cyan));
+    }
+
+    .switch.on::after {
+      transform: translateX(18px);
+    }
+
+    /* Toast Stack */
+    #toastContainer {
+      position: fixed;
+      top: calc(64px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      pointer-events: none;
+      width: min(360px, calc(100vw - 24px));
+    }
+
+    .toast {
+      padding: 9px 14px;
+      border-radius: 999px;
+      background: rgba(14, 18, 36, 0.94);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(12px);
+      text-align: center;
+      opacity: 0;
+      transform: translateY(-8px) scale(0.96);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .toast.ok { border-color: rgba(52, 211, 153, 0.65); color: #d1fae5; }
+    .toast.warn { border-color: rgba(251, 191, 36, 0.65); color: #fef3c7; }
+    .toast.err { border-color: rgba(251, 113, 133, 0.65); color: #ffe4e6; }
+
+    @media (max-width: 480px) {
+      .orb-card {
+        min-width: 114px;
+        max-width: 152px;
+        padding: 7px 9px;
+      }
+      .orb-icon {
+        width: 28px;
+        height: 28px;
+      }
+      .orb-title {
+        font-size: 11.5px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="spaceCanvas" aria-label="Animasi lobang hitam kosmik"></canvas>
+
+  <div id="orbitLayer" aria-label="Daftar file HTML mengorbit menuju lobang hitam"></div>
+
+  <header class="hud-top">
+    <div class="brand-pill" id="btnOpenInfo" role="button" tabindex="0" title="Info sinkronisasi blueprint">
+      <div class="brand-dot" id="statusDot"></div>
+      <div class="brand-text">
+        <div class="brand-title">Interactive App</div>
+        <div class="brand-sub">
+          <span id="statusLabel">Memindai…</span>
+          <span>•</span>
+          <span class="count-chip" id="fileCount">0 HTML</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button class="icon-btn" id="btnToggleView" title="Ganti tampilan Orbit / Daftar" aria-label="Ganti tampilan">
+        <svg id="iconView" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btnAudio" title="Suara kosmik" aria-label="Aktifkan suara kosmik">
+        <svg id="iconAudio" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btnRefresh" title="Pindai ulang folder blueprint" aria-label="Pindai ulang">
+        <svg id="iconRefresh" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+          <polyline points="21 3 21 9 15 9"></polyline>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <section id="statusOverlay" aria-live="polite">
+    <div class="status-title" id="overlayTitle">Memindai Event Horizon…</div>
+    <div class="status-desc" id="overlayDesc">Menghubungkan ke folder blueprint VirSagi untuk menarik semua file HTML secara otomatis.</div>
+    <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+      <button class="btn-primary" id="btnRetryScan">Pindai Ulang</button>
+      <button class="btn-ghost" id="btnShowInfoFromEmpty">Detail Sumber</button>
+    </div>
+  </section>
+
+  <section id="listOverlay" aria-label="Mode Daftar File HTML">
+    <div class="search-row">
+      <input type="search" id="searchInput" class="search-input" placeholder="Cari file HTML di blueprint…" autocomplete="off" />
+    </div>
+    <div class="file-grid" id="fileGrid"></div>
+  </section>
+
+  <footer class="hud-bottom">
+    <div class="dock-pill" role="group" aria-label="Kecepatan hisapan lobang hitam">
+      <button class="seg-btn" data-speed="0">Jeda</button>
+      <button class="seg-btn" data-speed="0.55">Pelan</button>
+      <button class="seg-btn active" data-speed="1">Normal</button>
+      <button class="seg-btn" data-speed="2.3">Hisap!</button>
+    </div>
+    <div class="source-hint" id="sourcePill" role="button" tabindex="0">
+      <span style="color:var(--gold)">◉</span>
+      <span id="sourceHintText">bbckarawang.github.io/virsagi/blueprint</span>
+    </div>
+  </footer>
+
+  <!-- App Preview Modal -->
+  <div class="modal-backdrop" id="viewerModal" role="dialog" aria-modal="true" aria-labelledby="viewerTitle">
+    <div class="modal-sheet viewer-mode">
+      <div class="modal-head">
+        <div class="modal-title" id="viewerTitle">Memuat…</div>
+        <button class="icon-btn" id="btnCloseViewer" style="width:32px;height:32px;" aria-label="Tutup pratinjau">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body frame-body">
+        <iframe id="previewFrame" title="Pratinjau file HTML blueprint" loading="lazy" allow="fullscreen"></iframe>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="btnCopyUrl">Salin Link</button>
+        <a class="btn-primary" id="btnOpenExternal" href="#" target="_blank" rel="noopener noreferrer">Buka Tab Baru ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Info / Sync Settings Modal -->
+  <div class="modal-backdrop" id="infoModal" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div class="modal-title" id="infoTitle">Sumber Otomatis Blueprint</div>
+        <button class="icon-btn" id="btnCloseInfo" style="width:32px;height:32px;" aria-label="Tutup info">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0 0 10px; color:#cbd5e1;">
+          Halaman ini otomatis membaca seluruh file <strong>.html</strong> di folder blueprint lewat GitHub API publik. Setiap kali kamu menambahkan file HTML baru ke folder tersebut, file akan langsung terdeteksi dan ikut terhisap ke orbit lobang hitam.
+        </p>
+        <div class="info-row">
+          <span class="info-label">Folder Target</span>
+          <span class="info-val">bbckarawang.github.io/virsagi/blueprint</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Endpoint API</span>
+          <span class="info-val" style="color:var(--cyan);">api.github.com/repos/bbckarawang/virsagi/contents/blueprint</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Status</span>
+          <span class="info-val" id="infoStatus">Menunggu…</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Sinkron Terakhir</span>
+          <span class="info-val" id="infoLastSync">—</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Total File HTML</span>
+          <span class="info-val" id="infoCount">0</span>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <div style="font-size:12px;font-weight:700;color:var(--text);">Sinkron Otomatis (tiap 60 dtk)</div>
+            <div style="font-size:10.5px;color:var(--muted);">Deteksi otomatis file baru tanpa reload</div>
+          </div>
+          <button class="switch on" id="toggleAutoSync" aria-label="Toggle sinkron otomatis"></button>
+        </div>
+        <p style="margin:12px 0 0; font-size:10.5px; color:var(--muted);">
+          Tips: Sentuh atau ketuk ruang kosong untuk melempar partikel cahaya ke lobang hitam. Tahan kartu file untuk menstabilkan orbitnya sebelum dibuka.
+        </p>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="btnClearCache">Hapus Cache</button>
+        <button class="btn-primary" id="btnScanNowModal">Pindai Sekarang</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const CONFIG = {
+        repoOwner: "bbckarawang",
+        repoName: "virsagi",
+        folderPath: "blueprint",
+        pagesBase: "https://bbckarawang.github.io/virsagi/blueprint/",
+        apiUrl: "https://api.github.com/repos/bbckarawang/virsagi/contents/blueprint",
+        cacheKey: "virsagi_blueprint_blackhole_cache_v1",
+        autoSyncKey: "virsagi_blueprint_autosync_v1",
+        pollIntervalMs: 60000
+      };
+
+      const state = {
+        files: [],
+        seenNames: new Set(),
+        orbs: [],
+        isSyncing: false,
+        lastSyncText: "—",
+        lastStatus: "Memindai…",
+        suctionSpeed: 1,
+        viewMode: "orbit",
+        autoSync: true,
+        audioEnabled: false,
+        swallowFlash: 0,
+        activeFile: null,
+        lockedOrbId: null,
+        pointerX: null,
+        pointerY: null,
+        pointerDown: false,
+        searchQuery: ""
+      };
+
+      // DOM refs
+      const canvas = document.getElementById("spaceCanvas");
+      const ctx = canvas.getContext("2d");
+      const orbitLayer = document.getElementById("orbitLayer");
+      const statusDot = document.getElementById("statusDot");
+      const statusLabel = document.getElementById("statusLabel");
+      const fileCount = document.getElementById("fileCount");
+      const statusOverlay = document.getElementById("statusOverlay");
+      const overlayTitle = document.getElementById("overlayTitle");
+      const overlayDesc = document.getElementById("overlayDesc");
+      const listOverlay = document.getElementById("listOverlay");
+      const fileGrid = document.getElementById("fileGrid");
+      const searchInput = document.getElementById("searchInput");
+      const iconRefresh = document.getElementById("iconRefresh");
+      const iconView = document.getElementById("iconView");
+      const iconAudio = document.getElementById("iconAudio");
+      const btnToggleView = document.getElementById("btnToggleView");
+      const btnAudio = document.getElementById("btnAudio");
+      const btnRefresh = document.getElementById("btnRefresh");
+      const viewerModal = document.getElementById("viewerModal");
+      const viewerTitle = document.getElementById("viewerTitle");
+      const previewFrame = document.getElementById("previewFrame");
+      const btnOpenExternal = document.getElementById("btnOpenExternal");
+      const infoModal = document.getElementById("infoModal");
+      const infoStatus = document.getElementById("infoStatus");
+      const infoLastSync = document.getElementById("infoLastSync");
+      const infoCount = document.getElementById("infoCount");
+      const toggleAutoSync = document.getElementById("toggleAutoSync");
+      const toastContainer = document.getElementById("toastContainer");
+      const sourceHintText = document.getElementById("sourceHintText");
+
+      // Safe localStorage helpers
+      function storageGet(key, fallback) {
+        try {
+          const val = localStorage.getItem(key);
+          return val !== null ? JSON.parse(val) : fallback;
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function storageSet(key, val) {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch (_) {}
+      }
+
+      function storageRemove(key) {
+        try {
+          localStorage.removeItem(key);
+        } catch (_) {}
+      }
+
+      // Toast notifications (no alert/confirm/prompt)
+      function showToast(message, type) {
+        const el = document.createElement("div");
+        el.className = "toast" + (type ? " " + type : "");
+        el.textContent = message;
+        toastContainer.appendChild(el);
+        requestAnimationFrame(() => el.classList.add("show"));
+        setTimeout(() => {
+          el.classList.remove("show");
+          setTimeout(() => {
+            if (el.parentNode) el.parentNode.removeChild(el);
+          }, 260);
+        }, 3000);
+      }
+
+      // Format filename nicely
+      function prettifyName(filename) {
+        return filename
+          .replace(/\.html?$/i, "")
+          .replace(/[_-]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .replace(/\b\w/g, (c) => c.toUpperCase()) || filename;
+      }
+
+      const PLANET_PALETTES = [
+        { light: "#ffe29f", main: "#ff8c42", dark: "#8c2d19", ring: "#ffd166" }, // Jupiter/Saturn amber
+        { light: "#a5f3fc", main: "#06b6d4", dark: "#0e4f66", ring: "#67e8f9" }, // Cyan ice giant
+        { light: "#fbcfe8", main: "#ec4899", dark: "#6b1d4a", ring: "#f9a8d4" }, // Rose nebula planet
+        { light: "#ddd6fe", main: "#8b5cf6", dark: "#3b1d7a", ring: "#c4b5fd" }, // Violet cosmic planet
+        { light: "#a7f3d0", main: "#10b981", dark: "#064e3b", ring: "#6ee7b7" }, // Emerald terra planet
+        { light: "#bfdbfe", main: "#3b82f6", dark: "#172554", ring: "#93c5fd" }, // Neptune sapphire
+        { light: "#fecaca", main: "#ef4444", dark: "#7f1d1d", ring: "#fca5a5" }, // Mars crimson
+        { light: "#fef08a", main: "#eab308", dark: "#713f12", ring: "#fde047" }, // Solar gold
+        { light: "#99f6e4", main: "#14b8a6", dark: "#134e4a", ring: "#5eead4" }, // Teal oasis
+        { light: "#f5d0fe", main: "#d946ef", dark: "#581c87", ring: "#f0abfc" }  // Magenta gas giant
+      ];
+
+      function hashString(str) {
+        let h = 0;
+        for (let i = 0; i < str.length; i++) {
+          h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+        }
+        return Math.abs(h);
+      }
+
+      function createPlanetSvg(name, sizePx) {
+        const hash = hashString(name || "planet");
+        const p = PLANET_PALETTES[hash % PLANET_PALETTES.length];
+        const hasRing = hash % 3 !== 0;
+        const tilt = ((hash % 5) - 2) * 8 - 14;
+        const gid = "pl_" + hash + "_" + sizePx;
+        const sz = sizePx || 28;
+        const ringBack = hasRing
+          ? `<ellipse cx="16" cy="16" rx="13.5" ry="3.8" transform="rotate(${tilt} 16 16)" fill="none" stroke="${p.ring}" stroke-width="1.8" opacity="0.45" stroke-dasharray="22 28" />`
+          : "";
+        const ringFront = hasRing
+          ? `<ellipse cx="16" cy="16" rx="13.5" ry="3.8" transform="rotate(${tilt} 16 16)" fill="none" stroke="${p.ring}" stroke-width="1.8" opacity="0.9" stroke-dasharray="0 22 28 0" />`
+          : "";
+        const crater = hash % 2 === 0
+          ? `<circle cx="19.5" cy="18.2" r="1.8" fill="${p.dark}" opacity="0.32" /><circle cx="13.5" cy="19.5" r="1.1" fill="${p.dark}" opacity="0.25" />`
+          : `<path d="M9.5 15.2 Q16 17.8 22.5 14.5" stroke="${p.light}" stroke-width="1.2" opacity="0.35" fill="none" />`;
+        return `<svg width="${sz}" height="${sz}" viewBox="0 0 32 32" aria-hidden="true">
+          <defs>
+            <radialGradient id="${gid}" cx="34%" cy="30%" r="72%">
+              <stop offset="0%" stop-color="${p.light}" />
+              <stop offset="48%" stop-color="${p.main}" />
+              <stop offset="100%" stop-color="${p.dark}" />
+            </radialGradient>
+          </defs>
+          ${ringBack}
+          <circle cx="16" cy="16" r="8.8" fill="url(#${gid})" />
+          ${crater}
+          <circle cx="16" cy="16" r="8.8" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="0.6" />
+          ${ringFront}
+        </svg>`;
+      }
+
+      function nowTimeLabel() {
+        try {
+          return new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        } catch (_) {
+          return new Date().toTimeString().slice(0, 8);
+        }
+      }
+
+      // Detect current filename so if placed inside blueprint/ it doesn't recursively swallow itself
+      function getSelfFilename() {
+        try {
+          const parts = window.location.pathname.split("/").filter(Boolean);
+          const last = parts[parts.length - 1] || "";
+          return decodeURIComponent(last).toLowerCase();
+        } catch (_) {
+          return "";
+        }
+      }
+
+      // Web Audio API subtle black hole ambience & chimes
+      let audioCtx = null;
+      let droneGain = null;
+      let droneOscA = null;
+      let droneOscB = null;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function startDrone() {
+        const ac = ensureAudio();
+        if (!ac || droneGain) return;
+        const filter = ac.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = 140;
+
+        droneGain = ac.createGain();
+        droneGain.gain.value = 0.0001;
+
+        droneOscA = ac.createOscillator();
+        droneOscA.type = "sawtooth";
+        droneOscA.frequency.value = 46;
+
+        droneOscB = ac.createOscillator();
+        droneOscB.type = "sine";
+        droneOscB.frequency.value = 69;
+
+        droneOscA.connect(filter);
+        droneOscB.connect(filter);
+        filter.connect(droneGain);
+        droneGain.connect(ac.destination);
+
+        droneOscA.start();
+        droneOscB.start();
+        droneGain.gain.exponentialRampToValueAtTime(0.045, ac.currentTime + 0.8);
+      }
+
+      function stopDrone() {
+        if (!audioCtx || !droneGain) return;
+        const now = audioCtx.currentTime;
+        droneGain.gain.cancelScheduledValues(now);
+        droneGain.gain.setValueAtTime(Math.max(0.0001, droneGain.gain.value), now);
+        droneGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+        setTimeout(() => {
+          try { if (droneOscA) droneOscA.stop(); } catch (_) {}
+          try { if (droneOscB) droneOscB.stop(); } catch (_) {}
+          droneOscA = null;
+          droneOscB = null;
+          droneGain = null;
+        }, 400);
+      }
+
+      function playChime(freq, duration, vol) {
+        if (!state.audioEnabled) return;
+        const ac = ensureAudio();
+        if (!ac) return;
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, ac.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.65, ac.currentTime + duration);
+        g.gain.setValueAtTime(vol || 0.05, ac.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + duration);
+        osc.connect(g);
+        g.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + duration);
+      }
+
+      function updateAudioIcon() {
+        btnAudio.classList.toggle("active", state.audioEnabled);
+        iconAudio.innerHTML = state.audioEnabled
+          ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>'
+          : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>';
+      }
+
+      // Black hole physics & rendering
+      let W = 0;
+      let H = 0;
+      let CX = 0;
+      let CY = 0;
+      let eventRadius = 46;
+      let diskMaxRadius = 210;
+      let dpr = 1;
+
+      const stars = [];
+      const matter = [];
+      const bursts = [];
+      const diskStreaks = [];
+
+      function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        canvas.style.width = W + "px";
+        canvas.style.height = H + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        CX = W / 2;
+        CY = H / 2 - (W < 640 ? 12 : 0);
+        const minDim = Math.min(W, H);
+        eventRadius = Math.max(36, Math.min(68, minDim * 0.092));
+        diskMaxRadius = Math.max(150, Math.min(340, minDim * 0.42));
+
+        if (stars.length === 0) initParticles();
+      }
+
+      function randomEdgeSpawn() {
+        const angle = Math.random() * Math.PI * 2;
+        const maxR = Math.hypot(W, H) * 0.56;
+        const r = maxR * (0.68 + Math.random() * 0.42);
+        return {
+          x: CX + Math.cos(angle) * r,
+          y: CY + Math.sin(angle) * r,
+          angle,
+          r
+        };
+      }
+
+      function makeMatterParticle(initialRandomRadius) {
+        const angle = Math.random() * Math.PI * 2;
+        const maxR = Math.hypot(W, H) * 0.58;
+        const r = initialRandomRadius
+          ? eventRadius + 24 + Math.random() * (maxR - eventRadius - 24)
+          : maxR * (0.72 + Math.random() * 0.38);
+
+        const palette = [
+          "#ffd97d",
+          "#ffb347",
+          "#ff7f41",
+          "#38e8ff",
+          "#c084fc",
+          "#f8fafc"
+        ];
+        return {
+          r,
+          angle,
+          size: 0.9 + Math.random() * 2.2,
+          speedBase: 0.35 + Math.random() * 0.75,
+          angSpeed: (0.004 + Math.random() * 0.011) * (Math.random() > 0.08 ? 1 : 1.35),
+          color: palette[Math.floor(Math.random() * palette.length)],
+          alpha: 0.35 + Math.random() * 0.65,
+          prevX: CX + Math.cos(angle) * r,
+          prevY: CY + Math.sin(angle) * r
+        };
+      }
+
+      function initParticles() {
+        stars.length = 0;
+        const starCount = W < 540 ? 95 : 150;
+        for (let i = 0; i < starCount; i++) {
+          stars.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            s: Math.random() * 1.4 + 0.3,
+            a: Math.random() * 0.65 + 0.15,
+            tw: Math.random() * Math.PI * 2
+          });
+        }
+
+        matter.length = 0;
+        const mCount = W < 540 ? 110 : 185;
+        for (let i = 0; i < mCount; i++) {
+          matter.push(makeMatterParticle(true));
+        }
+
+        diskStreaks.length = 0;
+        for (let i = 0; i < 42; i++) {
+          diskStreaks.push({
+            angle: Math.random() * Math.PI * 2,
+            radius: eventRadius * (1.28 + Math.random() * 2.1),
+            arcLen: 0.25 + Math.random() * 0.75,
+            speed: 0.008 + Math.random() * 0.018,
+            width: 1 + Math.random() * 2.6,
+            hue: Math.random() > 0.3 ? "amber" : (Math.random() > 0.45 ? "violet" : "cyan"),
+            alpha: 0.14 + Math.random() * 0.42
+          });
+        }
+      }
+
+      function spawnBurstAt(x, y, count) {
+        const colors = ["#38e8ff", "#ffd97d", "#f472b6", "#c084fc", "#ffffff"];
+        for (let i = 0; i < count; i++) {
+          const dx = x - CX;
+          const dy = y - CY;
+          const r = Math.max(eventRadius + 8, Math.hypot(dx, dy) + (Math.random() - 0.5) * 32);
+          const angle = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.25;
+          bursts.push({
+            r,
+            angle,
+            size: 1.5 + Math.random() * 2.8,
+            speed: 1.2 + Math.random() * 2.1,
+            angSpeed: 0.02 + Math.random() * 0.032,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            alpha: 1,
+            prevX: x,
+            prevY: y
+          });
+        }
+      }
+
+      function drawBlackHole(timeSec, speedMult) {
+        const pulse = 1 + Math.sin(timeSec * 2.1) * 0.035 + state.swallowFlash * 0.24;
+
+        // Outer cosmic nebula glow
+        const nebula = ctx.createRadialGradient(CX, CY, eventRadius * 0.7, CX, CY, diskMaxRadius * 1.45);
+        nebula.addColorStop(0, "rgba(255, 138, 43, " + (0.28 + state.swallowFlash * 0.26) + ")");
+        nebula.addColorStop(0.24, "rgba(168, 85, 247, " + (0.16 + state.swallowFlash * 0.14) + ")");
+        nebula.addColorStop(0.55, "rgba(56, 232, 255, 0.05)");
+        nebula.addColorStop(1, "rgba(3, 4, 10, 0)");
+        ctx.fillStyle = nebula;
+        ctx.beginPath();
+        ctx.arc(CX, CY, diskMaxRadius * 1.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Swirling tilted accretion disk streaks
+        ctx.save();
+        ctx.translate(CX, CY);
+        ctx.rotate(-0.22);
+        ctx.scale(1, 0.62);
+
+        for (let i = 0; i < diskStreaks.length; i++) {
+          const d = diskStreaks[i];
+          d.angle += d.speed * (0.35 + speedMult * 0.85);
+          const color = d.hue === "amber"
+            ? `rgba(255, 190, 88, ${Math.min(0.85, d.alpha + state.swallowFlash * 0.25)})`
+            : d.hue === "violet"
+              ? `rgba(192, 132, 252, ${d.alpha})`
+              : `rgba(56, 232, 255, ${d.alpha})`;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = d.width;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.arc(0, 0, d.radius * pulse, d.angle, d.angle + d.arcLen);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Photon ring outer aura
+        const ring = ctx.createRadialGradient(
+          CX, CY, eventRadius * 0.9,
+          CX, CY, eventRadius * 1.85 * pulse
+        );
+        ring.addColorStop(0, "rgba(255, 247, 214, 0.95)");
+        ring.addColorStop(0.16, "rgba(255, 179, 71, 0.82)");
+        ring.addColorStop(0.38, "rgba(255, 107, 43, 0.36)");
+        ring.addColorStop(0.68, "rgba(168, 85, 247, 0.14)");
+        ring.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = ring;
+        ctx.beginPath();
+        ctx.arc(CX, CY, eventRadius * 1.85 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle crisp gravitational ring lines
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 230, 150, ${0.55 + state.swallowFlash * 0.4})`;
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.arc(CX, CY, eventRadius * 1.07 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(56, 232, 255, 0.25)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(CX, CY, eventRadius * 1.24 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Pure black event horizon core
+        ctx.fillStyle = "#000000";
+        ctx.beginPath();
+        ctx.arc(CX, CY, eventRadius * (0.98 + state.swallowFlash * 0.05), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Orbiting file cards (continuously spiralling into the black hole!)
+      function syncOrbsWithFiles() {
+        const currentByName = new Map(state.orbs.map((o) => [o.file.name, o]));
+        const nextOrbs = [];
+
+        // Remove DOM nodes for files no longer in list
+        const validNames = new Set(state.files.map((f) => f.name));
+        for (const orb of state.orbs) {
+          if (!validNames.has(orb.file.name)) {
+            if (orb.el && orb.el.parentNode) orb.el.parentNode.removeChild(orb.el);
+          }
+        }
+
+        const total = Math.max(1, state.files.length);
+        const maxOrbitR = Math.min(Math.max(W, H) * 0.46, Math.min(W, H) * 0.48 + 90);
+        const minSpawnR = eventRadius + 92;
+
+        state.files.forEach((file, idx) => {
+          let orb = currentByName.get(file.name);
+          if (orb) {
+            orb.file = file;
+            nextOrbs.push(orb);
+            return;
+          }
+
+          const angle = (Math.PI * 2 * idx) / total + (Math.random() - 0.5) * 0.25;
+          const rRatio = total === 1 ? 0.85 : 0.42 + ((idx % 5) / 4) * 0.58;
+          const r = minSpawnR + (maxOrbitR - minSpawnR) * rRatio;
+
+          const el = document.createElement("div");
+          el.className = "orb-card" + (file.isNew ? " is-new" : "");
+          el.setAttribute("role", "button");
+          el.setAttribute("tabindex", "0");
+          el.innerHTML = `
+            ${file.isNew ? '<span class="orb-badge-new">BARU</span>' : ""}
+            <div class="orb-icon">${createPlanetSvg(file.name, 28)}</div>
+            <div class="orb-meta">
+              <div class="orb-title"></div>
+            </div>
+          `;
+          el.querySelector(".orb-title").textContent = file.title;
+
+          const orbId = "orb_" + file.name;
+          orb = {
+            id: orbId,
+            file,
+            el,
+            angle,
+            r: file.isNew ? maxOrbitR * 1.05 : r,
+            maxR: maxOrbitR,
+            speed: 0.0026 + (idx % 4) * 0.00055,
+            pullRate: 13 + (idx % 3) * 3.5,
+            locked: false
+          };
+
+          const lockOn = () => {
+            orb.locked = true;
+            state.lockedOrbId = orbId;
+            el.classList.add("is-locked");
+          };
+          const lockOff = () => {
+            orb.locked = false;
+            if (state.lockedOrbId === orbId) state.lockedOrbId = null;
+            el.classList.remove("is-locked");
+          };
+
+          el.addEventListener("pointerenter", lockOn);
+          el.addEventListener("pointerleave", lockOff);
+          el.addEventListener("touchstart", lockOn, { passive: true });
+          el.addEventListener("touchend", lockOff, { passive: true });
+          el.addEventListener("touchcancel", lockOff, { passive: true });
+
+          el.addEventListener("click", (e) => {
+            e.stopPropagation();
+            file.isNew = false;
+            el.classList.remove("is-new");
+            const badge = el.querySelector(".orb-badge-new");
+            if (badge) badge.remove();
+            openFilePreview(file);
+          });
+
+          el.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              openFilePreview(file);
+            }
+          });
+
+          orbitLayer.appendChild(el);
+          nextOrbs.push(orb);
+        });
+
+        state.orbs = nextOrbs;
+      }
+
+      function updateOrbs(dtSec) {
+        const isOrbitVisible = state.viewMode === "orbit";
+        orbitLayer.style.display = isOrbitVisible ? "block" : "none";
+        if (!isOrbitVisible) return;
+
+        const speedMult = state.suctionSpeed;
+        const swallowR = eventRadius + 24;
+        const outerSpawnR = Math.min(Math.max(W, H) * 0.45, Math.min(W, H) * 0.45 + 70);
+        const safePadX = W < 480 ? 74 : 92;
+        const safeTopY = 78;
+        const safeBotY = H - 102;
+
+        for (let i = 0; i < state.orbs.length; i++) {
+          const orb = state.orbs[i];
+
+          if (!orb.locked && speedMult > 0) {
+            // Pull faster as it gets closer to event horizon (spaghettification suction!)
+            const closeness = Math.max(0.15, Math.min(1.6, outerSpawnR / Math.max(orb.r, 55)));
+            orb.angle += orb.speed * speedMult * (0.7 + closeness * 0.85) * (dtSec * 60);
+            orb.r -= orb.pullRate * speedMult * (0.55 + closeness * 0.45) * dtSec;
+
+            // Swallowed by the black hole -> flash + respawn cleanly at outer rim
+            if (orb.r <= swallowR) {
+              state.swallowFlash = Math.min(1, state.swallowFlash + 0.55);
+              spawnBurstAt(
+                CX + Math.cos(orb.angle) * (eventRadius + 10),
+                CY + Math.sin(orb.angle) * (eventRadius + 10),
+                12
+              );
+              playChime(320 + Math.random() * 140, 0.25, 0.032);
+              orb.r = Math.max(eventRadius + 135, outerSpawnR + (Math.random() - 0.5) * 30);
+              orb.angle = Math.random() * Math.PI * 2;
+            }
+          }
+
+          const rawX = CX + Math.cos(orb.angle) * orb.r;
+          const rawY = CY + Math.sin(orb.angle) * orb.r * (W < 640 ? 1.06 : 0.72);
+
+          // Keep readable inside viewport until very close to core
+          const x = Math.max(safePadX, Math.min(W - safePadX, rawX));
+          const y = Math.max(safeTopY, Math.min(safeBotY, rawY));
+
+          const progress = Math.max(0, Math.min(1, (orb.r - swallowR) / Math.max(1, outerSpawnR - swallowR)));
+          const scale = orb.locked ? 1.08 : (0.52 + progress * 0.5);
+          const opacity = orb.locked ? 1 : (0.36 + Math.pow(progress, 0.55) * 0.64);
+          const tilt = orb.locked ? 0 : Math.sin(orb.angle) * 4 * (1 - progress * 0.6);
+
+          orb.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)}) rotate(${tilt.toFixed(2)}deg)`;
+          orb.el.style.opacity = opacity.toFixed(3);
+        }
+      }
+
+      // Main animation loop
+      let lastFrame = performance.now();
+      let rafId = null;
+
+      function animate(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
+        lastFrame = now;
+        const timeSec = now / 1000;
+        const speedMult = state.suctionSpeed;
+
+        state.swallowFlash = Math.max(0, state.swallowFlash - dt * 1.4);
+
+        // Background fade trail for motion blur suction feel
+        ctx.fillStyle = "rgba(3, 4, 10, 0.34)";
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle background twinkling stars
+        for (let i = 0; i < stars.length; i++) {
+          const st = stars[i];
+          const tw = 0.72 + Math.sin(timeSec * 1.7 + st.tw) * 0.28;
+          ctx.fillStyle = `rgba(226, 232, 240, ${(st.a * tw).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(st.x, st.y, st.s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Draw black hole + accretion disk
+        drawBlackHole(timeSec, speedMult);
+
+        // Continuous ambient matter being sucked inward
+        const pullFactor = 0.45 + speedMult * 0.95;
+        ctx.lineCap = "round";
+
+        for (let i = 0; i < matter.length; i++) {
+          const p = matter[i];
+          p.prevX = CX + Math.cos(p.angle) * p.r;
+          p.prevY = CY + Math.sin(p.angle) * p.r;
+
+          const invR = 1 / Math.max(p.r, eventRadius * 0.9);
+          p.angle += (p.angSpeed + 1.9 * invR) * pullFactor;
+          p.r -= (p.speedBase * 0.95 + 140 * invR) * pullFactor;
+
+          if (p.r <= eventRadius * 0.92) {
+            matter[i] = makeMatterParticle(false);
+            continue;
+          }
+
+          const nx = CX + Math.cos(p.angle) * p.r;
+          const ny = CY + Math.sin(p.angle) * p.r;
+
+          ctx.strokeStyle = p.color;
+          ctx.globalAlpha = Math.min(0.95, p.alpha * Math.min(1, (p.r - eventRadius * 0.8) / 45));
+          ctx.lineWidth = p.size;
+          ctx.beginPath();
+          ctx.moveTo(p.prevX, p.prevY);
+          ctx.lineTo(nx, ny);
+          ctx.stroke();
+        }
+
+        // User-spawned interactive burst sparks getting sucked in
+        for (let i = bursts.length - 1; i >= 0; i--) {
+          const b = bursts[i];
+          b.prevX = CX + Math.cos(b.angle) * b.r;
+          b.prevY = CY + Math.sin(b.angle) * b.r;
+          const invR = 1 / Math.max(b.r, eventRadius * 0.85);
+          b.angle += (b.angSpeed + 2.5 * invR) * Math.max(0.6, pullFactor);
+          b.r -= (b.speed + 210 * invR) * Math.max(0.6, pullFactor);
+          b.alpha -= dt * 0.55;
+
+          if (b.r <= eventRadius * 0.9 || b.alpha <= 0.02) {
+            bursts.splice(i, 1);
+            continue;
+          }
+
+          const bx = CX + Math.cos(b.angle) * b.r;
+          const by = CY + Math.sin(b.angle) * b.r;
+          ctx.strokeStyle = b.color;
+          ctx.globalAlpha = Math.max(0, b.alpha);
+          ctx.lineWidth = b.size;
+          ctx.beginPath();
+          ctx.moveTo(b.prevX, b.prevY);
+          ctx.lineTo(bx, by);
+          ctx.stroke();
+        }
+
+        ctx.globalAlpha = 1;
+
+        // Update floating HTML file cards orbiting toward the hole
+        updateOrbs(dt);
+
+        rafId = requestAnimationFrame(animate);
+      }
+
+      // List / Grid view rendering
+      function renderFileGrid() {
+        const q = state.searchQuery.trim().toLowerCase();
+        const filtered = state.files.filter((f) =>
+          !q || f.title.toLowerCase().includes(q) || f.name.toLowerCase().includes(q)
+        );
+
+        if (filtered.length === 0) {
+          fileGrid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:32px 12px; color:var(--muted); font-size:13px;">
+            ${state.files.length === 0 ? "Belum ada file HTML yang ditemukan di folder blueprint." : "Tidak ada file yang cocok dengan pencarian."}
+          </div>`;
+          return;
+        }
+
+        fileGrid.innerHTML = "";
+        filtered.forEach((file) => {
+          const card = document.createElement("div");
+          card.className = "grid-card";
+          card.innerHTML = `
+            <div class="grid-card-top">
+              <div class="orb-icon">${createPlanetSvg(file.name, 28)}</div>
+            </div>
+            <div class="grid-card-title"></div>
+          `;
+          card.querySelector(".grid-card-title").textContent = file.title;
+          card.addEventListener("click", () => openFilePreview(file));
+          fileGrid.appendChild(card);
+        });
+      }
+
+      // UI status refresh
+      function updateHud() {
+        fileCount.textContent = state.files.length + " HTML";
+        infoCount.textContent = String(state.files.length);
+        statusLabel.textContent = state.lastStatus;
+        infoStatus.textContent = state.lastStatus;
+        infoLastSync.textContent = state.lastSyncText;
+        sourceHintText.textContent = `${CONFIG.repoOwner}.github.io/${CONFIG.repoName}/${CONFIG.folderPath}`;
+
+        statusDot.classList.toggle("syncing", state.isSyncing);
+        statusDot.classList.toggle("error", state.lastStatus.includes("Gagal") || state.lastStatus.includes("Limit"));
+        iconRefresh.classList.toggle("spin", state.isSyncing);
+
+        const showEmpty = state.viewMode === "orbit" && state.files.length === 0;
+        statusOverlay.classList.toggle("show", showEmpty);
+      }
+
+      // Copy URL fallback
+      function copyTextSafe(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => showToast("Link berhasil disalin", "ok"),
+            () => legacyCopy(text)
+          );
+        } else {
+          legacyCopy(text);
+        }
+      }
+
+      function legacyCopy(text) {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          showToast("Link berhasil disalin", "ok");
+        } catch (_) {
+          showToast("Gagal menyalin link", "err");
+        }
+      }
+
+      // Modals
+      function openFilePreview(file) {
+        state.activeFile = file;
+        viewerTitle.textContent = file.title;
+        btnOpenExternal.href = file.url;
+        previewFrame.src = file.url;
+        viewerModal.classList.add("open");
+        playChime(520, 0.2, 0.035);
+      }
+
+      function closeFilePreview() {
+        viewerModal.classList.remove("open");
+        previewFrame.src = "about:blank";
+        state.activeFile = null;
+      }
+
+      function openInfoModal() {
+        updateHud();
+        infoModal.classList.add("open");
+      }
+
+      function closeInfoModal() {
+        infoModal.classList.remove("open");
+      }
+
+      // Fetch real HTML file titles best-effort (silent fallback to prettified filename)
+      async function enrichHtmlTitles(files) {
+        await Promise.allSettled(
+          files.slice(0, 20).map(async (f) => {
+            try {
+              const res = await fetch(f.url, { cache: "no-store" });
+              if (!res.ok) return;
+              const html = await res.text();
+              const match = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+              if (match && match[1]) {
+                const cleaned = match[1].replace(/\s+/g, " ").trim();
+                if (cleaned && cleaned.length <= 42) {
+                  f.title = cleaned;
+                }
+              }
+            } catch (_) {}
+          })
+        );
+      }
+
+      // Core auto-scanner reading ALL .html files in bbckarawang/virsagi/blueprint
+      async function scanBlueprintFolder(isManual) {
+        if (state.isSyncing) return;
+        state.isSyncing = true;
+        state.lastStatus = "Memindai…";
+        updateHud();
+
+        const selfName = getSelfFilename();
+
+        try {
+          const url = CONFIG.apiUrl + "?_t=" + Date.now();
+          const res = await fetch(url, {
+            method: "GET",
+            headers: { "Accept": "application/vnd.github+json" },
+            cache: "no-store"
+          });
+
+          if (!res.ok) {
+            if (res.status === 403 || res.status === 429) {
+              throw new Error("RATE_LIMIT");
+            }
+            if (res.status === 404) {
+              throw new Error("NOT_FOUND");
+            }
+            throw new Error("HTTP_" + res.status);
+          }
+
+          const items = await res.json();
+          if (!Array.isArray(items)) {
+            throw new Error("INVALID_DATA");
+          }
+
+          const htmlItems = items
+            .filter((item) => item && item.type === "file" && /\.html?$/i.test(item.name))
+            .filter((item) => item.name.toLowerCase() !== selfName)
+            .sort((a, b) => a.name.localeCompare(b.name, "id"));
+
+          const hadInitial = state.seenNames.size > 0;
+          const newlyAdded = [];
+
+          const mapped = htmlItems.map((item) => {
+            const isNew = hadInitial && !state.seenNames.has(item.name);
+            if (isNew) newlyAdded.push(item.name);
+            return {
+              name: item.name,
+              title: prettifyName(item.name),
+              size: item.size || 0,
+              sha: item.sha || "",
+              url: CONFIG.pagesBase + encodeURIComponent(item.name),
+              isNew
+            };
+          });
+
+          await enrichHtmlTitles(mapped);
+
+          state.files = mapped;
+          state.seenNames = new Set(mapped.map((f) => f.name));
+          state.lastSyncText = nowTimeLabel();
+          state.lastStatus = mapped.length > 0 ? "Tersinkron" : "Folder Kosong";
+
+          storageSet(CONFIG.cacheKey, {
+            files: mapped.map((f) => ({ ...f, isNew: false })),
+            syncedAt: state.lastSyncText
+          });
+
+          syncOrbsWithFiles();
+          renderFileGrid();
+
+          if (mapped.length === 0) {
+            overlayTitle.textContent = "Folder blueprint Masih Kosong";
+            overlayDesc.textContent = "Belum ada file .html di bbckarawang.github.io/virsagi/blueprint. Begitu ada file HTML baru diunggah, lobang hitam akan otomatis menghisapnya masuk.";
+            if (isManual) showToast("Folder blueprint belum berisi file HTML", "warn");
+          } else if (newlyAdded.length > 0) {
+            state.swallowFlash = 1;
+            spawnBurstAt(CX, CY - eventRadius * 2.2, 24);
+            playChime(660, 0.35, 0.05);
+            showToast(
+              newlyAdded.length === 1
+                ? `File baru terhisap masuk: ${newlyAdded[0]}`
+                : `${newlyAdded.length} file HTML baru terhisap masuk!`,
+              "ok"
+            );
+          } else if (isManual) {
+            showToast(`Berhasil memindai ${mapped.length} file HTML`, "ok");
+          }
+        } catch (err) {
+          const cached = storageGet(CONFIG.cacheKey, null);
+          if (cached && Array.isArray(cached.files) && cached.files.length > 0 && state.files.length === 0) {
+            state.files = cached.files;
+            state.seenNames = new Set(cached.files.map((f) => f.name));
+            state.lastSyncText = cached.syncedAt || "Cache";
+            syncOrbsWithFiles();
+            renderFileGrid();
+          }
+
+          if (err && err.message === "NOT_FOUND") {
+            state.lastStatus = "Folder Tidak Ada";
+            overlayTitle.textContent = "Folder blueprint Belum Ditemukan";
+            overlayDesc.textContent = "Endpoint GitHub API untuk bbckarawang/virsagi/contents/blueprint mengembalikan 404. Pastikan folder blueprint sudah ada di branch utama repositori publik.";
+            if (isManual) showToast("Folder blueprint tidak ditemukan (404)", "err");
+          } else if (err && err.message === "RATE_LIMIT") {
+            state.lastStatus = "Rate Limit API";
+            overlayTitle.textContent = "Batas Permintaan GitHub API";
+            overlayDesc.textContent = "Akses sementara dibatasi oleh GitHub API publik. Coba pindai ulang beberapa saat lagi atau gunakan daftar cache terakhir.";
+            if (isManual) showToast("Rate limit GitHub API tercapai", "warn");
+          } else {
+            state.lastStatus = "Gagal Koneksi";
+            overlayTitle.textContent = "Tidak Dapat Terhubung ke GitHub";
+            overlayDesc.textContent = "Gagal membaca daftar file HTML dari https://bbckarawang.github.io/virsagi/blueprint saat ini. Periksa koneksi internet lalu tekan Pindai Ulang.";
+            if (isManual) showToast("Gagal membaca folder blueprint", "err");
+          }
+        } finally {
+          state.isSyncing = false;
+          updateHud();
+        }
+      }
+
+      // Wire events
+      canvas.addEventListener("pointerdown", (e) => {
+        state.pointerDown = true;
+        spawnBurstAt(e.clientX, e.clientY, 16);
+        playChime(280 + Math.random() * 190, 0.22, 0.03);
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!state.pointerDown) return;
+        spawnBurstAt(e.clientX, e.clientY, 3);
+      });
+
+      window.addEventListener("pointerup", () => {
+        state.pointerDown = false;
+      });
+
+      btnRefresh.addEventListener("click", () => scanBlueprintFolder(true));
+      document.getElementById("btnRetryScan").addEventListener("click", () => scanBlueprintFolder(true));
+      document.getElementById("btnScanNowModal").addEventListener("click", () => {
+        closeInfoModal();
+        scanBlueprintFolder(true);
+      });
+
+      btnToggleView.addEventListener("click", () => {
+        state.viewMode = state.viewMode === "orbit" ? "list" : "orbit";
+        listOverlay.classList.toggle("open", state.viewMode === "list");
+        btnToggleView.classList.toggle("active", state.viewMode === "list");
+        iconView.innerHTML = state.viewMode === "list"
+          ? '<circle cx="12" cy="12" r="4"></circle><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"></circle>'
+          : '<rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect>';
+        if (state.viewMode === "list") renderFileGrid();
+        updateHud();
+      });
+
+      btnAudio.addEventListener("click", () => {
+        state.audioEnabled = !state.audioEnabled;
+        if (state.audioEnabled) {
+          startDrone();
+          playChime(440, 0.28, 0.04);
+          showToast("Suara kosmik aktif", "ok");
+        } else {
+          stopDrone();
+          showToast("Suara kosmik dimatikan");
+        }
+        updateAudioIcon();
+      });
+
+      // Suction speed segmented buttons
+      document.querySelectorAll(".seg-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.suctionSpeed = parseFloat(btn.getAttribute("data-speed") || "1");
+          if (state.suctionSpeed >= 2) {
+            state.swallowFlash = 0.65;
+            playChime(210, 0.3, 0.045);
+          }
+        });
+      });
+
+      searchInput.addEventListener("input", () => {
+        state.searchQuery = searchInput.value;
+        renderFileGrid();
+      });
+
+      // Info modal triggers
+      document.getElementById("btnOpenInfo").addEventListener("click", openInfoModal);
+      document.getElementById("btnShowInfoFromEmpty").addEventListener("click", openInfoModal);
+      document.getElementById("sourcePill").addEventListener("click", openInfoModal);
+      document.getElementById("btnCloseInfo").addEventListener("click", closeInfoModal);
+      infoModal.addEventListener("click", (e) => {
+        if (e.target === infoModal) closeInfoModal();
+      });
+
+      // Viewer modal triggers
+      document.getElementById("btnCloseViewer").addEventListener("click", closeFilePreview);
+      viewerModal.addEventListener("click", (e) => {
+        if (e.target === viewerModal) closeFilePreview();
+      });
+      document.getElementById("btnCopyUrl").addEventListener("click", () => {
+        if (state.activeFile) copyTextSafe(state.activeFile.url);
+      });
+
+      // Auto-sync toggle
+      toggleAutoSync.addEventListener("click", () => {
+        state.autoSync = !state.autoSync;
+        toggleAutoSync.classList.toggle("on", state.autoSync);
+        storageSet(CONFIG.autoSyncKey, state.autoSync);
+        showToast(state.autoSync ? "Sinkron otomatis aktif (60 dtk)" : "Sinkron otomatis dimatikan");
+      });
+
+      document.getElementById("btnClearCache").addEventListener("click", () => {
+        storageRemove(CONFIG.cacheKey);
+        showToast("Cache lokal dibersihkan", "ok");
+      });
+
+      window.addEventListener("resize", resizeCanvas);
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeFilePreview();
+          closeInfoModal();
+        }
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && state.autoSync) {
+          scanBlueprintFolder(false);
+        }
+      });
+
+      // Auto-poll timer
+      setInterval(() => {
+        if (state.autoSync && !document.hidden) {
+          scanBlueprintFolder(false);
+        }
+      }, CONFIG.pollIntervalMs);
+
+      // Initialize
+      window.addEventListener("load", () => {
+        state.autoSync = storageGet(CONFIG.autoSyncKey, true);
+        toggleAutoSync.classList.toggle("on", state.autoSync);
+        updateAudioIcon();
+        resizeCanvas();
+        if (rafId) cancelAnimationFrame(rafId);
+        lastFrame = performance.now();
+        rafId = requestAnimationFrame(animate);
+
+        // Hydrate cached list immediately while fresh scan runs
+        const cached = storageGet(CONFIG.cacheKey, null);
+        if (cached && Array.isArray(cached.files) && cached.files.length > 0) {
+          state.files = cached.files;
+          state.seenNames = new Set(cached.files.map((f) => f.name));
+          state.lastSyncText = cached.syncedAt || "Cache";
+          syncOrbsWithFiles();
+          renderFileGrid();
+        }
+
+        scanBlueprintFolder(false);
+      });
+    })();
+  </script>
+</body>
+</html>
