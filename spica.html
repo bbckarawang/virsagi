@@ -58,7 +58,7 @@
       background: linear-gradient(180deg, #1f2752 0%, #161b3c 60%, #10132a 100%);
     }
 
-    .header, .subbar, .quick-wrap, .input-bar {
+    .header, .subbar, .quick-wrap, .reply-bar, .input-bar {
       flex-shrink: 0;
     }
 
@@ -164,7 +164,6 @@
       border: 1.5px solid rgba(255, 217, 125, 0.6);
       background: #232752;
       display: block;
-      transition: transform 0.25s ease;
     }
     .status-dot {
       position: absolute;
@@ -306,7 +305,13 @@
       word-wrap: break-word;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
       backdrop-filter: blur(8px);
-      user-select: text;
+      -webkit-user-select: none;
+      user-select: none;
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+    .bubble.holding {
+      transform: scale(0.96);
+      filter: brightness(1.12);
     }
     .msg-row.spica .bubble {
       background: var(--spica-bubble);
@@ -319,6 +324,36 @@
       color: var(--user-text);
       border-bottom-right-radius: 6px;
     }
+
+    .reply-quote {
+      background: rgba(0, 0, 0, 0.16);
+      border-left: 3px solid var(--accent-gold);
+      border-radius: 8px;
+      padding: 5px 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
+      line-height: 1.35;
+      max-height: 54px;
+      overflow: hidden;
+    }
+    .msg-row.user .reply-quote {
+      background: rgba(24, 28, 54, 0.1);
+      border-left-color: #6b6fc4;
+    }
+    .reply-quote-author {
+      font-weight: 700;
+      font-size: 11px;
+      opacity: 0.9;
+      margin-bottom: 1px;
+    }
+    .reply-quote-text {
+      opacity: 0.8;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
     .msg-time {
       display: block;
       font-size: 10px;
@@ -390,6 +425,47 @@
       background: rgba(167, 155, 255, 0.45);
     }
 
+    /* Reply Preview Bar */
+    .reply-bar {
+      position: relative;
+      z-index: 3;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin: 4px 12px 0;
+      padding: 8px 12px;
+      background: rgba(34, 38, 76, 0.92);
+      border: 1px solid rgba(167, 155, 255, 0.28);
+      border-left: 3.5px solid var(--accent-gold);
+      border-radius: 12px;
+      backdrop-filter: blur(8px);
+    }
+    .reply-bar.show { display: flex; }
+    .reply-bar-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .reply-bar-author {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--accent-gold);
+    }
+    .reply-bar-text {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .reply-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 18px;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+
     /* Input bar */
     .input-bar {
       position: relative;
@@ -459,7 +535,7 @@
       opacity: 0;
       pointer-events: none;
       transition: all 0.25s ease;
-      z-index: 60;
+      z-index: 70;
       white-space: nowrap;
       max-width: 90vw;
       overflow: hidden;
@@ -470,7 +546,7 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* Modals */
+    /* Modals & Action Sheet */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -483,6 +559,10 @@
       z-index: 50;
     }
     .modal-backdrop.show { display: flex; }
+    .modal-backdrop.sheet {
+      align-items: flex-end;
+      padding: 0;
+    }
     .modal-card {
       width: 100%;
       max-width: 400px;
@@ -495,10 +575,54 @@
       box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
       animation: popIn 0.18s ease-out;
     }
-    .modal-card h3 {
-      font-size: 16px;
-      margin-bottom: 6px;
+    .sheet-card {
+      width: 100%;
+      max-width: 560px;
+      background: #1c2042;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 22px 22px 0 0;
+      padding: 12px 16px calc(18px + env(safe-area-inset-bottom));
+      box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.45);
+      animation: slideUp 0.18s ease-out;
     }
+    @keyframes slideUp {
+      from { transform: translateY(36px); opacity: 0.4; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .sheet-preview {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.05);
+      border-left: 3px solid var(--accent-gold);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      max-height: 60px;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+    .sheet-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 12px;
+      border: none;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--text-main);
+      font-size: 14.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s;
+    }
+    .sheet-btn:active { background: rgba(255, 255, 255, 0.09); }
+    .sheet-btn.danger { color: var(--danger); }
+
+    .modal-card h3 { font-size: 16px; margin-bottom: 6px; }
     .modal-card p {
       font-size: 12.5px;
       color: var(--text-muted);
@@ -560,12 +684,8 @@
       align-items: center;
       margin-bottom: 8px;
     }
-    .setting-sub {
-      font-size: 11.5px;
-      color: var(--text-muted);
-    }
+    .setting-sub { font-size: 11.5px; color: var(--text-muted); }
 
-    /* Sliding Toggle Switch */
     .switch {
       position: relative;
       display: inline-block;
@@ -573,11 +693,7 @@
       height: 26px;
       flex-shrink: 0;
     }
-    .switch input {
-      opacity: 0;
-      width: 0;
-      height: 0;
-    }
+    .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
       position: absolute;
       inset: 0;
@@ -598,14 +714,9 @@
       transition: transform 0.22s ease;
       box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
     }
-    .switch input:checked + .slider {
-      background: var(--accent);
-    }
-    .switch input:checked + .slider::before {
-      transform: translateX(20px);
-    }
+    .switch input:checked + .slider { background: var(--accent); }
+    .switch input:checked + .slider::before { transform: translateX(20px); }
 
-    /* Segmented pills inside settings */
     .pill-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -634,11 +745,7 @@
       color: #fff;
     }
 
-    .range-input {
-      width: 100%;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
+    .range-input { width: 100%; accent-color: var(--accent); cursor: pointer; }
 
     .modal-actions {
       display: flex;
@@ -654,14 +761,8 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .btn-ghost {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text-main);
-    }
-    .btn-primary {
-      background: var(--accent);
-      color: #14162f;
-    }
+    .btn-ghost { background: rgba(255, 255, 255, 0.08); color: var(--text-main); }
+    .btn-primary { background: var(--accent); color: #14162f; }
     .btn-danger {
       background: rgba(255, 122, 138, 0.18);
       color: var(--danger);
@@ -707,6 +808,15 @@
     <!-- Quick Prompt Chips -->
     <div class="quick-wrap" id="quickWrap"></div>
 
+    <!-- Reply Preview Bar -->
+    <div class="reply-bar" id="replyBar">
+      <div class="reply-bar-info">
+        <div class="reply-bar-author" id="replyBarAuthor">Membalas Spica</div>
+        <div class="reply-bar-text" id="replyBarText"></div>
+      </div>
+      <button class="reply-close" id="replyCloseBtn" type="button" aria-label="Batal balas">×</button>
+    </div>
+
     <!-- Input Bar -->
     <footer class="input-bar">
       <div class="input-box">
@@ -717,6 +827,17 @@
   </div>
 
   <div class="toast" id="toast"></div>
+
+  <!-- Action Sheet: Bubble Context Menu -->
+  <div class="modal-backdrop sheet" id="msgActionModal">
+    <div class="sheet-card">
+      <div class="sheet-preview" id="sheetPreview"></div>
+      <button class="sheet-btn" type="button" id="actReplyBtn"><span>↩️</span> Balas pesan ini (Reply)</button>
+      <button class="sheet-btn" type="button" id="actCopyBtn"><span>📋</span> Salin teks (Copy)</button>
+      <button class="sheet-btn" type="button" id="actForwardBtn"><span>📤</span> Teruskan ke WhatsApp</button>
+      <button class="sheet-btn danger" type="button" id="actDeleteBtn"><span>🗑️</span> Hapus pesan ini</button>
+    </div>
+  </div>
 
   <!-- Modal: Identitas Spica -->
   <div class="modal-backdrop" id="profileModal">
@@ -790,7 +911,7 @@
     </div>
   </div>
 
-  <!-- Modal: Settings (with Toggle Switches) -->
+  <!-- Modal: Settings -->
   <div class="modal-backdrop" id="settingsModal">
     <div class="modal-card">
       <h3>⚙️ Pengaturan Tanya Spica</h3>
@@ -830,9 +951,7 @@
       </div>
 
       <div class="setting-block">
-        <div class="setting-label">
-          <span>Mode & Ekspresi Spica</span>
-        </div>
+        <div class="setting-label"><span>Mode & Ekspresi Spica</span></div>
         <div class="pill-grid" id="themeGrid">
           <button class="opt-pill" type="button" data-mode="auto">Otomatis</button>
           <button class="opt-pill" type="button" data-mode="day">☀️ Siang</button>
@@ -929,12 +1048,15 @@
     let activeUser = localStorage.getItem(STORAGE_KEYS.activeUser) === 'Irfan' ? 'Irfan' : 'Desy';
     let popEnabled = localStorage.getItem(STORAGE_KEYS.popSound) !== 'false';
     let skyEnabled = localStorage.getItem(STORAGE_KEYS.skyFx) !== 'false';
-    let themeMode = localStorage.getItem(STORAGE_KEYS.themeMode) || 'auto'; // auto | day | night
+    let themeMode = localStorage.getItem(STORAGE_KEYS.themeMode) || 'auto';
     let ambientType = localStorage.getItem(STORAGE_KEYS.ambientType) || 'rain';
     let ambientVol = Number(localStorage.getItem(STORAGE_KEYS.ambientVol) || 50);
     let isAmbientPlaying = false;
     let isSending = false;
     let sleepTimerId = null;
+
+    let replyTarget = null;     // { author, text }
+    let selectedMsg = null;     // { id, role, text, isWelcome, rowEl }
 
     let avatarDaySrc = SPICA_FALLBACK_SVG;
     let avatarNightSrc = SPICA_FALLBACK_SVG;
@@ -955,7 +1077,15 @@
     const toastEl = document.getElementById('toast');
     const ambientBtn = document.getElementById('ambientBtn');
 
+    // Reply bar
+    const replyBar = document.getElementById('replyBar');
+    const replyBarAuthor = document.getElementById('replyBarAuthor');
+    const replyBarText = document.getElementById('replyBarText');
+
     // Modals & Controls
+    const msgActionModal = document.getElementById('msgActionModal');
+    const sheetPreview = document.getElementById('sheetPreview');
+    const actDeleteBtn = document.getElementById('actDeleteBtn');
     const profileModal = document.getElementById('profileModal');
     const profileAvatarLg = document.getElementById('profileAvatarLg');
     const profileModeText = document.getElementById('profileModeText');
@@ -975,7 +1105,7 @@
     const confirmModal = document.getElementById('confirmModal');
 
     // ==============================================
-    // VISUAL VIEWPORT SYNC (Kunci header saat keyboard HP muncul)
+    // VISUAL VIEWPORT SYNC
     // ==============================================
     function syncViewportHeight() {
       const vv = window.visualViewport;
@@ -986,14 +1116,11 @@
     }
 
     // ==============================================
-    // DYNAMIC SKY CANVAS (Stars, Aurora, Shooting Stars)
+    // DYNAMIC SKY CANVAS
     // ==============================================
     const canvas = document.getElementById('skyCanvas');
     const ctx2d = canvas.getContext('2d');
-    let stars = [];
-    let meteors = [];
-    let dust = [];
-    let skyTime = 0;
+    let stars = [], meteors = [], dust = [], skyTime = 0;
 
     function resizeCanvas() {
       const rect = appRoot.getBoundingClientRect();
@@ -1048,7 +1175,6 @@
       if (skyEnabled) {
         skyTime += 0.008;
 
-        // Soft aurora ribbons
         ctx2d.save();
         for (let b = 0; b < 2; b++) {
           const grad = ctx2d.createLinearGradient(0, h * (0.1 + b * 0.18), w, h * (0.35 + b * 0.18));
@@ -1066,8 +1192,7 @@
           const baseY = h * (0.24 + b * 0.2);
           ctx2d.moveTo(0, baseY);
           for (let x = 0; x <= w; x += 24) {
-            const y = baseY + Math.sin(x * 0.012 + skyTime + b * 2) * 26;
-            ctx2d.lineTo(x, y);
+            ctx2d.lineTo(x, baseY + Math.sin(x * 0.012 + skyTime + b * 2) * 26);
           }
           ctx2d.lineTo(w, baseY + 95);
           ctx2d.lineTo(0, baseY + 95);
@@ -1076,10 +1201,8 @@
         }
         ctx2d.restore();
 
-        // Crescent moon glow in night mode
         if (night) {
-          const mx = w - 62;
-          const my = 148;
+          const mx = w - 62, my = 148;
           const mg = ctx2d.createRadialGradient(mx, my, 4, mx, my, 64);
           mg.addColorStop(0, 'rgba(255, 236, 179, 0.22)');
           mg.addColorStop(1, 'rgba(255, 236, 179, 0)');
@@ -1089,7 +1212,6 @@
           ctx2d.fill();
         }
 
-        // Drifting twinkling stars
         stars.forEach((s) => {
           s.y += s.speed;
           if (s.y > h) { s.y = -4; s.x = Math.random() * w; }
@@ -1101,7 +1223,6 @@
           ctx2d.fill();
         });
 
-        // Floating stardust / fireflies
         dust.forEach((d) => {
           d.y += d.vy;
           d.x += d.vx + Math.sin(skyTime * 2 + d.phase) * 0.08;
@@ -1115,10 +1236,7 @@
           ctx2d.fill();
         });
 
-        // Random shooting stars
-        if (Math.random() < (night ? 0.005 : 0.002) && meteors.length < 2) {
-          spawnMeteor(w, h);
-        }
+        if (Math.random() < (night ? 0.005 : 0.002) && meteors.length < 2) spawnMeteor(w, h);
         meteors = meteors.filter((m) => m.alpha > 0.02);
         meteors.forEach((m) => {
           m.x += m.vx;
@@ -1157,20 +1275,16 @@
     }
 
     // ==============================================
-    // AUDIO ENGINE (Pop + 4 Ambient Sounds + Timer)
+    // AUDIO ENGINE
     // ==============================================
-    let audioCtx = null;
-    let ambientMaster = null;
-    let ambientCleanup = null;
+    let audioCtx = null, ambientMaster = null, ambientCleanup = null;
 
     function ensureAudioCtx() {
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (AC) audioCtx = new AC();
       }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
       return audioCtx;
     }
 
@@ -1231,10 +1345,7 @@
         return;
       }
       const ctx = ensureAudioCtx();
-      if (!ctx) {
-        showToast('Audio belum didukung di browser ini.');
-        return;
-      }
+      if (!ctx) { showToast('Audio belum didukung di browser ini.'); return; }
 
       ambientType = type;
       localStorage.setItem(STORAGE_KEYS.ambientType, type);
@@ -1246,7 +1357,6 @@
       ambientMaster = master;
 
       const stopFns = [];
-
       if (type === 'rain') {
         const src = ctx.createBufferSource();
         src.buffer = createNoiseBuffer(ctx, 'pink');
@@ -1254,64 +1364,41 @@
         const filter = ctx.createBiquadFilter();
         filter.type = 'lowpass';
         filter.frequency.value = 1100;
-        src.connect(filter);
-        filter.connect(master);
-        src.start();
+        src.connect(filter); filter.connect(master); src.start();
         stopFns.push(() => src.stop());
       } else if (type === 'ocean') {
         const src = ctx.createBufferSource();
         src.buffer = createNoiseBuffer(ctx, 'brown');
         src.loop = true;
         const filter = ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.value = 520;
-        const waveGain = ctx.createGain();
-        waveGain.gain.value = 0.65;
-        const lfo = ctx.createOscillator();
-        lfo.frequency.value = 0.14;
-        const lfoGain = ctx.createGain();
-        lfoGain.gain.value = 0.45;
-        lfo.connect(lfoGain);
-        lfoGain.connect(waveGain.gain);
-        src.connect(filter);
-        filter.connect(waveGain);
-        waveGain.connect(master);
-        src.start();
-        lfo.start();
+        filter.type = 'lowpass'; filter.frequency.value = 520;
+        const waveGain = ctx.createGain(); waveGain.gain.value = 0.65;
+        const lfo = ctx.createOscillator(); lfo.frequency.value = 0.14;
+        const lfoGain = ctx.createGain(); lfoGain.gain.value = 0.45;
+        lfo.connect(lfoGain); lfoGain.connect(waveGain.gain);
+        src.connect(filter); filter.connect(waveGain); waveGain.connect(master);
+        src.start(); lfo.start();
         stopFns.push(() => { src.stop(); lfo.stop(); });
       } else if (type === 'mountain') {
         const src = ctx.createBufferSource();
         src.buffer = createNoiseBuffer(ctx, 'pink');
         src.loop = true;
         const bp = ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = 420;
-        bp.Q.value = 1.6;
-        const lfo = ctx.createOscillator();
-        lfo.frequency.value = 0.09;
-        const lfoGain = ctx.createGain();
-        lfoGain.gain.value = 210;
-        lfo.connect(lfoGain);
-        lfoGain.connect(bp.frequency);
-        src.connect(bp);
-        bp.connect(master);
-        src.start();
-        lfo.start();
+        bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = 1.6;
+        const lfo = ctx.createOscillator(); lfo.frequency.value = 0.09;
+        const lfoGain = ctx.createGain(); lfoGain.gain.value = 210;
+        lfo.connect(lfoGain); lfoGain.connect(bp.frequency);
+        src.connect(bp); bp.connect(master);
+        src.start(); lfo.start();
         stopFns.push(() => { src.stop(); lfo.stop(); });
       } else if (type === 'birds') {
         const breeze = ctx.createBufferSource();
         breeze.buffer = createNoiseBuffer(ctx, 'pink');
         breeze.loop = true;
         const bp = ctx.createBiquadFilter();
-        bp.type = 'lowpass';
-        bp.frequency.value = 600;
-        const bGain = ctx.createGain();
-        bGain.gain.value = 0.25;
-        breeze.connect(bp);
-        bp.connect(bGain);
-        bGain.connect(master);
-        breeze.start();
-
+        bp.type = 'lowpass'; bp.frequency.value = 600;
+        const bGain = ctx.createGain(); bGain.gain.value = 0.25;
+        breeze.connect(bp); bp.connect(bGain); bGain.connect(master); breeze.start();
         const chirp = () => {
           if (!isAmbientPlaying || ambientType !== 'birds') return;
           const now = ctx.currentTime;
@@ -1327,10 +1414,8 @@
             g.gain.setValueAtTime(0.0001, t);
             g.gain.linearRampToValueAtTime(0.09, t + 0.02);
             g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
-            osc.connect(g);
-            g.connect(master);
-            osc.start(t);
-            osc.stop(t + 0.13);
+            osc.connect(g); g.connect(master);
+            osc.start(t); osc.stop(t + 0.13);
           }
         };
         const chirpInterval = setInterval(chirp, 2600 + Math.random() * 2200);
@@ -1340,12 +1425,9 @@
 
       isAmbientPlaying = true;
       ambientCleanup = () => {
-        try {
-          master.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.25);
-        } catch (_) {}
+        try { master.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.25); } catch (_) {}
         setTimeout(() => stopFns.forEach((fn) => fn()), 280);
       };
-
       syncAmbientUI();
       showToast(`${AMBIENT_LABELS[type]} aktif`);
     }
@@ -1356,16 +1438,12 @@
       ambientSummary.textContent = isAmbientPlaying ? (AMBIENT_LABELS[ambientType] || 'Aktif') : 'Mati';
       document.querySelectorAll('#ambientGrid .opt-pill').forEach((btn) => {
         const s = btn.dataset.sound;
-        const active = (!isAmbientPlaying && s === 'off') || (isAmbientPlaying && s === ambientType);
-        btn.classList.toggle('active', active);
+        btn.classList.toggle('active', (!isAmbientPlaying && s === 'off') || (isAmbientPlaying && s === ambientType));
       });
     }
 
     function setSleepTimer(minutes) {
-      if (sleepTimerId) {
-        clearTimeout(sleepTimerId);
-        sleepTimerId = null;
-      }
+      if (sleepTimerId) { clearTimeout(sleepTimerId); sleepTimerId = null; }
       document.querySelectorAll('#timerGrid .opt-pill').forEach((b) => {
         b.classList.toggle('active', Number(b.dataset.min) === minutes);
       });
@@ -1383,7 +1461,7 @@
     }
 
     // ==============================================
-    // MODE, AVATAR & HELPERS
+    // MODE, AVATAR & STORAGE HELPERS
     // ==============================================
     function isNightActive() {
       if (themeMode === 'night') return true;
@@ -1410,12 +1488,9 @@
     }
 
     function applyAvatar() {
-      const target = isNightActive() ? avatarNightSrc : avatarDaySrc;
-      resolvedAvatar = target;
+      resolvedAvatar = isNightActive() ? avatarNightSrc : avatarDaySrc;
       headerAvatar.src = resolvedAvatar;
-      document.querySelectorAll('.msg-avatar').forEach((img) => {
-        img.src = resolvedAvatar;
-      });
+      document.querySelectorAll('.msg-avatar').forEach((img) => { img.src = resolvedAvatar; });
     }
 
     function showToast(text) {
@@ -1428,6 +1503,10 @@
     function formatTime(ts) {
       const d = new Date(ts);
       return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function makeMsgId() {
+      return `m_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     }
 
     function loadHistory(user) {
@@ -1476,9 +1555,38 @@
       return `Halo ${user}! Spica siap diajak ngobrol apa aja hari ini—mau curhat, tanya random, atau tebak-tebakan receh? ✨😊`;
     }
 
-    function appendBubble(role, text, ts = Date.now(), scroll = true) {
+    // ==============================================
+    // REPLY BAR & LONG-PRESS ACTION SHEET
+    // ==============================================
+    function setReplyTarget(author, text) {
+      replyTarget = { author, text };
+      replyBarAuthor.textContent = `Membalas ${author}`;
+      replyBarText.textContent = text;
+      replyBar.classList.add('show');
+      msgInput.focus();
+    }
+
+    function clearReplyTarget() {
+      replyTarget = null;
+      replyBar.classList.remove('show');
+    }
+
+    function openMsgActionSheet(info) {
+      selectedMsg = info;
+      sheetPreview.textContent = info.text;
+      actDeleteBtn.style.display = info.isWelcome ? 'none' : 'flex';
+      msgActionModal.classList.add('show');
+      if (navigator.vibrate) navigator.vibrate(18);
+    }
+
+    function appendBubble(role, text, ts = Date.now(), scroll = true, opts = {}) {
+      const msgId = opts.id || null;
+      const isWelcome = Boolean(opts.isWelcome);
+      const replyTo = opts.replyTo || null;
+
       const row = document.createElement('div');
       row.className = `msg-row ${role === 'model' ? 'spica' : 'user'}`;
+      if (msgId) row.dataset.msgId = msgId;
 
       if (role === 'model') {
         const av = document.createElement('img');
@@ -1490,13 +1598,70 @@
 
       const bubble = document.createElement('div');
       bubble.className = 'bubble';
-      bubble.textContent = text;
+
+      if (replyTo && replyTo.text) {
+        const q = document.createElement('div');
+        q.className = 'reply-quote';
+        const qa = document.createElement('div');
+        qa.className = 'reply-quote-author';
+        qa.textContent = replyTo.author || 'Pesan';
+        const qt = document.createElement('div');
+        qt.className = 'reply-quote-text';
+        qt.textContent = replyTo.text;
+        q.appendChild(qa);
+        q.appendChild(qt);
+        bubble.appendChild(q);
+      }
+
+      const bodySpan = document.createElement('span');
+      bodySpan.textContent = text;
+      bubble.appendChild(bodySpan);
 
       const time = document.createElement('span');
       time.className = 'msg-time';
       time.textContent = formatTime(ts);
       bubble.appendChild(time);
 
+      // Long-press (mobile) & right-click (desktop)
+      let pressTimer = null;
+      let startX = 0, startY = 0;
+
+      const triggerSheet = () => {
+        bubble.classList.remove('holding');
+        openMsgActionSheet({ id: msgId, role, text, isWelcome, rowEl: row });
+      };
+
+      bubble.addEventListener('touchstart', (e) => {
+        const t = e.touches[0];
+        startX = t.clientX; startY = t.clientY;
+        bubble.classList.add('holding');
+        pressTimer = setTimeout(triggerSheet, 460);
+      }, { passive: true });
+
+      bubble.addEventListener('touchmove', (e) => {
+        const t = e.touches[0];
+        if (Math.hypot(t.clientX - startX, t.clientY - startY) > 10) {
+          clearTimeout(pressTimer);
+          bubble.classList.remove('holding');
+        }
+      }, { passive: true });
+
+      bubble.addEventListener('touchend', () => {
+        clearTimeout(pressTimer);
+        bubble.classList.remove('holding');
+      });
+
+      bubble.addEventListener('touchcancel', () => {
+        clearTimeout(pressTimer);
+        bubble.classList.remove('holding');
+      });
+
+      bubble.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        triggerSheet();
+      });
+
+      // Double-tap reaction on Spica bubbles
       if (role === 'model') {
         let lastTap = 0;
         bubble.addEventListener('click', (e) => {
@@ -1552,9 +1717,14 @@
 
       const history = loadHistory(activeUser);
       if (history.length === 0) {
-        appendBubble('model', getWelcomeMessage(activeUser), Date.now(), false);
+        appendBubble('model', getWelcomeMessage(activeUser), Date.now(), false, { isWelcome: true });
       } else {
-        history.forEach((m) => appendBubble(m.role, m.text, m.ts || Date.now(), false));
+        let migrated = false;
+        history.forEach((m) => {
+          if (!m.id) { m.id = makeMsgId(); migrated = true; }
+          appendBubble(m.role, m.text, m.ts || Date.now(), false, { id: m.id, replyTo: m.replyTo || null });
+        });
+        if (migrated) saveHistory(activeUser, history);
       }
       chatList.scrollTop = chatList.scrollHeight;
     }
@@ -1564,6 +1734,7 @@
       localStorage.setItem(STORAGE_KEYS.activeUser, activeUser);
       btnDesy.classList.toggle('active', activeUser === 'Desy');
       btnIrfan.classList.toggle('active', activeUser === 'Irfan');
+      clearReplyTarget();
       renderConversation();
     }
 
@@ -1590,12 +1761,21 @@
       sendBtn.disabled = true;
       statusText.textContent = 'Spica sedang mengetik...';
 
+      const currentReply = replyTarget ? { ...replyTarget } : null;
+      clearReplyTarget();
+
       const history = loadHistory(activeUser);
-      const userMsg = { role: 'user', text, ts: Date.now() };
+      const userMsg = {
+        id: makeMsgId(),
+        role: 'user',
+        text,
+        ts: Date.now(),
+        replyTo: currentReply
+      };
       history.push(userMsg);
       saveHistory(activeUser, history);
 
-      appendBubble('user', text, userMsg.ts);
+      appendBubble('user', text, userMsg.ts, true, { id: userMsg.id, replyTo: currentReply });
       playPop('send');
       maybeTriggerKeywordBurst(text);
 
@@ -1607,11 +1787,15 @@
       appendTyping();
 
       try {
+        const messageForAI = currentReply
+          ? `[Membalas pesan dari ${currentReply.author}: "${currentReply.text}"]\n${text}`
+          : text;
+
         const fakeHour = themeMode === 'night' ? 2 : (themeMode === 'day' ? 12 : new Date().getHours());
         const payload = {
           action: 'chatSpica',
           user: activeUser,
-          message: text,
+          message: messageForAI,
           history: history.slice(0, -1).slice(-26).map((m) => ({ role: m.role, text: m.text })),
           memoryNotes: loadMemory(activeUser),
           hour: fakeHour
@@ -1629,19 +1813,24 @@
         if (!data || !data.ok || !data.reply) {
           const baseErr = (data && data.error) ? data.error : 'Spica lagi agak ngelamun sebentar, coba kirim lagi ya. 💫';
           const debugNote = (data && data.debug) ? `\n(${data.debug})` : '';
-          appendBubble('model', baseErr + debugNote, Date.now());
+          appendBubble('model', baseErr + debugNote, Date.now(), true, { isWelcome: true });
           showToast('Belum berhasil terhubung ke Spica');
         } else {
-          const replyMsg = { role: 'model', text: data.reply, ts: Date.now() };
+          const replyMsg = {
+            id: makeMsgId(),
+            role: 'model',
+            text: data.reply,
+            ts: Date.now()
+          };
           const latest = loadHistory(activeUser);
           latest.push(replyMsg);
           saveHistory(activeUser, latest);
-          appendBubble('model', data.reply, replyMsg.ts);
+          appendBubble('model', data.reply, replyMsg.ts, true, { id: replyMsg.id });
           playPop('receive');
         }
       } catch (err) {
         removeTyping();
-        appendBubble('model', 'Sinyal bintangnya lagi putus sebentar. Cek koneksi internet lalu coba kirim lagi ya ✨', Date.now());
+        appendBubble('model', 'Sinyal bintangnya lagi putus sebentar. Cek koneksi internet lalu coba kirim lagi ya ✨', Date.now(), true, { isWelcome: true });
         showToast('Gagal menghubungi server');
       } finally {
         isSending = false;
@@ -1655,6 +1844,53 @@
     // ==============================================
     btnDesy.addEventListener('click', () => setActiveUser('Desy'));
     btnIrfan.addEventListener('click', () => setActiveUser('Irfan'));
+    document.getElementById('replyCloseBtn').addEventListener('click', clearReplyTarget);
+
+    // Bubble action sheet buttons
+    document.getElementById('actReplyBtn').addEventListener('click', () => {
+      if (!selectedMsg) return;
+      const author = selectedMsg.role === 'model' ? 'Spica' : activeUser;
+      msgActionModal.classList.remove('show');
+      setReplyTarget(author, selectedMsg.text);
+    });
+
+    document.getElementById('actCopyBtn').addEventListener('click', async () => {
+      if (!selectedMsg) return;
+      const text = selectedMsg.text;
+      msgActionModal.classList.remove('show');
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Teks disalin 📋');
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast('Teks disalin 📋');
+      }
+    });
+
+    document.getElementById('actForwardBtn').addEventListener('click', () => {
+      if (!selectedMsg) return;
+      const text = selectedMsg.text;
+      msgActionModal.classList.remove('show');
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    });
+
+    actDeleteBtn.addEventListener('click', () => {
+      if (!selectedMsg || selectedMsg.isWelcome) return;
+      const idToRemove = selectedMsg.id;
+      const rowToRemove = selectedMsg.rowEl;
+      msgActionModal.classList.remove('show');
+      if (idToRemove) {
+        const filtered = loadHistory(activeUser).filter((m) => m.id !== idToRemove);
+        saveHistory(activeUser, filtered);
+      }
+      if (rowToRemove) rowToRemove.remove();
+      showToast('Pesan dihapus');
+    });
 
     modeBadge.addEventListener('click', () => {
       themeMode = isNightActive() ? 'day' : 'night';
@@ -1681,10 +1917,7 @@
     document.getElementById('closeProfileBtn').addEventListener('click', () => profileModal.classList.remove('show'));
 
     // Ambient modal
-    ambientBtn.addEventListener('click', () => {
-      syncAmbientUI();
-      ambientModal.classList.add('show');
-    });
+    ambientBtn.addEventListener('click', () => { syncAmbientUI(); ambientModal.classList.add('show'); });
     document.getElementById('closeAmbientBtn').addEventListener('click', () => ambientModal.classList.remove('show'));
     document.querySelectorAll('#ambientGrid .opt-pill').forEach((btn) => {
       btn.addEventListener('click', () => startAmbient(btn.dataset.sound));
@@ -1716,7 +1949,7 @@
       showToast(`Memori Spica untuk ${activeUser} disimpan ✨`);
     });
 
-    // Settings modal (toggles)
+    // Settings modal
     document.getElementById('menuBtn').addEventListener('click', () => {
       togglePopInput.checked = popEnabled;
       toggleSkyInput.checked = skyEnabled;
@@ -1731,11 +1964,8 @@
       localStorage.setItem(STORAGE_KEYS.popSound, String(popEnabled));
     });
     toggleAmbientInput.addEventListener('change', () => {
-      if (toggleAmbientInput.checked) {
-        startAmbient(ambientType === 'off' ? 'rain' : ambientType);
-      } else {
-        stopAmbient();
-      }
+      if (toggleAmbientInput.checked) startAmbient(ambientType === 'off' ? 'rain' : ambientType);
+      else stopAmbient();
     });
     toggleSkyInput.addEventListener('change', () => {
       skyEnabled = toggleSkyInput.checked;
@@ -1768,7 +1998,7 @@
       showToast(`Obrolan ${activeUser} dibersihkan`);
     });
 
-    [profileModal, ambientModal, memoryModal, settingsModal, confirmModal].forEach((m) => {
+    [msgActionModal, profileModal, ambientModal, memoryModal, settingsModal, confirmModal].forEach((m) => {
       m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('show'); });
     });
 
