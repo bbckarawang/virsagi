@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Kelereng Lingkaran — Duel Berdua</title>
+  <style>
+    :root {
+      --soil-light: #d7b285;
+      --soil-mid: #c59b69;
+      --soil-dark: #8c6239;
+      --surface: #fdfbf7;
+      --ink: #271c12;
+      --text-muted: #5c4b3b;
+      --p1-color: #1d4ed8;
+      --p2-color: #be123c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      touch-action: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #b58958;
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    .ground-bg {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 50%, #e0be92 0%, #c69a67 62%, #9e7346 100%);
+      z-index: 0;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(env(safe-area-inset-top, 8px), 8px) 8px max(env(safe-area-inset-bottom, 8px), 8px);
+      gap: 6px;
+    }
+
+    /* Player Stages (Top rotated 180, Bottom normal) */
+    .player-stage {
+      background: rgba(253, 251, 247, 0.94);
+      border: 2.5px solid var(--ink);
+      border-radius: 16px;
+      padding: 7px 12px;
+      box-shadow: 0 3px 0 var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+      opacity: 0.76;
+      transition: opacity 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+    }
+
+    .player-stage.rotated {
+      transform: rotate(180deg);
+    }
+
+    .player-stage.active-turn {
+      opacity: 1;
+      background: #ffffff;
+      box-shadow: 0 4px 0 var(--ink), 0 0 0 3px #facc15;
+    }
+
+    .p-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .gaco-swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid var(--ink);
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .gaco-swatch.p1 {
+      background: radial-gradient(circle at 32% 30%, #93c5fd, #1d4ed8 65%, #1e3a8a);
+    }
+
+    .gaco-swatch.p2 {
+      background: radial-gradient(circle at 32% 30%, #fda4af, #e11d48 65%, #881337);
+    }
+
+    .gaco-swatch::after {
+      content: "";
+      position: absolute;
+      top: 4px;
+      left: 6px;
+      width: 9px;
+      height: 5px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.65);
+      transform: rotate(-28deg);
+    }
+
+    .p-info {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.18;
+      min-width: 0;
+    }
+
+    .p-name {
+      font-size: 13px;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .p-sub {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .p-pouch {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .marble-dots {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 3px;
+      max-width: 96px;
+    }
+
+    .mini-marble {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 1.2px solid var(--ink);
+      background: radial-gradient(circle at 30% 30%, #ffffff, #10b981 60%, #065f46);
+    }
+
+    .score-pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #fef08a;
+      border: 2px solid var(--ink);
+      font-size: 13px;
+      font-weight: 900;
+      min-width: 34px;
+      text-align: center;
+    }
+
+    /* Compact Toolbar */
+    .mini-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .strip-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(253, 251, 247, 0.92);
+      border: 2px solid var(--ink);
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    .remain-chip {
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--ink);
+      padding-right: 4px;
+    }
+
+    .icon-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1.8px solid var(--ink);
+      background: #f4f4f5;
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 12px;
+      pointer-events: auto;
+    }
+
+    .icon-btn:active { transform: scale(0.9); }
+    .icon-btn.active-sound { background: #fef08a; }
+
+    /* Arena Wrap */
+    .arena-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Floating Banner */
+    .fx-banner-wrap {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 45;
+      pointer-events: none;
+    }
+
+    .fx-banner {
+      padding: 10px 22px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 3px solid var(--ink);
+      box-shadow: 0 6px 0 var(--ink), 0 14px 28px rgba(0, 0, 0, 0.3);
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      text-align: center;
+      white-space: nowrap;
+      animation: bannerPop 1.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes bannerPop {
+      0% { opacity: 0; transform: scale(0.55) translateY(14px); }
+      18% { opacity: 1; transform: scale(1.06) translateY(0); }
+      75% { opacity: 1; transform: scale(1) translateY(0); }
+      100% { opacity: 0; transform: scale(0.92) translateY(-16px); }
+    }
+
+    /* Modals */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(39, 28, 18, 0.7);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 70;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      touch-action: auto;
+    }
+
+    .overlay-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--surface);
+      border: 3px solid var(--ink);
+      border-radius: 24px;
+      padding: 22px 18px;
+      box-shadow: 0 8px 0 var(--ink), 0 20px 44px rgba(0,0,0,0.35);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      touch-action: auto;
+    }
+
+    .modal-card * { touch-action: auto; }
+
+    .modal-title { font-size: 21px; font-weight: 900; }
+    .modal-sub { font-size: 12.5px; color: var(--text-muted); line-height: 1.45; font-weight: 500; }
+
+    .name-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field-box {
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      gap: 5px;
+    }
+
+    .field-box label { font-size: 11px; font-weight: 800; color: var(--text-muted); }
+
+    .field-box input {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 11px;
+      border: 2px solid #d6c5b3;
+      background: #fff;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .field-box input:focus { border-color: var(--ink); }
+
+    .count-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .count-opt {
+      padding: 10px 6px;
+      border-radius: 12px;
+      border: 2px solid #d6c5b3;
+      background: #f5efe6;
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .count-opt span {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .count-opt.selected {
+      border-color: var(--ink);
+      background: #fef08a;
+      box-shadow: 0 3px 0 var(--ink);
+    }
+
+    .primary-cta {
+      width: 100%;
+      padding: 13px;
+      border-radius: 14px;
+      border: 2.5px solid var(--ink);
+      background: #16a34a;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--ink);
+    }
+
+    .primary-cta:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+
+    .secondary-cta {
+      width: 100%;
+      padding: 10px;
+      border-radius: 13px;
+      border: 2px solid var(--ink);
+      background: #f5efe6;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--ink);
+    }
+
+    .rules-list {
+      text-align: left;
+      font-size: 12px;
+      color: #4a3b2d;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      line-height: 1.45;
+      background: #f5efe6;
+      border: 1.5px solid #e2d4c2;
+      padding: 12px 14px;
+      border-radius: 14px;
+    }
+
+    /* Suit Modal */
+    .suit-arena {
+      width: 100%;
+      max-width: 440px;
+      height: 84vh;
+      max-height: 660px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .suit-half {
+      flex: 1;
+      background: var(--surface);
+      border: 3px solid var(--ink);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 6px 0 var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+    }
+
+    .suit-half.rotated { transform: rotate(180deg); }
+
+    .suit-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: #fef08a;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .suit-choices {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .suit-btn {
+      padding: 12px 6px;
+      border-radius: 14px;
+      border: 2.5px solid var(--ink);
+      background: #f5efe6;
+      box-shadow: 0 4px 0 var(--ink);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .suit-btn span.emo { font-size: 28px; }
+
+    .suit-locked {
+      padding: 14px 20px;
+      border-radius: 16px;
+      border: 2.5px dashed var(--ink);
+      background: #dcfce7;
+      font-size: 15px;
+      font-weight: 900;
+      color: #166534;
+    }
+
+    .suit-mid-bar { display: flex; align-items: center; justify-content: center; gap: 10px; }
+    .suit-vs-badge {
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #fde047;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .suit-skip-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="ground-bg"></div>
+  <div class="fx-banner-wrap" id="bannerWrap"></div>
+
+  <div class="app-shell">
+    <!-- Top Stage (P2, Red Gacoan, rotated 180) -->
+    <header class="player-stage rotated" id="stage1">
+      <div class="p-left">
+        <div class="gaco-swatch p2"></div>
+        <div class="p-info">
+          <span class="p-name" id="nameP2">Merah</span>
+          <span class="p-sub" id="subP2">Menunggu giliran</span>
+        </div>
+      </div>
+      <div class="p-pouch">
+        <div class="marble-dots" id="dotsP2"></div>
+        <span class="score-pill" id="scoreP2">0</span>
+      </div>
+    </header>
+
+    <!-- Compact Mini Toolbar -->
+    <div class="mini-strip">
+      <div class="strip-pill">
+        <span class="remain-chip" id="remainLabel">Sisa: 11</span>
+        <button class="icon-btn" id="btnRules" title="Aturan Main">&#10067;</button>
+        <button class="icon-btn active-sound" id="btnSound" title="Suara">&#128266;</button>
+        <button class="icon-btn" id="btnSetup" title="Pengaturan">&#9881;</button>
+      </div>
+    </div>
+
+    <!-- Main Dirt & Chalk Circle Canvas -->
+    <main class="arena-wrap" id="arenaWrap">
+      <canvas id="gameCanvas"></canvas>
+    </main>
+
+    <!-- Bottom Stage (P1, Blue Gacoan, normal) -->
+    <footer class="player-stage active-turn" id="stage0">
+      <div class="p-left">
+        <div class="gaco-swatch p1"></div>
+        <div class="p-info">
+          <span class="p-name" id="nameP1">Biru</span>
+          <span class="p-sub" id="subP1">Tarik &amp; lepas gacoan!</span>
+        </div>
+      </div>
+      <div class="p-pouch">
+        <div class="marble-dots" id="dotsP1"></div>
+        <span class="score-pill" id="scoreP1">0</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Setup Modal -->
+  <div class="overlay-backdrop open" id="setupModal">
+    <div class="modal-card">
+      <div class="modal-title">&#9898; Kelereng Lingkaran</div>
+      <p class="modal-sub">Aturan tradisional *keluar lingkaran saja*! Sentil gacoanmu untuk mengeluarkan kelereng sebanyak-banyaknya dari lingkaran kapur.</p>
+
+      <div class="name-inputs">
+        <div class="field-box">
+          <label for="inputP1">Pemain Bawah (Biru)</label>
+          <input id="inputP1" type="text" maxlength="10" value="Biru" />
+        </div>
+        <div class="field-box">
+          <label for="inputP2">Pemain Atas (Merah)</label>
+          <input id="inputP2" type="text" maxlength="10" value="Merah" />
+        </div>
+      </div>
+
+      <div class="field-box">
+        <label>Jumlah Kelereng di Lingkaran</label>
+        <div class="count-row">
+          <button class="count-opt" data-count="7">7<span>Cepat</span></button>
+          <button class="count-opt selected" data-count="11">11<span>Pas</span></button>
+          <button class="count-opt" data-count="15">15<span>Rame</span></button>
+        </div>
+      </div>
+
+      <button class="primary-cta" id="btnStart">Lanjut ke Suit Giliran!</button>
+    </div>
+  </div>
+
+  <!-- Split-Screen Suit Modal -->
+  <div class="overlay-backdrop" id="suitModal">
+    <div class="suit-arena">
+      <div class="suit-half rotated">
+        <div class="suit-tag" id="suitTag1">Merah</div>
+        <div class="modal-sub" id="suitPrompt1">Pilih Suit untuk menentukan siapa sentil duluan!</div>
+        <div class="suit-choices" id="suitChoices1">
+          <button class="suit-btn" data-p="1" data-pick="batu"><span class="emo">&#9994;</span>Batu</button>
+          <button class="suit-btn" data-p="1" data-pick="gunting"><span class="emo">&#9996;&#65039;</span>Gunting</button>
+          <button class="suit-btn" data-p="1" data-pick="kertas"><span class="emo">&#128400;&#65039;</span>Kertas</button>
+        </div>
+        <div class="suit-locked" id="suitLocked1" style="display:none;">Siap! &#128274;</div>
+      </div>
+
+      <div class="suit-mid-bar">
+        <span class="suit-vs-badge" id="suitCenterBadge">SUIT PENENTU GILIRAN</span>
+        <button class="suit-skip-btn" id="btnSkipSuit">Acak Saja</button>
+      </div>
+
+      <div class="suit-half">
+        <div class="suit-tag" id="suitTag0">Biru</div>
+        <div class="modal-sub" id="suitPrompt0">Pilih Suit untuk menentukan siapa sentil duluan!</div>
+        <div class="suit-choices" id="suitChoices0">
+          <button class="suit-btn" data-p="0" data-pick="batu"><span class="emo">&#9994;</span>Batu</button>
+          <button class="suit-btn" data-p="0" data-pick="gunting"><span class="emo">&#9996;&#65039;</span>Gunting</button>
+          <button class="suit-btn" data-p="0" data-pick="kertas"><span class="emo">&#128400;&#65039;</span>Kertas</button>
+        </div>
+        <div class="suit-locked" id="suitLocked0" style="display:none;">Siap! &#128274;</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules Modal -->
+  <div class="overlay-backdrop" id="rulesModal">
+    <div class="modal-card">
+      <div class="modal-title">&#128214; Aturan Tradisional</div>
+      <div class="rules-list">
+        <div>&#127919; <b>Cara Sentil:</b> Sentuh *gacoan* milikmu, tarik ke belakang untuk membidik &amp; atur tenaga, lalu lepas!</div>
+        <div>&#9898; <b>Keluar Lingkaran:</b> Setiap kelereng yang berhasil keluar dari garis kapur menjadi milikmu dan memberi <b>bonus main lagi</b>.</div>
+        <div>&#128205; <b>Posisi Lanjutan:</b> Jika *gacoan* berhenti di luar lingkaran, sentilan berikutnya dimulai dari titik itu. Jika berhenti di dalam lingkaran tanpa ada yang keluar, *gacoan* kembali ke garis awal dan giliran berpindah.</div>
+        <div>&#127942; <b>Menang:</b> Siapa yang lebih dulu mengoleksi lebih dari separuh kelereng (4 dari 7, 6 dari 11, atau 8 dari 15)!</div>
+      </div>
+      <button class="primary-cta" id="btnCloseRules">Mengerti!</button>
+    </div>
+  </div>
+
+  <!-- Win Modal -->
+  <div class="overlay-backdrop" id="winModal">
+    <div class="modal-card">
+      <div style="font-size:48px;">&#127942;</div>
+      <div class="modal-title" id="winTitle">Biru Menang!</div>
+      <p class="modal-sub" id="winSub">Kelereng terkumpul: 6 - 2</p>
+      <button class="primary-cta" id="btnRematch">Main Ronde Baru (Suit)</button>
+      <button class="secondary-cta" id="btnBackSetup">Ubah Jumlah / Nama</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // --- WEB AUDIO SYNTH (Glassy Marble Clacks!) ---
+      const SoundFX = (() => {
+        let ctx = null;
+        let enabled = true;
+
+        function ensureCtx() {
+          if (!enabled) return null;
+          if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) ctx = new AudioCtx();
+          }
+          if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+          return ctx;
+        }
+
+        function tone(freq, type = 'sine', dur = 0.08, vol = 0.14, slideTo = null, delay = 0) {
+          const c = ensureCtx();
+          if (!c) return;
+          const now = c.currentTime + delay;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.004);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        }
+
+        return {
+          toggle() {
+            enabled = !enabled;
+            if (enabled) this.click();
+            return enabled;
+          },
+          click() { tone(520, 'triangle', 0.06, 0.1, 680); },
+          flick(power) {
+            const v = Math.min(0.22, 0.06 + power * 0.15);
+            tone(180 + power * 140, 'triangle', 0.09, v, 85);
+          },
+          clack(speed) {
+            const v = Math.min(0.28, 0.04 + speed * 0.00055);
+            const base = 1850 + Math.random() * 550;
+            tone(base, 'sine', 0.055, v, base * 0.88, 0);
+            tone(base * 1.65, 'triangle', 0.032, v * 0.55, base * 1.2, 0);
+          },
+          collect() {
+            tone(659, 'sine', 0.1, 0.15, null, 0);
+            tone(880, 'sine', 0.14, 0.16, null, 0.06);
+          },
+          bonus() {
+            tone(587, 'triangle', 0.1, 0.13, null, 0);
+            tone(988, 'triangle', 0.18, 0.15, null, 0.08);
+          },
+          win() {
+            [523, 659, 784, 1046].forEach((f, i) => tone(f, 'triangle', 0.24, 0.16, null, i * 0.09));
+          }
+        };
+      })();
+
+      // --- LOGICAL ARENA ---
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const CW = 420;
+      const CH = 600;
+      const PAD = 16;
+      const CIRCLE_X = CW / 2;
+      const CIRCLE_Y = CH / 2;
+      const CIRCLE_R = 112;
+      const TARGET_R = 11.5;
+      const GACO_R = 14.5;
+      const START_Y = [CH - 62, 62]; // P0 bottom, P1 top
+      const MAX_PULL = 115;
+      const MAX_SPEED = 780;
+
+      let viewScale = 1;
+      let viewOffsetX = 0;
+      let viewOffsetY = 0;
+
+      // Pre-generate subtle static soil speckles for authentic dirt look
+      const soilSpecks = Array.from({ length: 140 }, () => ({
+        x: Math.random() * CW,
+        y: Math.random() * CH,
+        r: Math.random() * 2.2 + 0.6,
+        a: Math.random() * 0.16 + 0.04,
+        dark: Math.random() < 0.6
+      }));
+
+      // Slightly hand-drawn chalk circle wobble points
+      const chalkPts = [];
+      for (let i = 0; i <= 72; i++) {
+        const ang = (i / 72) * Math.PI * 2;
+        const jitter = Math.sin(ang * 7) * 1.4 + Math.cos(ang * 13) * 0.9;
+        chalkPts.push({
+          x: CIRCLE_X + Math.cos(ang) * (CIRCLE_R + jitter),
+          y: CIRCLE_Y + Math.sin(ang) * (CIRCLE_R + jitter)
+        });
+      }
+
+      function resizeCanvas() {
+        const wrap = document.getElementById('arenaWrap');
+        const rect = wrap.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        canvas.style.width = `${rect.width}px`;
+        canvas.style.height = `${rect.height}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const sx = rect.width / CW;
+        const sy = rect.height / CH;
+        viewScale = Math.min(sx, sy);
+        viewOffsetX = (rect.width - CW * viewScale) / 2;
+        viewOffsetY = (rect.height - CH * viewScale) / 2;
+      }
+
+      function clientToLogical(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: (clientX - rect.left - viewOffsetX) / viewScale,
+          y: (clientY - rect.top - viewOffsetY) / viewScale
+        };
+      }
+
+      // --- STATE ---
+      const state = {
+        totalMarbles: 11,
+        names: ['Biru', 'Merah'],
+        scores: [0, 0],
+        currentPlayer: 0,
+        phase: 'idle', // 'idle' | 'aim' | 'moving' | 'over'
+        turnScoredCount: 0,
+        dragPointerId: null,
+        aimVec: { x: 0, y: 0 },
+        marbles: [], // target marbles inside circle
+        gaco: [],    // [P0 blue shooter, P1 red shooter]
+        particles: [],
+        ringFlash: 0,
+        suitPicks: [null, null],
+        suitResolving: false
+      };
+
+      const TARGET_PALETTES = [
+        { hi: '#d1fae5', mid: '#10b981', lo: '#065f46', swirl: '#fef08a' },
+        { hi: '#e0f2fe', mid: '#0ea5e9', lo: '#075985', swirl: '#bae6fd' },
+        { hi: '#fef9c3', mid: '#eab308', lo: '#854d0e', swirl: '#ffffff' },
+        { hi: '#ccfbf1', mid: '#14b8a6', lo: '#115e59', swirl: '#99f6e4' },
+        { hi: '#f3e8ff', mid: '#a855f7', lo: '#581c87', swirl: '#f5d0fe' },
+        { hi: '#ffedd5', mid: '#f97316', lo: '#9a3412', swirl: '#fde68a' }
+      ];
+
+      function initMarbles() {
+        const total = state.totalMarbles;
+        const pts = [{ x: CIRCLE_X, y: CIRCLE_Y }];
+
+        if (total === 7) {
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            pts.push({ x: CIRCLE_X + Math.cos(a) * 34, y: CIRCLE_Y + Math.sin(a) * 34 });
+          }
+        } else if (total === 11) {
+          for (let i = 0; i < 5; i++) {
+            const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+            pts.push({ x: CIRCLE_X + Math.cos(a) * 33, y: CIRCLE_Y + Math.sin(a) * 33 });
+          }
+          for (let i = 0; i < 5; i++) {
+            const a = (i / 5) * Math.PI * 2 + Math.PI / 10;
+            pts.push({ x: CIRCLE_X + Math.cos(a) * 66, y: CIRCLE_Y + Math.sin(a) * 66 });
+          }
+        } else {
+          // 15 marbles
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            pts.push({ x: CIRCLE_X + Math.cos(a) * 32, y: CIRCLE_Y + Math.sin(a) * 32 });
+          }
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+            pts.push({ x: CIRCLE_X + Math.cos(a) * 64, y: CIRCLE_Y + Math.sin(a) * 64 });
+          }
+        }
+
+        state.marbles = pts.map((p, idx) => ({
+          id: idx,
+          kind: 'target',
+          x: p.x + (Math.random() - 0.5) * 3,
+          y: p.y + (Math.random() - 0.5) * 3,
+          vx: 0,
+          vy: 0,
+          r: TARGET_R,
+          m: 1.0,
+          palette: TARGET_PALETTES[idx % TARGET_PALETTES.length],
+          active: true,
+          angle: Math.random() * Math.PI * 2
+        }));
+
+        state.gaco = [
+          {
+            id: 'g0', kind: 'gaco', owner: 0,
+            x: CIRCLE_X, y: START_Y[0], vx: 0, vy: 0,
+            r: GACO_R, m: 1.48,
+            palette: { hi: '#bfdbfe', mid: '#2563eb', lo: '#1e3a8a', swirl: '#fde047' },
+            active: true, angle: 0
+          },
+          {
+            id: 'g1', kind: 'gaco', owner: 1,
+            x: CIRCLE_X, y: START_Y[1], vx: 0, vy: 0,
+            r: GACO_R, m: 1.48,
+            palette: { hi: '#fecdd3', mid: '#e11d48', lo: '#881337', swirl: '#fde047' },
+            active: true, angle: 0
+          }
+        ];
+      }
+
+      // --- DOM ---
+      const dom = {
+        stages: [document.getElementById('stage0'), document.getElementById('stage1')],
+        nameEls: [document.getElementById('nameP1'), document.getElementById('nameP2')],
+        subEls: [document.getElementById('subP1'), document.getElementById('subP2')],
+        scoreEls: [document.getElementById('scoreP1'), document.getElementById('scoreP2')],
+        dotsEls: [document.getElementById('dotsP1'), document.getElementById('dotsP2')],
+        remainLabel: document.getElementById('remainLabel'),
+        bannerWrap: document.getElementById('bannerWrap'),
+
+        setupModal: document.getElementById('setupModal'),
+        inputP1: document.getElementById('inputP1'),
+        inputP2: document.getElementById('inputP2'),
+        btnStart: document.getElementById('btnStart'),
+
+        suitModal: document.getElementById('suitModal'),
+        suitTags: [document.getElementById('suitTag0'), document.getElementById('suitTag1')],
+        suitPrompts: [document.getElementById('suitPrompt0'), document.getElementById('suitPrompt1')],
+        suitChoices: [document.getElementById('suitChoices0'), document.getElementById('suitChoices1')],
+        suitLocked: [document.getElementById('suitLocked0'), document.getElementById('suitLocked1')],
+        suitCenterBadge: document.getElementById('suitCenterBadge'),
+        btnSkipSuit: document.getElementById('btnSkipSuit'),
+
+        rulesModal: document.getElementById('rulesModal'),
+        btnRules: document.getElementById('btnRules'),
+        btnCloseRules: document.getElementById('btnCloseRules'),
+        btnSound: document.getElementById('btnSound'),
+        btnSetup: document.getElementById('btnSetup'),
+
+        winModal: document.getElementById('winModal'),
+        winTitle: document.getElementById('winTitle'),
+        winSub: document.getElementById('winSub'),
+        btnRematch: document.getElementById('btnRematch'),
+        btnBackSetup: document.getElementById('btnBackSetup')
+      };
+
+      function showBanner(text) {
+        const el = document.createElement('div');
+        el.className = 'fx-banner';
+        el.textContent = text;
+        dom.bannerWrap.appendChild(el);
+        setTimeout(() => el.remove(), 1300);
+      }
+
+      function spawnDust(x, y, colors, count = 16, spd = 120) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const v = (Math.random() * 0.7 + 0.3) * spd;
+          state.particles.push({
+            x, y,
+            vx: Math.cos(ang) * v,
+            vy: Math.sin(ang) * v,
+            r: Math.random() * 4 + 2,
+            color: colors[i % colors.length],
+            life: 1,
+            decay: 1.5 + Math.random() * 0.9
+          });
+        }
+      }
+
+      function updateUI(customMsg = null) {
+        const remain = state.marbles.filter(m => m.active).length;
+        dom.remainLabel.textContent = `Sisa: ${remain}`;
+
+        [0, 1].forEach(idx => {
+          const isTurn = state.currentPlayer === idx && state.phase !== 'over';
+          dom.nameEls[idx].textContent = state.names[idx];
+          dom.scoreEls[idx].textContent = state.scores[idx];
+          dom.stages[idx].classList.toggle('active-turn', isTurn);
+
+          if (isTurn && customMsg) {
+            dom.subEls[idx].textContent = customMsg;
+          } else {
+            dom.subEls[idx].textContent = isTurn ? 'Tarik & lepas gacoan!' : 'Menunggu giliran';
+          }
+
+          dom.dotsEls[idx].innerHTML = '';
+          for (let i = 0; i < state.scores[idx]; i++) {
+            const dot = document.createElement('span');
+            dot.className = 'mini-marble';
+            dom.dotsEls[idx].appendChild(dot);
+          }
+        });
+      }
+
+      // --- POINTER SLINGSHOT CONTROLS ---
+      canvas.addEventListener('pointerdown', e => {
+        if (state.phase !== 'idle') return;
+        const pt = clientToLogical(e.clientX, e.clientY);
+        const shooter = state.gaco[state.currentPlayer];
+        const dist = Math.hypot(pt.x - shooter.x, pt.y - shooter.y);
+
+        if (dist <= shooter.r + 34) {
+          e.preventDefault();
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+          state.phase = 'aim';
+          state.dragPointerId = e.pointerId;
+          state.aimVec = { x: 0, y: 0 };
+        }
+      });
+
+      canvas.addEventListener('pointermove', e => {
+        if (state.phase !== 'aim' || e.pointerId !== state.dragPointerId) return;
+        e.preventDefault();
+        const pt = clientToLogical(e.clientX, e.clientY);
+        const shooter = state.gaco[state.currentPlayer];
+        let dx = shooter.x - pt.x;
+        let dy = shooter.y - pt.y;
+        const len = Math.hypot(dx, dy);
+        if (len > MAX_PULL) {
+          dx = (dx / len) * MAX_PULL;
+          dy = (dy / len) * MAX_PULL;
+        }
+        state.aimVec = { x: dx, y: dy };
+      });
+
+      function releaseAim(e) {
+        if (state.phase !== 'aim' || e.pointerId !== state.dragPointerId) return;
+        state.dragPointerId = null;
+        const pullLen = Math.hypot(state.aimVec.x, state.aimVec.y);
+        if (pullLen < 12) {
+          state.phase = 'idle';
+          state.aimVec = { x: 0, y: 0 };
+          return;
+        }
+
+        const shooter = state.gaco[state.currentPlayer];
+        const power = pullLen / MAX_PULL;
+        const speed = 160 + power * (MAX_SPEED - 160);
+        shooter.vx = (state.aimVec.x / pullLen) * speed;
+        shooter.vy = (state.aimVec.y / pullLen) * speed;
+
+        SoundFX.flick(power);
+        spawnDust(shooter.x, shooter.y, ['#fef3c7', '#e7c9a9', '#b08968'], 12, 90 + power * 90);
+
+        state.aimVec = { x: 0, y: 0 };
+        state.turnScoredCount = 0;
+        state.phase = 'moving';
+        updateUI('Meluncur...');
+      }
+
+      canvas.addEventListener('pointerup', releaseAim);
+      canvas.addEventListener('pointercancel', releaseAim);
+
+      // --- PHYSICS ---
+      function resolveCirclePair(a, b) {
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = a.r + b.r;
+        if (dist >= minDist || dist < 0.0001) return;
+
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const overlap = minDist - dist;
+        const totalM = a.m + b.m;
+        a.x -= nx * overlap * (b.m / totalM);
+        a.y -= ny * overlap * (b.m / totalM);
+        b.x += nx * overlap * (a.m / totalM);
+        b.y += ny * overlap * (a.m / totalM);
+
+        const rvx = b.vx - a.vx;
+        const rvy = b.vy - a.vy;
+        const velAlongNormal = rvx * nx + rvy * ny;
+        if (velAlongNormal > 0) return;
+
+        const e = 0.92; // lively glass bounce
+        const j = (-(1 + e) * velAlongNormal) / (1 / a.m + 1 / b.m);
+        const impX = j * nx;
+        const impY = j * ny;
+
+        a.vx -= impX / a.m;
+        a.vy -= impY / a.m;
+        b.vx += impX / b.m;
+        b.vy += impY / b.m;
+
+        const impactSpeed = Math.abs(velAlongNormal);
+        if (impactSpeed > 25) {
+          SoundFX.clack(impactSpeed);
+          spawnDust((a.x + b.x) / 2, (a.y + b.y) / 2, ['#ffffff', '#fef08a'], 5, 65);
+        }
+      }
+
+      function stepPhysics(dt) {
+        // Decay effects
+        state.ringFlash = Math.max(0, state.ringFlash - dt * 2.5);
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= 0.92;
+          p.vy *= 0.92;
+          p.life -= p.decay * dt;
+          if (p.life <= 0) state.particles.splice(i, 1);
+        }
+
+        if (state.phase !== 'moving') return;
+
+        const all = [
+          ...state.marbles.filter(m => m.active),
+          ...state.gaco
+        ];
+
+        const SUB = 4;
+        const sdt = dt / SUB;
+        const friction = Math.pow(0.976, sdt * 60);
+
+        for (let s = 0; s < SUB; s++) {
+          for (const b of all) {
+            b.x += b.vx * sdt;
+            b.y += b.vy * sdt;
+            b.vx *= friction;
+            b.vy *= friction;
+            b.angle += Math.hypot(b.vx, b.vy) * sdt * 0.06;
+
+            // Soft earthen arena borders
+            if (b.x - b.r < PAD) {
+              b.x = PAD + b.r;
+              b.vx = Math.abs(b.vx) * 0.72;
+            } else if (b.x + b.r > CW - PAD) {
+              b.x = CW - PAD - b.r;
+              b.vx = -Math.abs(b.vx) * 0.72;
+            }
+            if (b.y - b.r < PAD) {
+              b.y = PAD + b.r;
+              b.vy = Math.abs(b.vy) * 0.72;
+            } else if (b.y + b.r > CH - PAD) {
+              b.y = CH - PAD - b.r;
+              b.vy = -Math.abs(b.vy) * 0.72;
+            }
+          }
+
+          // Pairwise collisions
+          for (let i = 0; i < all.length; i++) {
+            for (let j = i + 1; j < all.length; j++) {
+              resolveCirclePair(all[i], all[j]);
+            }
+          }
+
+          // Check target marbles knocked outside chalk circle!
+          for (const m of state.marbles) {
+            if (!m.active) continue;
+            const dFromCenter = Math.hypot(m.x - CIRCLE_X, m.y - CIRCLE_Y);
+            if (dFromCenter > CIRCLE_R + m.r * 0.25) {
+              m.active = false;
+              state.scores[state.currentPlayer] += 1;
+              state.turnScoredCount += 1;
+              state.ringFlash = 1.0;
+              SoundFX.collect();
+              spawnDust(m.x, m.y, ['#fef08a', '#10b981', '#ffffff'], 20, 140);
+              updateUI(`Keluar! +${state.turnScoredCount}`);
+            }
+          }
+        }
+
+        // Stop check
+        let maxSpd = 0;
+        for (const b of all) {
+          const sp = Math.hypot(b.vx, b.vy);
+          if (sp < 9) { b.vx = 0; b.vy = 0; }
+          else if (sp > maxSpd) maxSpd = sp;
+        }
+
+        if (maxSpd === 0) {
+          endTurn();
+        }
+      }
+
+      function endTurn() {
+        const p = state.currentPlayer;
+        const shooter = state.gaco[p];
+        const neededToWin = Math.floor(state.totalMarbles / 2) + 1;
+        const remain = state.marbles.filter(m => m.active).length;
+
+        // Check Victory
+        if (state.scores[p] >= neededToWin || remain === 0) {
+          state.phase = 'over';
+          SoundFX.win();
+          spawnDust(CIRCLE_X, CIRCLE_Y, ['#facc15', '#3b82f6', '#e11d48', '#22c55e', '#fff'], 55, 220);
+
+          const winner = state.scores[0] >= state.scores[1] ? 0 : 1;
+          dom.winTitle.textContent = `${state.names[winner]} Menang!`;
+          dom.winSub.textContent = `Hasil: ${state.names[0]} (${state.scores[0]}) - ${state.names[1]} (${state.scores[1]})`;
+          updateUI('Selesai!');
+          setTimeout(() => dom.winModal.classList.add('open'), 500);
+          return;
+        }
+
+        const shooterInsideCircle = Math.hypot(shooter.x - CIRCLE_X, shooter.y - CIRCLE_Y) < CIRCLE_R;
+
+        if (state.turnScoredCount > 0) {
+          // Bonus turn! If gacoan ended up inside, place safely back at start line.
+          if (shooterInsideCircle) {
+            shooter.x = CIRCLE_X;
+            shooter.y = START_Y[p];
+          }
+          SoundFX.bonus();
+          showBanner(`+${state.turnScoredCount} KELERENG! SENTIL LAGI!`);
+          state.phase = 'idle';
+          updateUI('Bonus sentil lagi!');
+        } else {
+          // Missed: if gacoan stopped inside chalk circle, reset it back to start line
+          if (shooterInsideCircle) {
+            shooter.x = CIRCLE_X;
+            shooter.y = START_Y[p];
+            showBanner('GACOAN DI DALAM • GANTI GILIRAN');
+          } else {
+            showBanner(`GILIRAN ${state.names[1 - p].toUpperCase()}`);
+          }
+          state.currentPlayer = 1 - p;
+          state.phase = 'idle';
+          updateUI();
+        }
+      }
+
+      // --- RENDER ---
+      function drawGround() {
+        // Textured dirt arena
+        ctx.fillStyle = '#c89e6c';
+        ctx.beginPath();
+        ctx.roundRect(PAD, PAD, CW - PAD * 2, CH - PAD * 2, 24);
+        ctx.fill();
+
+        ctx.strokeStyle = '#6f4e2e';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Soil speckles
+        for (const sp of soilSpecks) {
+          if (sp.x < PAD + 6 || sp.x > CW - PAD - 6 || sp.y < PAD + 6 || sp.y > CH - PAD - 6) continue;
+          ctx.fillStyle = sp.dark ? `rgba(92,58,28,${sp.a})` : `rgba(255,244,224,${sp.a})`;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Start lines (dashed earthen lines)
+        ctx.save();
+        ctx.setLineDash([7, 7]);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(29,78,216,0.45)';
+        ctx.beginPath();
+        ctx.moveTo(46, START_Y[0]);
+        ctx.lineTo(CW - 46, START_Y[0]);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(190,18,60,0.45)';
+        ctx.beginPath();
+        ctx.moveTo(46, START_Y[1]);
+        ctx.lineTo(CW - 46, START_Y[1]);
+        ctx.stroke();
+        ctx.restore();
+
+        // Subtle inner shadow of chalk circle
+        ctx.fillStyle = 'rgba(111,78,46,0.12)';
+        ctx.beginPath();
+        ctx.arc(CIRCLE_X, CIRCLE_Y, CIRCLE_R, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hand-drawn white chalk circle
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = state.ringFlash > 0
+          ? `rgba(254,240,138,${0.8 + state.ringFlash * 0.2})`
+          : 'rgba(255,252,245,0.9)';
+        ctx.lineWidth = state.ringFlash > 0 ? 5.5 + state.ringFlash * 2 : 5;
+        ctx.beginPath();
+        chalkPts.forEach((p, i) => {
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawMarble(m, highlight = false) {
+        // Active player gacoan pulse ring
+        if (highlight) {
+          const pulse = (Math.sin(performance.now() * 0.008) + 1) * 0.5;
+          ctx.strokeStyle = `rgba(250,204,21,${0.45 + pulse * 0.5})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, m.r + 5 + pulse * 4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Ground shadow
+        ctx.fillStyle = 'rgba(42,26,12,0.34)';
+        ctx.beginPath();
+        ctx.arc(m.x + 2.5, m.y + 3.5, m.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glass body
+        const g = ctx.createRadialGradient(m.x - m.r * 0.35, m.y - m.r * 0.35, 1.5, m.x, m.y, m.r);
+        g.addColorStop(0, m.palette.hi);
+        g.addColorStop(0.55, m.palette.mid);
+        g.addColorStop(1, m.palette.lo);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Internal cat-eye swirl
+        ctx.save();
+        ctx.translate(m.x, m.y);
+        ctx.rotate(m.angle);
+        ctx.strokeStyle = m.palette.swirl;
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = m.kind === 'gaco' ? 3.2 : 2.3;
+        ctx.beginPath();
+        ctx.moveTo(-m.r * 0.45, -m.r * 0.15);
+        ctx.quadraticCurveTo(0, m.r * 0.42, m.r * 0.48, -m.r * 0.12);
+        ctx.stroke();
+        ctx.restore();
+
+        // Outer glass rim
+        ctx.strokeStyle = '#271c12';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Glossy specular dot
+        ctx.fillStyle = 'rgba(255,255,255,0.82)';
+        ctx.beginPath();
+        ctx.ellipse(m.x - m.r * 0.32, m.y - m.r * 0.34, m.r * 0.28, m.r * 0.16, -0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function drawAimGuide() {
+        if (state.phase !== 'aim') return;
+        const len = Math.hypot(state.aimVec.x, state.aimVec.y);
+        if (len < 10) return;
+        const shooter = state.gaco[state.currentPlayer];
+        const power = len / MAX_PULL;
+        const nx = state.aimVec.x / len;
+        const ny = state.aimVec.y / len;
+
+        // Pull-back rubber line
+        ctx.strokeStyle = 'rgba(39,28,18,0.55)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(shooter.x, shooter.y);
+        ctx.lineTo(shooter.x - state.aimVec.x, shooter.y - state.aimVec.y);
+        ctx.stroke();
+
+        // Forward dashed trajectory
+        ctx.save();
+        ctx.setLineDash([7, 7]);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = power > 0.72 ? '#ef4444' : power > 0.4 ? '#facc15' : '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(shooter.x, shooter.y);
+        ctx.lineTo(shooter.x + nx * (40 + power * 185), shooter.y + ny * (40 + power * 185));
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawParticles() {
+        for (const p of state.particles) {
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function render() {
+        const rect = canvas.getBoundingClientRect();
+        ctx.clearRect(0, 0, rect.width, rect.height);
+        ctx.save();
+        ctx.translate(viewOffsetX, viewOffsetY);
+        ctx.scale(viewScale, viewScale);
+
+        drawGround();
+        for (const m of state.marbles) {
+          if (m.active) drawMarble(m, false);
+        }
+        drawAimGuide();
+        drawMarble(state.gaco[0], state.phase === 'idle' && state.currentPlayer === 0);
+        drawMarble(state.gaco[1], state.phase === 'idle' && state.currentPlayer === 1);
+        drawParticles();
+
+        ctx.restore();
+      }
+
+      // --- LOOP ---
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.032, (now - lastTime) / 1000);
+        lastTime = now;
+        stepPhysics(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // --- SUIT ---
+      const SUIT_EMO = { batu: '\u270A', gunting: '\u270C\uFE0F', kertas: '\uD83D\uDD90\uFE0F' };
+
+      function openSuitModal() {
+        state.suitPicks = [null, null];
+        state.suitResolving = false;
+        [0, 1].forEach(p => {
+          dom.suitTags[p].textContent = state.names[p];
+          dom.suitPrompts[p].textContent = 'Pilih Suit untuk menentukan siapa sentil duluan!';
+          dom.suitChoices[p].style.display = 'grid';
+          dom.suitLocked[p].style.display = 'none';
+          dom.suitLocked[p].textContent = 'Siap! \uD83D\uDD12';
+        });
+        dom.suitCenterBadge.textContent = 'SUIT PENENTU GILIRAN';
+        dom.suitModal.classList.add('open');
+      }
+
+      function resolveSuit() {
+        state.suitResolving = true;
+        const [p0, p1] = state.suitPicks;
+        SoundFX.click();
+        [0, 1].forEach(p => {
+          dom.suitLocked[p].textContent = `${SUIT_EMO[state.suitPicks[p]]} ${state.suitPicks[p].toUpperCase()}`;
+        });
+
+        setTimeout(() => {
+          if (p0 === p1) {
+            dom.suitCenterBadge.textContent = 'SERI! PILIH LAGI!';
+            setTimeout(openSuitModal, 850);
+            return;
+          }
+          const p0Wins =
+            (p0 === 'batu' && p1 === 'gunting') ||
+            (p0 === 'gunting' && p1 === 'kertas') ||
+            (p0 === 'kertas' && p1 === 'batu');
+          const winner = p0Wins ? 0 : 1;
+          SoundFX.bonus();
+          dom.suitCenterBadge.textContent = `${state.names[winner].toUpperCase()} SENTIL DULUAN!`;
+          setTimeout(() => {
+            dom.suitModal.classList.remove('open');
+            startRound(winner);
+          }, 1050);
+        }, 620);
+      }
+
+      function startRound(firstPlayer = 0) {
+        state.scores = [0, 0];
+        state.currentPlayer = firstPlayer;
+        state.phase = 'idle';
+        state.turnScoredCount = 0;
+        state.particles = [];
+        initMarbles();
+        updateUI();
+        showBanner(`${state.names[firstPlayer].toUpperCase()} SENTIL DULUAN!`);
+      }
+
+      // --- UI LISTENERS ---
+      document.querySelectorAll('.count-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          SoundFX.click();
+          document.querySelectorAll('.count-opt').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          state.totalMarbles = Number(btn.dataset.count);
+        });
+      });
+
+      document.querySelectorAll('.suit-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.suitResolving) return;
+          const pIdx = Number(btn.dataset.p);
+          if (state.suitPicks[pIdx]) return;
+          SoundFX.click();
+          state.suitPicks[pIdx] = btn.dataset.pick;
+          dom.suitChoices[pIdx].style.display = 'none';
+          dom.suitLocked[pIdx].style.display = 'block';
+          dom.suitPrompts[pIdx].textContent = 'Menunggu lawan memilih...';
+          if (state.suitPicks[0] && state.suitPicks[1]) resolveSuit();
+        });
+      });
+
+      dom.btnSkipSuit.addEventListener('click', () => {
+        SoundFX.click();
+        const starter = Math.random() < 0.5 ? 0 : 1;
+        dom.suitModal.classList.remove('open');
+        startRound(starter);
+      });
+
+      dom.btnStart.addEventListener('click', () => {
+        SoundFX.click();
+        state.names[0] = dom.inputP1.value.trim() || 'Biru';
+        state.names[1] = dom.inputP2.value.trim() || 'Merah';
+        dom.setupModal.classList.remove('open');
+        initMarbles();
+        updateUI();
+        openSuitModal();
+      });
+
+      dom.btnSound.addEventListener('click', () => {
+        const on = SoundFX.toggle();
+        dom.btnSound.innerHTML = on ? '&#128266;' : '&#128263;';
+        dom.btnSound.classList.toggle('active-sound', on);
+      });
+
+      dom.btnRules.addEventListener('click', () => {
+        SoundFX.click();
+        dom.rulesModal.classList.add('open');
+      });
+
+      dom.btnCloseRules.addEventListener('click', () => {
+        SoundFX.click();
+        dom.rulesModal.classList.remove('open');
+      });
+
+      dom.btnSetup.addEventListener('click', () => {
+        SoundFX.click();
+        dom.setupModal.classList.add('open');
+      });
+
+      dom.btnRematch.addEventListener('click', () => {
+        SoundFX.click();
+        dom.winModal.classList.remove('open');
+        openSuitModal();
+      });
+
+      dom.btnBackSetup.addEventListener('click', () => {
+        SoundFX.click();
+        dom.winModal.classList.remove('open');
+        dom.setupModal.classList.add('open');
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('load', () => {
+        resizeCanvas();
+        initMarbles();
+        updateUI();
+        lastTime = performance.now();
+        requestAnimationFrame(loop);
+      });
+    })();
+  </script>
+</body>
+</html>
