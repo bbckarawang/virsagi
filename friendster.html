@@ -23,7 +23,7 @@
       --fs-unek: #fff8f1;
       --fs-unek-border: #fdba74;
       --shadow-sm: 0 2px 6px rgba(16, 50, 94, 0.06);
-      --shadow-md: 0 6px 18px rgba(16, 50, 94, 0.12);
+      --shadow-md: 0 6px 18px rgba(16, 50, 94, 0.14);
     }
 
     * { box-sizing: border-box; }
@@ -192,6 +192,12 @@
       font-size: 30px;
       overflow: hidden;
       box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .avatar:hover, .mini-avatar.clickable:hover {
+      transform: scale(1.04);
+      box-shadow: 0 4px 10px rgba(26,77,143,0.22);
     }
     .avatar.desy { background: #fce7f3; border-color: #f9a8d4; }
     .avatar img, .mini-avatar img {
@@ -424,7 +430,9 @@
       font-size: 18px;
       flex-shrink: 0;
       overflow: hidden;
+      transition: transform 0.15s, box-shadow 0.15s;
     }
+    .mini-avatar.clickable { cursor: pointer; }
     .mini-avatar.desy { background: #fce7f3; border-color: #f9a8d4; }
     .post-meta { font-size: 11px; color: var(--fs-muted); margin-top: 2px; }
     .badge {
@@ -542,15 +550,16 @@
     .testi-item { padding: 7px 0; border-bottom: 1px dashed #e2e8f0; font-size: 12px; }
     .testi-item:last-child { border-bottom: 0; }
 
-    /* Edit Modal */
+    /* Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.5);
+      background: rgba(15, 23, 42, 0.55);
       display: none;
       place-items: center;
       z-index: 200;
       padding: 14px;
+      backdrop-filter: blur(2px);
     }
     .modal-backdrop.open { display: grid; }
     .modal-card {
@@ -561,6 +570,75 @@
       border: 1px solid var(--fs-border);
       box-shadow: var(--shadow-md);
       overflow: hidden;
+    }
+
+    /* Avatar Zoom Lightbox */
+    .lightbox-card {
+      width: 100%;
+      max-width: 420px;
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.45);
+      border: 1px solid rgba(255,255,255,0.14);
+      animation: fadeUp 0.18s ease;
+    }
+    .lightbox-head {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255,255,255,0.06);
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .lightbox-stage {
+      width: 100%;
+      height: 360px;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #020617;
+      padding: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .lightbox-stage img {
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 10px;
+      object-fit: contain;
+      cursor: zoom-in;
+      transition: transform 0.22s ease;
+      transform-origin: center center;
+    }
+    .lightbox-stage img.zoomed {
+      max-width: none;
+      max-height: none;
+      width: 165%;
+      cursor: zoom-out;
+    }
+    .lightbox-emoji {
+      font-size: 96px;
+      line-height: 1;
+    }
+    .lightbox-foot {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255,255,255,0.05);
+      border-top: 1px solid rgba(255,255,255,0.1);
+    }
+    .lightbox-caption {
+      font-size: 12px;
+      color: #cbd5e1;
+      font-style: italic;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     /* Toast */
@@ -629,7 +707,7 @@
         <div class="box-body">
           <div class="profile-row">
             <div class="avatar-wrap">
-              <div class="avatar" id="myAvatar">🧢</div>
+              <div class="avatar" id="myAvatar" title="Klik untuk memperbesar foto profil" onclick="openAvatarZoom(currentUser)">🧢</div>
               <label class="dp-upload-btn" title="Ganti Foto Profil">
                 📷
                 <input type="file" accept="image/*" style="display:none;" onchange="handleAvatarUpload(event)" />
@@ -638,6 +716,7 @@
             <div class="profile-info">
               <h2 id="myName">Irfan</h2>
               <div style="font-size:11px;color:var(--fs-muted);">Mood: <b id="myMoodText">Senang 😊</b></div>
+              <div style="font-size:10px;color:var(--fs-muted);margin-top:2px;">Ketuk foto untuk zoom</div>
             </div>
           </div>
 
@@ -667,7 +746,7 @@
           </div>
 
           <div class="partner-mini">
-            <div class="mini-avatar" id="partnerAvatar">🌸</div>
+            <div class="mini-avatar clickable" id="partnerAvatar" title="Klik untuk memperbesar foto profil" onclick="openAvatarZoom(currentUser === 'irfan' ? 'desy' : 'irfan')">🌸</div>
             <div style="min-width:0;">
               <b id="partnerName">Desy</b> • <span id="partnerMood" style="font-size:11px;color:var(--fs-muted);">Santai</span>
               <div style="font-style:italic;color:var(--fs-muted);margin-top:2px;word-break:break-word;" id="partnerShoutout">"Lagi pengen cerita..."</div>
@@ -756,7 +835,7 @@
   </main>
 
   <!-- Edit Post Modal -->
-  <div class="modal-backdrop" id="editModal">
+  <div class="modal-backdrop" id="editModal" onclick="if(event.target===this) closeEditModal()">
     <div class="modal-card">
       <div class="box-header">
         <span>Edit Postingan</span>
@@ -788,12 +867,30 @@
     </div>
   </div>
 
+  <!-- Avatar Zoom Lightbox Modal -->
+  <div class="modal-backdrop" id="avatarZoomModal" onclick="if(event.target===this) closeAvatarZoom()">
+    <div class="lightbox-card">
+      <div class="lightbox-head">
+        <div>
+          <b id="zoomUserName" style="font-size:14px;">Profil</b>
+          <span id="zoomUserMood" style="font-size:11px;color:#94a3b8;margin-left:6px;"></span>
+        </div>
+        <button class="btn ghost small" onclick="closeAvatarZoom()">✕ Tutup</button>
+      </div>
+      <div class="lightbox-stage" id="zoomStage"></div>
+      <div class="lightbox-foot">
+        <div class="lightbox-caption" id="zoomShoutout"></div>
+        <button class="btn orange small" id="btnToggleZoom" onclick="toggleAvatarZoom()">🔍 Zoom In</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast-container"></div>
 
   <script>
     // =========================================================================
     // 1. KONFIGURASI SUPABASE
-    //    Cukup tempel 'anon public' key dari Project Settings -> API di VirSagi
+    //    Tempel 'anon public' key dari Project Settings -> API di VirSagi
     // =========================================================================
     const SUPABASE_URL = 'https://rnzhtgkxnbngdvdtexho.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_G1U2HYU1rmrIc5vbjg54Vg_VWJ2oUx_'; // <-- TEMPEL ANON KEY KAMU DI SINI
@@ -811,8 +908,8 @@
     let currentFilter = 'all';
     let currentDateFilter = '';
     let pendingMediaFile = null;
-    let pendingMediaPreview = '';
     let pendingMediaType = '';
+    let isAvatarZoomed = false;
 
     let state = {
       profiles: {
@@ -848,7 +945,7 @@
       el.className = 'toast';
       el.textContent = msg;
       wrap.appendChild(el);
-      setTimeout(() => el.remove(), 2700);
+      setTimeout(() => el.remove(), 3000);
     }
 
     function escapeHtml(str) {
@@ -897,7 +994,7 @@
     // =========================================================================
     // 4. UPLOAD HELPER (SUPABASE STORAGE + KOMPRESI FOTO)
     // =========================================================================
-    function compressImageToBlob(file, maxW = 1080, quality = 0.8) {
+    function compressImageToBlob(file, maxW = 1080, quality = 0.82) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => {
@@ -946,6 +1043,7 @@
             sb.from('fs_comments').select('*').order('created_at', { ascending: true }),
             sb.from('fs_testimonials').select('*').order('created_at', { ascending: false })
           ]);
+          if (profRes.error) throw profRes.error;
           if (profRes.data) profRes.data.forEach(p => { state.profiles[p.id] = p; });
           if (postRes.data) state.posts = postRes.data;
           if (comRes.data) state.comments = comRes.data;
@@ -953,9 +1051,10 @@
           dot.classList.add('online');
           txt.textContent = 'Online • Terhubung ke Supabase VirSagi';
         } catch (err) {
+          console.error('Load Supabase error:', err);
           dot.classList.remove('online');
           txt.textContent = 'Gagal konek Supabase — cek SQL & Anon Key';
-          showToast('Gagal memuat dari Supabase.');
+          showToast('Gagal memuat: ' + (err.message || 'Cek koneksi Supabase.'));
         }
       } else {
         loadLocal();
@@ -966,7 +1065,7 @@
     }
 
     // =========================================================================
-    // 6. USER, AVATAR UPLOAD & SHOUTOUT
+    // 6. USER, AVATAR UPLOAD, AVATAR ZOOM & SHOUTOUT
     // =========================================================================
     function switchUser(u) {
       currentUser = u;
@@ -977,16 +1076,61 @@
       renderFeed();
     }
 
+    function openAvatarZoom(userId) {
+      const p = state.profiles[userId] || {};
+      const name = p.display_name || (userId === 'irfan' ? 'Irfan' : 'Desy');
+      const stage = document.getElementById('zoomStage');
+      const zoomBtn = document.getElementById('btnToggleZoom');
+      isAvatarZoomed = false;
+
+      document.getElementById('zoomUserName').textContent = name;
+      document.getElementById('zoomUserMood').textContent = p.mood || '';
+      document.getElementById('zoomShoutout').textContent = p.shoutout ? `"${p.shoutout}"` : 'Foto profil';
+
+      if (p.avatar_url) {
+        stage.innerHTML = `<img id="zoomImg" src="${escapeHtml(p.avatar_url)}" alt="${escapeHtml(name)}" onclick="toggleAvatarZoom()" />`;
+        zoomBtn.style.display = 'inline-flex';
+        zoomBtn.textContent = '🔍 Zoom In';
+      } else {
+        stage.innerHTML = `<div class="lightbox-emoji">${userId === 'desy' ? '🌸' : '🧢'}</div>`;
+        zoomBtn.style.display = 'none';
+      }
+
+      document.getElementById('avatarZoomModal').classList.add('open');
+      playChime(620, 0.05);
+    }
+
+    function toggleAvatarZoom() {
+      const img = document.getElementById('zoomImg');
+      const btn = document.getElementById('btnToggleZoom');
+      if (!img) return;
+      isAvatarZoomed = !isAvatarZoomed;
+      img.classList.toggle('zoomed', isAvatarZoomed);
+      btn.textContent = isAvatarZoomed ? '🔎 Normal' : '🔍 Zoom In';
+    }
+
+    function closeAvatarZoom() {
+      document.getElementById('avatarZoomModal').classList.remove('open');
+      isAvatarZoomed = false;
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeAvatarZoom();
+        closeEditModal();
+      }
+    });
+
     async function handleAvatarUpload(ev) {
       const file = ev.target.files?.[0];
       if (!file) return;
       showToast('Mengunggah foto profil...');
       try {
-        const { blob, dataUrl } = await compressImageToBlob(file, 420, 0.85);
+        const { blob, dataUrl } = await compressImageToBlob(file, 720, 0.86);
         let avatarUrl = dataUrl;
         if (useSupabase) {
           avatarUrl = await uploadToSupabaseStorage(blob, 'avatars', 'jpg');
-          await sb.from('fs_profiles').upsert({
+          const { error } = await sb.from('fs_profiles').upsert({
             id: currentUser,
             display_name: currentUser === 'irfan' ? 'Irfan' : 'Desy',
             shoutout: state.profiles[currentUser].shoutout || '',
@@ -994,15 +1138,17 @@
             avatar_url: avatarUrl,
             updated_at: new Date().toISOString()
           });
+          if (error) throw new Error('DB: ' + error.message);
         }
         state.profiles[currentUser].avatar_url = avatarUrl;
         if (!useSupabase) saveLocal();
         playChime(760, 0.08);
-        showToast('Foto profil berhasil diganti!');
+        showToast('Foto profil berhasil disimpan!');
         renderProfiles();
         renderFeed();
       } catch (e) {
-        showToast('Gagal upload DP. Pastikan bucket fs-media sudah dibuat.');
+        console.error('Upload DP error:', e);
+        showToast('Gagal simpan DP: ' + (e.message || 'Cek bucket fs-media & tabel fs_profiles.'));
       }
       ev.target.value = '';
     }
@@ -1022,7 +1168,10 @@
           avatar_url: p.avatar_url || '',
           updated_at: new Date().toISOString()
         });
-        if (error) return showToast('Gagal update shoutout.');
+        if (error) {
+          console.error('Update shoutout error:', error);
+          return showToast('Gagal update shoutout: ' + error.message);
+        }
       }
       state.profiles[currentUser] = { ...p, shoutout: newShout, mood };
       if (!useSupabase) saveLocal();
@@ -1085,7 +1234,6 @@
 
     function clearPendingMedia() {
       pendingMediaFile = null;
-      pendingMediaPreview = '';
       pendingMediaType = '';
       document.getElementById('mediaFileInput').value = '';
       document.getElementById('mediaPreviewWrap').style.display = 'none';
@@ -1221,7 +1369,8 @@
         renderStats();
         renderFeed();
       } catch (e) {
-        showToast('Gagal mengunggah. Cek koneksi / bucket fs-media.');
+        console.error('Submit post error:', e);
+        showToast('Gagal mengunggah: ' + (e.message || 'Cek koneksi / bucket fs-media.'));
       } finally {
         btn.disabled = false;
         btn.textContent = 'Posting Sekarang';
@@ -1256,7 +1405,7 @@
 
       if (useSupabase) {
         const { error } = await sb.from('fs_posts').update(patch).eq('id', id);
-        if (error) return showToast('Gagal menyimpan editan.');
+        if (error) return showToast('Gagal menyimpan editan: ' + error.message);
       }
       state.posts[idx] = { ...state.posts[idx], ...patch };
       if (!useSupabase) saveLocal();
@@ -1275,7 +1424,8 @@
       renderStats();
       renderFeed();
       if (useSupabase) {
-        await sb.from('fs_posts').update({ likes_count: post.likes_count }).eq('id', postId);
+        const { error } = await sb.from('fs_posts').update({ likes_count: post.likes_count }).eq('id', postId);
+        if (error) showToast('Gagal simpan like: ' + error.message);
       } else {
         saveLocal();
       }
@@ -1284,8 +1434,12 @@
     async function deletePost(postId) {
       state.posts = state.posts.filter(p => p.id !== postId);
       state.comments = state.comments.filter(c => c.post_id !== postId);
-      if (useSupabase) await sb.from('fs_posts').delete().eq('id', postId);
-      else saveLocal();
+      if (useSupabase) {
+        const { error } = await sb.from('fs_posts').delete().eq('id', postId);
+        if (error) showToast('Gagal hapus: ' + error.message);
+      } else {
+        saveLocal();
+      }
       showToast('Postingan dihapus.');
       renderStats();
       renderFeed();
@@ -1307,7 +1461,7 @@
       };
       if (useSupabase) {
         const { data, error } = await sb.from('fs_comments').insert(newCom).select().single();
-        if (error) return showToast('Gagal kirim komentar.');
+        if (error) return showToast('Gagal kirim komentar: ' + error.message);
         state.comments.push(data);
       } else {
         newCom.id = 'com_' + Date.now();
@@ -1326,7 +1480,7 @@
       const newTesti = { author: currentUser, target, message: msg, created_at: new Date().toISOString() };
       if (useSupabase) {
         const { data, error } = await sb.from('fs_testimonials').insert(newTesti).select().single();
-        if (error) return showToast('Gagal kirim testimonial.');
+        if (error) return showToast('Gagal kirim testimonial: ' + error.message);
         state.testimonials.unshift(data);
       } else {
         newTesti.id = 't_' + Date.now();
@@ -1370,7 +1524,7 @@
 
       const pav = document.getElementById('partnerAvatar');
       pav.innerHTML = renderAvatarContent(partnerId);
-      pav.className = 'mini-avatar ' + partnerId;
+      pav.className = 'mini-avatar clickable ' + partnerId;
 
       document.getElementById('myName').textContent = me.display_name || (currentUser === 'irfan' ? 'Irfan' : 'Desy');
       document.getElementById('myMoodText').textContent = me.mood || 'Santai';
@@ -1435,7 +1589,7 @@
           <article class="post cat-${p.category}">
             <div class="post-head">
               <div class="post-author-wrap">
-                <div class="mini-avatar ${isDesy ? 'desy' : ''}">${renderAvatarContent(p.author)}</div>
+                <div class="mini-avatar clickable ${isDesy ? 'desy' : ''}" title="Klik untuk melihat foto profil" onclick="openAvatarZoom('${p.author}')">${renderAvatarContent(p.author)}</div>
                 <div>
                   <b style="color:${isDesy ? '#be185d' : '#1a4d8f'};">${isDesy ? 'Desy' : 'Irfan'}</b>
                   <span class="badge ${p.category}">${catLabel}</span>
