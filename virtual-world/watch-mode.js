@@ -1,6 +1,7 @@
 /* =========================================================
    VirSagi Watch & Listen Together - Mode 1: Watching (Tahap 2)
-   Cinema Screen + Ambient Glow + Back-View Avatars + 2-Way Sync
+   Cinema Screen + YouTube IFrame API & Direct MP4 Support
+   + Ambient Glow + Back-View Avatars + 2-Way Sync
    + Shared Playlist + Floating & Head Reactions + Live Mini-Chat
    ========================================================= */
 
@@ -14,6 +15,11 @@
     initialized: false,
     playlist: [],
     currentVideoId: null,
+    activeType: 'mp4',          // 'mp4' | 'youtube'
+    ytPlayer: null,
+    ytReady: false,
+    ytApiLoading: false,
+    pendingYtId: null,
     suppressSyncUntil: 0,
     ambientTimer: null,
     heartbeatTimer: null,
@@ -57,10 +63,15 @@
           <div class="wc-screen-frame" id="wc-screen-frame">
             <video id="wc-video-player" class="wc-video" controls playsinline preload="metadata"></video>
             
+            <!-- Wadah YouTube IFrame Player -->
+            <div id="wc-yt-wrap" class="wc-video" style="display:none; width:100%; height:100%; position:relative;">
+              <div id="wc-yt-player"></div>
+            </div>
+
             <div id="wc-screen-empty" class="wc-screen-empty">
               <div style="font-size: 30px; margin-bottom: 6px;">🍿✨</div>
               <strong>Layar Bioskop Siap</strong>
-              <span style="margin-top: 4px; font-size: 11px;">Tempel link direct .mp4 (Catbox.moe / Dropbox ?raw=1) di bawah</span>
+              <span style="margin-top: 4px; font-size: 11px;">Tempel link YouTube atau direct .mp4 (Catbox.moe / Dropbox ?raw=1) di bawah</span>
             </div>
 
             <!-- Layer Emoji Melayang -->
@@ -124,7 +135,7 @@
           </div>
 
           <div class="wc-add-row">
-            <input type="url" id="wc-video-url" class="wl-input" placeholder="Tempel direct link .mp4 (Catbox / Dropbox ?raw=1)" autocomplete="off" />
+            <input type="url" id="wc-video-url" class="wl-input" placeholder="Tempel link YouTube atau direct .mp4 (Catbox / Dropbox ?raw=1)" autocomplete="off" />
             <input type="text" id="wc-video-title" class="wl-input" placeholder="Judul video / film (opsional)" autocomplete="off" />
             <div class="wc-add-btns">
               <button type="button" id="wc-btn-play-now" class="wl-btn-primary" style="padding: 10px 12px; font-size: 12px;">
@@ -148,9 +159,9 @@
       const video = document.getElementById('wc-video-player');
       if (!video) return;
 
-      // Sinkronisasi 2 Arah: Play, Pause, Seeked
+      // Sinkronisasi 2 Arah untuk HTML5 <video> (.mp4)
       video.addEventListener('play', () => {
-        if (Date.now() < this.suppressSyncUntil) return;
+        if (this.activeType !== 'mp4' || Date.now() < this.suppressSyncUntil) return;
         this.sendWatchPacket({
           action: 'playback',
           state: 'play',
@@ -159,7 +170,7 @@
       });
 
       video.addEventListener('pause', () => {
-        if (Date.now() < this.suppressSyncUntil) return;
+        if (this.activeType !== 'mp4' || Date.now() < this.suppressSyncUntil) return;
         this.sendWatchPacket({
           action: 'playback',
           state: 'pause',
@@ -168,7 +179,7 @@
       });
 
       video.addEventListener('seeked', () => {
-        if (Date.now() < this.suppressSyncUntil) return;
+        if (this.activeType !== 'mp4' || Date.now() < this.suppressSyncUntil) return;
         this.sendWatchPacket({
           action: 'playback',
           state: video.paused ? 'pause' : 'play',
@@ -176,21 +187,22 @@
         });
       });
 
-      // Auto-next saat video selesai
       video.addEventListener('ended', () => {
+        if (this.activeType !== 'mp4') return;
         this.playNextInQueue(true);
       });
 
-      // Tombol Sync Manual
+      // Tombol Sync Manual (Mendukung YouTube & MP4)
       document.getElementById('wc-btn-force-sync').addEventListener('click', () => {
-        if (!video.src) {
+        if (!this.hasActiveMedia()) {
           WatchListenHub.toast('Belum ada video yang dimuat');
           return;
         }
+        const st = this.getCurrentPlaybackState();
         this.sendWatchPacket({
           action: 'playback',
-          state: video.paused ? 'pause' : 'play',
-          currentTime: video.currentTime,
+          state: st.paused ? 'pause' : 'play',
+          currentTime: st.currentTime,
           force: true
         });
         WatchListenHub.toast('Posisi video disinkronkan ke pasangan');
@@ -233,6 +245,150 @@
       document.getElementById('wc-btn-play-now').addEventListener('click', () => this.handleAddVideo(true));
       document.getElementById('wc-btn-add-queue').addEventListener('click', () => this.handleAddVideo(false));
       document.getElementById('wc-btn-next-video').addEventListener('click', () => this.playNextInQueue(true));
+    },
+
+    /* 3B. Helper Deteksi & YouTube IFrame Player API */
+    extractYouTubeId(url) {
+      if (!url) return null;
+      const patterns = [
+        /(?:youtube\.com\/watch\?.*v=)([a-zA-Z0-9_-]{11})/i,
+        /(?:youtu\.be\/)([a-zA-Z0-9_-]{11})/i,
+        /(?:youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/i,
+        /(?:youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/i,
+        /(?:youtube\.com\/live\/)([a-zA-Z0-9_-]{11})/i
+      ];
+      for (const re of patterns) {
+        const m = url.match(re);
+        if (m && m[1]) return m[1];
+      }
+      return null;
+    },
+
+    ensureYouTubePlayer(videoId) {
+      this.pendingYtId = videoId;
+
+      const initPlayer = () => {
+        if (this.ytPlayer && this.ytReady) {
+          this.ytPlayer.loadVideoById(videoId);
+          return;
+        }
+        const wrap = document.getElementById('wc-yt-wrap');
+        if (wrap && !document.getElementById('wc-yt-player')) {
+          wrap.innerHTML = '<div id="wc-yt-player"></div>';
+        }
+        if (this.ytPlayer) return;
+
+        this.ytPlayer = new global.YT.Player('wc-yt-player', {
+          width: '100%',
+          height: '100%',
+          videoId: videoId,
+          playerVars: {
+            playsinline: 1,
+            rel: 0,
+            modestbranding: 1,
+            autoplay: 1
+          },
+          events: {
+            onReady: (e) => {
+              this.ytReady = true;
+              const iframe = e.target.getIframe();
+              if (iframe) {
+                iframe.style.width = '100%';
+                iframe.style.height = '100%';
+                iframe.style.border = '0';
+                iframe.style.display = 'block';
+              }
+              if (this.pendingYtId && this.pendingYtId !== videoId) {
+                e.target.loadVideoById(this.pendingYtId);
+              } else {
+                e.target.playVideo();
+              }
+            },
+            onStateChange: (e) => {
+              if (this.activeType !== 'youtube' || !global.YT) return;
+              const S = global.YT.PlayerState;
+              if (e.data === S.ENDED) {
+                this.playNextInQueue(true);
+                return;
+              }
+              if (Date.now() < this.suppressSyncUntil) return;
+              if (e.data === S.PLAYING) {
+                this.sendWatchPacket({
+                  action: 'playback',
+                  state: 'play',
+                  currentTime: this.getYtTime()
+                });
+              } else if (e.data === S.PAUSED) {
+                this.sendWatchPacket({
+                  action: 'playback',
+                  state: 'pause',
+                  currentTime: this.getYtTime()
+                });
+              }
+            },
+            onError: (e) => {
+              if (global.WatchListenHub) {
+                if (e.data === 101 || e.data === 150) {
+                  WatchListenHub.toast('Video YouTube ini melarang putar di luar YouTube (embed dimatikan)');
+                } else {
+                  WatchListenHub.toast('Video YouTube gagal dimuat, cek kembali tautannya');
+                }
+              }
+            }
+          }
+        });
+      };
+
+      if (global.YT && typeof global.YT.Player === 'function') {
+        initPlayer();
+        return;
+      }
+
+      const prevReady = global.onYouTubeIframeAPIReady;
+      global.onYouTubeIframeAPIReady = () => {
+        if (typeof prevReady === 'function') prevReady();
+        initPlayer();
+      };
+
+      if (!this.ytApiLoading) {
+        this.ytApiLoading = true;
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+      }
+    },
+
+    getYtTime() {
+      if (this.ytPlayer && this.ytReady && typeof this.ytPlayer.getCurrentTime === 'function') {
+        return this.ytPlayer.getCurrentTime() || 0;
+      }
+      return 0;
+    },
+
+    hasActiveMedia() {
+      if (this.activeType === 'youtube') {
+        return !!(this.ytPlayer && this.ytReady && this.pendingYtId);
+      }
+      const video = document.getElementById('wc-video-player');
+      return !!(video && video.src);
+    },
+
+    getCurrentPlaybackState() {
+      if (this.activeType === 'youtube') {
+        const S = global.YT ? global.YT.PlayerState : null;
+        const state = this.ytPlayer && typeof this.ytPlayer.getPlayerState === 'function'
+          ? this.ytPlayer.getPlayerState()
+          : -1;
+        return {
+          paused: S ? state !== S.PLAYING : true,
+          currentTime: this.getYtTime()
+        };
+      }
+      const video = document.getElementById('wc-video-player');
+      return {
+        paused: !video || video.paused,
+        currentTime: video ? video.currentTime : 0
+      };
     },
 
     /* 4. Kirim & Terima Data PeerJS Khusus Watching */
@@ -283,10 +439,28 @@
     },
 
     applyRemotePlayback(data) {
+      if (!this.hasActiveMedia()) return;
+
+      this.suppressSyncUntil = Date.now() + 900;
+
+      if (this.activeType === 'youtube') {
+        const cur = this.getYtTime();
+        if (typeof data.currentTime === 'number') {
+          const diff = Math.abs(cur - data.currentTime);
+          if (data.force || diff > DRIFT_TOLERANCE_SEC) {
+            this.ytPlayer.seekTo(data.currentTime, true);
+          }
+        }
+        if (data.state === 'play') {
+          this.ytPlayer.playVideo();
+        } else if (data.state === 'pause') {
+          this.ytPlayer.pauseVideo();
+        }
+        return;
+      }
+
       const video = document.getElementById('wc-video-player');
       if (!video || !video.src) return;
-
-      this.suppressSyncUntil = Date.now() + 700;
 
       if (typeof data.currentTime === 'number') {
         const diff = Math.abs(video.currentTime - data.currentTime);
@@ -305,13 +479,20 @@
     },
 
     applyRemoteHeartbeat(data) {
-      const video = document.getElementById('wc-video-player');
-      if (!video || !video.src || video.paused) return;
+      if (!this.hasActiveMedia()) return;
+      const st = this.getCurrentPlaybackState();
+      if (st.paused) return;
+
       if (typeof data.currentTime === 'number') {
-        const diff = Math.abs(video.currentTime - data.currentTime);
+        const diff = Math.abs(st.currentTime - data.currentTime);
         if (diff > DRIFT_TOLERANCE_SEC) {
-          this.suppressSyncUntil = Date.now() + 600;
-          video.currentTime = data.currentTime;
+          this.suppressSyncUntil = Date.now() + 700;
+          if (this.activeType === 'youtube') {
+            this.ytPlayer.seekTo(data.currentTime, true);
+          } else {
+            const video = document.getElementById('wc-video-player');
+            if (video) video.currentTime = data.currentTime;
+          }
         }
       }
     },
@@ -319,11 +500,12 @@
     startHeartbeatLoop() {
       clearInterval(this.heartbeatTimer);
       this.heartbeatTimer = setInterval(() => {
-        const video = document.getElementById('wc-video-player');
-        if (video && !video.paused && video.src && WatchListenHub.activeMode === 'watching') {
+        if (!this.hasActiveMedia() || WatchListenHub.activeMode !== 'watching') return;
+        const st = this.getCurrentPlaybackState();
+        if (!st.paused) {
           this.sendWatchPacket({
             action: 'heartbeat',
-            currentTime: video.currentTime
+            currentTime: st.currentTime
           });
         }
       }, 4500);
@@ -343,7 +525,7 @@
         if (!frame) return;
 
         let applied = false;
-        if (video && !video.paused && video.readyState >= 2 && ctx) {
+        if (this.activeType === 'mp4' && video && !video.paused && video.readyState >= 2 && ctx) {
           try {
             ctx.drawImage(video, 0, 0, 8, 8);
             const pixels = ctx.getImageData(0, 0, 8, 8).data;
@@ -378,7 +560,6 @@
         const span = document.createElement('span');
         span.className = 'wc-float-emoji';
         span.textContent = emoji;
-        // Posisi horizontal agak ke kiri untuk Irfan, agak ke kanan untuk Desy
         const baseLeft = senderRole === 'Desy' ? 58 : 22;
         const jitter = Math.floor(Math.random() * 20) - 8;
         span.style.left = Math.max(8, Math.min(86, baseLeft + jitter)) + '%';
@@ -421,7 +602,6 @@
       let url = (raw || '').trim();
       if (!url) return '';
       if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-      // Otomatis ubah link Dropbox ?dl=0 menjadi ?raw=1 agar direct stream
       if (/dropbox\.com/i.test(url)) {
         url = url.replace(/[?&]dl=0/i, '?raw=1');
         if (!/[?&]raw=1/i.test(url)) {
@@ -437,15 +617,20 @@
       const url = this.normalizeMediaUrl(urlInput.value);
 
       if (!url) {
-        WatchListenHub.toast('Tempel tautan video .mp4 terlebih dahulu');
+        WatchListenHub.toast('Tempel link YouTube atau direct .mp4 terlebih dahulu');
         urlInput.focus();
         return;
       }
 
-      const title = titleInput.value.trim() || `Video #${this.playlist.length + 1}`;
+      const ytId = this.extractYouTubeId(url);
+      const defaultLabel = ytId ? `YouTube #${this.playlist.length + 1}` : `Video #${this.playlist.length + 1}`;
+      const title = titleInput.value.trim() || defaultLabel;
+
       const item = {
         id: 'vid_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
         url: url,
+        type: ytId ? 'youtube' : 'mp4',
+        ytId: ytId || null,
         title: title,
         addedBy: WatchListenHub.userRole || 'Irfan'
       };
@@ -470,19 +655,38 @@
 
     loadVideoItem(item, broadcast) {
       const video = document.getElementById('wc-video-player');
+      const ytWrap = document.getElementById('wc-yt-wrap');
       const emptyOverlay = document.getElementById('wc-screen-empty');
       const npTitle = document.getElementById('wc-np-title');
-      if (!video || !item) return;
+      if (!video || !ytWrap || !item) return;
 
       this.currentVideoId = item.id;
-      this.suppressSyncUntil = Date.now() + 900;
+      this.suppressSyncUntil = Date.now() + 1200;
 
-      video.src = item.url;
-      video.load();
-      video.play().catch(() => {});
+      const ytId = item.ytId || this.extractYouTubeId(item.url);
+
+      if (ytId) {
+        this.activeType = 'youtube';
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+        video.style.display = 'none';
+        ytWrap.style.display = 'block';
+        this.ensureYouTubePlayer(ytId);
+      } else {
+        this.activeType = 'mp4';
+        if (this.ytPlayer && this.ytReady && typeof this.ytPlayer.pauseVideo === 'function') {
+          this.ytPlayer.pauseVideo();
+        }
+        ytWrap.style.display = 'none';
+        video.style.display = 'block';
+        video.src = item.url;
+        video.load();
+        video.play().catch(() => {});
+      }
 
       if (emptyOverlay) emptyOverlay.classList.add('hidden');
-      if (npTitle) npTitle.textContent = `🎬 ${item.title}`;
+      if (npTitle) npTitle.textContent = `${ytId ? '▶️' : '🎬'} ${item.title}`;
 
       this.renderPlaylist();
 
@@ -536,20 +740,21 @@
       if (!listEl) return;
 
       if (this.playlist.length === 0) {
-        listEl.innerHTML = `<div class="wl-empty-history">Antrean video masih kosong.<br>Tambahkan beberapa video agar otomatis berlanjut saat selesai.</div>`;
+        listEl.innerHTML = `<div class="wl-empty-history">Antrean video masih kosong.<br>Tempel link YouTube atau .mp4 di atas agar otomatis berlanjut saat selesai.</div>`;
         return;
       }
 
       listEl.innerHTML = '';
       this.playlist.forEach((item, index) => {
+        const isYt = item.type === 'youtube' || !!this.extractYouTubeId(item.url);
         const row = document.createElement('div');
         row.className = 'wc-queue-item' + (item.id === this.currentVideoId ? ' playing' : '');
 
         const info = document.createElement('div');
         info.className = 'wc-queue-info';
         info.innerHTML = `
-          <div class="wc-queue-title">${index + 1}. ${WatchListenHub.escapeHtml(item.title)}</div>
-          <div class="wc-queue-meta">Ditambahkan oleh ${WatchListenHub.escapeHtml(item.addedBy || 'Berdua')}</div>
+          <div class="wc-queue-title">${index + 1}. ${isYt ? '▶️' : '🎬'} ${WatchListenHub.escapeHtml(item.title)}</div>
+          <div class="wc-queue-meta">${isYt ? 'YouTube' : 'MP4'} • Ditambahkan oleh ${WatchListenHub.escapeHtml(item.addedBy || 'Berdua')}</div>
         `;
         info.addEventListener('click', () => this.loadVideoItem(item, true));
 
