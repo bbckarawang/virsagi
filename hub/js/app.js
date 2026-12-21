@@ -3,7 +3,7 @@
  */
 const VIRSAGI_CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbzlSjp5jLmEX9-h4ripQf5ipFYKr88VZ0kWUb0irAvsiP2KkZ7W9TIQT7fIzFdmwtK5/exec',
-  DEFAULT_LAT: -6.3054, // Karawang fallback
+  DEFAULT_LAT: -6.3054,
   DEFAULT_LNG: 107.3016
 };
 
@@ -21,44 +21,45 @@ const App = {
   init() {
     this.bindUI();
     this.updateUserLabel();
-    this.syncAll();
     if (window.Tracker) window.Tracker.init();
     if (window.Ibadah) window.Ibadah.init();
     if (window.VirSagiTools) window.VirSagiTools.init();
+    this.syncAll(false, true);
   },
 
   bindUI() {
-    // Bottom nav tabs
     document.querySelectorAll('.nav-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.target;
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
         document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
         btn.classList.add('active');
-        const panel = document.getElementById(target);
-        if (panel) panel.classList.add('active');
+        document.getElementById(target)?.classList.add('active');
         if (target === 'tab-ibadah' && window.Ibadah) {
           window.Ibadah.loadPrayerTimes();
         }
       });
     });
 
-    // Switch Irfan <-> Desy
-    const btnUser = document.getElementById('btnUserSwitch');
-    if (btnUser) {
-      btnUser.addEventListener('click', () => {
-        window.AppState.activeUser = window.AppState.activeUser === 'Irfan' ? 'Desy' : 'Irfan';
-        localStorage.setItem('virsagi_user', window.AppState.activeUser);
-        this.updateUserLabel();
-        this.toast(`Mode pengguna: ${window.AppState.activeUser}`);
-      });
-    }
+    document.getElementById('btnUserSwitch')?.addEventListener('click', () => {
+      window.AppState.activeUser = window.AppState.activeUser === 'Irfan' ? 'Desy' : 'Irfan';
+      localStorage.setItem('virsagi_user', window.AppState.activeUser);
+      this.updateUserLabel();
+      this.toast(`Mode pengguna: ${window.AppState.activeUser}`);
+    });
 
-    // Manual refresh
-    const btnRefresh = document.getElementById('btnRefresh');
-    if (btnRefresh) {
-      btnRefresh.addEventListener('click', () => this.syncAll(true));
-    }
+    document.getElementById('btnRefresh')?.addEventListener('click', () => this.syncAll(true, true));
+  },
+
+  showLoading(text = 'Memuat data...') {
+    const ov = document.getElementById('loadingOverlay');
+    const lbl = document.getElementById('loadingText');
+    if (lbl) lbl.textContent = text;
+    if (ov) ov.classList.add('show');
+  },
+
+  hideLoading() {
+    document.getElementById('loadingOverlay')?.classList.remove('show');
   },
 
   updateUserLabel() {
@@ -98,10 +99,7 @@ const App = {
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start();
-      setTimeout(() => {
-        osc.stop();
-        ctx.close();
-      }, ms);
+      setTimeout(() => { osc.stop(); ctx.close(); }, ms);
     } catch (_) {}
   },
 
@@ -113,7 +111,6 @@ const App = {
   },
 
   async apiPost(payload) {
-    // text/plain menghindari CORS preflight di Google Apps Script
     const res = await fetch(VIRSAGI_CONFIG.API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -123,8 +120,9 @@ const App = {
     return res.json();
   },
 
-  async syncAll(showToast = false) {
+  async syncAll(showToast = false, withLoader = false) {
     this.setSyncLabel('Menyinkronkan...');
+    if (withLoader) this.showLoading('Menyinkronkan data...');
     try {
       const data = await this.apiGet('getAll');
       if (!data.ok) throw new Error(data.error || 'Gagal memuat data');
@@ -140,7 +138,6 @@ const App = {
       });
       window.AppState.holidays = holidayMap;
 
-      // Simpan koordinat terakhir user aktif untuk kebutuhan tab Ibadah
       const mine = window.AppState.status.find(
         s => String(s.user).toLowerCase() === window.AppState.activeUser.toLowerCase()
       );
@@ -149,7 +146,7 @@ const App = {
       }
 
       if (window.Tracker) window.Tracker.renderDuoCards();
-      if (window.VirSagiTools && window.VirSagiTools.renderAll) window.VirSagiTools.renderAll();
+      if (window.VirSagiTools?.renderAll) window.VirSagiTools.renderAll();
 
       const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
       this.setSyncLabel(`Tersinkron ${timeStr}`);
@@ -157,6 +154,8 @@ const App = {
     } catch (err) {
       this.setSyncLabel('Gagal sinkronisasi');
       this.toast('Gagal memuat data: ' + err.message);
+    } finally {
+      if (withLoader) this.hideLoading();
     }
   },
 
