@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Duel Mantra — Arena Kartu Sihir</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold: #e6be6a;
+      --gold-bright: #ffe399;
+      --gold-dark: #8c6423;
+      --bg-deep: #0b0e18;
+      --panel: rgba(16, 21, 36, 0.88);
+      --mana: #38bdf8;
+      --mana-dark: #0284c7;
+      --parchment: #f4e6c8;
+      --parchment-edge: #c9a66b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #1d243b 0%, #0a0d17 65%, #05070c 100%);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .app-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #0d1220;
+      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.72);
+    }
+
+    @media (min-width: 520px) and (min-height: 700px) {
+      .app-shell {
+        height: min(94dvh, 920px);
+        border-radius: 26px;
+        border: 2px solid rgba(230, 190, 106, 0.45);
+      }
+    }
+
+    /* Top Bar */
+    .top-bar {
+      position: absolute;
+      top: max(8px, env(safe-area-inset-top));
+      left: 10px;
+      right: 10px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .top-left, .top-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .nav-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(15, 20, 34, 0.82);
+      border: 1.5px solid rgba(230, 190, 106, 0.58);
+      color: var(--gold-bright);
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .nav-pill:active { transform: scale(0.93); }
+
+    .round-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(230, 190, 106, 0.55);
+      background: rgba(15, 20, 34, 0.82);
+      color: var(--gold-bright);
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+    .round-btn:active { transform: scale(0.91); }
+    .round-btn.glow {
+      border-color: #fde047;
+      box-shadow: 0 0 14px rgba(253, 224, 71, 0.65);
+    }
+
+    /* Arena Canvas */
+    .arena-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+    }
+
+    #arenaCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    /* Spell Toast */
+    .toast {
+      position: absolute;
+      top: 52px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 28;
+      background: rgba(15, 20, 34, 0.92);
+      border: 1.5px solid var(--gold);
+      color: var(--gold-bright);
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Bottom Spell Card Hand & Mana Dock */
+    .spell-dock {
+      position: relative;
+      z-index: 20;
+      padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
+      background: linear-gradient(180deg, #161b2e 0%, #0d101c 100%);
+      border-top: 2px solid rgba(230, 190, 106, 0.42);
+      box-shadow: 0 -10px 26px rgba(0, 0, 0, 0.45);
+    }
+
+    .mana-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .mana-orb {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 30%, #bae6fd 0%, #0284c7 55%, #082f49 100%);
+      border: 2px solid var(--gold);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+      flex-shrink: 0;
+    }
+
+    .mana-track {
+      flex: 1;
+      height: 13px;
+      border-radius: 999px;
+      background: rgba(2, 6, 23, 0.78);
+      border: 1.5px solid rgba(230, 190, 106, 0.42);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .mana-fill {
+      height: 100%;
+      width: 50%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0284c7 0%, #38bdf8 65%, #bae6fd 100%);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+      transition: width 0.06s linear;
+    }
+
+    .mana-ticks {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      pointer-events: none;
+    }
+    .mana-ticks span {
+      border-right: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .mana-ticks span:last-child { border-right: none; }
+
+    .next-pip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      color: var(--gold-bright);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(230, 190, 106, 0.35);
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .cards-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+    }
+
+    .spell-card {
+      position: relative;
+      border: 2px solid var(--parchment-edge);
+      border-radius: 14px;
+      background: linear-gradient(180deg, #fcf4e1 0%, #ebd3a2 100%);
+      color: #291c0f;
+      padding: 8px 4px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 82px;
+      cursor: pointer;
+      font-family: inherit;
+      box-shadow: 0 4px 0 #70501d, 0 8px 16px rgba(0, 0, 0, 0.38);
+      transition: transform 0.12s ease, opacity 0.15s ease, box-shadow 0.12s ease;
+    }
+
+    .spell-card:active:not(.locked) {
+      transform: translateY(2px);
+    }
+
+    .spell-card.locked {
+      opacity: 0.48;
+      filter: grayscale(0.45);
+      cursor: not-allowed;
+    }
+
+    .spell-card.selected {
+      transform: translateY(-7px);
+      border-color: #fde047;
+      box-shadow: 0 0 18px rgba(253, 224, 71, 0.72), 0 6px 0 #a16207;
+    }
+
+    .spell-card.hint-glow {
+      animation: hintPulse 0.85s infinite alternate;
+      border-color: #4ade80;
+    }
+
+    @keyframes hintPulse {
+      from { box-shadow: 0 0 8px rgba(74, 222, 128, 0.4), 0 4px 0 #70501d; }
+      to { box-shadow: 0 0 22px rgba(74, 222, 128, 0.95), 0 4px 0 #15803d; }
+    }
+
+    .card-cost {
+      position: absolute;
+      top: -7px;
+      left: -4px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #7dd3fc, #0369a1);
+      border: 1.5px solid #fef08a;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    .card-icon {
+      font-size: 26px;
+      line-height: 1;
+      margin: 2px 0;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.18));
+    }
+
+    .card-name {
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.1;
+      text-align: center;
+      color: #3b2310;
+    }
+
+    .card-tag {
+      font-size: 8.5px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(59, 35, 16, 0.12);
+      color: #5c3a1e;
+      margin-top: 2px;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      background: rgba(7, 9, 18, 0.78);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 350px;
+      background: linear-gradient(180deg, #1b2238 0%, #101524 100%);
+      border: 2px solid rgba(230, 190, 106, 0.7);
+      border-radius: 24px;
+      padding: 22px 18px 18px;
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      animation: popIn 0.24s cubic-bezier(0.22, 1.35, 0.48, 1);
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.88); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .crest-title {
+      font-family: 'Cinzel', serif;
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--gold-bright);
+      letter-spacing: 1px;
+      margin: 0 0 6px;
+      text-shadow: 0 3px 12px rgba(230, 190, 106, 0.35);
+    }
+
+    .modal-sub {
+      margin: 0 0 14px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+
+    .house-row {
+      display: flex;
+      justify-content: center;
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+    .house-dot {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+      position: relative;
+    }
+    .house-dot.active {
+      border-color: #ffe399;
+      transform: scale(1.12);
+      box-shadow: 0 0 12px rgba(255, 227, 153, 0.7);
+    }
+
+    .diff-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+    .diff-btn {
+      border: 1.5px solid rgba(230, 190, 106, 0.35);
+      background: rgba(255, 255, 255, 0.05);
+      color: #e2e8f0;
+      border-radius: 12px;
+      padding: 8px 4px;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .diff-btn.active {
+      border-color: var(--gold-bright);
+      background: rgba(230, 190, 106, 0.22);
+      color: var(--gold-bright);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-gold, .btn-dark {
+      flex: 1;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-family: 'Cinzel', serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-gold {
+      background: linear-gradient(180deg, #f3d27d 0%, #c8932f 100%);
+      color: #1f1404;
+      box-shadow: 0 4px 0 #7a5410;
+    }
+    .btn-dark {
+      background: rgba(255, 255, 255, 0.09);
+      color: #e2e8f0;
+      border: 1.5px solid rgba(230, 190, 106, 0.42);
+    }
+    .btn-gold:active, .btn-dark:active { transform: scale(0.96); }
+
+    .mini-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--gold);
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Floating Top Controls -->
+    <div class="top-bar">
+      <div class="top-left">
+        <a class="nav-pill" href="https://bbckarawang.github.io/virsagi/hp/index.html" title="Kembali ke Hub">← Hub</a>
+      </div>
+      <div class="top-right">
+        <button id="hintBtn" class="round-btn" type="button" title="Hint Kartu Terbaik">💡</button>
+        <button id="soundBtn" class="round-btn" type="button" title="Suara">🔊</button>
+        <button id="menuBtn" class="round-btn" type="button" title="Menu Duel">☰</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <!-- Main Dueling Club Canvas -->
+    <div class="arena-wrap">
+      <canvas id="arenaCanvas"></canvas>
+    </div>
+
+    <!-- Bottom Mana & Spell Cards -->
+    <div class="spell-dock">
+      <div class="mana-row">
+        <div class="mana-orb" id="manaVal">5</div>
+        <div class="mana-track">
+          <div class="mana-fill" id="manaFill"></div>
+          <div class="mana-ticks">
+            <span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+        <div class="next-pip" id="nextSpell">Next: 🦉</div>
+      </div>
+      <div class="cards-row" id="cardsRow"></div>
+    </div>
+
+    <!-- Start / Setup Modal -->
+    <div id="startModal" class="modal-backdrop open">
+      <div class="modal-card">
+        <div style="font-size:38px; margin-bottom:4px;">🪄</div>
+        <h1 class="crest-title">Duel Mantra</h1>
+        <p class="modal-sub">Ketuk kartu mantra lalu arahkan ke arena. Ketuk lantai di sisimu untuk menghindar!</p>
+
+        <div class="mini-label">Pilih Warna Jubah</div>
+        <div class="house-row" id="houseRow"></div>
+
+        <div class="mini-label">Tingkat Lawan</div>
+        <div class="diff-row" id="diffRow">
+          <button class="diff-btn active" data-diff="0" type="button">Pemula</button>
+          <button class="diff-btn" data-diff="1" type="button">Senior</button>
+          <button class="diff-btn" data-diff="2" type="button">Master</button>
+        </div>
+
+        <div class="modal-actions">
+          <a class="btn-dark" href="https://bbckarawang.github.io/virsagi/hp/index.html">← Hub</a>
+          <button id="startDuelBtn" class="btn-gold" type="button">Mulai Duel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- End Modal -->
+    <div id="endModal" class="modal-backdrop">
+      <div class="modal-card">
+        <div id="endEmoji" style="font-size:48px; margin-bottom:4px;">🏆</div>
+        <h2 id="endTitle" class="crest-title">Menang!</h2>
+        <p id="endSub" class="modal-sub">Duel selesai dengan mantra yang memukau!</p>
+        <div class="modal-actions">
+          <a class="btn-dark" href="https://bbckarawang.github.io/virsagi/hp/index.html">← Hub</a>
+          <button id="rematchBtn" class="btn-gold" type="button">Duel Lagi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // Shared house color storage so all 3 /hp/ games can share robe color!
+  const store = {
+    get(k, fb) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch { return fb; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+
+  const HOUSES = [
+    { id: 'crimson',  name: 'Merah Emas',   robe: '#b91c1c', trim: '#fbbf24', glow: '#f87171' },
+    { id: 'emerald',  name: 'Hijau Perak',  robe: '#047857', trim: '#cbd5e1', glow: '#34d399' },
+    { id: 'sapphire', name: 'Biru Perunggu',robe: '#1d4ed8', trim: '#d97706', glow: '#60a5fa' },
+    { id: 'amber',    name: 'Kuning Malam', robe: '#ca8a04', trim: '#1e293b', glow: '#fde047' },
+  ];
+
+  const DIFFS = [
+    { name: 'Murid Pemula', aiHp: 110, manaRate: 0.92, thinkMin: 2.3, thinkMax: 3.4 },
+    { name: 'Duelist Senior', aiHp: 145, manaRate: 1.18, thinkMin: 1.6, thinkMax: 2.5 },
+    { name: 'Profesor Agung', aiHp: 180, manaRate: 1.42, thinkMin: 1.15, thinkMax: 1.85 },
+  ];
+
+  const SPELLS = [
+    { id: 'bolt',   name: 'Kilat Merah', cost: 3, icon: '⚡', tag: 'Cepat',   self: false, dmg: 22 },
+    { id: 'shield', name: 'Perisai',     cost: 2, icon: '🛡️', tag: 'Kebal',   self: true,  shield: 30 },
+    { id: 'fire',   name: 'Lentera Api', cost: 4, icon: '🔥', tag: 'Area',    self: false, dmg: 30 },
+    { id: 'owl',    name: 'Hantu Sihir', cost: 3, icon: '🦉', tag: 'Summon',  self: false, hp: 38, dmg: 8 },
+    { id: 'heal',   name: 'Pulih',       cost: 3, icon: '✨', tag: 'Sembuh',  self: true,  heal: 28 },
+    { id: 'ice',    name: 'Bola Es',     cost: 2, icon: '❄️', tag: 'Lambat',  self: false, dmg: 14 },
+  ];
+
+  // Magical Web Audio API Synthesizer (robust Android unlock + compressor)
+  const SFX = (() => {
+    let ctx = null, master = null, unlocked = false;
+    let muted = store.get('hp_muted', false) === true;
+
+    function ensure() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        try {
+          ctx = new AC();
+          const comp = ctx.createDynamicsCompressor();
+          master = ctx.createGain();
+          master.gain.value = muted ? 0 : 0.85;
+          master.connect(comp);
+          comp.connect(ctx.destination);
+        } catch { return null; }
+      }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      if (!unlocked && ctx) {
+        try {
+          const b = ctx.createBuffer(1, 1, 22050);
+          const s = ctx.createBufferSource();
+          s.buffer = b; s.connect(ctx.destination); s.start(0);
+          unlocked = true;
+        } catch {}
+      }
+      return ctx;
+    }
+
+    function ready(fn) {
+      if (muted) return;
+      const c = ensure(); if (!c) return;
+      if (c.state === 'suspended') c.resume().then(() => { if (!muted) fn(c); }).catch(() => {});
+      else fn(c);
+    }
+
+    function tone(freq, dur, type = 'sine', vol = 0.2, slide = null, delay = 0) {
+      ready(c => {
+        const t = c.currentTime + delay;
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(Math.max(40, freq), t);
+        if (slide !== null) o.frequency.exponentialRampToValueAtTime(Math.max(40, slide), t + dur);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(master || c.destination);
+        o.start(t); o.stop(t + dur + 0.02);
+      });
+    }
+
+    function noise(dur, freq, vol, type = 'bandpass', delay = 0) {
+      ready(c => {
+        const t = c.currentTime + delay;
+        const sz = Math.max(128, Math.floor(c.sampleRate * dur));
+        const buf = c.createBuffer(1, sz, c.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < sz; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sz * 0.38));
+        const s = c.createBufferSource(); s.buffer = buf;
+        const f = c.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t);
+        const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        s.connect(f); f.connect(g); g.connect(master || c.destination);
+        s.start(t);
+      });
+    }
+
+    ['pointerdown', 'touchstart', 'click'].forEach(ev =>
+      window.addEventListener(ev, () => ensure(), { capture: true, passive: true })
+    );
+
+    return {
+      isMuted: () => muted,
+      unlock: ensure,
+      toggleMute() {
+        muted = !muted; store.set('hp_muted', muted);
+        if (master && ctx) master.gain.setValueAtTime(muted ? 0 : 0.85, ctx.currentTime);
+        if (!muted) tone(660, 0.1, 'triangle', 0.18, 880);
+        return muted;
+      },
+      bolt()   { tone(540, 0.16, 'sawtooth', 0.14, 180); noise(0.14, 1400, 0.18, 'highpass'); },
+      shield() { tone(523, 0.32, 'triangle', 0.18); tone(784, 0.35, 'sine', 0.15, null, 0.05); tone(1047, 0.4, 'sine', 0.1, null, 0.1); },
+      fire()   { tone(190, 0.35, 'sawtooth', 0.16, 75); noise(0.36, 480, 0.32, 'lowpass'); },
+      owl()    { tone(680, 0.14, 'sine', 0.15, 840); tone(580, 0.16, 'triangle', 0.12, 720, 0.1); },
+      heal()   { [523, 659, 784, 1047].forEach((n, i) => tone(n, 0.25, 'sine', 0.14, null, i * 0.06)); },
+      ice()    { tone(1240, 0.2, 'sine', 0.16, 1780); noise(0.12, 3000, 0.12, 'highpass'); },
+      hit()    { tone(150, 0.12, 'triangle', 0.22, 65); },
+      win()    { [392, 523, 659, 784, 1047].forEach((n, i) => tone(n, 0.35, 'triangle', 0.2, null, i * 0.1)); },
+      lose()   { [330, 294, 262, 196].forEach((n, i) => tone(n, 0.32, 'triangle', 0.18, null, i * 0.12)); },
+    };
+  })();
+
+  // DOM
+  const canvas = document.getElementById('arenaCanvas');
+  const ctx = canvas.getContext('2d');
+  const cardsRow = document.getElementById('cardsRow');
+  const manaVal = document.getElementById('manaVal');
+  const manaFill = document.getElementById('manaFill');
+  const nextSpellEl = document.getElementById('nextSpell');
+  const toastEl = document.getElementById('toast');
+  const hintBtn = document.getElementById('hintBtn');
+  const soundBtn = document.getElementById('soundBtn');
+  const menuBtn = document.getElementById('menuBtn');
+  const startModal = document.getElementById('startModal');
+  const houseRow = document.getElementById('houseRow');
+  const diffRow = document.getElementById('diffRow');
+  const startDuelBtn = document.getElementById('startDuelBtn');
+  const endModal = document.getElementById('endModal');
+  const endEmoji = document.getElementById('endEmoji');
+  const endTitle = document.getElementById('endTitle');
+  const endSub = document.getElementById('endSub');
+  const rematchBtn = document.getElementById('rematchBtn');
+
+  // Game State
+  let W = 400, H = 640, dpr = 1;
+  let houseId = store.get('hp_house', 'crimson');
+  let diffIdx = 0;
+  let state = 'menu';
+  let timeSec = 0;
+  let lastTs = 0;
+  let toastTimer = null;
+  let shakeTime = 0;
+
+  let player = null;
+  let enemy = null;
+  let mana = 5;
+  let aiMana = 4;
+  let aiTimer = 2.0;
+  let hand = [];
+  let deck = [];
+  let selectedIdx = null;
+  let hintIdx = null;
+
+  let projectiles = []; // { from, x, y, vx, vy, r, color, kind, dmg, target }
+  let aoes = [];        // { from, x, y, r, life, maxLife, dmg, ticked }
+  let summons = [];     // { from, x, y, hp, maxHp, atkTimer, slowT, color }
+  let particles = [];
+  let motes = [];       // floating golden ambient dust
+  let floatTexts = [];
+  let moveSigil = null; // { x, y, life }
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function getHouse(id) { return HOUSES.find(h => h.id === id) || HOUSES[0]; }
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1400);
+  }
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    W = Math.max(300, rect.width);
+    H = Math.max(380, rect.height);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function makeDeck() {
+    const ids = ['bolt', 'shield', 'fire', 'owl', 'heal', 'ice', 'bolt', 'owl'];
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    return ids.map(id => SPELLS.find(s => s.id === id));
+  }
+
+  function initMotes() {
+    motes = [];
+    for (let i = 0; i < 28; i++) {
+      motes.push({
+        x: Math.random() * W, y: Math.random() * H,
+        r: 1 + Math.random() * 2.2,
+        vy: -8 - Math.random() * 14,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+
+  function startMatch() {
+    resize();
+    initMotes();
+    const h = getHouse(houseId);
+    const enemyHouse = HOUSES[(HOUSES.indexOf(h) + 2) % HOUSES.length];
+    const diff = DIFFS[diffIdx];
+
+    player = {
+      x: W * 0.5, y: H * 0.80, tx: W * 0.5, ty: H * 0.80,
+      hp: 150, maxHp: 150, shield: 0, slowT: 0, flashT: 0,
+      house: h,
+    };
+    enemy = {
+      x: W * 0.5, y: H * 0.22, tx: W * 0.5, ty: H * 0.22,
+      hp: diff.aiHp, maxHp: diff.aiHp, shield: 0, slowT: 0, flashT: 0,
+      house: enemyHouse, name: diff.name,
+    };
+
+    mana = 5;
+    aiMana = 3.5;
+    aiTimer = diff.thinkMin;
+    deck = makeDeck();
+    hand = [deck.pop(), deck.pop(), deck.pop(), deck.pop()];
+    selectedIdx = null;
+    hintIdx = null;
+
+    projectiles = [];
+    aoes = [];
+    summons = [];
+    particles = [];
+    floatTexts = [];
+    moveSigil = null;
+
+    state = 'playing';
+    renderCards();
+    updateManaUI();
+    showToast(`Lawan: ${diff.name}!`);
+  }
+
+  function spawnParticles(x, y, color, count = 12, speed = 130) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 25 + Math.random() * speed;
+      particles.push({
+        x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+        r: 2 + Math.random() * 4, color,
+        life: 0, maxLife: 0.38 + Math.random() * 0.32,
+      });
+    }
+  }
+
+  function addText(x, y, text, color = '#ffe399') {
+    floatTexts.push({ x, y, text, color, life: 0, maxLife: 0.85 });
+  }
+
+  function damageWizard(target, amount) {
+    let rem = amount;
+    if (target.shield > 0) {
+      const absorbed = Math.min(target.shield, rem);
+      target.shield -= absorbed;
+      rem -= absorbed;
+      addText(target.x, target.y - 30, `🛡️ -${Math.round(absorbed)}`, '#fde047');
+    }
+    if (rem > 0) {
+      target.hp = Math.max(0, target.hp - rem);
+      target.flashT = 0.25;
+      addText(target.x + (Math.random() - 0.5) * 18, target.y - 18, `-${Math.round(rem)}`, '#fb7185');
+      shakeTime = 0.14;
+      SFX.hit();
+    }
+  }
+
+  function castSpell(from, spell, tx, ty) {
+    const caster = from === 'player' ? player : enemy;
+    const foe = from === 'player' ? enemy : player;
+
+    if (spell.id === 'bolt') {
+      SFX.bolt();
+      const ang = Math.atan2(ty - caster.y, tx - caster.x);
+      projectiles.push({
+        from, x: caster.x, y: caster.y,
+        vx: Math.cos(ang) * 440, vy: Math.sin(ang) * 440,
+        r: 10, color: '#ef4444', kind: 'bolt', dmg: spell.dmg,
+      });
+      spawnParticles(caster.x, caster.y, '#fca5a5', 8, 70);
+    } else if (spell.id === 'ice') {
+      SFX.ice();
+      const ang = Math.atan2(ty - caster.y, tx - caster.x);
+      projectiles.push({
+        from, x: caster.x, y: caster.y,
+        vx: Math.cos(ang) * 380, vy: Math.sin(ang) * 380,
+        r: 12, color: '#38bdf8', kind: 'ice', dmg: spell.dmg,
+      });
+      spawnParticles(caster.x, caster.y, '#bae6fd', 8, 70);
+    } else if (spell.id === 'shield') {
+      SFX.shield();
+      caster.shield = Math.min(60, caster.shield + spell.shield);
+      spawnParticles(caster.x, caster.y, '#fde047', 16, 110);
+      addText(caster.x, caster.y - 32, `+${spell.shield} Perisai`, '#fde047');
+    } else if (spell.id === 'heal') {
+      SFX.heal();
+      caster.hp = Math.min(caster.maxHp, caster.hp + spell.heal);
+      spawnParticles(caster.x, caster.y, '#4ade80', 18, 100);
+      addText(caster.x, caster.y - 32, `+${spell.heal} HP`, '#4ade80');
+    } else if (spell.id === 'fire') {
+      SFX.fire();
+      aoes.push({
+        from, x: tx, y: ty, r: 58, life: 0, maxLife: 0.72, dmg: spell.dmg, hitDone: false,
+      });
+      spawnParticles(tx, ty, '#fb923c', 22, 150);
+    } else if (spell.id === 'owl') {
+      SFX.owl();
+      summons.push({
+        from,
+        x: clamp(tx, 36, W - 36),
+        y: from === 'player' ? Math.max(H * 0.56, ty) : Math.min(H * 0.44, ty),
+        hp: spell.hp, maxHp: spell.hp, dmg: spell.dmg,
+        atkTimer: 0.4, slowT: 0,
+        color: from === 'player' ? '#fde047' : '#c084fc',
+      });
+      spawnParticles(tx, ty, from === 'player' ? '#fde047' : '#c084fc', 12, 90);
+    }
+    if (from === 'player') showToast(spell.name + '!');
+  }
+
+  function playHandCard(idx, tx, ty) {
+    if (state !== 'playing') return;
+    const sp = hand[idx];
+    if (!sp || mana < sp.cost) {
+      showToast('Mana belum cukup!');
+      return;
+    }
+    mana -= sp.cost;
+    castSpell('player', sp, tx, ty);
+
+    // Cycle deck
+    if (deck.length === 0) deck = makeDeck();
+    hand[idx] = deck.pop();
+    deck.unshift(sp);
+
+    selectedIdx = null;
+    hintIdx = null;
+    renderCards();
+    updateManaUI();
+  }
+
+  function suggestHint() {
+    if (state !== 'playing') return;
+    SFX.unlock();
+    let best = null;
+    const incomingThreat = projectiles.some(p => p.from === 'enemy') || aoes.some(a => a.from === 'enemy');
+    if (incomingThreat) best = hand.findIndex(s => s.id === 'shield' && mana >= s.cost);
+    if (best === null || best === -1) {
+      if (player.hp < player.maxHp * 0.62) best = hand.findIndex(s => s.id === 'heal' && mana >= s.cost);
+    }
+    if (best === null || best === -1) {
+      best = hand.findIndex(s => (s.id === 'fire' || s.id === 'bolt' || s.id === 'owl') && mana >= s.cost);
+    }
+    if (best === null || best === -1) best = hand.findIndex(s => mana >= s.cost);
+
+    if (best >= 0) {
+      hintIdx = best;
+      selectedIdx = best;
+      renderCards();
+      showToast(`Saran: ${hand[best].name} ${hand[best].icon}`);
+    } else {
+      showToast('Tunggu mana terisi dulu!');
+    }
+  }
+
+  function renderCards() {
+    cardsRow.innerHTML = '';
+    hand.forEach((sp, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const locked = mana < sp.cost || state !== 'playing';
+      btn.className = 'spell-card' +
+        (locked ? ' locked' : '') +
+        (selectedIdx === i ? ' selected' : '') +
+        (hintIdx === i ? ' hint-glow' : '');
+      btn.innerHTML = `
+        <span class="card-cost">${sp.cost}</span>
+        <span class="card-icon">${sp.icon}</span>
+        <span class="card-name">${sp.name}</span>
+        <span class="card-tag">${sp.tag}</span>
+      `;
+      btn.addEventListener('click', () => {
+        SFX.unlock();
+        if (state !== 'playing') return;
+        if (mana < sp.cost) { showToast('Mana belum cukup!'); return; }
+        if (sp.self) {
+          playHandCard(i, player.x, player.y);
+        } else if (selectedIdx === i) {
+          // Double tap casts directly at the enemy!
+          playHandCard(i, enemy.x, enemy.y);
+        } else {
+          selectedIdx = i;
+          hintIdx = null;
+          renderCards();
+          showToast(`Ketuk arena lawan untuk ${sp.name}`);
+        }
+      });
+      cardsRow.appendChild(btn);
+    });
+
+    const nxt = deck[deck.length - 1];
+    nextSpellEl.textContent = nxt ? `Next: ${nxt.icon}` : '';
+  }
+
+  function updateManaUI() {
+    const intMana = Math.floor(mana);
+    manaVal.textContent = intMana;
+    manaFill.style.width = `${clamp((mana / 10) * 100, 0, 100)}%`;
+    // Update locked class smoothly without full DOM rebuild
+    const btns = cardsRow.querySelectorAll('.spell-card');
+    hand.forEach((sp, i) => {
+      if (btns[i]) btns[i].classList.toggle('locked', mana < sp.cost || state !== 'playing');
+    });
+  }
+
+  function update(dt) {
+    timeSec += dt;
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+    // Ambient floating candle dust
+    for (const m of motes) {
+      m.y += m.vy * dt;
+      m.x += Math.sin(timeSec + m.phase) * 8 * dt;
+      if (m.y < -6) { m.y = H + 6; m.x = Math.random() * W; }
+    }
+
+    if (state !== 'playing') return;
+
+    const diff = DIFFS[diffIdx];
+    mana = Math.min(10, mana + dt * 1.18);
+    aiMana = Math.min(10, aiMana + dt * diff.manaRate);
+    updateManaUI();
+
+    // Move wizards smoothly toward targets
+    const pSpd = (player.slowT > 0 ? 95 : 190) * dt;
+    const pdx = player.tx - player.x, pdy = player.ty - player.y;
+    const pdist = Math.hypot(pdx, pdy);
+    if (pdist > 2) {
+      player.x += (pdx / pdist) * Math.min(pdist, pSpd);
+      player.y += (pdy / pdist) * Math.min(pdist, pSpd);
+    }
+
+    const eSpd = (enemy.slowT > 0 ? 70 : 140) * dt;
+    const edx = enemy.tx - enemy.x, edy = enemy.ty - enemy.y;
+    const edist = Math.hypot(edx, edy);
+    if (edist > 2) {
+      enemy.x += (edx / edist) * Math.min(edist, eSpd);
+      enemy.y += (edy / edist) * Math.min(edist, eSpd);
+    }
+
+    if (player.slowT > 0) player.slowT = Math.max(0, player.slowT - dt);
+    if (enemy.slowT > 0) enemy.slowT = Math.max(0, enemy.slowT - dt);
+    if (player.flashT > 0) player.flashT = Math.max(0, player.flashT - dt);
+    if (enemy.flashT > 0) enemy.flashT = Math.max(0, enemy.flashT - dt);
+    if (moveSigil) { moveSigil.life += dt; if (moveSigil.life > 0.45) moveSigil = null; }
+
+    // Smart AI Duelist
+    aiTimer -= dt;
+    if (aiTimer <= 0) {
+      aiTimer = diff.thinkMin + Math.random() * (diff.thinkMax - diff.thinkMin);
+      // Reposition occasionally
+      if (Math.random() < 0.72) {
+        enemy.tx = clamp(W * (0.2 + Math.random() * 0.6), 44, W - 44);
+        enemy.ty = clamp(H * (0.14 + Math.random() * 0.16), 72, H * 0.36);
+      }
+      // Pick affordable spell
+      const affordable = SPELLS.filter(s => aiMana >= s.cost);
+      if (affordable.length > 0) {
+        let pick = affordable[Math.floor(Math.random() * affordable.length)];
+        if (enemy.hp < enemy.maxHp * 0.5 && aiMana >= 3) pick = SPELLS.find(s => s.id === 'heal');
+        else if (projectiles.some(p => p.from === 'player') && aiMana >= 2 && Math.random() < 0.5) pick = SPELLS.find(s => s.id === 'shield');
+        aiMana -= pick.cost;
+        castSpell('enemy', pick, player.x + (Math.random() - 0.5) * 28, player.y);
+      }
+    }
+
+    // Update projectiles
+    for (const p of projectiles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (Math.random() < 0.7) spawnParticles(p.x, p.y, p.color, 1, 20);
+
+      const target = p.from === 'player' ? enemy : player;
+      if (Math.hypot(p.x - target.x, p.y - target.y) < 28) {
+        damageWizard(target, p.dmg);
+        if (p.kind === 'ice') target.slowT = 2.6;
+        spawnParticles(p.x, p.y, p.color, 14, 130);
+        p.dead = true;
+        continue;
+      }
+
+      // Check hits on enemy summons
+      for (const s of summons) {
+        if (s.from !== p.from && Math.hypot(p.x - s.x, p.y - s.y) < 22) {
+          s.hp -= p.dmg;
+          spawnParticles(p.x, p.y, p.color, 10, 90);
+          p.dead = true;
+          break;
+        }
+      }
+
+      if (p.x < -30 || p.x > W + 30 || p.y < -30 || p.y > H + 30) p.dead = true;
+    }
+    projectiles = projectiles.filter(p => !p.dead);
+
+    // Update fire AoE rings
+    for (const a of aoes) {
+      a.life += dt;
+      if (!a.hitDone && a.life > 0.14) {
+        a.hitDone = true;
+        const foe = a.from === 'player' ? enemy : player;
+        if (Math.hypot(foe.x - a.x, foe.y - a.y) <= a.r + 18) {
+          damageWizard(foe, a.dmg);
+        }
+        for (const s of summons) {
+          if (s.from !== a.from && Math.hypot(s.x - a.x, s.y - a.y) <= a.r + 12) s.hp -= a.dmg;
+        }
+      }
+    }
+    aoes = aoes.filter(a => a.life < a.maxLife);
+
+    // Update owl summons
+    for (const s of summons) {
+      if (s.hp <= 0) continue;
+      const foe = s.from === 'player' ? enemy : player;
+      const dx = foe.x - s.x, dy = foe.y - s.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 44) {
+        s.x += (dx / dist) * 78 * dt;
+        s.y += (dy / dist) * 78 * dt;
+      } else {
+        s.atkTimer -= dt;
+        if (s.atkTimer <= 0) {
+          s.atkTimer = 0.85;
+          damageWizard(foe, s.dmg);
+          spawnParticles(foe.x, foe.y, s.color, 6, 60);
+        }
+      }
+    }
+    summons = summons.filter(s => s.hp > 0);
+
+    // Particles & floating text
+    for (const p of particles) { p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+    particles = particles.filter(p => p.life < p.maxLife);
+    for (const f of floatTexts) { f.life += dt; f.y -= 32 * dt; }
+    floatTexts = floatTexts.filter(f => f.life < f.maxLife);
+
+    // Check match end
+    if (enemy.hp <= 0) endMatch(true);
+    else if (player.hp <= 0) endMatch(false);
+  }
+
+  function endMatch(won) {
+    state = won ? 'win' : 'lose';
+    renderCards();
+    if (won) {
+      SFX.win();
+      endEmoji.textContent = '🏆';
+      endTitle.textContent = 'Menang Duel!';
+      endSub.textContent = `Hebat! Kamu mengalahkan ${enemy.name} dengan sisa ${Math.round(player.hp)} HP.`;
+      spawnParticles(W * 0.5, H * 0.4, '#fde047', 42, 220);
+    } else {
+      SFX.lose();
+      endEmoji.textContent = '🕯️';
+      endTitle.textContent = 'Kalah Tipis';
+      endSub.textContent = 'Coba hindari lingkaran api dan manfaatkan Perisai!';
+    }
+    endModal.classList.add('open');
+  }
+
+  // ===== RENDERING =====
+  function drawArena() {
+    // Rich candlelit stone Great Hall backdrop
+    const bg = ctx.createRadialGradient(W * 0.5, H * 0.48, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+    bg.addColorStop(0, '#232c47');
+    bg.addColorStop(0.55, '#13192b');
+    bg.addColorStop(1, '#090d17');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle stone floor grid lines
+    ctx.strokeStyle = 'rgba(230, 190, 106, 0.08)';
+    ctx.lineWidth = 1;
+    const step = 48;
+    for (let x = step; x < W; x += step) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = step; y < H; y += step) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    // Center brass rune circle
+    ctx.save();
+    ctx.translate(W * 0.5, H * 0.5);
+    ctx.strokeStyle = 'rgba(230, 190, 106, 0.25)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, Math.min(W, H) * 0.24, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([8, 8]);
+    ctx.rotate(timeSec * 0.08);
+    ctx.beginPath(); ctx.arc(0, 0, Math.min(W, H) * 0.19, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Center dividing line
+    ctx.strokeStyle = 'rgba(230, 190, 106, 0.30)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(22, H * 0.5); ctx.lineTo(W - 22, H * 0.5); ctx.stroke();
+
+    // Flickering wall candles on left & right edges
+    for (const cy of [H * 0.24, H * 0.50, H * 0.76]) {
+      for (const cx of [14, W - 14]) {
+        const flick = 0.75 + Math.sin(timeSec * 9 + cy) * 0.22;
+        const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 34 * flick);
+        g.addColorStop(0, 'rgba(255, 224, 130, 0.45)');
+        g.addColorStop(1, 'rgba(255, 165, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(cx, cy, 34 * flick, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Move sigil
+    if (moveSigil) {
+      const k = moveSigil.life / 0.45;
+      ctx.save();
+      ctx.globalAlpha = 1 - k;
+      ctx.strokeStyle = '#ffe399';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(moveSigil.x, moveSigil.y, 10 + k * 20, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawWizard(w, isPlayer) {
+    if (!w) return;
+    ctx.save();
+    ctx.translate(w.x, w.y);
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.beginPath(); ctx.ellipse(0, 18, 22, 9, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Slow chill ring
+    if (w.slowT > 0) {
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, 2, 26, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Cloak body
+    ctx.fillStyle = w.flashT > 0 ? '#ffffff' : w.house.robe;
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(-18, 18);
+    ctx.lineTo(18, 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = w.house.trim; ctx.lineWidth = 2.5; ctx.stroke();
+
+    // Head
+    ctx.fillStyle = '#fde6c8';
+    ctx.beginPath(); ctx.arc(0, -12, 10, 0, Math.PI * 2); ctx.fill();
+
+    // Pointed wizard hat
+    ctx.fillStyle = w.house.robe;
+    ctx.beginPath(); ctx.moveTo(0, -34); ctx.lineTo(-13, -15); ctx.lineTo(13, -15); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = w.house.trim; ctx.lineWidth = 1.8; ctx.stroke();
+
+    // Wand glow tip
+    const wandY = isPlayer ? -20 : 12;
+    ctx.fillStyle = w.house.glow;
+    ctx.beginPath(); ctx.arc(16, wandY, 4.5 + Math.sin(timeSec * 8) * 1.2, 0, Math.PI * 2); ctx.fill();
+
+    // Golden Shield Dome
+    if (w.shield > 0) {
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.88)';
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.14)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+
+    // Compact HP bar above wizard
+    const bw = 54, bh = 7;
+    const by = isPlayer ? 28 : -46;
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    ctx.fillRect(-bw / 2 - 1, by - 1, bw + 2, bh + 2);
+    const frac = clamp(w.hp / w.maxHp, 0, 1);
+    ctx.fillStyle = isPlayer ? '#4ade80' : '#f43f5e';
+    ctx.fillRect(-bw / 2, by, bw * frac, bh);
+    if (w.shield > 0) {
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(-bw / 2, by - 3, bw * clamp(w.shield / 60, 0, 1), 2.5);
+    }
+
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.save();
+    if (shakeTime > 0) {
+      const m = 4.5 * (shakeTime / 0.14);
+      ctx.translate((Math.random() - 0.5) * m * 2, (Math.random() - 0.5) * m * 2);
+    }
+
+    drawArena();
+
+    // AoE fire rings
+    for (const a of aoes) {
+      const k = a.life / a.maxLife;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - k);
+      const g = ctx.createRadialGradient(a.x, a.y, 4, a.x, a.y, a.r);
+      g.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
+      g.addColorStop(0.55, 'rgba(249, 115, 22, 0.65)');
+      g.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    drawWizard(enemy, false);
+    drawWizard(player, true);
+
+    // Owl summons
+    for (const s of summons) {
+      const bob = Math.sin(timeSec * 10) * 4;
+      ctx.save();
+      ctx.translate(s.x, s.y + bob);
+      ctx.font = '26px serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🦉', 0, 0);
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(-14, 15, 28, 4);
+      ctx.fillStyle = s.color; ctx.fillRect(-14, 15, 28 * clamp(s.hp / s.maxHp, 0, 1), 4);
+      ctx.restore();
+    }
+
+    // Projectiles
+    for (const p of projectiles) {
+      ctx.save();
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.45, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // Ambient dust motes
+    for (const m of motes) {
+      ctx.fillStyle = 'rgba(255, 227, 153, 0.35)';
+      ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Particles
+    for (const p of particles) {
+      const a = 1 - p.life / p.maxLife;
+      ctx.globalAlpha = Math.max(0, a);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * a, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating damage / heal numbers
+    for (const f of floatTexts) {
+      const a = 1 - f.life / f.maxLife;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, a);
+      ctx.font = '800 16px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4; ctx.strokeStyle = '#090d17'; ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function loop(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = clamp((ts - lastTs) / 1000, 0, 0.05);
+    lastTs = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // Arena tap: either cast selected spell OR move player wizard
+  canvas.addEventListener('pointerdown', (ev) => {
+    SFX.unlock();
+    if (state !== 'playing') return;
+    const rect = canvas.getBoundingClientRect();
+    const x = ev.clientX - rect.left;
+    const y = ev.clientY - rect.top;
+
+    if (selectedIdx !== null) {
+      const sp = hand[selectedIdx];
+      playHandCard(selectedIdx, sp.self ? player.x : x, sp.self ? player.y : y);
+    } else if (y > H * 0.50) {
+      player.tx = clamp(x, 34, W - 34);
+      player.ty = clamp(y, H * 0.54, H - 38);
+      moveSigil = { x: player.tx, y: player.ty, life: 0 };
+    }
+  });
+
+  // House selector UI
+  function renderHousePicker() {
+    houseRow.innerHTML = '';
+    HOUSES.forEach(h => {
+      const d = document.createElement('button');
+      d.type = 'button';
+      d.className = 'house-dot' + (h.id === houseId ? ' active' : '');
+      d.style.background = `radial-gradient(circle at 35% 30%, ${h.trim}, ${h.robe})`;
+      d.title = h.name;
+      d.addEventListener('click', () => {
+        houseId = h.id;
+        store.set('hp_house', houseId);
+        renderHousePicker();
+      });
+      houseRow.appendChild(d);
+    });
+  }
+
+  diffRow.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      diffIdx = Number(btn.dataset.diff);
+      diffRow.querySelectorAll('.diff-btn').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  startDuelBtn.addEventListener('click', () => {
+    SFX.unlock();
+    startModal.classList.remove('open');
+    startMatch();
+  });
+
+  rematchBtn.addEventListener('click', () => {
+    SFX.unlock();
+    endModal.classList.remove('open');
+    startMatch();
+  });
+
+  hintBtn.addEventListener('click', suggestHint);
+  soundBtn.addEventListener('click', () => {
+    SFX.toggleMute();
+    soundBtn.textContent = SFX.isMuted() ? '🔇' : '🔊';
+  });
+  menuBtn.addEventListener('click', () => {
+    state = 'menu';
+    startModal.classList.add('open');
+  });
+
+  window.addEventListener('resize', resize);
+
+  window.onload = () => {
+    soundBtn.textContent = SFX.isMuted() ? '🔇' : '🔊';
+    renderHousePicker();
+    resize();
+    initMotes();
+    startMatch();
+    state = 'menu';
+    requestAnimationFrame(loop);
+  };
+})();
+</script>
+</body>
+</html>
