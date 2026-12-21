@@ -1,7 +1,5 @@
 /**
- * VirSagi Hub — Kalender, Catatan & Utilitas
- * Data utama diambil dinamis dari tab LIBUR di Google Sheets.
- * ID_HOLIDAYS tetap disimpan sebagai fallback offline (2026–2027).
+ * VirSagi Hub — Kalender, Catatan, Utilitas & Tabungan
  */
 const ID_HOLIDAYS = {
   // === 2026 (Libur Nasional) ===
@@ -31,7 +29,6 @@ const ID_HOLIDAYS = {
   '2026-05-15': 'Cuti Bersama Kenaikan Yesus Kristus',
   '2026-05-28': 'Cuti Bersama Iduladha 1447 H',
   '2026-12-24': 'Cuti Bersama Natal',
-
   // === 2027 (Libur Nasional) ===
   '2027-01-01': 'Tahun Baru 2027 Masehi',
   '2027-01-05': 'Isra Mikraj Nabi Muhammad SAW',
@@ -79,7 +76,6 @@ const VirSagiTools = {
   },
 
   bindUI() {
-    // Navigasi bulan kalender
     document.getElementById('btnPrevMonth')?.addEventListener('click', () => {
       this.calMonth -= 1;
       if (this.calMonth < 0) { this.calMonth = 11; this.calYear -= 1; }
@@ -91,7 +87,6 @@ const VirSagiTools = {
       this.renderCalendar();
     });
 
-    // Filter notes (todo / quick / calendar)
     document.querySelectorAll('#noteFilter .seg-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#noteFilter .seg-btn').forEach(b => b.classList.remove('active'));
@@ -101,7 +96,6 @@ const VirSagiTools = {
       });
     });
 
-    // Tambah note & edit emergency
     document.getElementById('btnAddNote')?.addEventListener('click', () => {
       this.openNoteModal(this.activeNoteCat);
     });
@@ -110,19 +104,39 @@ const VirSagiTools = {
       this.openNoteModal('emergency', existing);
     });
 
-    // Kalkulator diskon bertingkat
-    ['discPrice', 'disc1', 'disc2'].forEach(id => {
+    // Format koma ribuan otomatis untuk Harga Awal & Nominal Tabungan
+    ['discPrice', 'tabAmount'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        const digits = el.value.replace(/[^\d]/g, '');
+        el.value = digits ? Number(digits).toLocaleString('en-US') : '';
+        if (id === 'discPrice') this.calcDiscount();
+      });
+    });
+
+    ['disc1', 'disc2'].forEach(id => {
       document.getElementById(id)?.addEventListener('input', () => this.calcDiscount());
     });
 
-    // Konversi cepat
     ['convType', 'convValue'].forEach(id => {
       document.getElementById(id)?.addEventListener('input', () => this.calcConvert());
       document.getElementById(id)?.addEventListener('change', () => this.calcConvert());
     });
 
-    // Buku tabungan bersama
     document.getElementById('btnAddTabungan')?.addEventListener('click', () => this.addTabungan());
+  },
+
+  parseNum(raw) {
+    if (raw === null || raw === undefined) return 0;
+    const cleaned = String(raw).replace(/,/g, '').replace(/[^\d.-]/g, '');
+    return Number(cleaned) || 0;
+  },
+
+  parseFlexibleDecimal(raw) {
+    if (!raw) return NaN;
+    const str = String(raw).trim().replace(/\s+/g, '').replace(/,/g, '.');
+    return parseFloat(str);
   },
 
   renderAll() {
@@ -152,7 +166,7 @@ const VirSagiTools = {
     if (!grid || !label) return;
 
     label.textContent = `${MONTH_NAMES_ID[this.calMonth]} ${this.calYear}`;
-    const firstDay = new Date(this.calYear, this.calMonth, 1).getDay(); // 0=Min
+    const firstDay = new Date(this.calYear, this.calMonth, 1).getDay();
     const daysInMonth = new Date(this.calYear, this.calMonth + 1, 0).getDate();
     const today = new Date();
     const dynamicHolidays = window.AppState.holidays || {};
@@ -196,24 +210,19 @@ const VirSagiTools = {
 
     grid.innerHTML = html;
     grid.querySelectorAll('[data-date]').forEach(el => {
-      el.addEventListener('click', () => {
-        const dt = el.dataset.date;
-        this.openNoteModal('calendar', { date_ref: dt });
-      });
+      el.addEventListener('click', () => this.openNoteModal('calendar', { date_ref: el.dataset.date }));
     });
 
     if (hList) {
-      if (monthEvents.length === 0) {
-        hList.innerHTML = `<p class="muted">Tidak ada tanggal merah atau catatan di bulan ini. Ketuk tanggal untuk menambah catatan.</p>`;
-      } else {
-        hList.innerHTML = monthEvents.map(ev => `
+      hList.innerHTML = monthEvents.length === 0
+        ? `<p class="muted">Tidak ada tanggal merah atau catatan di bulan ini. Ketuk tanggal untuk menambah catatan.</p>`
+        : monthEvents.map(ev => `
           <div class="result-box" style="padding:8px 10px">
             <span style="color:${ev.type === 'holiday' ? 'var(--danger)' : 'var(--accent-2)'};font-weight:600">
               ${ev.day} ${MONTH_NAMES_ID[this.calMonth]} — ${this.escapeHtml(ev.title)}
             </span>
           </div>
         `).join('');
-      }
     }
   },
 
@@ -271,24 +280,30 @@ const VirSagiTools = {
   },
 
   async toggleTodo(id) {
+    window.App.showLoading('Memperbarui...');
     try {
       const res = await window.App.apiPost({ action: 'toggleTodo', id });
       if (!res.ok) throw new Error(res.error);
       window.App.beep(660, 35);
-      await window.App.syncAll(false);
+      await window.App.syncAll(false, false);
     } catch (err) {
       window.App.toast('Gagal update to-do: ' + err.message);
+    } finally {
+      window.App.hideLoading();
     }
   },
 
   async deleteNote(id) {
+    window.App.showLoading('Menghapus catatan...');
     try {
       const res = await window.App.apiPost({ action: 'deleteNote', id });
       if (!res.ok) throw new Error(res.error);
       window.App.toast('Catatan dihapus');
-      await window.App.syncAll(false);
+      await window.App.syncAll(false, false);
     } catch (err) {
       window.App.toast('Gagal hapus: ' + err.message);
+    } finally {
+      window.App.hideLoading();
     }
   },
 
@@ -313,13 +328,8 @@ const VirSagiTools = {
       </div>
     `;
     document.body.appendChild(modal);
-
-    document.getElementById('vsModalClose').addEventListener('click', () => {
-      modal.style.display = 'none';
-    });
-    modal.addEventListener('click', e => {
-      if (e.target === modal) modal.style.display = 'none';
-    });
+    document.getElementById('vsModalClose').addEventListener('click', () => { modal.style.display = 'none'; });
+    modal.addEventListener('click', e => { if (e.target === modal) modal.style.display = 'none'; });
   },
 
   openNoteModal(category, existing = null) {
@@ -340,7 +350,6 @@ const VirSagiTools = {
 
     dateInput.style.display = category === 'calendar' ? 'block' : 'none';
     dateInput.value = existing?.date_ref ? String(existing.date_ref).slice(0, 10) : new Date().toISOString().slice(0, 10);
-
     titleInput.style.display = category === 'emergency' ? 'none' : 'block';
     titleInput.value = existing?.title || '';
     contentInput.value = existing?.content || '';
@@ -351,12 +360,9 @@ const VirSagiTools = {
     saveBtn.onclick = async () => {
       const t = category === 'emergency' ? 'Emergency Note' : titleInput.value.trim();
       const c = contentInput.value.trim();
-      if (!t && !c) {
-        window.App.toast('Isi judul atau catatan dulu');
-        return;
-      }
-      saveBtn.disabled = true;
-      saveBtn.textContent = 'Menyimpan...';
+      if (!t && !c) { window.App.toast('Isi judul atau catatan dulu'); return; }
+
+      window.App.showLoading('Menyimpan catatan...');
       try {
         const res = await window.App.apiPost({
           action: 'saveNote',
@@ -371,12 +377,11 @@ const VirSagiTools = {
         if (!res.ok) throw new Error(res.error);
         modal.style.display = 'none';
         window.App.toast('Catatan tersimpan');
-        await window.App.syncAll(false);
+        await window.App.syncAll(false, false);
       } catch (err) {
         window.App.toast('Gagal simpan: ' + err.message);
       } finally {
-        saveBtn.disabled = false;
-        saveBtn.textContent = 'Simpan';
+        window.App.hideLoading();
       }
     };
 
@@ -385,9 +390,11 @@ const VirSagiTools = {
 
   // ========== KALKULATOR DISKON BERTINGKAT ==========
   calcDiscount() {
-    const price = Number(document.getElementById('discPrice')?.value) || 0;
-    const d1 = Math.max(0, Math.min(100, Number(document.getElementById('disc1')?.value) || 0));
-    const d2 = Math.max(0, Math.min(100, Number(document.getElementById('disc2')?.value) || 0));
+    const price = this.parseNum(document.getElementById('discPrice')?.value);
+    const d1Raw = this.parseFlexibleDecimal(document.getElementById('disc1')?.value);
+    const d2Raw = this.parseFlexibleDecimal(document.getElementById('disc2')?.value);
+    const d1 = Math.max(0, Math.min(100, isNaN(d1Raw) ? 0 : d1Raw));
+    const d2 = Math.max(0, Math.min(100, isNaN(d2Raw) ? 0 : d2Raw));
 
     const after1 = price * (1 - d1 / 100);
     const finalPrice = after1 * (1 - d2 / 100);
@@ -403,42 +410,47 @@ const VirSagiTools = {
     }
   },
 
-  // ========== KONVERSI CEPAT ==========
+  // ========== KONVERSI CEPAT (DITAMBAH INCI) ==========
   calcConvert() {
     const type = document.getElementById('convType')?.value || 'weight';
-    const val = Number(document.getElementById('convValue')?.value);
+    const raw = document.getElementById('convValue')?.value;
+    const val = this.parseFlexibleDecimal(raw);
     const box = document.getElementById('convResult');
     if (!box) return;
-    if (isNaN(val) || document.getElementById('convValue')?.value === '') {
+    if (!raw || isNaN(val)) {
       box.textContent = 'Hasil akan tampil di sini.';
       return;
     }
 
     if (type === 'weight') {
-      box.innerHTML = `<span>${val} kg = <strong>${(val * 1000).toLocaleString('id-ID')} g</strong></span>
+      box.innerHTML = `
+        <span>${val} kg = <strong>${(val * 1000).toLocaleString('id-ID')} g</strong></span>
         <span class="muted">${val} g = ${(val / 1000).toLocaleString('id-ID')} kg</span>`;
     } else if (type === 'volume') {
-      box.innerHTML = `<span>${val} L = <strong>${(val * 1000).toLocaleString('id-ID')} mL</strong></span>
+      box.innerHTML = `
+        <span>${val} L = <strong>${(val * 1000).toLocaleString('id-ID')} mL</strong></span>
         <span class="muted">${val} mL = ${(val / 1000).toLocaleString('id-ID')} L</span>`;
     } else {
-      box.innerHTML = `<span>${val} km = <strong>${(val * 1000).toLocaleString('id-ID')} m</strong></span>
-        <span class="muted">${val} m = ${(val * 100).toLocaleString('id-ID')} cm • ${(val / 1000).toLocaleString('id-ID')} km</span>`;
+      const inFromCm = (val / 2.54).toFixed(2);
+      const cmFromIn = (val * 2.54).toFixed(2);
+      box.innerHTML = `
+        <span>${val} km = <strong>${(val * 1000).toLocaleString('id-ID')} m</strong> • ${val} m = <strong>${(val * 100).toLocaleString('id-ID')} cm</strong></span>
+        <span class="muted">${val} cm = ${inFromCm} in • ${val} in = ${cmFromIn} cm</span>`;
     }
   },
 
   // ========== BUKU TABUNGAN BERSAMA ==========
   async addTabungan() {
     const type = document.getElementById('tabType')?.value || 'masuk';
-    const amount = Number(document.getElementById('tabAmount')?.value) || 0;
+    const amount = this.parseNum(document.getElementById('tabAmount')?.value);
     const desc = (document.getElementById('tabDesc')?.value || '').trim();
-    const btn = document.getElementById('btnAddTabungan');
 
     if (amount <= 0) {
       window.App.toast('Masukkan nominal lebih dari 0');
       return;
     }
 
-    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
+    window.App.showLoading('Menyimpan transaksi...');
     try {
       const res = await window.App.apiPost({
         action: 'addTabungan',
@@ -453,22 +465,25 @@ const VirSagiTools = {
       document.getElementById('tabDesc').value = '';
       window.App.beep(720, 45);
       window.App.toast('Transaksi tersimpan');
-      await window.App.syncAll(false);
+      await window.App.syncAll(false, false);
     } catch (err) {
       window.App.toast('Gagal simpan transaksi: ' + err.message);
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = 'Simpan Transaksi'; }
+      window.App.hideLoading();
     }
   },
 
   async deleteTabungan(id) {
+    window.App.showLoading('Menghapus transaksi...');
     try {
       const res = await window.App.apiPost({ action: 'deleteTabungan', id });
       if (!res.ok) throw new Error(res.error);
       window.App.toast('Transaksi dihapus');
-      await window.App.syncAll(false);
+      await window.App.syncAll(false, false);
     } catch (err) {
       window.App.toast('Gagal hapus: ' + err.message);
+    } finally {
+      window.App.hideLoading();
     }
   },
 
@@ -484,7 +499,7 @@ const VirSagiTools = {
       return;
     }
 
-    listEl.innerHTML = rows.slice(0, 20).map(r => {
+    listEl.innerHTML = rows.slice(0, 30).map(r => {
       const isOut = r.type === 'keluar';
       const color = isOut ? 'var(--danger)' : 'var(--ok)';
       const sign = isOut ? '−' : '+';
