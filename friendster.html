@@ -1386,7 +1386,7 @@
     }
 
     async function fetchLinkMetadata(url, manualTitle = '') {
-      if (!url) return null;
+      if (!url) return { meta: null, errorMsg: '' };
       const pf = detectLinkPlatform(url);
       const ytId = pf.id === 'youtube' ? extractYoutubeId(url) : null;
       const fallbackMeta = {
@@ -1399,21 +1399,36 @@
 
       try {
         const headers = {};
-        if (MICROLINK_API_KEY) headers['x-api-key'] = MICROLINK_API_KEY;
-        const apiUrl = `https://api.microlink.io/?url=${encodeURIComponent(url)}`;
+        const apiKey = (MICROLINK_API_KEY || '').trim();
+        // Endpoint resmi Microlink: pro.microlink.io jika pakai x-api-key, api.microlink.io jika tanpa key
+        const baseEndpoint = apiKey ? 'https://pro.microlink.io' : 'https://api.microlink.io';
+        if (apiKey) headers['x-api-key'] = apiKey;
+
+        const apiUrl = `${baseEndpoint}/?url=${encodeURIComponent(url)}`;
         const res = await fetch(apiUrl, { headers });
-        if (!res.ok) return fallbackMeta;
-        const json = await res.json();
+        let json = null;
+        try { json = await res.json(); } catch (_) {}
+
+        if (!res.ok || (json && json.status && json.status !== 'success')) {
+          const reason = (json && (json.message || json.code)) || `HTTP ${res.status}`;
+          console.warn('Microlink gagal:', reason, json);
+          return { meta: fallbackMeta, errorMsg: reason };
+        }
+
         const d = json && json.data ? json.data : {};
-        return {
+        const meta = {
           title: manualTitle || d.title || '',
           description: d.description || '',
           image: (d.image && d.image.url) || fallbackMeta.image || '',
           logo: (d.logo && d.logo.url) || '',
           publisher: d.publisher || pf.label
         };
+
+        const hasPreview = Boolean(meta.title || meta.description || meta.image);
+        return { meta, errorMsg: hasPreview ? '' : 'Metadata kosong dari situs target' };
       } catch (e) {
-        return fallbackMeta;
+        console.warn('Microlink fetch error:', e);
+        return { meta: fallbackMeta, errorMsg: e.message || 'Koneksi / CORS gagal' };
       }
     }
 
@@ -1422,7 +1437,14 @@
       if (!post || !post.link_url) return;
       showToast('Mengambil preview link...');
       const existingTitle = (post.link_meta && post.link_meta.title) || '';
-      const meta = await fetchLinkMetadata(post.link_url, existingTitle);
+      const { meta, errorMsg } = await fetchLinkMetadata(post.link_url, existingTitle);
+
+      const hasRichData = Boolean(meta && (meta.title || meta.description || meta.image));
+      if (!hasRichData) {
+        showToast('Preview belum berhasil: ' + (errorMsg || 'Data kosong'));
+        return;
+      }
+
       post.link_meta = meta;
 
       if (useSupabase && supportsLinkMetaColumn) {
@@ -1504,7 +1526,11 @@
 
       try {
         if (link_url) {
-          link_meta = await fetchLinkMetadata(link_url, linkTitleInput);
+          const previewRes = await fetchLinkMetadata(link_url, linkTitleInput);
+          link_meta = previewRes.meta;
+          if (previewRes.errorMsg && !linkTitleInput) {
+            showToast('Info preview: ' + previewRes.errorMsg);
+          }
         }
 
         if (pendingMediaFile) {
@@ -1614,7 +1640,11 @@
       if (!newLinkUrl) {
         updatedMeta = null;
       } else if (newLinkUrl !== prev.link_url) {
-        updatedMeta = await fetchLinkMetadata(newLinkUrl, newLinkTitle);
+        const previewRes = await fetchLinkMetadata(newLinkUrl, newLinkTitle);
+        updatedMeta = previewRes.meta;
+        if (previewRes.errorMsg && !newLinkTitle) {
+          showToast('Info preview: ' + previewRes.errorMsg);
+        }
       } else if (newLinkTitle || (updatedMeta && updatedMeta.title)) {
         updatedMeta = updatedMeta || { publisher: detectLinkPlatform(newLinkUrl).label };
         updatedMeta.title = newLinkTitle;
