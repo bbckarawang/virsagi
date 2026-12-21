@@ -1,5 +1,5 @@
 /**
- * VirSagi Hub — Core App (Tahap 2)
+ * VirSagi Hub — Core App
  */
 const VIRSAGI_CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbzlSjp5jLmEX9-h4ripQf5ipFYKr88VZ0kWUb0irAvsiP2KkZ7W9TIQT7fIzFdmwtK5/exec',
@@ -13,6 +13,7 @@ window.AppState = {
   notes: [],
   tabungan: [],
   saldo: 0,
+  holidays: {},
   lastCoords: null
 };
 
@@ -132,6 +133,12 @@ const App = {
       window.AppState.notes = Array.isArray(data.notes) ? data.notes : [];
       window.AppState.tabungan = Array.isArray(data.tabungan) ? data.tabungan : [];
       window.AppState.saldo = Number(data.saldo) || 0;
+
+      const holidayMap = {};
+      (Array.isArray(data.holidays) ? data.holidays : []).forEach(h => {
+        if (h.date && h.title) holidayMap[String(h.date).slice(0, 10)] = String(h.title);
+      });
+      window.AppState.holidays = holidayMap;
 
       // Simpan koordinat terakhir user aktif untuk kebutuhan tab Ibadah
       const mine = window.AppState.status.find(
