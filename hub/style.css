@@ -1,12 +1,14 @@
 :root {
   --bg: #070b18;
   --bg-grad: radial-gradient(circle at top, #172042 0%, #070b18 58%);
-  --card: rgba(19, 27, 52, 0.86);
+  --card: rgba(19, 27, 52, 0.88);
   --border: rgba(148, 163, 255, 0.16);
   --text: #eef2ff;
   --muted: #9aa6cc;
   --accent: #7c9bff;
   --accent-2: #c084fc;
+  --teal: #14b8a6;
+  --teal-dark: #0f766e;
   --ok: #34d399;
   --warn: #fbbf24;
   --danger: #fb7185;
@@ -29,6 +31,71 @@ body {
   justify-content: center;
 }
 
+/* Loading Overlay */
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(7, 11, 24, 0.86);
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.loading-overlay.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.loader-ring {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loader-orbit {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid rgba(124, 155, 255, 0.18);
+  border-top-color: var(--accent);
+  border-right-color: var(--accent-2);
+  animation: spin 0.9s linear infinite;
+}
+
+.loader-core {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 18px var(--accent);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.loader-text {
+  font-size: 13px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(0.85); opacity: 0.7; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+
 .app-shell {
   width: 100%;
   max-width: 480px;
@@ -47,7 +114,7 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 14px 16px;
-  background: rgba(7, 11, 24, 0.84);
+  background: rgba(7, 11, 24, 0.86);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
 }
@@ -86,20 +153,48 @@ body {
 /* Content */
 .content {
   flex: 1;
-  padding: 14px 14px 88px;
+  padding: 14px 14px 92px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.tab-panel {
+.tab-panel, .subtab-panel {
   display: none;
   flex-direction: column;
   gap: 12px;
 }
 
-.tab-panel.active {
+.tab-panel.active, .subtab-panel.active {
   display: flex;
+}
+
+/* Sub-tabs (Ibadah) */
+.subtabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  background: rgba(7, 11, 24, 0.6);
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+}
+
+.subtab-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 4px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.subtab-btn.active {
+  background: linear-gradient(135deg, rgba(124, 155, 255, 0.28), rgba(192, 132, 252, 0.24));
+  color: var(--text);
 }
 
 .card {
@@ -110,6 +205,20 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.countdown-card {
+  text-align: center;
+  background: linear-gradient(145deg, rgba(20, 184, 166, 0.16), rgba(19, 27, 52, 0.92));
+  border-color: rgba(20, 184, 166, 0.35);
+}
+
+.countdown-time {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ok);
 }
 
 .emergency-card {
@@ -222,6 +331,12 @@ body {
   border-color: var(--accent);
 }
 
+.compact-select {
+  width: auto;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
 label {
   display: flex;
   flex-direction: column;
@@ -243,10 +358,15 @@ label {
 }
 
 /* Status Chips */
-.status-chips {
+.status-chips, .dzikir-selector {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  justify-content: center;
+}
+
+.status-chips {
+  justify-content: flex-start;
 }
 
 .chip {
@@ -302,8 +422,13 @@ label {
   background: rgba(7, 11, 24, 0.65);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 8px;
+  padding: 10px 8px;
   text-align: center;
+}
+
+.prayer-item.next {
+  border-color: var(--ok);
+  background: rgba(20, 184, 166, 0.16);
 }
 
 .prayer-item small {
@@ -313,33 +438,26 @@ label {
 }
 
 .prayer-item strong {
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .compass-wrap {
   display: flex;
   justify-content: center;
-  padding: 12px 0;
+  padding: 6px 0;
 }
 
-.compass-ring {
-  width: 140px;
-  height: 140px;
-  border-radius: 50%;
-  border: 2px solid var(--accent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: radial-gradient(circle, rgba(124, 155, 255, 0.14), transparent 70%);
+.qibla-svg {
+  width: 240px;
+  height: 240px;
+  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.4));
 }
 
-.compass-needle {
-  font-size: 44px;
-  color: var(--accent-2);
-  transition: transform 0.2s linear;
+#qiblaDial {
+  transition: transform 0.18s linear;
 }
 
-.center-card {
+.center-card, .tasbih-card {
   align-items: center;
 }
 
@@ -347,26 +465,101 @@ label {
   width: 100%;
 }
 
-.tasbih-count {
-  font-size: 42px;
-  font-weight: 800;
-  letter-spacing: 1px;
+/* Tasbih Digital (gaya manik-manik) */
+.dzikir-display {
+  text-align: center;
+  background: rgba(20, 184, 166, 0.12);
+  border: 1px solid rgba(20, 184, 166, 0.28);
+  border-radius: 14px;
+  padding: 10px 18px;
+  width: 100%;
 }
 
-.tasbih-btn {
-  width: 132px;
-  height: 132px;
-  border-radius: 50%;
-  border: 2px solid var(--accent);
-  background: radial-gradient(circle at top, rgba(124, 155, 255, 0.3), rgba(19, 27, 52, 0.9));
-  color: var(--text);
+.dzikir-latin {
   font-size: 15px;
   font-weight: 700;
-  cursor: pointer;
+  color: var(--ok);
 }
 
-.tasbih-btn:active {
-  transform: scale(0.94);
+.dzikir-arab {
+  font-size: 26px;
+  margin-top: 2px;
+  color: var(--text);
+}
+
+.tasbih-ring-wrap {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tasbih-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tasbih-center-btn {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  border: none;
+  background: radial-gradient(circle at 30% 30%, #2dd4bf, #0f766e);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 24px rgba(20, 184, 166, 0.45);
+  cursor: pointer;
+  z-index: 2;
+  transition: transform 0.08s ease;
+}
+
+.tasbih-center-btn:active {
+  transform: scale(0.93);
+}
+
+.tasbih-main-num {
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.tasbih-sub-num {
+  font-size: 12px;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.tasbih-stats {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.t-stat {
+  text-align: center;
+}
+
+.t-stat strong {
+  display: block;
+  font-size: 16px;
+  color: var(--text);
+}
+
+.t-stat small {
+  font-size: 11px;
+  color: var(--muted);
 }
 
 /* Calendar & Lists */
@@ -445,7 +638,7 @@ label {
   font-size: 13px;
 }
 
-/* Bottom Navigation */
+/* Bottom Navigation (5 item) */
 .bottom-nav {
   position: fixed;
   bottom: 0;
@@ -454,11 +647,11 @@ label {
   width: 100%;
   max-width: 480px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  background: rgba(7, 11, 24, 0.94);
+  grid-template-columns: repeat(5, 1fr);
+  background: rgba(7, 11, 24, 0.95);
   backdrop-filter: blur(14px);
   border-top: 1px solid var(--border);
-  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  padding: 6px 2px calc(6px + env(safe-area-inset-bottom));
   z-index: 30;
 }
 
@@ -470,13 +663,13 @@ label {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  font-size: 18px;
+  font-size: 17px;
   padding: 6px 0;
   cursor: pointer;
 }
 
 .nav-btn small {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
 }
 
@@ -487,20 +680,20 @@ label {
 /* Custom Toast */
 .toast-container {
   position: fixed;
-  bottom: 76px;
+  bottom: 78px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   gap: 6px;
-  z-index: 50;
+  z-index: 90;
   width: calc(100% - 28px);
   max-width: 440px;
   pointer-events: none;
 }
 
 .toast {
-  background: rgba(19, 27, 52, 0.96);
+  background: rgba(19, 27, 52, 0.97);
   border: 1px solid var(--accent);
   color: var(--text);
   padding: 10px 14px;
