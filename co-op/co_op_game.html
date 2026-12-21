@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Co-op Game</title>
+    <!-- Google Fonts: Orbitron (futuristik) & Rajdhani (modern) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Reset & Variabel Warna Tema Galaxy */
+        :root {
+            --bg-space: #03010a;
+            --magenta-1: #ff3cac;
+            --magenta-2: #ff6a88;
+            --gold-1: #ff9a3c;
+            --gold-2: #ffd460;
+            --cyan-1: #00d2ff;
+            --cyan-2: #3a7bd5;
+            --text-light: #f4f7ff;
+            --text-muted: #b8c2e0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            min-height: 100vh;
+            overflow-x: hidden;
+            background-color: var(--bg-space);
+            color: var(--text-light);
+            font-family: 'Rajdhani', sans-serif;
+            position: relative;
+        }
+
+        /* Lapisan Latar Nebula (CSS Gradients) */
+        .nebula-bg {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 50%, #120618 0%, #05020d 55%, #020107 100%);
+        }
+
+        /* Nebula Magenta / Merah Muda (Sisi Kiri) */
+        .nebula-left {
+            position: absolute;
+            width: 65vw;
+            height: 85vh;
+            top: -5%;
+            left: -18%;
+            background:
+                radial-gradient(ellipse at 40% 55%, rgba(255, 60, 172, 0.55) 0%, rgba(180, 20, 120, 0.25) 35%, transparent 70%),
+                radial-gradient(circle at 60% 25%, rgba(255, 106, 136, 0.35) 0%, transparent 55%);
+            filter: blur(45px);
+            animation: driftLeft 18s ease-in-out infinite alternate;
+        }
+
+        /* Pusaran Inti Api Oranye / Emas (Bagian Tengah) */
+        .nebula-center {
+            position: absolute;
+            width: 55vw;
+            height: 55vw;
+            max-width: 780px;
+            max-height: 780px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background:
+                radial-gradient(circle at 50% 50%, rgba(255, 224, 130, 0.48) 0%, rgba(255, 140, 45, 0.38) 22%, rgba(220, 60, 40, 0.22) 45%, transparent 72%);
+            filter: blur(38px);
+            animation: pulseCore 10s ease-in-out infinite alternate;
+        }
+
+        /* Cincin pusaran halus di tengah */
+        .nebula-swirl {
+            position: absolute;
+            width: 48vw;
+            height: 48vw;
+            max-width: 650px;
+            max-height: 650px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            background: conic-gradient(
+                from 0deg,
+                transparent 0deg,
+                rgba(255, 154, 60, 0.16) 60deg,
+                transparent 120deg,
+                rgba(255, 60, 172, 0.12) 200deg,
+                transparent 260deg,
+                rgba(0, 210, 255, 0.12) 320deg,
+                transparent 360deg
+            );
+            filter: blur(28px);
+            animation: spinSwirl 45s linear infinite;
+        }
+
+        /* Nebula Biru Elektrik / Cyan (Sisi Kanan) */
+        .nebula-right {
+            position: absolute;
+            width: 65vw;
+            height: 85vh;
+            bottom: -10%;
+            right: -18%;
+            background:
+                radial-gradient(ellipse at 60% 50%, rgba(0, 210, 255, 0.5) 0%, rgba(58, 123, 213, 0.28) 38%, transparent 72%),
+                radial-gradient(circle at 40% 75%, rgba(0, 150, 255, 0.35) 0%, transparent 55%);
+            filter: blur(45px);
+            animation: driftRight 20s ease-in-out infinite alternate;
+        }
+
+        @keyframes driftLeft {
+            0% { transform: translate(0, 0) scale(1); opacity: 0.85; }
+            100% { transform: translate(4%, 5%) scale(1.08); opacity: 1; }
+        }
+
+        @keyframes driftRight {
+            0% { transform: translate(0, 0) scale(1); opacity: 0.85; }
+            100% { transform: translate(-4%, -5%) scale(1.08); opacity: 1; }
+        }
+
+        @keyframes pulseCore {
+            0% { transform: translate(-50%, -50%) scale(0.95); opacity: 0.8; }
+            100% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+        }
+
+        @keyframes spinSwirl {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+
+        /* Canvas Bintang & Partikel */
+        #galaxy-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+            display: block;
+        }
+
+        /* Kontainer Utama */
+        .page-wrapper {
+            position: relative;
+            z-index: 2;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem 1.5rem 3rem;
+        }
+
+        /* Header dengan Tombol Back */
+        header {
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+        }
+
+        .back-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.7rem 1.35rem;
+            border-radius: 999px;
+            text-decoration: none;
+            color: var(--text-light);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            background: rgba(15, 12, 35, 0.45);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        .back-btn svg {
+            width: 18px;
+            height: 18px;
+            transition: transform 0.3s ease;
+        }
+
+        .back-btn:hover {
+            transform: translateX(-3px);
+            border-color: rgba(0, 210, 255, 0.75);
+            background: rgba(20, 18, 48, 0.7);
+            box-shadow:
+                0 0 18px rgba(0, 210, 255, 0.45),
+                0 0 32px rgba(255, 60, 172, 0.25),
+                inset 0 1px 0 rgba(255, 255, 255, 0.35);
+            color: #ffffff;
+        }
+
+        .back-btn:hover svg {
+            transform: translateX(-4px);
+        }
+
+        /* Bagian Tengah (Judul & Kartu Menu) */
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 1180px;
+            margin: 2rem auto 0;
+            text-align: center;
+        }
+
+        .title-section {
+            margin-bottom: 3.2rem;
+        }
+
+        .subtitle-badge {
+            display: inline-block;
+            padding: 0.35rem 1rem;
+            margin-bottom: 1rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.22em;
+            text-transform: uppercase;
+            color: #e6e9ff;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            backdrop-filter: blur(8px);
+        }
+
+        h1.main-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(2.5rem, 6.5vw, 4.8rem);
+            font-weight: 900;
+            letter-spacing: 0.06em;
+            line-height: 1.1;
+            text-transform: uppercase;
+            background: linear-gradient(90deg, #ff3cac 0%, #ff9a3c 48%, #ffd460 55%, #00d2ff 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            filter: drop-shadow(0 0 22px rgba(255, 130, 60, 0.45)) drop-shadow(0 0 40px rgba(0, 210, 255, 0.25));
+            animation: titleGlow 5s ease-in-out infinite alternate;
+        }
+
+        @keyframes titleGlow {
+            0% {
+                filter: drop-shadow(0 0 18px rgba(255, 60, 172, 0.45)) drop-shadow(0 0 32px rgba(0, 210, 255, 0.2));
+            }
+            100% {
+                filter: drop-shadow(0 0 26px rgba(255, 180, 60, 0.6)) drop-shadow(0 0 45px rgba(0, 210, 255, 0.45));
+            }
+        }
+
+        .title-desc {
+            margin-top: 0.9rem;
+            font-size: clamp(1rem, 2vw, 1.2rem);
+            color: var(--text-muted);
+            max-width: 560px;
+            margin-left: auto;
+            margin-right: auto;
+            letter-spacing: 0.03em;
+        }
+
+        /* Grid 3 Kartu Menu */
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2rem;
+            width: 100%;
+            align-items: stretch;
+        }
+
+        /* Gaya Dasar Kartu Glassmorphism */
+        .game-card {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            text-decoration: none;
+            color: var(--text-light);
+            padding: 2.6rem 1.8rem 2.2rem;
+            border-radius: 26px;
+            background: rgba(12, 10, 28, 0.48);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            overflow: hidden;
+            transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+                        box-shadow 0.4s ease,
+                        border-color 0.4s ease,
+                        background 0.4s ease;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+        }
+
+        /* Efek kilau di bagian atas kartu */
+        .game-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(120deg, transparent 25%, rgba(255, 255, 255, 0.12) 50%, transparent 75%);
+            transition: left 0.7s ease;
+            pointer-events: none;
+        }
+
+        .game-card:hover::before {
+            left: 100%;
+        }
+
+        /* Wadah Logo SVG */
+        .logo-wrapper {
+            width: 108px;
+            height: 108px;
+            border-radius: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1.6rem;
+            position: relative;
+            transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.4s ease;
+        }
+
+        .logo-wrapper svg {
+            width: 68px;
+            height: 68px;
+            transition: transform 0.45s ease;
+        }
+
+        .game-card:hover .logo-wrapper {
+            transform: scale(1.1) translateY(-4px);
+        }
+
+        .game-card:hover .logo-wrapper svg {
+            transform: rotate(-4deg) scale(1.06);
+        }
+
+        /* Teks Kartu */
+        .card-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.55rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.75rem;
+        }
+
+        .card-desc {
+            font-size: 1.05rem;
+            line-height: 1.5;
+            color: var(--text-muted);
+            margin-bottom: 1.8rem;
+            flex-grow: 1;
+        }
+
+        .play-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.55rem 1.4rem;
+            border-radius: 999px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.06);
+            transition: all 0.35s ease;
+        }
+
+        .play-pill svg {
+            width: 14px;
+            height: 14px;
+            transition: transform 0.3s ease;
+        }
+
+        .game-card:hover .play-pill svg {
+            transform: translateX(4px);
+        }
+
+        /* ====== KARTU 1: AILLIONAIRE (Magenta / Pink Neon) ====== */
+        .card-magenta {
+            border-color: rgba(255, 60, 172, 0.4);
+        }
+
+        .card-magenta .logo-wrapper {
+            background: radial-gradient(circle, rgba(255, 60, 172, 0.28) 0%, rgba(255, 106, 136, 0.08) 70%);
+            border: 1px solid rgba(255, 60, 172, 0.5);
+            box-shadow: 0 0 28px rgba(255, 60, 172, 0.35), inset 0 0 18px rgba(255, 106, 136, 0.2);
+        }
+
+        .card-magenta .card-title {
+            color: #ff8bc8;
+            text-shadow: 0 0 16px rgba(255, 60, 172, 0.5);
+        }
+
+        .card-magenta:hover {
+            transform: translateY(-10px);
+            background: rgba(32, 10, 32, 0.62);
+            border-color: var(--magenta-1);
+            box-shadow:
+                0 24px 50px rgba(0, 0, 0, 0.55),
+                0 0 32px rgba(255, 60, 172, 0.45),
+                inset 0 0 24px rgba(255, 60, 172, 0.14);
+        }
+
+        .card-magenta:hover .play-pill {
+            background: linear-gradient(90deg, var(--magenta-1), var(--magenta-2));
+            border-color: transparent;
+            color: #fff;
+            box-shadow: 0 0 20px rgba(255, 60, 172, 0.65);
+        }
+
+        /* ====== KARTU 2: ALCHEMIST (Emas / Oranye Api) ====== */
+        .card-gold {
+            border-color: rgba(255, 154, 60, 0.42);
+        }
+
+        .card-gold .logo-wrapper {
+            background: radial-gradient(circle, rgba(255, 154, 60, 0.3) 0%, rgba(255, 212, 96, 0.08) 70%);
+            border: 1px solid rgba(255, 180, 60, 0.55);
+            box-shadow: 0 0 28px rgba(255, 154, 60, 0.38), inset 0 0 18px rgba(255, 212, 96, 0.22);
+        }
+
+        .card-gold .card-title {
+            color: #ffd875;
+            text-shadow: 0 0 16px rgba(255, 154, 60, 0.55);
+        }
+
+        .card-gold:hover {
+            transform: translateY(-10px);
+            background: rgba(36, 18, 8, 0.62);
+            border-color: var(--gold-2);
+            box-shadow:
+                0 24px 50px rgba(0, 0, 0, 0.55),
+                0 0 34px rgba(255, 154, 60, 0.48),
+                inset 0 0 24px rgba(255, 180, 60, 0.14);
+        }
+
+        .card-gold:hover .play-pill {
+            background: linear-gradient(90deg, var(--gold-1), var(--gold-2));
+            border-color: transparent;
+            color: #1c0f02;
+            box-shadow: 0 0 20px rgba(255, 180, 60, 0.68);
+        }
+
+        /* ====== KARTU 3: AKINATOR (Biru Elektrik / Cyan) ====== */
+        .card-cyan {
+            border-color: rgba(0, 210, 255, 0.4);
+        }
+
+        .card-cyan .logo-wrapper {
+            background: radial-gradient(circle, rgba(0, 210, 255, 0.28) 0%, rgba(58, 123, 213, 0.08) 70%);
+            border: 1px solid rgba(0, 210, 255, 0.5);
+            box-shadow: 0 0 28px rgba(0, 210, 255, 0.35), inset 0 0 18px rgba(58, 123, 213, 0.2);
+        }
+
+        .card-cyan .card-title {
+            color: #7ee8ff;
+            text-shadow: 0 0 16px rgba(0, 210, 255, 0.5);
+        }
+
+        .card-cyan:hover {
+            transform: translateY(-10px);
+            background: rgba(8, 22, 38, 0.62);
+            border-color: var(--cyan-1);
+            box-shadow:
+                0 24px 50px rgba(0, 0, 0, 0.55),
+                0 0 32px rgba(0, 210, 255, 0.45),
+                inset 0 0 24px rgba(0, 210, 255, 0.14);
+        }
+
+        .card-cyan:hover .play-pill {
+            background: linear-gradient(90deg, var(--cyan-1), var(--cyan-2));
+            border-color: transparent;
+            color: #021324;
+            box-shadow: 0 0 20px rgba(0, 210, 255, 0.65);
+        }
+
+        /* Responsif untuk Tablet & Mobile */
+        @media (max-width: 960px) {
+            .menu-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 1.5rem;
+            }
+            .menu-grid > .game-card:last-child {
+                grid-column: span 2;
+                max-width: 440px;
+                margin: 0 auto;
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .page-wrapper {
+                padding: 1.2rem 1.1rem 2.5rem;
+            }
+            .title-section {
+                margin-bottom: 2.2rem;
+            }
+            .menu-grid {
+                grid-template-columns: 1fr;
+                gap: 1.35rem;
+            }
+            .menu-grid > .game-card:last-child {
+                grid-column: auto;
+                max-width: 100%;
+            }
+            .game-card {
+                padding: 2rem 1.4rem 1.8rem;
+            }
+            .logo-wrapper {
+                width: 92px;
+                height: 92px;
+                margin-bottom: 1.25rem;
+            }
+            .logo-wrapper svg {
+                width: 56px;
+                height: 56px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Latar Belakang Nebula Galaxy -->
+    <div class="nebula-bg" aria-hidden="true">
+        <div class="nebula-left"></div>
+        <div class="nebula-swirl"></div>
+        <div class="nebula-center"></div>
+        <div class="nebula-right"></div>
+    </div>
+
+    <!-- Canvas Bintang Berkelap-kelip & Partikel Melayang -->
+    <canvas id="galaxy-canvas"></canvas>
+
+    <!-- Konten Utama -->
+    <div class="page-wrapper">
+        <!-- Header dengan Tombol Back -->
+        <header>
+            <a href="https://bbckarawang.github.io/virsagi/" class="back-btn" aria-label="Kembali ke halaman utama">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 12H5"></path>
+                    <path d="M12 19l-7-7 7-7"></path>
+                </svg>
+                <span>Back</span>
+            </a>
+        </header>
+
+        <!-- Judul & Menu Game -->
+        <main>
+            <section class="title-section">
+                <span class="subtitle-badge">Galaxy Arena</span>
+                <h1 class="main-title">Co-op Game</h1>
+                <p class="title-desc">Pilih tantangan seru di galaksi pengetahuan dan mainkan bersama.</p>
+            </section>
+
+            <section class="menu-grid" aria-label="Daftar Game Co-op">
+                <!-- Menu 1: Aillionaire (Magenta / Pink Neon) -->
+                <a href="https://bbckarawang.github.io/virsagi/co-op/millionaire" class="game-card card-magenta">
+                    <div class="logo-wrapper">
+                        <!-- SVG Kustom: Mahkota & Berlian Bercahaya -->
+                        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <linearGradient id="gradMagenta" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#ff6a88" />
+                                    <stop offset="50%" stop-color="#ff3cac" />
+                                    <stop offset="100%" stop-color="#ffd460" />
+                                </linearGradient>
+                            </defs>
+                            <!-- Mahkota -->
+                            <path d="M10 42L6 20L20 30L32 12L44 30L58 20L54 42H10Z" fill="url(#gradMagenta)" fill-opacity="0.22" stroke="url(#gradMagenta)" stroke-width="2.8" stroke-linejoin="round"/>
+                            <!-- Dasar Mahkota -->
+                            <rect x="10" y="45" width="44" height="6" rx="3" fill="url(#gradMagenta)"/>
+                            <!-- Permata Tengah -->
+                            <path d="M32 23L38 31L32 39L26 31L32 23Z" fill="#ffd460" stroke="#fff" stroke-width="1.5"/>
+                            <!-- Bintang kecil di puncak -->
+                            <circle cx="6" cy="18" r="2.8" fill="#ff8bc8"/>
+                            <circle cx="32" cy="10" r="3.4" fill="#ffd460"/>
+                            <circle cx="58" cy="18" r="2.8" fill="#ff8bc8"/>
+                        </svg>
+                    </div>
+                    <h2 class="card-title">Aillionaire</h2>
+                    <p class="card-desc">Kuis pengetahuan bergaya jutawan. Jawab setiap pertanyaan dan raih puncak galaksi.</p>
+                    <span class="play-pill">
+                        <span>Mainkan</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 12h14"></path>
+                            <path d="M12 5l7 7-7 7"></path>
+                        </svg>
+                    </span>
+                </a>
+
+                <!-- Menu 2: Alchemist (Emas / Oranye Api) -->
+                <a href="https://bbckarawang.github.io/virsagi/co-op/alchemist.html" class="game-card card-gold">
+                    <div class="logo-wrapper">
+                        <!-- SVG Kustom: Labu Ramuan / Erlenmeyer Flask dengan Gelembung -->
+                        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <linearGradient id="gradGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#ffd460" />
+                                    <stop offset="55%" stop-color="#ff9a3c" />
+                                    <stop offset="100%" stop-color="#ff5e3a" />
+                                </linearGradient>
+                            </defs>
+                            <!-- Tutup / Bibir Labu -->
+                            <path d="M23 12H41" stroke="url(#gradGold)" stroke-width="3.2" stroke-linecap="round"/>
+                            <!-- Badan Labu Erlenmeyer -->
+                            <path d="M26 12V25L12.5 47.5C10.8 50.3 12.8 54 16.1 54H47.9C51.2 54 53.2 50.3 51.5 47.5L38 25V12" fill="url(#gradGold)" fill-opacity="0.16" stroke="url(#gradGold)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <!-- Cairan Ramuan -->
+                            <path d="M19 37C23 35 28 39 32 37C36 35 41 39 45 37L49.5 46.5C50.5 48.6 49 51 46.7 51H17.3C15 51 13.5 48.6 14.5 46.5L19 37Z" fill="url(#gradGold)" fill-opacity="0.65"/>
+                            <!-- Gelembung Bercahaya -->
+                            <circle cx="28" cy="45" r="2.5" fill="#fff5cc"/>
+                            <circle cx="37" cy="42" r="2" fill="#fff5cc"/>
+                            <circle cx="31" cy="21" r="2.2" fill="#ffd460"/>
+                            <circle cx="36" cy="7" r="2.6" fill="#ff9a3c"/>
+                            <circle cx="26" cy="5.5" r="1.7" fill="#ffd460"/>
+                        </svg>
+                    </div>
+                    <h2 class="card-title">Alchemist</h2>
+                    <p class="card-desc">Gabungkan elemen dan temukan reaksi baru untuk menciptakan rahasia kosmik.</p>
+                    <span class="play-pill">
+                        <span>Mainkan</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 12h14"></path>
+                            <path d="M12 5l7 7-7 7"></path>
+                        </svg>
+                    </span>
+                </a>
+
+                <!-- Menu 3: Akinator (Biru Elektrik / Cyan) -->
+                <a href="https://bbckarawang.github.io/virsagi/co-op/akinator.html" class="game-card card-cyan">
+                    <div class="logo-wrapper">
+                        <!-- SVG Kustom: Bola Kristal Misterius dengan Bintang -->
+                        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <linearGradient id="gradCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#7ee8ff" />
+                                    <stop offset="50%" stop-color="#00d2ff" />
+                                    <stop offset="100%" stop-color="#3a7bd5" />
+                                </linearGradient>
+                            </defs>
+                            <!-- Dudukan Bola Kristal -->
+                            <path d="M20 49H44L47 55H17L20 49Z" fill="url(#gradCyan)" fill-opacity="0.35" stroke="url(#gradCyan)" stroke-width="2.4" stroke-linejoin="round"/>
+                            <!-- Bola Kristal -->
+                            <circle cx="32" cy="29" r="18" fill="url(#gradCyan)" fill-opacity="0.18" stroke="url(#gradCyan)" stroke-width="2.8"/>
+                            <!-- Kilau Melengkung -->
+                            <path d="M20.5 22C22 18.5 25 16.2 28.5 15.5" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity="0.8"/>
+                            <!-- Bintang Ajaib di Dalam Bola -->
+                            <path d="M32 19L34.4 26.2L41.5 28.5L34.4 30.8L32 38L29.6 30.8L22.5 28.5L29.6 26.2L32 19Z" fill="#a8f0ff" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/>
+                            <!-- Partikel Sihir -->
+                            <circle cx="13" cy="15" r="2" fill="#00d2ff"/>
+                            <circle cx="51" cy="17" r="2.2" fill="#7ee8ff"/>
+                            <circle cx="49" cy="40" r="1.5" fill="#00d2ff"/>
+                        </svg>
+                    </div>
+                    <h2 class="card-title">Akinator</h2>
+                    <p class="card-desc">Uji kejeniusan dengan tebak karakter melalui pertanyaan penuh misteri.</p>
+                    <span class="play-pill">
+                        <span>Mainkan</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 12h14"></path>
+                            <path d="M12 5l7 7-7 7"></path>
+                        </svg>
+                    </span>
+                </a>
+            </section>
+        </main>
+    </div>
+
+    <!-- Script Animasi Bintang & Partikel Nebula di HTML5 Canvas -->
+    <script>
+        (function () {
+            const canvas = document.getElementById('galaxy-canvas');
+            const ctx = canvas.getContext('2d');
+
+            let width = 0;
+            let height = 0;
+            let stars = [];
+            let particles = [];
+
+            // Warna partikel nebula mengikuti tema (Magenta, Gold/Orange, Cyan)
+            const nebulaColors = [
+                'rgba(255, 60, 172, ',
+                'rgba(255, 106, 136, ',
+                'rgba(255, 154, 60, ',
+                'rgba(255, 212, 96, ',
+                'rgba(0, 210, 255, ',
+                'rgba(100, 170, 255, '
+            ];
+
+            function resize() {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+                initStars();
+                initParticles();
+            }
+
+            function initStars() {
+                stars = [];
+                const count = Math.min(220, Math.floor((width * height) / 5500));
+                for (let i = 0; i < count; i++) {
+                    stars.push({
+                        x: Math.random() * width,
+                        y: Math.random() * height,
+                        r: Math.random() * 1.6 + 0.3,
+                        alpha: Math.random() * 0.8 + 0.2,
+                        twinkleSpeed: (Math.random() * 0.02 + 0.005) * (Math.random() < 0.5 ? 1 : -1),
+                        driftX: (Math.random() - 0.5) * 0.06,
+                        driftY: (Math.random() - 0.5) * 0.06
+                    });
+                }
+            }
+
+            function initParticles() {
+                particles = [];
+                const count = Math.min(38, Math.floor(width / 35));
+                for (let i = 0; i < count; i++) {
+                    const x = Math.random() * width;
+                    // Pilih warna dominan berdasarkan posisi horizontal agar menyatu dengan nebula
+                    let colorBase;
+                    if (x < width * 0.35) {
+                        colorBase = Math.random() < 0.75 ? nebulaColors[0] : nebulaColors[1];
+                    } else if (x > width * 0.65) {
+                        colorBase = Math.random() < 0.75 ? nebulaColors[4] : nebulaColors[5];
+                    } else {
+                        colorBase = Math.random() < 0.75 ? nebulaColors[2] : nebulaColors[3];
+                    }
+
+                    particles.push({
+                        x: x,
+                        y: Math.random() * height,
+                        r: Math.random() * 2.8 + 1.2,
+                        color: colorBase,
+                        alpha: Math.random() * 0.45 + 0.15,
+                        vx: (Math.random() - 0.5) * 0.28,
+                        vy: -Math.random() * 0.25 - 0.08
+                    });
+                }
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, width, height);
+
+                // Gambar bintang berkelap-kelip
+                for (let i = 0; i < stars.length; i++) {
+                    const s = stars[i];
+                    s.alpha += s.twinkleSpeed;
+                    if (s.alpha > 1) {
+                        s.alpha = 1;
+                        s.twinkleSpeed *= -1;
+                    } else if (s.alpha < 0.15) {
+                        s.alpha = 0.15;
+                        s.twinkleSpeed *= -1;
+                    }
+
+                    s.x += s.driftX;
+                    s.y += s.driftY;
+                    if (s.x < 0) s.x = width;
+                    if (s.x > width) s.x = 0;
+                    if (s.y < 0) s.y = height;
+                    if (s.y > height) s.y = 0;
+
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha.toFixed(2)})`;
+                    ctx.fill();
+                }
+
+                // Gambar partikel nebula melayang
+                for (let i = 0; i < particles.length; i++) {
+                    const p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+
+                    if (p.y < -10) {
+                        p.y = height + 10;
+                        p.x = Math.random() * width;
+                    }
+                    if (p.x < -10) p.x = width + 10;
+                    if (p.x > width + 10) p.x = -10;
+
+                    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3);
+                    grad.addColorStop(0, `${p.color}${p.alpha})`);
+                    grad.addColorStop(1, `${p.color}0)`);
+
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r * 3, 0, Math.PI * 2);
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+                }
+
+                requestAnimationFrame(draw);
+            }
+
+            window.addEventListener('resize', resize);
+            window.addEventListener('load', function () {
+                resize();
+                draw();
+            });
+        })();
+    </script>
+</body>
+</html>
