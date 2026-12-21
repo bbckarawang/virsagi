@@ -243,6 +243,51 @@
       color: #cbd5e1;
     }
 
+    /* Pagination Bar */
+    .pagination-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 18px;
+      padding: 10px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--bg-card-border);
+      border-radius: 16px;
+    }
+    .page-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--bg-card-border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s ease, opacity 0.2s ease;
+    }
+    .page-btn:active:not(:disabled) {
+      background: rgba(255, 255, 255, 0.18);
+    }
+    .page-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    .page-info {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+    .page-info span {
+      display: block;
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
     /* Empty & Loading State */
     .state-box {
       text-align: center;
@@ -809,10 +854,12 @@
 
   <script>
     const WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbw6esZ5Tzasr-Zv3OyHC_KeiBSTaFsQJDgkGw-zPhFNWEQkkuEE2IuZHTQjVunkEgA/exec';
+    const ITEMS_PER_PAGE = { moodboard: 9, timeline: 5 };
 
     let skyItems = [];
     let currentView = 'moodboard';
     let currentFilter = 'all';
+    let currentPage = 1;
     let selectedUploader = 'Irfan';
     let preparedPayload = null;
     let uploadTextTimer = null;
@@ -950,6 +997,47 @@
       });
     }
 
+    function createPaginationBar(totalItems, totalPages, startIdx, endIdx) {
+      const bar = document.createElement('nav');
+      bar.className = 'pagination-bar';
+      bar.setAttribute('aria-label', 'Navigasi halaman langit');
+
+      const prevBtn = document.createElement('button');
+      prevBtn.type = 'button';
+      prevBtn.className = 'page-btn';
+      prevBtn.textContent = '‹ Sebelumnya';
+      prevBtn.disabled = currentPage <= 1;
+      prevBtn.addEventListener('click', () => {
+        if (currentPage > 1) {
+          currentPage--;
+          renderGallery();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+
+      const info = document.createElement('div');
+      info.className = 'page-info';
+      info.innerHTML = `Halaman ${currentPage} / ${totalPages}<span>Menampilkan ${startIdx + 1}–${endIdx} dari ${totalItems}</span>`;
+
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'page-btn';
+      nextBtn.textContent = 'Berikutnya ›';
+      nextBtn.disabled = currentPage >= totalPages;
+      nextBtn.addEventListener('click', () => {
+        if (currentPage < totalPages) {
+          currentPage++;
+          renderGallery();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+
+      bar.appendChild(prevBtn);
+      bar.appendChild(info);
+      bar.appendChild(nextBtn);
+      return bar;
+    }
+
     function renderGallery() {
       const container = document.getElementById('galleryContainer');
       const filtered = filterItems(skyItems);
@@ -963,17 +1051,26 @@
         return;
       }
 
+      const perPage = ITEMS_PER_PAGE[currentView] || 9;
+      const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+      if (currentPage > totalPages) currentPage = totalPages;
+      if (currentPage < 1) currentPage = 1;
+
+      const startIdx = (currentPage - 1) * perPage;
+      const endIdx = Math.min(startIdx + perPage, filtered.length);
+
       if (currentView === 'moodboard') {
         const sorted = [...filtered].sort((a, b) => {
           const hueDiff = normalizedGradientHue(a.HueValue) - normalizedGradientHue(b.HueValue);
           if (Math.abs(hueDiff) > 12) return hueDiff;
           return (Number(b.LightnessValue) || 50) - (Number(a.LightnessValue) || 50);
         });
+        const pageItems = sorted.slice(startIdx, endIdx);
 
         const grid = document.createElement('div');
         grid.className = 'moodboard-grid';
 
-        sorted.forEach(item => {
+        pageItems.forEach(item => {
           const swatches = (item.PaletteSwatches || item.DominantColor || '#87CEEB').split(',');
           const tile = document.createElement('div');
           tile.className = 'mood-tile';
@@ -996,11 +1093,12 @@
           const timeB = parseDateFromLocation(b.Location);
           return timeB - timeA;
         });
+        const pageItems = newestFirst.slice(startIdx, endIdx);
 
         const list = document.createElement('div');
         list.className = 'timeline-list';
 
-        newestFirst.forEach(item => {
+        pageItems.forEach(item => {
           const swatches = (item.PaletteSwatches || item.DominantColor || '#87CEEB').split(',');
           const badgeIcon = item.Uploader === 'Desy' ? '♐' : '♍';
           const card = document.createElement('article');
@@ -1026,6 +1124,10 @@
 
         container.innerHTML = '';
         container.appendChild(list);
+      }
+
+      if (totalPages > 1) {
+        container.appendChild(createPaginationBar(filtered.length, totalPages, startIdx, endIdx));
       }
     }
 
@@ -1157,6 +1259,7 @@
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         currentView = btn.dataset.view;
+        currentPage = 1;
         renderGallery();
       });
     });
@@ -1166,6 +1269,7 @@
         document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
         chip.classList.add('active');
         currentFilter = chip.dataset.filter;
+        currentPage = 1;
         renderGallery();
       });
     });
