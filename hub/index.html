@@ -8,6 +8,15 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="loading-overlay">
+    <div class="loader-ring">
+      <div class="loader-orbit"></div>
+      <div class="loader-core"></div>
+    </div>
+    <p id="loadingText" class="loader-text">Menyiapkan VirSagi Hub...</p>
+  </div>
+
   <div class="app-shell">
     <!-- Top Header -->
     <header class="topbar">
@@ -82,49 +91,149 @@
         </div>
       </section>
 
-      <!-- TAB 2: IBADAH -->
+      <!-- TAB 2: IBADAH (4 SUB-TAB TERPISAH) -->
       <section id="tab-ibadah" class="tab-panel">
-        <div class="card">
-          <div class="card-head">
-            <h2>Jadwal Sholat & Imsakiyah</h2>
-            <span class="badge" id="prayerDateLabel">—</span>
-          </div>
-          <p class="muted" id="prayerLocationLabel">Mengikuti lokasi terakhir atau Karawang.</p>
-          <div id="prayerTimesGrid" class="prayer-grid">
-            <div class="muted">Memuat di Tahap 2...</div>
-          </div>
+        <div class="subtabs" id="ibadahSubtabs">
+          <button type="button" class="subtab-btn active" data-subtab="ibadah-sholat">Sholat</button>
+          <button type="button" class="subtab-btn" data-subtab="ibadah-kiblat">Kiblat</button>
+          <button type="button" class="subtab-btn" data-subtab="ibadah-masjid">Masjid</button>
+          <button type="button" class="subtab-btn" data-subtab="ibadah-tasbih">Tasbih</button>
         </div>
 
-        <div class="card">
-          <div class="card-head">
-            <h2>Kompas Kiblat</h2>
-            <span class="badge" id="qiblaDegreeBadge">—°</span>
+        <!-- Sub-tab: Jadwal Sholat & Imsakiyah -->
+        <div id="ibadah-sholat" class="subtab-panel active">
+          <div class="card countdown-card" id="ramadhanCountdownCard">
+            <div class="card-head">
+              <h2 id="countdownTitle">Menuju Waktu Sholat Berikutnya</h2>
+              <span class="badge accent" id="ramadhanBadge" style="display:none">Ramadhan</span>
+            </div>
+            <div class="countdown-time" id="prayerCountdown">--:--:--</div>
+            <p class="muted" id="countdownSubtitle">Menghitung jadwal...</p>
           </div>
-          <div class="compass-wrap">
-            <div class="compass-ring">
-              <div class="compass-needle" id="qiblaNeedle">▲</div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Jadwal Sholat & Imsakiyah</h2>
+              <span class="badge" id="prayerDateLabel">—</span>
+            </div>
+            <p class="muted" id="prayerLocationLabel">Mengikuti lokasi terakhir atau Karawang.</p>
+            <div id="prayerTimesGrid" class="prayer-grid">
+              <div class="muted">Memuat jadwal...</div>
             </div>
           </div>
-          <button id="btnEnableCompass" class="btn ghost full" type="button">Aktifkan Kompas</button>
         </div>
 
-        <div class="card">
-          <div class="card-head">
-            <h2>Masjid Terdekat</h2>
-            <button id="btnFindMosque" class="btn ghost sm" type="button">Cari</button>
-          </div>
-          <div id="mosqueList" class="stack-list">
-            <p class="muted">Klik Cari untuk menemukan masjid di sekitar lokasi saat ini.</p>
+        <!-- Sub-tab: Kompas Kiblat -->
+        <div id="ibadah-kiblat" class="subtab-panel">
+          <div class="card center-card">
+            <div class="card-head">
+              <h2>Kompas Kiblat</h2>
+              <span class="badge" id="qiblaDegreeBadge">—°</span>
+            </div>
+            <p class="muted" style="text-align:center">Sejajarkan ikon <b>Ka'bah</b> dan garis merah ke bagian atas HP.</p>
+            <div class="compass-wrap">
+              <svg id="qiblaSvg" class="qibla-svg" viewBox="0 0 260 260" aria-label="Kompas Kiblat">
+                <!-- Cincin luar -->
+                <circle cx="130" cy="130" r="122" fill="#0f7a44" />
+                <circle cx="130" cy="130" r="112" fill="#f8fafc" />
+                <!-- Dial berputar mengikuti sensor HP -->
+                <g id="qiblaDial" transform="rotate(0 130 130)">
+                  <circle cx="130" cy="130" r="76" fill="#d1fae5" opacity="0.7" />
+                  <g id="qiblaTicks"></g>
+                  <!-- Huruf Arah Mata Angin -->
+                  <text x="130" y="54" text-anchor="middle" font-size="18" font-weight="800" fill="#0f172a">N</text>
+                  <text x="208" y="136" text-anchor="middle" font-size="18" font-weight="800" fill="#0f172a">E</text>
+                  <text x="130" y="218" text-anchor="middle" font-size="18" font-weight="800" fill="#0f172a">S</text>
+                  <text x="52" y="136" text-anchor="middle" font-size="18" font-weight="800" fill="#0f172a">W</text>
+                  <!-- Grup Kiblat (diputar ke derajat kiblat lokal) -->
+                  <g id="qiblaPointerGroup" transform="rotate(295 130 130)">
+                    <!-- Garis putus-putus merah ke Ka'bah -->
+                    <line x1="130" y1="112" x2="130" y2="42" stroke="#ef4444" stroke-width="3" stroke-dasharray="6 5" />
+                    <!-- Jarum dua warna -->
+                    <polygon points="130,96 116,144 130,136" fill="#ef4444" />
+                    <polygon points="130,96 144,144 130,136" fill="#b91c1c" />
+                    <!-- Ikon Ka'bah -->
+                    <g transform="translate(110, 4)">
+                      <rect x="2" y="6" width="36" height="32" rx="4" fill="#111827" stroke="#ffffff" stroke-width="2" />
+                      <rect x="2" y="14" width="36" height="5" fill="#facc15" />
+                      <rect x="16" y="26" width="8" height="12" rx="1" fill="#f59e0b" />
+                    </g>
+                  </g>
+                </g>
+              </svg>
+            </div>
+            <p class="muted" id="qiblaStatusText" style="text-align:center">Klik tombol di bawah untuk mengaktifkan sensor kompas.</p>
+            <button id="btnEnableCompass" class="btn primary full" type="button">Aktifkan Kompas</button>
           </div>
         </div>
 
-        <div class="card center-card">
-          <div class="card-head">
-            <h2>Tasbih Digital</h2>
-            <button id="btnTasbihReset" class="btn ghost sm" type="button">Reset</button>
+        <!-- Sub-tab: Masjid Terdekat -->
+        <div id="ibadah-masjid" class="subtab-panel">
+          <div class="card">
+            <div class="card-head">
+              <h2>Masjid Terdekat</h2>
+              <button id="btnFindMosque" class="btn primary sm" type="button">Cari</button>
+            </div>
+            <p class="muted">Mencari masjid & mushola dalam radius 3 km dari posisimu.</p>
+            <div id="mosqueList" class="stack-list">
+              <p class="muted">Klik <b>Cari</b> untuk menampilkan masjid terdekat.</p>
+            </div>
+            <a id="btnOpenMosqueMaps" class="btn ghost full sm" href="https://www.google.com/maps/search/masjid+terdekat/" target="_blank" rel="noopener">
+              Buka Pencarian Masjid di Google Maps
+            </a>
           </div>
-          <div class="tasbih-count" id="tasbihCount">0</div>
-          <button id="btnTasbihTap" class="tasbih-btn" type="button">Ketuk (+1)</button>
+        </div>
+
+        <!-- Sub-tab: Tasbih Digital (gaya ring manik-manik) -->
+        <div id="ibadah-tasbih" class="subtab-panel">
+          <div class="card tasbih-card">
+            <div class="card-head" style="width:100%">
+              <h2>Tasbih Counter</h2>
+              <div class="inline-actions">
+                <select id="tasbihTargetSelect" class="input compact-select" title="Target dzikir">
+                  <option value="33">/ 33</option>
+                  <option value="99">/ 99</option>
+                  <option value="100">/ 100</option>
+                </select>
+                <button id="btnTasbihReset" class="icon-btn sm" type="button" title="Reset hitungan">↻</button>
+              </div>
+            </div>
+
+            <div class="dzikir-selector" id="dzikirSelector">
+              <button type="button" class="chip active" data-dzikir="0">SubhanAllah</button>
+              <button type="button" class="chip" data-dzikir="1">Alhamdulillah</button>
+              <button type="button" class="chip" data-dzikir="2">Allahu Akbar</button>
+              <button type="button" class="chip" data-dzikir="3">Tahlil</button>
+            </div>
+
+            <div class="dzikir-display">
+              <div class="dzikir-latin" id="dzikirLatin">SubhanAllah</div>
+              <div class="dzikir-arab" id="dzikirArab">سُبْحَانَ اللّٰهِ</div>
+            </div>
+
+            <div class="tasbih-ring-wrap">
+              <svg id="tasbihBeadsSvg" class="tasbih-ring-svg" viewBox="0 0 240 240"></svg>
+              <button id="btnTasbihTap" class="tasbih-center-btn" type="button">
+                <span id="tasbihCount" class="tasbih-main-num">0</span>
+                <span id="tasbihTargetLabel" class="tasbih-sub-num">/ 33</span>
+              </button>
+            </div>
+
+            <div class="tasbih-stats">
+              <div class="t-stat">
+                <strong id="tasbihTotal">0</strong>
+                <small>Total</small>
+              </div>
+              <div class="t-stat">
+                <strong id="tasbihProgress">0%</strong>
+                <small>Progress</small>
+              </div>
+              <div class="t-stat">
+                <strong id="tasbihTargetStat">33</strong>
+                <small>Target</small>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -165,20 +274,20 @@
         </div>
       </section>
 
-      <!-- TAB 4: BELANJA & UTILITAS -->
+      <!-- TAB 4: UTILITAS (DISKON & KONVERSI) -->
       <section id="tab-tools" class="tab-panel">
         <div class="card">
           <h2>Kalkulator Diskon Bertingkat</h2>
           <div class="form-grid">
             <label>Harga Awal (Rp)
-              <input id="discPrice" type="number" class="input" placeholder="100000" />
+              <input id="discPrice" type="text" inputmode="decimal" class="input" placeholder="100,000" />
             </label>
             <div class="row-2">
               <label>Diskon 1 (%)
-                <input id="disc1" type="number" class="input" placeholder="50" />
+                <input id="disc1" type="text" inputmode="decimal" class="input" placeholder="50" />
               </label>
               <label>Diskon 2 (%)
-                <input id="disc2" type="number" class="input" placeholder="20" />
+                <input id="disc2" type="text" inputmode="decimal" class="input" placeholder="20" />
               </label>
             </div>
           </div>
@@ -194,25 +303,29 @@
             <select id="convType" class="input">
               <option value="weight">Berat (kg ↔ g)</option>
               <option value="volume">Volume (L ↔ mL)</option>
-              <option value="length">Panjang (km ↔ m ↔ cm)</option>
+              <option value="length">Panjang (km ↔ m ↔ cm ↔ in)</option>
             </select>
-            <input id="convValue" type="number" class="input" placeholder="Masukkan angka" />
+            <input id="convValue" type="text" inputmode="decimal" class="input" placeholder="Masukkan angka" />
           </div>
           <div id="convResult" class="result-box mt-sm muted">Hasil akan tampil di sini.</div>
         </div>
+      </section>
 
+      <!-- TAB 5: BUKU TABUNGAN BERSAMA (TERPISAH) -->
+      <section id="tab-tabungan" class="tab-panel">
         <div class="card">
           <div class="card-head">
             <h2>Buku Tabungan Bersama</h2>
             <span class="badge accent" id="tabunganSaldo">Rp0</span>
           </div>
+          <p class="muted">Catatan pemasukan & pengeluaran bersama Irfan & Desy.</p>
           <div class="form-grid">
             <div class="row-2">
               <select id="tabType" class="input">
                 <option value="masuk">Masuk (+)</option>
                 <option value="keluar">Keluar (−)</option>
               </select>
-              <input id="tabAmount" type="number" class="input" placeholder="Nominal" />
+              <input id="tabAmount" type="text" inputmode="numeric" class="input" placeholder="Nominal (mis. 50,000)" />
             </div>
             <input id="tabDesc" type="text" class="input" placeholder="Keterangan (mis. Tabungan jalan)" />
             <button id="btnAddTabungan" class="btn primary full" type="button">Simpan Transaksi</button>
@@ -222,7 +335,7 @@
       </section>
     </main>
 
-    <!-- Bottom Navigation -->
+    <!-- Bottom Navigation (5 Tab) -->
     <nav class="bottom-nav">
       <button type="button" class="nav-btn active" data-target="tab-locate">
         <span>📍</span><small>Locate</small>
@@ -236,13 +349,16 @@
       <button type="button" class="nav-btn" data-target="tab-tools">
         <span>🧮</span><small>Utilitas</small>
       </button>
+      <button type="button" class="nav-btn" data-target="tab-tabungan">
+        <span>💰</span><small>Tabungan</small>
+      </button>
     </nav>
   </div>
 
   <!-- Custom Toast Container -->
   <div id="toastContainer" class="toast-container"></div>
 
-  <!-- Scripts (Tahap 2 & 3) -->
+  <!-- Scripts -->
   <script src="js/app.js"></script>
   <script src="js/tracker.js"></script>
   <script src="js/ibadah.js"></script>
