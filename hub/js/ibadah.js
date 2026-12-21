@@ -178,6 +178,7 @@ const Ibadah = {
       window.App.toast('Sensor kompas tidak didukung di perangkat ini.');
       return;
     }
+
     try {
       if (typeof DeviceOrientationEvent.requestPermission === 'function') {
         const perm = await DeviceOrientationEvent.requestPermission();
@@ -191,18 +192,40 @@ const Ibadah = {
     if (this.compassActive) return;
     this.compassActive = true;
     if (btn) btn.textContent = 'Kompas Aktif';
-    if (status) status.textContent = 'Pegang HP mendatar, arahkan ikon Ka\'bah lurus ke atas.';
 
     const handler = (e) => {
-      const heading = typeof e.webkitCompassHeading === 'number'
-        ? e.webkitCompassHeading
-        : (typeof e.alpha === 'number' ? (360 - e.alpha) : null);
+      let heading = null;
+
+      // iOS Safari
+      if (typeof e.webkitCompassHeading === 'number') {
+        heading = e.webkitCompassHeading;
+      }
+      // Android Chrome (hanya terima data absolut agar tidak berlawanan arah)
+      else if (e.absolute === true && typeof e.alpha === 'number') {
+        heading = (360 - e.alpha) % 360;
+      }
+
       if (heading === null || !dial) return;
+
       dial.setAttribute('transform', `rotate(${(-heading).toFixed(1)} 130 130)`);
+
+      if (status) {
+        const diff = Math.abs(((this.qiblaAngle - heading + 540) % 360) - 180);
+        const hText = `${Math.round(heading)}°`;
+        status.textContent = diff <= 8
+          ? `Pas menghadap Kiblat! (Arah HP: ${hText})`
+          : `Arah HP: ${hText} • Putar hingga Ka'bah tepat di atas.`;
+      }
     };
-    window.addEventListener('deviceorientationabsolute', handler, true);
-    window.addEventListener('deviceorientation', handler, true);
-    window.App.toast('Sensor kompas aktif');
+
+    // Gunakan deviceorientationabsolute saja jika tersedia di Android Chrome
+    if ('ondeviceorientationabsolute' in window) {
+      window.addEventListener('deviceorientationabsolute', handler, true);
+    } else {
+      window.addEventListener('deviceorientation', handler, true);
+    }
+
+    window.App.toast('Pegang HP mendatar & jauhkan dari magnet.');
   },
 
   // ========== JADWAL SHOLAT & COUNTDOWN BERBUKA ==========
@@ -338,7 +361,7 @@ const Ibadah = {
     return [h, m, sec].map(v => String(v).padStart(2, '0')).join(':');
   },
 
-  // ========== MASJID TERDEKAT (GET + MIRROR FALLBACK) ==========
+  // ========== MASJID TERDEKAT (3 MIRROR OVERPASS + NOMINATIM) ==========
   async findNearbyMosques() {
     const list = document.getElementById('mosqueList');
     const mapsBtn = document.getElementById('btnOpenMosqueMaps');
@@ -361,46 +384,63 @@ const Ibadah = {
       mapsBtn.href = `https://www.google.com/maps/search/masjid/@${lat},${lng},15z`;
     }
 
-    const ql = `[out:json][timeout:15];(node["amenity"="place_of_worship"]["religion"="muslim"](around:3000,${lat},${lng});way["amenity"="place_of_worship"]["religion"="muslim"](around:3000,${lat},${lng}););out center 10;`;
-    const mirrors = [
-      `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(ql)}`,
-      `https://overpass.kumi.systems/api/interpreter?data=${encodeURIComponent(ql)}`
-    ];
-
     try {
-      let data = null;
-      for (const url of mirrors) {
+      let places = [];
+
+      // 1. Coba Overpass API (3 mirror) dengan timeout singkat
+      const ql = `[out:json][timeout:10];nwr["amenity"="place_of_worship"]["religion"="muslim"](around:3000,${lat},${lng});out center 10;`;
+      const overpassMirrors = [
+        `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(ql)}`,
+        `https://overpass.kumi.systems/api/interpreter?data=${encodeURIComponent(ql)}`,
+        `https://maps.mail.ru/osm/tools/overpass/api/interpreter?data=${encodeURIComponent(ql)}`
+      ];
+
+      for (const url of overpassMirrors) {
         try {
-          const res = await fetch(url, { method: 'GET' });
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 6000);
+          const res = await fetch(url, { method: 'GET', signal: ctrl.signal });
+          clearTimeout(timer);
           if (res.ok) {
-            data = await res.json();
-            break;
+            const data = await res.json();
+            places = (data.elements || []).map(el => ({
+              name: el.tags?.name || 'Masjid / Mushola',
+              mLat: Number(el.lat || el.center?.lat),
+              mLng: Number(el.lon || el.center?.lon)
+            }));
+            if (places.length > 0) break;
           }
         } catch (_) {}
       }
 
-      if (!data) throw new Error('Server peta sedang sibuk');
+      // 2. Fallback utama: OpenStreetMap Nominatim (lebih stabil di HP)
+      if (places.length === 0) {
+        const d = 0.045; // ±5 km
+        const viewbox = `${lng - d},${lat + d},${lng + d},${lat - d}`;
+        const nomUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=masjid&bounded=1&viewbox=${viewbox}&limit=10`;
+        const res = await fetch(nomUrl, { method: 'GET' });
+        if (res.ok) {
+          const nomData = await res.json();
+          places = (Array.isArray(nomData) ? nomData : []).map(item => ({
+            name: item.name || (item.display_name || 'Masjid').split(',')[0],
+            mLat: Number(item.lat),
+            mLng: Number(item.lon)
+          }));
+        }
+      }
 
-      const elements = (data.elements || [])
-        .map(el => {
-          const mLat = el.lat || el.center?.lat;
-          const mLng = el.lon || el.center?.lon;
-          const distNum = this.distanceKmRaw(lat, lng, mLat, mLng);
-          return {
-            name: el.tags?.name || 'Masjid / Mushola',
-            mLat, mLng, distNum
-          };
-        })
+      const sorted = places
         .filter(item => item.mLat && item.mLng)
+        .map(item => ({ ...item, distNum: this.distanceKmRaw(lat, lng, item.mLat, item.mLng) }))
         .sort((a, b) => a.distNum - b.distNum)
         .slice(0, 8);
 
-      if (elements.length === 0) {
-        list.innerHTML = `<p class="muted">Tidak ada masjid terdata dalam radius 3 km. Gunakan tombol Google Maps di bawah.</p>`;
+      if (sorted.length === 0) {
+        list.innerHTML = `<p class="muted">Tidak ada masjid terdata di sekitar sini. Gunakan tombol Google Maps di bawah.</p>`;
         return;
       }
 
-      list.innerHTML = elements.map(el => {
+      list.innerHTML = sorted.map(el => {
         const dist = el.distNum < 1 ? `${Math.round(el.distNum * 1000)} m` : `${el.distNum.toFixed(1)} km`;
         const mapUrl = `https://www.google.com/maps?q=${el.mLat},${el.mLng}`;
         return `
@@ -410,9 +450,9 @@ const Ibadah = {
           </div>
         `;
       }).join('');
-      window.App.toast(`Ditemukan ${elements.length} masjid terdekat`);
+      window.App.toast(`Ditemukan ${sorted.length} masjid terdekat`);
     } catch (_) {
-      list.innerHTML = `<p class="muted">Server daftar masjid sedang penuh. Silakan gunakan tombol Google Maps di bawah.</p>`;
+      list.innerHTML = `<p class="muted">Gagal menghubungi server peta. Gunakan tombol Google Maps di bawah.</p>`;
       window.App.toast('Gagal memuat dari server peta');
     } finally {
       window.App.hideLoading();
