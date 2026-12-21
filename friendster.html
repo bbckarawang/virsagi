@@ -473,8 +473,10 @@
     .post-body {
       padding: 11px 12px;
       line-height: 1.5;
-      white-space: pre-wrap;
       word-break: break-word;
+    }
+    .post-caption {
+      white-space: pre-wrap;
     }
     .post-media img, .post-media video {
       max-width: 100%;
@@ -486,19 +488,23 @@
       background: #000;
     }
 
-    /* Link Preview Card */
+    /* Rich Link Preview Card */
     .link-card {
       margin-top: 9px;
+      white-space: normal;
       border: 1px solid #cbd5e1;
       border-left: 4px solid var(--fs-blue);
-      border-radius: 6px;
+      border-radius: 8px;
       background: #f8fafc;
-      padding: 9px 11px;
+      overflow: hidden;
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .link-card:hover {
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
     }
     .link-card.tiktok { border-left-color: #111827; }
     .link-card.instagram { border-left-color: #e1306c; }
@@ -506,9 +512,71 @@
     .link-card.facebook { border-left-color: #1877f2; }
     .link-card.threads { border-left-color: #000000; }
     .link-card.youtube { border-left-color: #ff0000; }
+    .link-thumb {
+      width: 100%;
+      max-height: 240px;
+      object-fit: cover;
+      display: block;
+      background: #e2e8f0;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .link-content {
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
     .link-info { min-width: 0; flex: 1; }
-    .link-platform { font-size: 11px; font-weight: 700; color: var(--fs-blue-dark); margin-bottom: 2px; }
-    .link-url { font-size: 11px; color: var(--fs-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .link-platform {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--fs-blue-dark);
+      margin-bottom: 2px;
+    }
+    .link-logo {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      object-fit: contain;
+    }
+    .link-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--fs-text);
+      line-height: 1.3;
+      margin-bottom: 2px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .link-desc {
+      font-size: 11.5px;
+      color: var(--fs-muted);
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin-bottom: 2px;
+    }
+    .link-url {
+      font-size: 11px;
+      color: #64748b;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .link-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
     .yt-embed {
       margin-top: 9px;
       width: 100%;
@@ -817,6 +885,10 @@
             <input type="url" id="linkInput" placeholder="Tempel link (X / IG / FB / TikTok / Threads / YouTube) — opsional" />
           </div>
 
+          <div class="form-row">
+            <input type="text" id="linkTitleInput" placeholder="Judul singkat link (opsional, otomatis terisi jika preview berhasil)" />
+          </div>
+
           <div class="form-row row-flex">
             <input type="url" id="mediaUrlInput" class="grow" placeholder="Atau tempel direct link foto/video (mis. catbox.moe)" />
             <label class="btn ghost small" style="cursor:pointer;">
@@ -832,7 +904,7 @@
           </div>
 
           <div class="form-row row-flex" style="justify-content:space-between;">
-            <span class="helper">Foto/video otomatis masuk ke Supabase Storage (maks 50 MB).</span>
+            <span class="helper">Preview link otomatis disimpan ke Supabase agar hemat kuota & langsung tampil di HP berdua.</span>
             <button class="btn orange" id="btnSubmitPost" onclick="submitPost()">Posting Sekarang</button>
           </div>
         </div>
@@ -880,6 +952,9 @@
           <input type="url" id="editLinkUrl" placeholder="Link (opsional)" />
         </div>
         <div class="form-row">
+          <input type="text" id="editLinkTitle" placeholder="Judul singkat link (opsional)" />
+        </div>
+        <div class="form-row">
           <input type="text" id="editLocation" placeholder="Lokasi (opsional)" />
         </div>
         <div class="form-row row-flex" style="justify-content:flex-end;">
@@ -912,12 +987,15 @@
 
   <script>
     // =========================================================================
-    // 1. KONFIGURASI SUPABASE
+    // 1. KONFIGURASI SUPABASE & MICROLINK
     //    Tempel 'anon public' key dari Project Settings -> API di VirSagi
     // =========================================================================
     const SUPABASE_URL = 'https://rnzhtgkxnbngdvdtexho.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_G1U2HYU1rmrIc5vbjg54Vg_VWJ2oUx_'; // <-- TEMPEL ANON KEY KAMU DI SINI
     const STORAGE_BUCKET = 'fs-media';
+
+    // Opsional: isi API key gratis dari dashboard.microlink.io (25 req/hari)
+    const MICROLINK_API_KEY = 'TH4KKm75V28BGMkZclSx81rXXcjiLIpx8EEDaYt0';
 
     const useSupabase = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
     const sb = useSupabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
@@ -933,6 +1011,7 @@
     let pendingMediaFile = null;
     let pendingMediaType = '';
     let isAvatarZoomed = false;
+    let supportsLinkMetaColumn = true; // otomatis fallback jika kolom link_meta belum dibuat
 
     let state = {
       profiles: {
@@ -968,7 +1047,7 @@
       el.className = 'toast';
       el.textContent = msg;
       wrap.appendChild(el);
-      setTimeout(() => el.remove(), 3000);
+      setTimeout(() => el.remove(), 3200);
     }
 
     function escapeHtml(str) {
@@ -1287,7 +1366,7 @@
     }
 
     // =========================================================================
-    // 8. LINK PREVIEW
+    // 8. RICH LINK PREVIEW (MICROLINK -> SIMPAN PERMANEN KE SUPABASE)
     // =========================================================================
     function detectLinkPlatform(url) {
       if (!url) return null;
@@ -1300,25 +1379,105 @@
       if (u.includes('facebook.com') || u.includes('fb.watch') || u.includes('fb.com')) return { id: 'facebook', label: 'Facebook' };
       return { id: 'web', label: 'Tautan' };
     }
+
     function extractYoutubeId(url) {
       const m = String(url).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([a-zA-Z0-9_-]{11})/);
       return m ? m[1] : null;
     }
-    function renderLinkCard(url) {
+
+    async function fetchLinkMetadata(url, manualTitle = '') {
+      if (!url) return null;
+      const pf = detectLinkPlatform(url);
+      const ytId = pf.id === 'youtube' ? extractYoutubeId(url) : null;
+      const fallbackMeta = {
+        title: manualTitle || '',
+        description: '',
+        image: ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '',
+        logo: '',
+        publisher: pf.label
+      };
+
+      try {
+        const headers = {};
+        if (MICROLINK_API_KEY) headers['x-api-key'] = MICROLINK_API_KEY;
+        const apiUrl = `https://api.microlink.io/?url=${encodeURIComponent(url)}`;
+        const res = await fetch(apiUrl, { headers });
+        if (!res.ok) return fallbackMeta;
+        const json = await res.json();
+        const d = json && json.data ? json.data : {};
+        return {
+          title: manualTitle || d.title || '',
+          description: d.description || '',
+          image: (d.image && d.image.url) || fallbackMeta.image || '',
+          logo: (d.logo && d.logo.url) || '',
+          publisher: d.publisher || pf.label
+        };
+      } catch (e) {
+        return fallbackMeta;
+      }
+    }
+
+    async function refreshPostLinkPreview(postId) {
+      const post = state.posts.find(p => p.id === postId);
+      if (!post || !post.link_url) return;
+      showToast('Mengambil preview link...');
+      const existingTitle = (post.link_meta && post.link_meta.title) || '';
+      const meta = await fetchLinkMetadata(post.link_url, existingTitle);
+      post.link_meta = meta;
+
+      if (useSupabase && supportsLinkMetaColumn) {
+        const { error } = await sb.from('fs_posts').update({ link_meta: meta }).eq('id', postId);
+        if (error) {
+          console.warn('Simpan link_meta ke Supabase gagal:', error.message);
+          if (String(error.message).toLowerCase().includes('link_meta')) {
+            supportsLinkMetaColumn = false;
+            showToast('Preview tampil lokal. Jalankan SQL ALTER TABLE link_meta di Supabase agar tersimpan di kedua HP.');
+          } else {
+            showToast('Gagal simpan preview: ' + error.message);
+          }
+        } else {
+          showToast('Preview tersimpan di Supabase! ✨');
+        }
+      } else {
+        saveLocal();
+        showToast('Preview diperbarui!');
+      }
+      renderFeed();
+    }
+
+    function renderLinkCard(post) {
+      const url = post.link_url;
       if (!url) return '';
       const pf = detectLinkPlatform(url);
       const ytId = pf.id === 'youtube' ? extractYoutubeId(url) : null;
+      const meta = post.link_meta || null;
       const safeUrl = escapeHtml(url);
-      return `
-        <div class="link-card ${pf.id}">
-          <div class="link-info">
-            <div class="link-platform">🔗 ${pf.label}</div>
-            <div class="link-url">${safeUrl}</div>
-          </div>
-          <a class="btn small" href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Buka ↗</a>
-        </div>
-        ${ytId ? `<iframe class="yt-embed" src="https://www.youtube.com/embed/${ytId}" allowfullscreen></iframe>` : ''}
-      `;
+
+      const thumbUrl = (meta && meta.image) ? meta.image : (ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '');
+      const logoUrl = (meta && meta.logo) ? meta.logo : '';
+      const titleText = (meta && meta.title) ? meta.title : '';
+      const descText = (meta && meta.description) ? meta.description : '';
+      const publisherText = (meta && meta.publisher) ? meta.publisher : pf.label;
+
+      return `<div class="link-card ${pf.id}">` +
+        (thumbUrl ? `<img class="link-thumb" src="${escapeHtml(thumbUrl)}" loading="lazy" alt="preview" onerror="this.style.display='none'" />` : '') +
+        `<div class="link-content">` +
+          `<div class="link-info">` +
+            `<div class="link-platform">` +
+              (logoUrl ? `<img class="link-logo" src="${escapeHtml(logoUrl)}" alt="" onerror="this.style.display='none'" />` : `🔗`) +
+              ` ${escapeHtml(publisherText)}` +
+            `</div>` +
+            (titleText ? `<div class="link-title">${escapeHtml(titleText)}</div>` : '') +
+            (descText ? `<div class="link-desc">${escapeHtml(descText)}</div>` : '') +
+            `<div class="link-url">${safeUrl}</div>` +
+          `</div>` +
+          `<div class="link-actions">` +
+            `<a class="btn small" href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;justify-content:center;">Buka ↗</a>` +
+            (!thumbUrl && !titleText ? `<button type="button" class="btn ghost small" onclick="refreshPostLinkPreview('${post.id}')" title="Ambil preview link">↻ Preview</button>` : '') +
+          `</div>` +
+        `</div>` +
+      `</div>` +
+      (ytId ? `<iframe class="yt-embed" src="https://www.youtube.com/embed/${ytId}" allowfullscreen></iframe>` : '');
     }
 
     // =========================================================================
@@ -1328,6 +1487,7 @@
       const btn = document.getElementById('btnSubmitPost');
       const caption = document.getElementById('captionInput').value.trim();
       const link_url = document.getElementById('linkInput').value.trim();
+      const linkTitleInput = document.getElementById('linkTitleInput').value.trim();
       const mediaUrlInput = document.getElementById('mediaUrlInput').value.trim();
       const location_name = document.getElementById('locationInput').value.trim();
 
@@ -1336,13 +1496,19 @@
       }
 
       btn.disabled = true;
-      btn.textContent = 'Mengirim...';
+      btn.textContent = link_url ? 'Mengambil preview...' : 'Mengirim...';
 
       let media_url = mediaUrlInput;
       let media_type = media_url ? (/\.(mp4|webm|mov)(\?|$)/i.test(media_url) ? 'video' : 'image') : '';
+      let link_meta = null;
 
       try {
+        if (link_url) {
+          link_meta = await fetchLinkMetadata(link_url, linkTitleInput);
+        }
+
         if (pendingMediaFile) {
+          btn.textContent = 'Mengunggah media...';
           if (pendingMediaType === 'image') {
             const { blob, dataUrl } = await compressImageToBlob(pendingMediaFile);
             media_url = useSupabase ? await uploadToSupabaseStorage(blob, 'posts', 'jpg') : dataUrl;
@@ -1371,19 +1537,32 @@
           likes_count: 0,
           created_at: new Date().toISOString()
         };
+        if (supportsLinkMetaColumn && link_meta) {
+          newPost.link_meta = link_meta;
+        }
 
         if (useSupabase) {
-          const { data, error } = await sb.from('fs_posts').insert(newPost).select().single();
+          let { data, error } = await sb.from('fs_posts').insert(newPost).select().single();
+          if (error && String(error.message).toLowerCase().includes('link_meta')) {
+            supportsLinkMetaColumn = false;
+            delete newPost.link_meta;
+            const retry = await sb.from('fs_posts').insert(newPost).select().single();
+            data = retry.data;
+            error = retry.error;
+            if (!error && link_meta) data.link_meta = link_meta;
+          }
           if (error) throw error;
           state.posts.unshift(data);
         } else {
           newPost.id = 'loc_' + Date.now();
+          if (link_meta) newPost.link_meta = link_meta;
           state.posts.unshift(newPost);
           saveLocal();
         }
 
         document.getElementById('captionInput').value = '';
         document.getElementById('linkInput').value = '';
+        document.getElementById('linkTitleInput').value = '';
         document.getElementById('mediaUrlInput').value = '';
         document.getElementById('locationInput').value = '';
         clearPendingMedia();
@@ -1407,6 +1586,7 @@
       document.getElementById('editCategory').value = p.category || 'status';
       document.getElementById('editCaption').value = p.caption || '';
       document.getElementById('editLinkUrl').value = p.link_url || '';
+      document.getElementById('editLinkTitle').value = (p.link_meta && p.link_meta.title) || '';
       document.getElementById('editLocation').value = p.location_name || '';
       document.getElementById('editModal').classList.add('open');
     }
@@ -1417,20 +1597,35 @@
 
     async function savePostEdit() {
       const id = document.getElementById('editPostId').value;
+      const idx = state.posts.findIndex(x => x.id === id);
+      if (idx === -1) return;
+      const prev = state.posts[idx];
+      const newLinkUrl = document.getElementById('editLinkUrl').value.trim();
+      const newLinkTitle = document.getElementById('editLinkTitle').value.trim();
+
       const patch = {
         category: document.getElementById('editCategory').value,
         caption: document.getElementById('editCaption').value.trim(),
-        link_url: document.getElementById('editLinkUrl').value.trim(),
+        link_url: newLinkUrl,
         location_name: document.getElementById('editLocation').value.trim()
       };
-      const idx = state.posts.findIndex(x => x.id === id);
-      if (idx === -1) return;
+
+      let updatedMeta = prev.link_meta ? { ...prev.link_meta } : null;
+      if (!newLinkUrl) {
+        updatedMeta = null;
+      } else if (newLinkUrl !== prev.link_url) {
+        updatedMeta = await fetchLinkMetadata(newLinkUrl, newLinkTitle);
+      } else if (newLinkTitle || (updatedMeta && updatedMeta.title)) {
+        updatedMeta = updatedMeta || { publisher: detectLinkPlatform(newLinkUrl).label };
+        updatedMeta.title = newLinkTitle;
+      }
+      if (supportsLinkMetaColumn) patch.link_meta = updatedMeta;
 
       if (useSupabase) {
         const { error } = await sb.from('fs_posts').update(patch).eq('id', id);
         if (error) return showToast('Gagal menyimpan editan: ' + error.message);
       }
-      state.posts[idx] = { ...state.posts[idx], ...patch };
+      state.posts[idx] = { ...prev, ...patch, link_meta: updatedMeta };
       if (!useSupabase) saveLocal();
       closeEditModal();
       playChime(720, 0.07);
@@ -1628,7 +1823,11 @@
               </div>
             </div>
 
-            <div class="post-body">${escapeHtml(p.caption)}${mediaHtml}${renderLinkCard(p.link_url)}</div>
+            <div class="post-body">
+              ${p.caption ? `<div class="post-caption">${escapeHtml(p.caption)}</div>` : ''}
+              ${mediaHtml}
+              ${renderLinkCard(p)}
+            </div>
 
             <div class="post-actions">
               <button class="like-btn" onclick="likePost('${p.id}')">
