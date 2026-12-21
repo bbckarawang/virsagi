@@ -1265,13 +1265,15 @@
   .lightbox {
     position: fixed;
     inset: 0;
-    background: rgba(10, 6, 4, 0.94);
+    background: rgba(10, 6, 4, 0.95);
     z-index: 800;
     display: none;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     padding: 20px;
+    overflow: hidden;
+    touch-action: none;
   }
 
   .lightbox.open {
@@ -1284,6 +1286,17 @@
     border: 6px solid #fcf8f0;
     border-radius: 4px;
     box-shadow: 0 15px 40px rgba(0,0,0,0.9);
+    transform-origin: center center;
+    will-change: transform;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+    cursor: grab;
+  }
+
+  .lightbox img.is-zooming {
+    cursor: grabbing;
   }
 
   .lightbox-caption {
@@ -1293,6 +1306,14 @@
     font-family: 'Patrick Hand', cursive;
     font-size: 1.35rem;
     color: var(--parchment);
+    pointer-events: none;
+  }
+
+  .lightbox-hint {
+    margin-top: 6px;
+    font-size: 0.78rem;
+    color: rgba(245, 235, 214, 0.65);
+    pointer-events: none;
   }
 
   /* Custom Toast Notification */
@@ -1802,9 +1823,10 @@
   </div>
 
   <!-- Lightbox Zoom -->
-  <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <div class="lightbox" id="lightbox">
     <img id="lightbox-img" src="" alt="Zoom">
     <div class="lightbox-caption" id="lightbox-caption"></div>
+    <div class="lightbox-hint">Cubit dengan dua jari untuk zoom • Ketuk area luar untuk tutup</div>
   </div>
 
   <!-- Custom Toast -->
@@ -2267,7 +2289,7 @@
             <div class="photo-frame-vintage">
               <div class="washi-tape tape-tl"></div>
               <div class="washi-tape tape-tr"></div>
-              <img src="${item.url}" alt="Kenangan ${pageNum}" loading="lazy" onclick="openLightbox('${item.url}', '${safeDate} — ${safeCaption.replace(/'/g, "\\'")}')">
+              <img src="${item.url}" alt="Kenangan ${pageNum}" loading="lazy" class="book-zoom-img" data-zoom-url="${item.url}" data-zoom-caption="${safeDate} — ${safeCaption}">
               ${stampHtml}
             </div>
             <div class="caption-box">
@@ -2336,6 +2358,7 @@
 
     pageFlipInstance.loadFromHTML(document.querySelectorAll('#flipbook .page'));
     attachDraggableStamps(flipbookEl);
+    attachBookPhotoTapZoom(flipbookEl);
 
     pageFlipInstance.on('flip', (e) => {
       updatePageIndicator(e.data);
@@ -2973,16 +2996,211 @@
     }
   }
 
-  // ==================== LIGHTBOX HELPERS ====================
+  // ==================== SINGLE-TAP ZOOM FOR ADVENTURE BOOK PHOTOS ====================
+  function attachBookPhotoTapZoom(containerEl) {
+    const imgs = containerEl.querySelectorAll('.book-zoom-img');
+    imgs.forEach((img) => {
+      let downX = 0;
+      let downY = 0;
+      let moved = false;
+
+      const onDown = (e) => {
+        const p = e.touches ? e.touches[0] : e;
+        downX = p.clientX;
+        downY = p.clientY;
+        moved = false;
+      };
+
+      const onMove = (e) => {
+        const p = e.touches ? e.touches[0] : e;
+        if (Math.hypot(p.clientX - downX, p.clientY - downY) > 10) {
+          moved = true;
+        }
+      };
+
+      const onTap = (e) => {
+        if (moved) return;
+        e.stopPropagation();
+        const url = img.getAttribute('data-zoom-url') || img.src;
+        const caption = img.getAttribute('data-zoom-caption') || '';
+        openLightbox(url, caption);
+      };
+
+      img.addEventListener('pointerdown', onDown);
+      img.addEventListener('pointermove', onMove);
+      img.addEventListener('click', (e) => {
+        if (moved) return;
+        e.stopPropagation();
+        e.preventDefault();
+        const url = img.getAttribute('data-zoom-url') || img.src;
+        const caption = img.getAttribute('data-zoom-caption') || '';
+        openLightbox(url, caption);
+      });
+      img.addEventListener('touchend', onTap, { passive: true });
+    });
+  }
+
+  // ==================== LIGHTBOX HELPERS (PINCH-TO-ZOOM & PAN) ====================
+  const lbState = {
+    scale: 1,
+    minScale: 1,
+    maxScale: 4,
+    tx: 0,
+    ty: 0,
+    isPinching: false,
+    isPanning: false,
+    startDist: 0,
+    startScale: 1,
+    startX: 0,
+    startY: 0,
+    startTx: 0,
+    startTy: 0
+  };
+
+  function applyLightboxTransform(smooth = false) {
+    const img = document.getElementById('lightbox-img');
+    img.style.transition = smooth ? 'transform 0.2s ease-out' : 'none';
+    img.style.transform = `translate3d(${lbState.tx}px, ${lbState.ty}px, 0) scale(${lbState.scale})`;
+  }
+
+  function resetLightboxTransform(smooth = false) {
+    lbState.scale = 1;
+    lbState.tx = 0;
+    lbState.ty = 0;
+    lbState.isPinching = false;
+    lbState.isPanning = false;
+    applyLightboxTransform(smooth);
+  }
+
+  function getTouchDistance(t1, t2) {
+    return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+  }
+
+  function clampLightboxPan() {
+    if (lbState.scale <= 1) {
+      lbState.tx = 0;
+      lbState.ty = 0;
+      return;
+    }
+    const img = document.getElementById('lightbox-img');
+    const maxX = Math.max(0, (img.offsetWidth * (lbState.scale - 1)) / 2 + 40);
+    const maxY = Math.max(0, (img.offsetHeight * (lbState.scale - 1)) / 2 + 40);
+    lbState.tx = Math.max(-maxX, Math.min(maxX, lbState.tx));
+    lbState.ty = Math.max(-maxY, Math.min(maxY, lbState.ty));
+  }
+
+  function initLightboxGestures() {
+    const lb = document.getElementById('lightbox');
+    const img = document.getElementById('lightbox-img');
+
+    lb.addEventListener('click', (e) => {
+      if (e.target === lb && !lbState.isPinching) {
+        closeLightbox();
+      }
+    });
+
+    img.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        lbState.isPinching = true;
+        lbState.isPanning = false;
+        lbState.startDist = getTouchDistance(e.touches[0], e.touches[1]);
+        lbState.startScale = lbState.scale;
+        img.classList.add('is-zooming');
+      } else if (e.touches.length === 1 && lbState.scale > 1) {
+        lbState.isPanning = true;
+        lbState.startX = e.touches[0].clientX;
+        lbState.startY = e.touches[0].clientY;
+        lbState.startTx = lbState.tx;
+        lbState.startTy = lbState.ty;
+        img.classList.add('is-zooming');
+      }
+    }, { passive: false });
+
+    img.addEventListener('touchmove', (e) => {
+      if (lbState.isPinching && e.touches.length === 2) {
+        e.preventDefault();
+        const dist = getTouchDistance(e.touches[0], e.touches[1]);
+        const nextScale = lbState.startScale * (dist / (lbState.startDist || 1));
+        lbState.scale = Math.max(lbState.minScale, Math.min(lbState.maxScale, nextScale));
+        clampLightboxPan();
+        applyLightboxTransform(false);
+      } else if (lbState.isPanning && e.touches.length === 1 && lbState.scale > 1) {
+        e.preventDefault();
+        lbState.tx = lbState.startTx + (e.touches[0].clientX - lbState.startX);
+        lbState.ty = lbState.startTy + (e.touches[0].clientY - lbState.startY);
+        clampLightboxPan();
+        applyLightboxTransform(false);
+      }
+    }, { passive: false });
+
+    const endTouch = (e) => {
+      if (e.touches.length < 2) {
+        lbState.isPinching = false;
+      }
+      if (e.touches.length === 0) {
+        lbState.isPanning = false;
+        img.classList.remove('is-zooming');
+        if (lbState.scale <= 1.02) {
+          resetLightboxTransform(true);
+        }
+      }
+    };
+
+    img.addEventListener('touchend', endTouch);
+    img.addEventListener('touchcancel', endTouch);
+
+    // Mouse wheel zoom untuk desktop Chrome
+    lb.addEventListener('wheel', (e) => {
+      if (!lb.classList.contains('open')) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.2 : -0.2;
+      lbState.scale = Math.max(lbState.minScale, Math.min(lbState.maxScale, lbState.scale + delta));
+      clampLightboxPan();
+      applyLightboxTransform(false);
+    }, { passive: false });
+
+    // Drag dengan mouse saat foto sedang di-zoom
+    img.addEventListener('mousedown', (e) => {
+      if (lbState.scale <= 1) return;
+      e.preventDefault();
+      lbState.isPanning = true;
+      lbState.startX = e.clientX;
+      lbState.startY = e.clientY;
+      lbState.startTx = lbState.tx;
+      lbState.startTy = lbState.ty;
+      img.classList.add('is-zooming');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!lbState.isPanning || !lb.classList.contains('open')) return;
+      lbState.tx = lbState.startTx + (e.clientX - lbState.startX);
+      lbState.ty = lbState.startTy + (e.clientY - lbState.startY);
+      clampLightboxPan();
+      applyLightboxTransform(false);
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (lbState.isPanning) {
+        lbState.isPanning = false;
+        img.classList.remove('is-zooming');
+      }
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', initLightboxGestures);
+
   function openLightbox(url, caption) {
     if (isTwineReorderMode) return;
     document.getElementById('lightbox-img').src = url;
     document.getElementById('lightbox-caption').textContent = caption;
+    resetLightboxTransform(false);
     document.getElementById('lightbox').classList.add('open');
   }
 
   function closeLightbox() {
     document.getElementById('lightbox').classList.remove('open');
+    resetLightboxTransform(false);
   }
 
   function escapeHtml(str) {
