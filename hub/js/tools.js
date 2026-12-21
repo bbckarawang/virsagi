@@ -1,6 +1,7 @@
 /**
- * VirSagi Hub — Kalender, Catatan & Utilitas (Tahap 3)
- * Mencakup Libur Nasional & Cuti Bersama Indonesia 2026–2027 (SKB 3 Menteri)
+ * VirSagi Hub — Kalender, Catatan & Utilitas
+ * Data utama diambil dinamis dari tab LIBUR di Google Sheets.
+ * ID_HOLIDAYS tetap disimpan sebagai fallback offline (2026–2027).
  */
 const ID_HOLIDAYS = {
   // === 2026 (Libur Nasional) ===
@@ -154,6 +155,7 @@ const VirSagiTools = {
     const firstDay = new Date(this.calYear, this.calMonth, 1).getDay(); // 0=Min
     const daysInMonth = new Date(this.calYear, this.calMonth + 1, 0).getDate();
     const today = new Date();
+    const dynamicHolidays = window.AppState.holidays || {};
 
     const calNotesByDate = {};
     (window.AppState.notes || []).forEach(n => {
@@ -176,7 +178,7 @@ const VirSagiTools = {
       const dStr = String(day).padStart(2, '0');
       const key = `${this.calYear}-${mStr}-${dStr}`;
       const dow = new Date(this.calYear, this.calMonth, day).getDay();
-      const holiday = ID_HOLIDAYS[key];
+      const holiday = dynamicHolidays[key] || ID_HOLIDAYS[key];
       const dayNotes = calNotesByDate[key] || [];
       const isToday = today.getFullYear() === this.calYear &&
         today.getMonth() === this.calMonth && today.getDate() === day;
