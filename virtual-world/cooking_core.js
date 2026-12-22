@@ -1,6 +1,6 @@
 // cooking_core.js — Pusat data, npoint.io sync, toast & registry game masak
 (function () {
-  const NPOINT_URL = "https://api.npoint.io/GANTI_ID_NPOINT_KAMU"; // ganti dengan ID bin npoint.io
+  const NPOINT_URL = "https://www.npoint.io/docs/06278a986aee142dc219"; // ganti dengan ID bin npoint.io
 
   const DEFAULT_STATE = {
     coins: 100,
