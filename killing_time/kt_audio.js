@@ -133,6 +133,134 @@ window.KTAudio = (() => {
       osc.connect(gain).connect(c.destination);
       osc.start(now);
       osc.stop(now + 0.02);
+    },
+
+    // Suara Mechanical Key Switch (mode: 'clicky' | 'tactile' | 'thocky')
+    keySwitch(mode = 'clicky', isDown = true) {
+      vibrate(isDown ? 14 : 6);
+      if (muted) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+
+      if (mode === 'clicky') {
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(isDown ? 1400 : 1050, now);
+        osc.frequency.exponentialRampToValueAtTime(isDown ? 420 : 320, now + 0.025);
+        g.gain.setValueAtTime(0.16, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+        osc.connect(g).connect(c.destination);
+        osc.start(now);
+        osc.stop(now + 0.032);
+      } else if (mode === 'tactile') {
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(isDown ? 520 : 410, now);
+        osc.frequency.exponentialRampToValueAtTime(160, now + 0.035);
+        g.gain.setValueAtTime(0.24, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+        osc.connect(g).connect(c.destination);
+        osc.start(now);
+        osc.stop(now + 0.045);
+      } else {
+        // Thocky: rendah, bulat, lembut
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isDown ? 260 : 210, now);
+        osc.frequency.exponentialRampToValueAtTime(78, now + 0.055);
+        g.gain.setValueAtTime(0.36, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.connect(g).connect(c.destination);
+        osc.start(now);
+        osc.stop(now + 0.065);
+      }
+
+      // Sedikit noise plastik keycap
+      const src = c.createBufferSource();
+      src.buffer = noiseBuffer(0.02);
+      const flt = c.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(mode === 'thocky' ? 900 : mode === 'tactile' ? 1700 : 3200, now);
+      const ng = c.createGain();
+      ng.gain.setValueAtTime(mode === 'thocky' ? 0.12 : 0.18, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+      src.connect(flt).connect(ng).connect(c.destination);
+      src.start(now);
+    },
+
+    // Suara Sakelar On/Off tegas
+    toggleSwitch(isOn = true) {
+      vibrate([18, 12, 10]);
+      if (muted) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(isOn ? 640 : 480, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.04);
+      g.gain.setValueAtTime(0.3, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      osc.connect(g).connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+
+      const src = c.createBufferSource();
+      src.buffer = noiseBuffer(0.025);
+      const flt = c.createBiquadFilter();
+      flt.type = 'highpass';
+      flt.frequency.setValueAtTime(1200, now);
+      const ng = c.createGain();
+      ng.gain.setValueAtTime(0.22, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+      src.connect(flt).connect(ng).connect(c.destination);
+      src.start(now);
+    },
+
+    // Suara gigi resleting (zipper)
+    zipTooth(isOpening = true) {
+      vibrate(5);
+      if (muted) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+
+      const src = c.createBufferSource();
+      src.buffer = noiseBuffer(0.016);
+      const flt = c.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(isOpening ? 2900 : 2100, now);
+      flt.Q.setValueAtTime(2.6, now);
+      const ng = c.createGain();
+      ng.gain.setValueAtTime(0.2, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.016);
+      src.connect(flt).connect(ng).connect(c.destination);
+      src.start(now);
+    },
+
+    // Suara klik knop volume (tek-tek-tek)
+    knobNotch(levelRatio = 0.5) {
+      vibrate(7);
+      if (muted) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(420 + levelRatio * 260, now);
+      osc.frequency.exponentialRampToValueAtTime(150, now + 0.018);
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+      osc.connect(g).connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.025);
     }
   };
 })();
