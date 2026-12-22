@@ -1,6 +1,6 @@
 // cooking_core.js — Pusat data, npoint.io sync, toast & registry game masak
 (function () {
-  const NPOINT_URL = "https://www.npoint.io/docs/06278a986aee142dc219"; // ganti dengan ID bin npoint.io
+  const NPOINT_URL = "https://api.npoint.io/06278a986aee142dc219";
 
   const DEFAULT_STATE = {
     coins: 100,
@@ -150,6 +150,9 @@
       `;
       document.body.appendChild(wrap);
 
+      const fab = document.getElementById("vc-fab-btn");
+      if (fab) fab.style.display = "none";
+
       wrap.querySelector("#vc-back").onclick = () => this.closeOverlay();
       activeGame = gameId;
       return {
@@ -226,6 +229,9 @@
     `;
     document.body.appendChild(wrap);
 
+    const fab = document.getElementById("vc-fab-btn");
+    if (fab) fab.style.display = "none";
+
     wrap.querySelector("#vc-hub-close").onclick = () => this.closeOverlay();
     wrap.querySelectorAll("[data-vc-open]").forEach(btn => {
       btn.onclick = () => this.open(btn.dataset.vcOpen);
@@ -240,15 +246,26 @@
     fab.textContent = "🍳";
     fab.title = "Buka Dapur VirSagi";
     fab.style.cssText = `
-  position: fixed; left: 12px; top: 62px; z-index: 9990;
-  width: 44px; height: 44px; border-radius: 50%;
-  border: 2px solid rgba(255,255,255,0.45);
-  background: linear-gradient(135deg, #f97316, #ec4899);
-  color: #fff; font-size: 20px; cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0,0,0,0.45);
-`;
+      display: none;
+      position: fixed; left: 12px; top: 62px; z-index: 8500;
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.45);
+      background: linear-gradient(135deg, #f97316, #ec4899);
+      color: #fff; font-size: 20px; cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+    `;
     fab.onclick = () => CookingCore.openHub();
     document.body.appendChild(fab);
+
+    // Otomatis tampil hanya setelah login & saat overlay dapur tertutup
+    setInterval(() => {
+      const cookOpen = !!document.getElementById("virsagi-cook-overlay");
+      const loginEl = document.querySelector("#login-screen, #loginScreen, .login-screen, #start-screen, #auth-screen");
+      const loginVisible = loginEl && getComputedStyle(loginEl).display !== "none" && getComputedStyle(loginEl).visibility !== "hidden";
+      const hasLoggedIn = !loginVisible && (typeof myRole !== "undefined" ? !!myRole : true);
+
+      fab.style.display = (hasLoggedIn && !cookOpen) ? "block" : "none";
+    }, 400);
   }
 
   if (document.readyState === "loading") {
