@@ -260,11 +260,21 @@
     // Otomatis tampil hanya setelah login & saat overlay dapur tertutup
     setInterval(() => {
       const cookOpen = !!document.getElementById("virsagi-cook-overlay");
-      const loginEl = document.querySelector("#login-screen, #loginScreen, .login-screen, #start-screen, #auth-screen");
-      const loginVisible = loginEl && getComputedStyle(loginEl).display !== "none" && getComputedStyle(loginEl).visibility !== "hidden";
-      const hasLoggedIn = !loginVisible && (typeof myRole !== "undefined" ? !!myRole : true);
+      const isVisible = (el) => {
+        if (!el) return false;
+        const st = getComputedStyle(el);
+        return st.display !== "none" && st.visibility !== "hidden" && st.opacity !== "0";
+      };
 
-      fab.style.display = (hasLoggedIn && !cookOpen) ? "block" : "none";
+      const loginEl = document.querySelector("#login-screen, #loginScreen, #login-modal, #loginModal, .login-screen, #start-screen, #auth-screen, #role-screen, #role-select");
+      const loginVisible = isVisible(loginEl);
+
+      // Default false: hanya tampil jika login tidak terlihat DAN ada tanda sudah masuk game
+      const inGame =
+        (typeof myRole !== "undefined" && !!myRole) ||
+        isVisible(document.querySelector("#game-screen, #gameScreen, #game-ui, #gameUI, #controls, #chat-input, #rn-overlay"));
+
+      fab.style.display = (!loginVisible && inGame && !cookOpen) ? "block" : "none";
     }, 400);
   }
 
