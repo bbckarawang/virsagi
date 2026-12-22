@@ -53,6 +53,17 @@ const HOUSE_DISH_MENU = [
   { id: "cake", icon: "🍰", name: "Kue Stroberi Manis" }
 ];
 
+function getHouseDishMenu() {
+  const cooked = Array.isArray(window.COOKED_ITEMS) ? window.COOKED_ITEMS : [];
+  const merged = [...HOUSE_DISH_MENU];
+  cooked.forEach(item => {
+    if (item && item.id && !merged.some(m => m.id === item.id)) {
+      merged.push(item);
+    }
+  });
+  return merged;
+};
+
 // Hanya mencatat ID yang benar-benar dihapus lewat tombol X
 let deletedIds = new Set(JSON.parse(localStorage.getItem("virsagi_explicit_deleted_v3") || "[]"));
 let isSyncingCloud = false;
