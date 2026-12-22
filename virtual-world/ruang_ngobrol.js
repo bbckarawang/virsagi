@@ -1514,7 +1514,10 @@
   }
 
   function getCookedDishList() {
-    return Array.isArray(window.COOKED_ITEMS) ? window.COOKED_ITEMS : [];
+    const catalog = window.COOKED_ITEMS;
+    if (!catalog || typeof catalog !== "object") return [];
+    const list = Array.isArray(catalog) ? catalog : Object.values(catalog);
+    return list.filter((item) => item && item.canPlaceOnTable !== false);
   }
 
   function cycleTableDish(broadcast = true) {
