@@ -37,3 +37,32 @@ const EXTRA_WARDROBE = {
     { id: "headset", label: "🎧 Headset" }
   ]
 };
+// Tambahan katalog masakan untuk VirSagiLand Cooking Suite
+window.COOKING_INGREDIENTS = {
+  nasi:     { id: "nasi",     name: "Nasi",      icon: "🍚" },
+  telur:    { id: "telur",    name: "Telur",     icon: "🥚" },
+  kecap:    { id: "kecap",    name: "Kecap",     icon: "🫙" },
+  tepung:   { id: "tepung",   name: "Tepung",    icon: "🌾" },
+  cokelat:  { id: "cokelat",  name: "Cokelat",   icon: "🍫" },
+  teh:      { id: "teh",      name: "Teh",       icon: "🫖" },
+  es:       { id: "es",       name: "Es Batu",   icon: "🧊" },
+  gula:     { id: "gula",     name: "Gula",      icon: "🍬" },
+  matcha:   { id: "matcha",   name: "Matcha",    icon: "🍵" },
+  susu:     { id: "susu",     name: "Susu",      icon: "🥛" },
+  cendol:   { id: "cendol",   name: "Cendol",    icon: "🟢" },
+  ikan:     { id: "ikan",     name: "Ikan",      icon: "🐟" },
+  oreo:     { id: "oreo",     name: "Oreo",      icon: "🍪" }
+};
+
+window.COOKED_ITEMS = {
+  es_teh:        { id: "es_teh",        name: "Es Teh Manis",      icon: "🧋", price: 15, mood: 10, combo: ["teh", "es", "gula"], canPlaceOnTable: true },
+  nasi_goreng:   { id: "nasi_goreng",   name: "Nasi Goreng",       icon: "🍳", price: 25, mood: 18, combo: ["nasi", "telur", "kecap"], canPlaceOnTable: true },
+  martabak_cok:  { id: "martabak_cok",  name: "Martabak Cokelat",  icon: "🥞", price: 30, mood: 22, combo: ["tepung", "telur", "cokelat"], canPlaceOnTable: true },
+  matcha_latte:  { id: "matcha_latte",  name: "Matcha Latte",      icon: "🍵", price: 28, mood: 20, combo: ["matcha", "susu", "es"], canPlaceOnTable: true },
+  es_cendol:     { id: "es_cendol",     name: "Es Cendol",         icon: "🥤", price: 22, mood: 16, combo: ["cendol", "susu", "gula"], canPlaceOnTable: true },
+  es_cokelat:    { id: "es_cokelat",    name: "Es Cokelat Oreo",   icon: "🍫", price: 26, mood: 20, combo: ["cokelat", "susu", "oreo"], canPlaceOnTable: true },
+  bento_special: { id: "bento_special", name: "Bento Piknik",      icon: "🍱", price: 35, mood: 25, combo: [], canPlaceOnTable: true },
+  cupcake_ultah: { id: "cupcake_ultah", name: "Cupcake Spesial",   icon: "🧁", price: 32, mood: 24, combo: [], canPlaceOnTable: true },
+  sate_bbq:      { id: "sate_bbq",      name: "Sate BBQ Pantai",   icon: "🍢", price: 28, mood: 18, combo: [], canPlaceOnTable: true },
+  snack_kucing:  { id: "snack_kucing",  name: "Camilan Ikan",      icon: "🐟", price: 20, mood: 25, combo: ["ikan", "tepung"], canPlaceOnTable: false }
+};
