@@ -1316,7 +1316,7 @@ function renderDiningTableModal() {
     </div>
   ` : `<div style="text-align:center;font-size:11.5px;color:#94a3b8;margin-bottom:10px;">Meja makan masih kosong. Pilih menu untuk dimasak & dihidangkan:</div>`;
 
-  const menuGrid = HOUSE_DISH_MENU.map(item => `
+  const menuGrid = getHouseDishMenu().map(item => `
     <button class="house-btn secondary" style="text-align:left;padding:8px;display:flex;align-items:center;gap:6px;font-size:11px;"
       onclick="serveDishOnTable('${item.id}')">
       <span style="font-size:16px;">${item.icon}</span><span>${item.name}</span>
@@ -1325,14 +1325,14 @@ function renderDiningTableModal() {
 
   body.innerHTML = `
     ${currentDishHtml}
-    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;max-height:210px;overflow-y:auto;padding-right:2px;">
       ${menuGrid}
     </div>
   `;
 }
 
 async function serveDishOnTable(dishId) {
-  const item = HOUSE_DISH_MENU.find(d => d.id === dishId);
+  const item = getHouseDishMenu().find(d => d.id === dishId);
   if (!item) return;
   houseCloudData.tableDish = {
     icon: item.icon,
