@@ -261,6 +261,129 @@ window.KTAudio = (() => {
       osc.connect(g).connect(c.destination);
       osc.start(now);
       osc.stop(now + 0.025);
+    },
+
+    // Suara remasan lembut Squishy
+    squishySqueeze(isDown = true) {
+      vibrate(isDown ? 20 : 8);
+      if (muted) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'sine';
+      if (isDown) {
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(95, now + 0.16);
+      } else {
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.18);
+      }
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(isDown ? 0.2 : 0.09, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.connect(g).connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.22);
+
+      // Desis udara busa keluar/masuk
+      const src = c.createBufferSource();
+      src.buffer = noiseBuffer(0.14);
+      const flt = c.createBiquadFilter();
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(isDown ? 680 : 950, now);
+      const ng = c.createGain();
+      ng.gain.setValueAtTime(0.001, now);
+      ng.gain.linearRampToValueAtTime(isDown ? 0.11 : 0.06, now + 0.03);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      src.connect(flt).connect(ng).connect(c.destination);
+      src.start(now);
+    },
+
+    // Suara Bolpoin Cetek (extend = keluar, retract = masuk)
+    penClick(isExtended = true) {
+      vibrate(isExtended ? [14, 18, 10] : 12);
+      if (muted) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+
+      // Klik pertama (pemicu)
+      const osc1 = c.createOscillator();
+      const g1 = c.createGain();
+      osc1.type = 'square';
+      osc1.frequency.setValueAtTime(isExtended ? 1550 : 1200, now);
+      osc1.frequency.exponentialRampToValueAtTime(420, now + 0.018);
+      g1.gain.setValueAtTime(0.14, now);
+      g1.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
+      osc1.connect(g1).connect(c.destination);
+      osc1.start(now);
+      osc1.stop(now + 0.022);
+
+      // Klik kedua (pengunci per/pegas)
+      const t2 = now + (isExtended ? 0.036 : 0.022);
+      const osc2 = c.createOscillator();
+      const g2 = c.createGain();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(isExtended ? 920 : 620, t2);
+      osc2.frequency.exponentialRampToValueAtTime(210, t2 + 0.025);
+      g2.gain.setValueAtTime(0.24, t2);
+      g2.gain.exponentialRampToValueAtTime(0.001, t2 + 0.028);
+      osc2.connect(g2).connect(c.destination);
+      osc2.start(t2);
+      osc2.stop(t2 + 0.03);
+    },
+
+    // Suara kunci putar Wind-Up Toy (krek-krek-krek ratchet)
+    windupCrank() {
+      vibrate(9);
+      if (muted) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(720, now);
+      osc.frequency.exponentialRampToValueAtTime(240, now + 0.028);
+      g.gain.setValueAtTime(0.14, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+      osc.connect(g).connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.034);
+
+      const src = c.createBufferSource();
+      src.buffer = noiseBuffer(0.022);
+      const flt = c.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(1900, now);
+      flt.Q.setValueAtTime(2, now);
+      const ng = c.createGain();
+      ng.gain.setValueAtTime(0.16, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+      src.connect(flt).connect(ng).connect(c.destination);
+      src.start(now);
+    },
+
+    // Suara langkah gear saat Wind-Up Toy berjalan sendiri
+    windupStep(chargeRatio = 0.5) {
+      if (muted) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(340 + chargeRatio * 240, now);
+      osc.frequency.exponentialRampToValueAtTime(130, now + 0.02);
+      g.gain.setValueAtTime(0.055, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+      osc.connect(g).connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.024);
     }
   };
 })();
