@@ -345,8 +345,10 @@ function openFoodModal() {
     showToast("Katalog jajan belum dimuat");
     return;
   }
+  const cookedList = Array.isArray(window.COOKED_ITEMS) ? window.COOKED_ITEMS : [];
+  const allItems = [...FOOD_DRINK_ITEMS, ...cookedList];
   grid.innerHTML = "";
-  FOOD_DRINK_ITEMS.forEach(item => {
+  allItems.forEach(item => {
     const btn = document.createElement("button");
     btn.className = "chip";
     btn.style.cssText = "padding:9px 8px;text-align:left;font-size:11.5px;display:flex;align-items:center;gap:6px;";
@@ -356,6 +358,7 @@ function openFoodModal() {
   });
   document.getElementById("food-modal").classList.add("active");
 }
+
 
 function closeFoodModal() {
   document.getElementById("food-modal").classList.remove("active");
@@ -480,11 +483,6 @@ function initMultiplayer(role, isAutoRetry = false) {
     if (resumed) {
       showToast(`📍 Melanjutkan dari ${WORLD_MAPS[currentMapId].name}`);
     }
-  }
-
-  // Pastikan data cloud rumah (npoint.io) selalu dimuat segar saat masuk
-  if (typeof loadHouseCloudData === "function") {
-    loadHouseCloudData();
   }
 
   const badge = document.getElementById("conn-status");
