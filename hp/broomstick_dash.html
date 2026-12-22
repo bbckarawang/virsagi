@@ -415,15 +415,16 @@
 
   // ---- Shared House Theme (synced with Duel Mantra, Klub Ramuan & Hub) ----
   const HOUSE_COLORS = {
-    merah: '#e05a47',
-    biru: '#4a90e2',
-    hijau: '#34d399',
-    kuning: '#f5b942'
+    merah: '#e05a47', crimson: '#e05a47',
+    biru: '#4a90e2',  sapphire: '#4a90e2',
+    hijau: '#34d399', emerald: '#34d399',
+    kuning: '#f5b942', amber: '#f5b942'
   };
   let scarfColor = '#f5b942';
   try {
-    const h = localStorage.getItem('hp_house') || 'kuning';
-    scarfColor = HOUSE_COLORS[h] || '#f5b942';
+    let h = localStorage.getItem('hp_house') || 'kuning';
+    try { h = JSON.parse(h); } catch (_) {}
+    scarfColor = HOUSE_COLORS[String(h).toLowerCase()] || '#f5b942';
   } catch (_) {}
 
   // ---- Robust Web Audio API ----
@@ -473,8 +474,9 @@
         const o = c.createOscillator();
         const g = c.createGain();
         o.type = type;
-        o.frequency.setValueAtTime(freq, t);
-        if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, slide), t + dur);
+        const safeFreq = Number.isFinite(freq) ? Math.max(40, freq) : 440;
+        o.frequency.setValueAtTime(safeFreq, t);
+        if (slide && Number.isFinite(slide)) o.frequency.exponentialRampToValueAtTime(Math.max(40, slide), t + dur);
         g.gain.setValueAtTime(0.0001, t);
         g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
         g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -498,9 +500,12 @@
         if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : 0.72, ctx.currentTime, 0.02);
         return muted;
       },
-      star: (idx = 0) => tone(PENTA[idx % PENTA.length], 0.16, 'triangle', 0.18, PENTA[idx % PENTA.length] * 1.15),
+      star: (idx = 0) => {
+        const f = PENTA[Math.abs(Math.floor(idx)) % PENTA.length] || 523.25;
+        tone(f, 0.16, 'triangle', 0.18, f * 1.15);
+      },
       hoop: (combo = 0) => {
-        const b = PENTA[combo % PENTA.length];
+        const b = PENTA[Math.abs(Math.floor(combo)) % PENTA.length] || 523.25;
         tone(b, 0.22, 'sine', 0.22);
         tone(b * 1.5, 0.24, 'triangle', 0.18, null, 0.05);
       },
@@ -701,7 +706,7 @@
     if (state.mode !== 'play') return;
     dragging = true;
     setTargetFromClientY(e.clientY);
-    canvas.setPointerCapture?.(e.pointerId);
+    try { canvas.setPointerCapture?.(e.pointerId); } catch (_) {}
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!dragging || state.mode !== 'play') return;
@@ -764,6 +769,7 @@
   }
 
   function spawnParticles(x, y, color, count = 12) {
+    if (state.particles.length > 140) state.particles.splice(0, state.particles.length - 120);
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const spd = 45 + Math.random() * 120;
@@ -822,6 +828,20 @@
     state.player.tilt = Math.max(-0.34, Math.min(0.34, state.player.vy * 0.00095));
 
     updateScarf(dt, activeSpeed);
+
+    // Subtle sparkle trail from broom tail
+    if (Math.random() < (state.boostTimer > 0 ? 0.65 : 0.25)) {
+      state.particles.push({
+        x: state.player.x - 38,
+        y: state.player.y + 6 + (Math.random() - 0.5) * 8,
+        vx: -activeSpeed * 0.35 - Math.random() * 25,
+        vy: (Math.random() - 0.5) * 24,
+        r: state.boostTimer > 0 ? 3.2 : 2.1,
+        life: 0.75,
+        decay: 2.2,
+        color: state.boostTimer > 0 ? '#fde047' : scarfColor
+      });
+    }
 
     // Spawning
     state.spawnTimer -= dt;
@@ -1355,20 +1375,42 @@
     ctx.restore();
   }
 
-  // ---- Main Loop ----
+  // ---- Main Loop (fault-tolerant so the game never freezes) ----
   let last = 0;
   function loop(ts) {
-    if (!last) last = ts;
-    const dt = Math.min(0.05, (ts - last) / 1000);
-    last = ts;
-    update(dt);
-    draw();
     requestAnimationFrame(loop);
+    if (!Number.isFinite(ts)) return;
+    if (!last) last = ts;
+    const dt = Math.max(0, Math.min(0.05, (ts - last) / 1000));
+    last = ts;
+    try {
+      update(dt);
+      draw();
+    } catch (err) {
+      // Recover canvas transform and keep playing instead of freezing
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      console.error('Broomstick Dash loop error:', err);
+    }
   }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      last = 0;
+      dragging = false;
+      state.keys.up = false;
+      state.keys.down = false;
+    }
+  });
 
   // ---- Buttons ----
   el.startBtn.addEventListener('click', () => { SFX.ui(); resetGame(); });
   el.retryBtn.addEventListener('click', () => { SFX.ui(); resetGame(); });
+  window.addEventListener('keydown', (e) => {
+    if ((e.code === 'Space' || e.code === 'Enter') && state.mode !== 'play') {
+      e.preventDefault();
+      SFX.ui();
+      resetGame();
+    }
+  });
   el.hintBtn.addEventListener('click', () => {
     SFX.ui();
     state.hintOn = !state.hintOn;
