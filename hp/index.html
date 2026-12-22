@@ -66,7 +66,7 @@
     max-width: 480px;
     height: 100dvh;
     pointer-events: none;
-    z-index: 0;
+    z-index: 1;
   }
 
   .content {
@@ -84,22 +84,24 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
   }
 
   .brand-chip {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 5px 11px;
+    padding: 6px 12px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.06);
     border: 1px solid rgba(240, 201, 117, 0.35);
     font-family: system-ui, -apple-system, sans-serif;
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--gold-bright);
+    white-space: nowrap;
   }
 
   .icon-btn {
@@ -114,10 +116,20 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    text-decoration: none;
+    flex-shrink: 0;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
-    transition: transform 0.12s ease;
+    transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   }
   .icon-btn:active { transform: scale(0.92); }
+  .back-btn:hover {
+    border-color: var(--gold-bright);
+    box-shadow: 0 0 12px var(--house-glow);
+  }
+  .icon-btn.playing {
+    box-shadow: 0 0 12px var(--house-glow), 0 3px 10px rgba(0, 0, 0, 0.35);
+    border-color: var(--gold-bright);
+  }
 
   /* Hero Title */
   .hero {
@@ -230,6 +242,8 @@
     border: 1.5px solid rgba(240, 201, 117, 0.36);
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
     overflow: hidden;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
     transition: transform 0.14s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   }
   .game-card:active {
@@ -244,15 +258,15 @@
   }
 
   .game-card.duel {
-    background: linear-gradient(135deg, #2d1b3d 0%, #1a1830 58%, #312119 100%);
+    background: linear-gradient(135deg, rgba(45, 27, 61, 0.92) 0%, rgba(26, 24, 48, 0.92) 58%, rgba(49, 33, 25, 0.92) 100%);
     border-color: rgba(245, 185, 66, 0.48);
   }
   .game-card.potion {
-    background: linear-gradient(135deg, #10332b 0%, #122823 58%, #2e2017 100%);
+    background: linear-gradient(135deg, rgba(16, 51, 43, 0.92) 0%, rgba(18, 40, 35, 0.92) 58%, rgba(46, 32, 23, 0.92) 100%);
     border-color: rgba(52, 211, 153, 0.45);
   }
   .game-card.broom {
-    background: linear-gradient(135deg, #4b1d4f 0%, #9b3d54 56%, #d97a4a 100%);
+    background: linear-gradient(135deg, rgba(75, 29, 79, 0.92) 0%, rgba(155, 61, 84, 0.92) 56%, rgba(217, 122, 74, 0.92) 100%);
     border-color: rgba(255, 209, 102, 0.52);
   }
 
@@ -341,13 +355,19 @@
 </style>
 </head>
 <body>
-<canvas id="sparkCanvas"></canvas>
+<div class="app" id="appRoot">
+  <canvas id="sparkCanvas"></canvas>
 
-<div class="app">
   <div class="content">
     <div class="topbar">
+      <a class="icon-btn back-btn" id="backHomeBtn" href="https://bbckarawang.github.io/virsagi/index.html" aria-label="Kembali ke Menu Utama VirSagi" title="Kembali ke VirSagi">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 14L4 9l5-5" />
+          <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+        </svg>
+      </a>
       <div class="brand-chip">✨ Koleksi Sihir • VirSagi</div>
-      <button class="icon-btn" id="muteBtn" title="Suara global">🔊</button>
+      <button class="icon-btn" id="muteBtn" title="Suara & Musik Ambient">🔊</button>
     </div>
 
     <header class="hero">
@@ -370,7 +390,7 @@
     <section class="house-card">
       <div class="house-label">
         🎨 Warna Rumah Pilihan
-        <span>Mainkan ke 3 mini game Harpot</span>
+        <span>Wingardium Leviosa</span>
       </div>
       <div class="house-row" id="houseRow">
         <button class="house-btn" data-house="merah">
@@ -429,7 +449,7 @@
     </main>
 
     <footer class="footer">
-      Mini game Harry Potter (<strong>/hp/</strong>).<br />
+      Mini game Harry Potter (<strong>HP</strong>).<br />
       Tekan pilihan <strong>← Hub</strong> untuk kembali ke halaman ini.
     </footer>
   </div>
@@ -440,24 +460,197 @@
   'use strict';
 
   const HOUSE_MAP = {
-    merah:  { color: '#e05a47', glow: 'rgba(224, 90, 71, 0.32)' },
-    biru:   { color: '#4a90e2', glow: 'rgba(74, 144, 226, 0.32)' },
-    hijau:  { color: '#34d399', glow: 'rgba(52, 211, 153, 0.30)' },
-    kuning: { color: '#f5b942', glow: 'rgba(245, 185, 66, 0.30)' }
+    merah:  { color: '#e05a47', rgb: '224, 90, 71',  glow: 'rgba(224, 90, 71, 0.32)' },
+    biru:   { color: '#4a90e2', rgb: '74, 144, 226', glow: 'rgba(74, 144, 226, 0.32)' },
+    hijau:  { color: '#34d399', rgb: '52, 211, 153', glow: 'rgba(52, 211, 153, 0.30)' },
+    kuning: { color: '#f5b942', rgb: '245, 185, 66', glow: 'rgba(245, 185, 66, 0.30)' }
   };
 
-  // Subtle chime on tap
+  let activeHouseRgb = HOUSE_MAP.kuning.rgb;
+
+  // Web Audio API: SFX + Ambient Music ala Hogwarts (celesta waltz + ethereal pad + hall echo)
   const SFX = (() => {
-    let ctx = null, muted = false;
+    let ctx = null;
+    let masterGain = null;
+    let bgmGain = null;
+    let delayNode = null;
+    let delayFeedback = null;
+    let padNodes = [];
+    let loopTimer = null;
+    let stepIndex = 0;
+    let isPlaying = false;
+    let muted = false;
+
     try { muted = localStorage.getItem('hp_muted') === '1'; } catch (_) {}
+
+    // Frekuensi nada dalam Hz untuk melodi celesta ambient bernuansa kastil sihir (3/4 waltz)
+    const MELODY = [
+      // Bar 1-4 (Em misterius & hangat)
+      { f: 493.88, d: 0.7 }, { f: 659.25, d: 0.55 }, { f: 783.99, d: 0.85 },
+      { f: 739.99, d: 0.6 }, { f: 659.25, d: 1.0 },  { f: 987.77, d: 0.65 },
+      { f: 880.00, d: 1.05 }, { f: 739.99, d: 1.1 },
+      // Bar 5-8 (Cmaj7 -> Am -> Bsus4 -> Em)
+      { f: 659.25, d: 0.65 }, { f: 783.99, d: 0.55 }, { f: 739.99, d: 0.7 },
+      { f: 622.25, d: 0.9 },  { f: 698.46, d: 0.6 },  { f: 493.88, d: 1.25 },
+      { f: 0, d: 0.9 }
+    ];
+
+    const CHORDS = [
+      [164.81, 196.00, 246.94], // Em
+      [130.81, 196.00, 246.94], // Cmaj7
+      [110.00, 164.81, 246.94], // Am9
+      [123.47, 185.00, 246.94]  // B7sus4/B
+    ];
 
     function ensure() {
       if (ctx) return ctx;
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       ctx = new AC();
+
+      masterGain = ctx.createGain();
+      masterGain.gain.value = muted ? 0.0001 : 0.85;
+      masterGain.connect(ctx.destination);
+
+      bgmGain = ctx.createGain();
+      bgmGain.gain.value = 0.0001;
+      bgmGain.connect(masterGain);
+
+      // Efek gema aula batu (lightweight feedback delay)
+      delayNode = ctx.createDelay(1.0);
+      delayNode.delayTime.value = 0.36;
+      delayFeedback = ctx.createGain();
+      delayFeedback.gain.value = 0.34;
+      const delayFilter = ctx.createBiquadFilter();
+      delayFilter.type = 'lowpass';
+      delayFilter.frequency.value = 1800;
+
+      delayNode.connect(delayFilter);
+      delayFilter.connect(delayFeedback);
+      delayFeedback.connect(delayNode);
+      delayFilter.connect(bgmGain);
+
       return ctx;
     }
+
+    function playCelestaNote(freq, dur) {
+      if (!ctx || !bgmGain || muted || freq <= 0) return;
+      const t = ctx.currentTime;
+
+      // Fundamental sine (lembut seperti music box / celesta)
+      const osc1 = ctx.createOscillator();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, t);
+
+      // Overtone tipis agar terdengar berkilau
+      const osc2 = ctx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq * 2, t);
+
+      const g1 = ctx.createGain();
+      const g2 = ctx.createGain();
+      const env = ctx.createGain();
+
+      g1.gain.value = 0.14;
+      g2.gain.value = 0.025;
+
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(1.0, t + 0.025);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 1.3);
+
+      osc1.connect(g1); g1.connect(env);
+      osc2.connect(g2); g2.connect(env);
+      env.connect(bgmGain);
+      env.connect(delayNode);
+
+      osc1.start(t); osc2.start(t);
+      const stopAt = t + dur + 1.4;
+      osc1.stop(stopAt); osc2.stop(stopAt);
+    }
+
+    function playAmbientChord(notes) {
+      if (!ctx || !bgmGain || muted) return;
+      const t = ctx.currentTime;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 620;
+      filter.connect(bgmGain);
+
+      notes.forEach((nFreq) => {
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(nFreq, t);
+        // Sedikit detune halus untuk efek choir/pad hangat
+        osc.detune.setValueAtTime((Math.random() - 0.5) * 6, t);
+
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.038, t + 1.4);
+        g.gain.linearRampToValueAtTime(0.024, t + 3.2);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 5.2);
+
+        osc.connect(g);
+        g.connect(filter);
+        osc.start(t);
+        osc.stop(t + 5.4);
+        padNodes.push(osc);
+      });
+
+      if (padNodes.length > 24) padNodes = padNodes.slice(-12);
+    }
+
+    function scheduleNext() {
+      if (!isPlaying || muted) return;
+      const note = MELODY[stepIndex % MELODY.length];
+
+      // Ganti chord ambient setiap 4 ketukan melodi
+      if (stepIndex % 4 === 0) {
+        const chord = CHORDS[Math.floor(stepIndex / 4) % CHORDS.length];
+        playAmbientChord(chord);
+      }
+
+      playCelestaNote(note.f, note.d);
+      stepIndex++;
+      loopTimer = setTimeout(scheduleNext, note.d * 1000);
+    }
+
+    function startAmbient() {
+      if (muted || isPlaying) return;
+      const c = ensure();
+      if (!c) return;
+      const launch = () => {
+        if (muted || isPlaying) return;
+        isPlaying = true;
+        const t = c.currentTime;
+        masterGain.gain.cancelScheduledValues(t);
+        masterGain.gain.setValueAtTime(0.85, t);
+        bgmGain.gain.cancelScheduledValues(t);
+        bgmGain.gain.setValueAtTime(bgmGain.gain.value, t);
+        bgmGain.gain.linearRampToValueAtTime(0.75, t + 1.2);
+        scheduleNext();
+        updateMuteUI();
+      };
+      if (c.state === 'suspended') {
+        c.resume().then(launch).catch(() => {});
+      } else {
+        launch();
+      }
+    }
+
+    function stopAmbient() {
+      isPlaying = false;
+      if (loopTimer) {
+        clearTimeout(loopTimer);
+        loopTimer = null;
+      }
+      if (ctx && bgmGain) {
+        const t = ctx.currentTime;
+        bgmGain.gain.cancelScheduledValues(t);
+        bgmGain.gain.linearRampToValueAtTime(0.0001, t + 0.35);
+      }
+      updateMuteUI();
+    }
+
     function chime(freq = 660) {
       if (muted) return;
       const c = ensure();
@@ -472,17 +665,34 @@
         g.gain.setValueAtTime(0.0001, t);
         g.gain.exponentialRampToValueAtTime(0.14, t + 0.015);
         g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-        o.connect(g); g.connect(c.destination);
+        o.connect(g); g.connect(masterGain);
         o.start(t); o.stop(t + 0.2);
       };
       if (c.state === 'suspended') c.resume().then(play).catch(() => {});
       else play();
     }
+
+    function updateMuteUI() {
+      const btn = document.getElementById('muteBtn');
+      if (!btn) return;
+      btn.textContent = muted ? '🔇' : '🔊';
+      btn.classList.toggle('playing', !muted && isPlaying);
+    }
+
     return {
       isMuted: () => muted,
+      startAmbient,
+      updateMuteUI,
       toggle: () => {
         muted = !muted;
         try { localStorage.setItem('hp_muted', muted ? '1' : '0'); } catch (_) {}
+        if (muted) {
+          stopAmbient();
+        } else {
+          startAmbient();
+          chime(720);
+        }
+        updateMuteUI();
         return muted;
       },
       chime
@@ -492,6 +702,7 @@
   function applyHouse(house) {
     const h = HOUSE_MAP[house] ? house : 'kuning';
     const info = HOUSE_MAP[h];
+    activeHouseRgb = info.rgb;
     document.documentElement.style.setProperty('--house', info.color);
     document.documentElement.style.setProperty('--house-glow', info.glow);
     const inner = document.getElementById('crestInner');
@@ -521,14 +732,23 @@
   try { savedHouse = localStorage.getItem('hp_house') || 'kuning'; } catch (_) {}
   applyHouse(savedHouse);
   loadStats();
+  SFX.updateMuteUI();
 
-  const muteBtn = document.getElementById('muteBtn');
-  muteBtn.textContent = SFX.isMuted() ? '🔇' : '🔊';
-  muteBtn.addEventListener('click', () => {
-    const m = SFX.toggle();
-    muteBtn.textContent = m ? '🔇' : '🔊';
-    if (!m) SFX.chime(720);
+  // Mulai backsong ambient Hogwarts otomatis pada interaksi pertama di halaman
+  const unlockAudio = () => {
+    if (!SFX.isMuted()) SFX.startAmbient();
+    window.removeEventListener('pointerdown', unlockAudio);
+    window.removeEventListener('keydown', unlockAudio);
+  };
+  window.addEventListener('pointerdown', unlockAudio, { passive: true });
+  window.addEventListener('keydown', unlockAudio, { passive: true });
+
+  document.getElementById('muteBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    SFX.toggle();
   });
+
+  document.getElementById('backHomeBtn').addEventListener('click', () => SFX.chime(523.25));
 
   document.querySelectorAll('.house-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -541,28 +761,131 @@
     card.addEventListener('click', () => SFX.chime(659.25));
   });
 
-  // Ambient floating magical sparkles
+  // Dynamic magical orb & wand-spell ribbon canvas
   const canvas = document.getElementById('sparkCanvas');
   const ctx = canvas.getContext('2d');
-  let W = 0, H = 0;
+  let W = 0, H = 0, dpr = 1;
+
   function resize() {
-    W = canvas.width = canvas.clientWidth || Math.min(window.innerWidth, 480);
-    H = canvas.height = canvas.clientHeight || window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = canvas.clientWidth || Math.min(window.innerWidth, 480);
+    H = canvas.clientHeight || window.innerHeight;
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   resize();
   window.addEventListener('resize', resize);
 
-  const sparks = Array.from({ length: 34 }, () => ({
+  // Partikel bintang melayang lembut
+  const sparks = Array.from({ length: 30 }, () => ({
     x: Math.random() * 480,
     y: Math.random() * 860,
-    r: 0.9 + Math.random() * 2.1,
-    vy: -0.18 - Math.random() * 0.32,
-    vx: (Math.random() - 0.5) * 0.2,
+    r: 0.9 + Math.random() * 1.9,
+    vy: -0.15 - Math.random() * 0.28,
+    vx: (Math.random() - 0.5) * 0.18,
     p: Math.random() * Math.PI * 2
   }));
 
+  // Percikan debu mantra dari jejak bola sihir & sentuhan
+  const dust = [];
+
+  function spawnDust(x, y, rgb, count = 1, burst = false) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = burst ? (0.6 + Math.random() * 2.2) : (0.15 + Math.random() * 0.55);
+      dust.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - (burst ? 0.2 : 0.08),
+        r: burst ? (1.2 + Math.random() * 2.2) : (0.8 + Math.random() * 1.7),
+        life: 1,
+        decay: burst ? (0.018 + Math.random() * 0.02) : (0.014 + Math.random() * 0.018),
+        rgb
+      });
+    }
+    if (dust.length > 180) dust.splice(0, dust.length - 180);
+  }
+
+  // Sentuh area mana saja untuk efek kilau mantra
+  document.getElementById('appRoot').addEventListener('pointerdown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    spawnDust(x, y, '255, 232, 163', 8, true);
+    spawnDust(x, y, activeHouseRgb, 5, true);
+  }, { passive: true });
+
+  // Jejak lintasan 2 bola sihir yang mengitari sisi layar seperti mantra tongkat sihir
+  const orbs = [
+    { trail: [], speed: 0.0085, phase: 0,           useHouse: true,  size: 5.5 },
+    { trail: [], speed: 0.0068, phase: Math.PI,     useHouse: false, size: 4.0 }
+  ];
+
+  function getOrbPosition(t, phase) {
+    // Lintasan mengalir menyusuri pinggir layar (elliptical + gelombang Lissajous halus)
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const rx = W * 0.44;
+    const ry = H * 0.44;
+    const a = t + phase;
+    const x = cx + Math.sin(a) * rx + Math.sin(a * 2.3) * (W * 0.045);
+    const y = cy + Math.cos(a) * ry + Math.cos(a * 1.7) * (H * 0.035);
+    return { x, y };
+  }
+
+  let tick = 0;
+
+  function drawOrbAndTrail(orb, t) {
+    const rgb = orb.useHouse ? activeHouseRgb : '255, 232, 163';
+    const pos = getOrbPosition(t, orb.phase);
+    orb.trail.push(pos);
+    if (orb.trail.length > 42) orb.trail.shift();
+
+    // Emisi partikel debu sihir mengikuti bola
+    if (Math.random() < 0.55) {
+      spawnDust(pos.x, pos.y, rgb, 1, false);
+    }
+
+    // Pita cahaya (spell ribbon)
+    if (orb.trail.length > 2) {
+      for (let i = 1; i < orb.trail.length; i++) {
+        const p0 = orb.trail[i - 1];
+        const p1 = orb.trail[i];
+        const frac = i / orb.trail.length;
+        ctx.strokeStyle = `rgba(${rgb}, ${(frac * 0.42).toFixed(3)})`;
+        ctx.lineWidth = Math.max(0.8, frac * orb.size * 1.5);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+    }
+
+    // Aura luar bola sihir
+    const grad = ctx.createRadialGradient(pos.x, pos.y, 0.5, pos.x, pos.y, orb.size * 5.2);
+    grad.addColorStop(0, `rgba(255, 252, 235, 0.95)`);
+    grad.addColorStop(0.28, `rgba(${rgb}, 0.72)`);
+    grad.addColorStop(0.65, `rgba(${rgb}, 0.16)`);
+    grad.addColorStop(1, `rgba(${rgb}, 0)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, orb.size * 5.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inti bola putih terang
+    ctx.fillStyle = '#fffdf2';
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, orb.size * 0.68, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   function loop() {
+    tick++;
     ctx.clearRect(0, 0, W, H);
+
+    // 1. Bintang ambient
     for (const s of sparks) {
       s.x += s.vx;
       s.y += s.vy;
@@ -570,12 +893,34 @@
       if (s.y < -8) { s.y = H + 8; s.x = Math.random() * W; }
       if (s.x < -8) s.x = W + 8;
       if (s.x > W + 8) s.x = -8;
-      const a = 0.2 + 0.4 * Math.abs(Math.sin(s.p));
+      const a = 0.16 + 0.36 * Math.abs(Math.sin(s.p));
       ctx.fillStyle = `rgba(255, 232, 163, ${a.toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // 2. Bola sihir yang mengitari sisi background
+    for (const orb of orbs) {
+      drawOrbAndTrail(orb, tick * orb.speed);
+    }
+
+    // 3. Debu mantra & percikan sentuhan
+    for (let i = dust.length - 1; i >= 0; i--) {
+      const p = dust[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= p.decay;
+      if (p.life <= 0) {
+        dust.splice(i, 1);
+        continue;
+      }
+      ctx.fillStyle = `rgba(${p.rgb}, ${(p.life * 0.78).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
