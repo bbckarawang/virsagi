@@ -211,3 +211,54 @@ function startAmbienceAudio(mapId) {
     console.warn("Audio ambience info:", e);
   }
 }
+window.AudioSFX = (function () {
+  let ctx = null;
+  function getCtx() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+
+  function tone(freq, dur = 0.12, type = "sine", vol = 0.12, delay = 0) {
+    const c = getCtx();
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, c.currentTime + delay);
+    g.gain.setValueAtTime(vol, c.currentTime + delay);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + delay + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(c.currentTime + delay);
+    o.stop(c.currentTime + delay + dur);
+  }
+
+  return {
+    playPop:      () => tone(520, 0.08, "triangle", 0.14),
+    playChop:     () => { tone(240, 0.04, "square", 0.08); tone(160, 0.05, "square", 0.06, 0.03); },
+    playIceClink: () => { tone(1850, 0.08, "sine", 0.08); tone(2350, 0.1, "sine", 0.06, 0.05); },
+    playDing:     () => { tone(880, 0.18, "sine", 0.12); tone(1320, 0.28, "sine", 0.1, 0.09); },
+    playFail:     () => { tone(220, 0.18, "sawtooth", 0.09); tone(160, 0.25, "sawtooth", 0.09, 0.12); },
+    playPour:     () => {
+      const c = getCtx();
+      const buf = c.createBuffer(1, c.sampleRate * 0.22, c.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.18;
+      const src = c.createBufferSource();
+      const filter = c.createBiquadFilter();
+      filter.type = "bandpass"; filter.frequency.value = 950;
+      src.buffer = buf; src.connect(filter); filter.connect(c.destination);
+      src.start();
+    },
+    playSizzle:   () => {
+      const c = getCtx();
+      const buf = c.createBuffer(1, c.sampleRate * 0.35, c.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.22;
+      const src = c.createBufferSource();
+      const filter = c.createBiquadFilter();
+      filter.type = "highpass"; filter.frequency.value = 2600;
+      src.buffer = buf; src.connect(filter); filter.connect(c.destination);
+      src.start();
+    }
+  };
+})();
