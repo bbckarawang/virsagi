@@ -907,6 +907,41 @@
     animation-duration: 0.9s;
   }
 
+  /* Enhanced flames, combo badge & wooden spoon stir animation */
+  #flames {
+    transform-origin: 110px 180px;
+    animation: flameFlicker 0.9s ease-in-out infinite alternate;
+  }
+  @keyframes flameFlicker {
+    0% { transform: scaleY(0.92) scaleX(0.98); opacity: 0.85; }
+    50% { transform: scaleY(1.08) scaleX(1.02); opacity: 1; }
+    100% { transform: scaleY(0.96) scaleX(1); opacity: 0.9; }
+  }
+  .stat-chip.combo-hot {
+    border-color: #fbbf24;
+    background: rgba(120, 53, 15, 0.72);
+    box-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+  }
+  #spoonGroup {
+    opacity: 0;
+    transform-origin: 110px 88px;
+    transition: opacity 0.25s ease;
+  }
+  #spoonGroup.show {
+    opacity: 1;
+    animation: spoonStir 1.35s ease-in-out infinite;
+  }
+  @keyframes spoonStir {
+    0% { transform: translateX(-18px) rotate(-14deg); }
+    50% { transform: translateX(18px) rotate(14deg); }
+    100% { transform: translateX(-18px) rotate(-14deg); }
+  }
+  .stir-btn.hit-ready {
+    background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+    box-shadow: 0 6px 0 #064e3b, 0 0 26px rgba(52, 211, 153, 0.85);
+    transform: scale(1.02);
+  }
+
   .summary-stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -1066,6 +1101,12 @@
           </g>
         </g>
 
+        <!-- Wooden stirring spoon (shown during Stir phase) -->
+        <g id="spoonGroup">
+          <line x1="112" y1="88" x2="146" y2="18" stroke="#8b5a2b" stroke-width="7" stroke-linecap="round" />
+          <line x1="112" y1="88" x2="146" y2="18" stroke="#c68e53" stroke-width="2.5" stroke-linecap="round" stroke-opacity="0.65" />
+        </g>
+
         <!-- Liquid top highlight -->
         <ellipse cx="90" cy="82" rx="18" ry="4" fill="rgba(255,255,255,0.32)" />
       </svg>
@@ -1173,16 +1214,17 @@
 
   // ---- Shared House Theme (synced with Duel Mantra & Hub) ----
   const HOUSE_COLORS = {
-    merah: '#e05a47',
-    biru: '#4a90e2',
-    hijau: '#34d399',
-    kuning: '#f5b942'
+    merah: '#e05a47', crimson: '#e05a47',
+    biru: '#4a90e2',  sapphire: '#4a90e2',
+    hijau: '#34d399', emerald: '#34d399',
+    kuning: '#f5b942', amber: '#f5b942'
   };
 
   function loadHouse() {
     try {
-      const h = localStorage.getItem('hp_house') || 'kuning';
-      const col = HOUSE_COLORS[h] || '#d9a959';
+      let h = localStorage.getItem('hp_house') || 'kuning';
+      try { h = JSON.parse(h); } catch (_) {}
+      const col = HOUSE_COLORS[String(h).toLowerCase()] || '#d9a959';
       document.documentElement.style.setProperty('--house-accent', col);
       const band = document.getElementById('houseBand');
       const gem = document.getElementById('houseGem');
@@ -1389,6 +1431,8 @@
     liqMid: document.getElementById('liqMid'),
     liqDark: document.getElementById('liqDark'),
     swirlGroup: document.getElementById('swirlGroup'),
+    spoonGroup: document.getElementById('spoonGroup'),
+    comboChip: document.getElementById('comboVal').closest('.stat-chip'),
     rhythmWrap: document.getElementById('rhythmWrap'),
     rhythmTarget: document.getElementById('rhythmTarget'),
     rhythmPulse: document.getElementById('rhythmPulse'),
@@ -1499,6 +1543,19 @@
       color: el.liqLight.getAttribute('stop-color') || '#86efac',
       kind: 'bubble'
     });
+    if (Math.random() < 0.45) {
+      particles.push({
+        x: cx + (Math.random() - 0.5) * 76,
+        y: cy - 6,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: -0.55 - Math.random() * 0.45,
+        r: 9 + Math.random() * 7,
+        life: 0.42,
+        decay: 0.008,
+        color: 'rgba(255, 250, 235, 0.38)',
+        kind: 'smoke'
+      });
+    }
   }
 
   function floatText(msg, color = '#fef08a') {
@@ -1596,6 +1653,7 @@
   function updateHud() {
     el.scoreVal.textContent = state.score;
     el.comboVal.textContent = state.combo;
+    if (el.comboChip) el.comboChip.classList.toggle('combo-hot', state.combo >= 3);
     el.colCountStart.textContent = Object.keys(unlocked).length;
   }
 
@@ -1609,6 +1667,8 @@
     el.stirPanel.classList.remove('show');
     el.rhythmWrap.classList.remove('show');
     el.swirlGroup.classList.remove('fast');
+    el.spoonGroup.classList.remove('show');
+    el.stirBtn.classList.remove('hit-ready');
     el.stirCounter.innerHTML = '';
     updateLiquidColors('#86efac', '#14b8a6', '#0f4c46');
     renderOrder();
@@ -1688,6 +1748,7 @@
     el.stirPanel.classList.add('show');
     el.rhythmWrap.classList.add('show');
     el.swirlGroup.classList.add('fast');
+    el.spoonGroup.classList.add('show');
 
     el.stirCounter.innerHTML = '';
     for (let i = 0; i < state.recipe.stirs; i++) {
@@ -1762,6 +1823,8 @@
 
     el.rhythmWrap.classList.remove('show');
     el.stirPanel.classList.remove('show');
+    el.spoonGroup.classList.remove('show');
+    el.stirBtn.classList.remove('hit-ready');
     el.bottleFill.setAttribute('fill', state.recipe.mid);
     el.bottleAura.style.background = `radial-gradient(circle, ${state.recipe.light}55 0%, transparent 70%)`;
     el.popTitle.textContent = state.recipe.name;
@@ -1868,6 +1931,7 @@
       el.rhythmPulse.style.opacity = state.rhythmT > 0.02 ? '0.95' : '0.25';
       const inSweet = Math.abs(state.rhythmT - 0.32) <= 0.16;
       el.rhythmTarget.classList.toggle('hit-window', inSweet);
+      el.stirBtn.classList.toggle('hit-ready', inSweet);
     }
 
     // Fireflies
@@ -1965,6 +2029,12 @@
   el.stirBtn.addEventListener('click', performStir);
   el.cauldronHit.addEventListener('click', () => {
     if (state.phase === 'stir') performStir();
+  });
+  window.addEventListener('keydown', (e) => {
+    if ((e.code === 'Space' || e.code === 'Enter') && state.running && state.phase === 'stir') {
+      e.preventDefault();
+      performStir();
+    }
   });
 
   el.hintBtn.addEventListener('click', () => {
