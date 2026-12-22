@@ -53,6 +53,8 @@
     isOpen: false,
     viewMode: "auto",
     drinkIndex: 0,
+    tableDish: null,
+    dishIndex: -1,
     candleLit: true,
     ambientOn: false,
     actionsExpanded: false,
@@ -78,7 +80,8 @@
 
   const HITBOX = {
     candle: { x: 194, y: 186, r: 22 },
-    drink: { x: 151, y: 186, r: 18 }
+    drink: { x: 151, y: 186, r: 18 },
+    dish: { x: 173, y: 193, r: 15 }
   };
 
   const SEAT_POS = {
@@ -807,7 +810,8 @@
 
       <div class="rn-bottom-panel" id="rn-bottom-panel">
         <div class="rn-table-controls">
-          <button type="button" class="rn-pill-btn" id="rn-btn-drink">🍵 Minuman: Matcha</button>
+          <button type="button" class="rn-pill-btn" id="rn-btn-drink">🍵 Matcha</button>
+          <button type="button" class="rn-pill-btn" id="rn-btn-dish">🍽️ Sajian</button>
           <button type="button" class="rn-pill-btn lit" id="rn-btn-candle">🕯️ Tiup Lilin</button>
         </div>
 
@@ -892,6 +896,7 @@
     document.getElementById("rn-btn-close").onclick = close;
     document.getElementById("rn-btn-ambient").onclick = toggleAmbient;
     document.getElementById("rn-btn-drink").onclick = () => cycleDrink(true);
+    document.getElementById("rn-btn-dish").onclick = () => cycleTableDish(true);
     document.getElementById("rn-btn-candle").onclick = () => toggleCandle(true);
     document.getElementById("rn-fab-toggle").onclick = toggleActionTray;
     document.getElementById("rn-btn-ask").onclick = openQuestionModal;
@@ -984,7 +989,14 @@
 
     const drink = DRINK_MENU[state.drinkIndex];
     const drinkBtn = document.getElementById("rn-btn-drink");
-    if (drinkBtn) drinkBtn.textContent = `🍵 Minuman: ${drink.label}`;
+    if (drinkBtn) drinkBtn.textContent = `🍵 ${drink.label}`;
+
+    const dishBtn = document.getElementById("rn-btn-dish");
+    if (dishBtn) {
+      dishBtn.textContent = state.tableDish
+        ? `${state.tableDish.icon} ${state.tableDish.name.split(" ")[0]}`
+        : "🍽️ Sajian";
+    }
 
     const candleBtn = document.getElementById("rn-btn-candle");
     if (candleBtn) {
@@ -1501,6 +1513,53 @@
     }
   }
 
+  function getCookedDishList() {
+    return Array.isArray(window.COOKED_ITEMS) ? window.COOKED_ITEMS : [];
+  }
+
+  function cycleTableDish(broadcast = true) {
+    const list = getCookedDishList();
+    if (!list.length) {
+      showLocalToast("Belum ada hasil masakan. Masak dulu di dapur ya!");
+      return;
+    }
+    state.dishIndex++;
+    if (state.dishIndex >= list.length) {
+      state.dishIndex = -1;
+      state.tableDish = null;
+      syncHeaderControls();
+      sfx(460);
+      showLocalToast("🍽️ Meja dirapikan");
+    } else {
+      const picked = list[state.dishIndex];
+      state.tableDish = { icon: picked.icon || "🍲", name: picked.name || "Sajian" };
+      syncHeaderControls();
+      sfx(720);
+      showLocalToast(`${state.tableDish.icon} Menyajikan ${state.tableDish.name}`);
+      spawnEmojiBurst(HITBOX.dish.x, HITBOX.dish.y - 12, [state.tableDish.icon, "✨"], 4);
+    }
+    if (broadcast) {
+      sendRoomPacket({ type: "rn_dish", dish: state.tableDish, index: state.dishIndex });
+    }
+  }
+
+  function eatTableDish(actorWho, broadcast = true) {
+    if (!state.tableDish) return;
+    const dish = state.tableDish;
+    const av = state.avatars[actorWho];
+    const pos = SEAT_POS[actorWho];
+    if (av) {
+      av.blushTimer = Math.max(av.blushTimer, 110);
+      av.laughTimer = Math.max(av.laughTimer, 70);
+    }
+    if (pos) spawnEmojiBurst(pos.x, pos.y - 28, [dish.icon, "😋", "💕"], 5);
+    sfx(780);
+    showLocalToast(`😋 ${getName(actorWho)} mencicipi ${dish.name}`);
+    if (broadcast) {
+      sendRoomPacket({ type: "rn_eat_dish", actor: actorWho });
+    }
+  }
+
   function cycleDrink(broadcast = true) {
     state.drinkIndex = (state.drinkIndex + 1) % DRINK_MENU.length;
     const d = DRINK_MENU[state.drinkIndex];
@@ -1525,6 +1584,10 @@
 
     if (Math.hypot(lx - HITBOX.candle.x, ly - HITBOX.candle.y) <= HITBOX.candle.r) {
       toggleCandle(true);
+      return;
+    }
+    if (Math.hypot(lx - HITBOX.dish.x, ly - HITBOX.dish.y) <= HITBOX.dish.r && state.tableDish) {
+      eatTableDish(getRole(), true);
       return;
     }
     if (Math.hypot(lx - HITBOX.drink.x, ly - HITBOX.drink.y) <= HITBOX.drink.r) {
@@ -1753,6 +1816,17 @@
       ctx.moveTo(dx + 3, dy - 13);
       ctx.quadraticCurveTo(dx + 3 - sway, dy - 18, dx + 2, dy - 23);
       ctx.stroke();
+    }
+
+    // Sajian di piring (dari window.COOKED_ITEMS)
+    if (state.tableDish && state.tableDish.icon) {
+      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      ctx.beginPath();
+      ctx.ellipse(HITBOX.dish.x, HITBOX.dish.y + 3, 12, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = "15px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(state.tableDish.icon, HITBOX.dish.x, HITBOX.dish.y + 4);
     }
 
     // Lilin
@@ -2083,6 +2157,17 @@
         syncHeaderControls();
         if (state.isOpen) showLocalToast(`🍵 ${getPartnerName()} ganti minuman ke ${DRINK_MENU[data.index].label}`);
       }
+    } else if (data.type === "rn_dish") {
+      state.tableDish = data.dish || null;
+      state.dishIndex = typeof data.index === "number" ? data.index : -1;
+      syncHeaderControls();
+      if (state.isOpen) {
+        showLocalToast(state.tableDish
+          ? `${state.tableDish.icon} ${getPartnerName()} menyajikan ${state.tableDish.name}`
+          : `🍽️ ${getPartnerName()} merapikan meja`);
+      }
+    } else if (data.type === "rn_eat_dish" && data.actor) {
+      eatTableDish(data.actor, false);
     } else if (data.type === "rn_action" && data.action && data.actor) {
       applyActionEffect(data.action, data.actor, false);
     } else if (data.type === "rn_typing" && data.who) {
