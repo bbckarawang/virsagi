@@ -240,13 +240,13 @@
     fab.textContent = "🍳";
     fab.title = "Buka Dapur VirSagi";
     fab.style.cssText = `
-      position: fixed; right: 14px; bottom: 82px; z-index: 8900;
-      width: 48px; height: 48px; border-radius: 50%;
-      border: 2px solid rgba(255,255,255,0.35);
-      background: linear-gradient(135deg, #f97316, #ec4899);
-      color: #fff; font-size: 22px; cursor: pointer;
-      box-shadow: 0 6px 18px rgba(0,0,0,0.4);
-    `;
+  position: fixed; left: 12px; top: 62px; z-index: 9990;
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.45);
+  background: linear-gradient(135deg, #f97316, #ec4899);
+  color: #fff; font-size: 20px; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+`;
     fab.onclick = () => CookingCore.openHub();
     document.body.appendChild(fab);
   }
