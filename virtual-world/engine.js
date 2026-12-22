@@ -609,6 +609,11 @@ function handleIncomingData(data) {
     }
     return;
   }
+  if (data && data.type === "dapur_berdua" && typeof window.onDapurBerduaPacket === "function") {
+  markPartnerOnline(true);
+  window.onDapurBerduaPacket(data);
+  return;
+}
   if (!data || !data.type) return;
 
   if (data.type === "leave") {
