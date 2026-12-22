@@ -178,7 +178,84 @@
       if (ui) mod.start(ui, this);
     }
   };
+// Menu Hub Mengambang — akses cepat ke semua 8 game masak
+  CookingCore.openHub = function () {
+    this.closeOverlay();
+    const areaLabel = {
+      house: "Rumah VirSagi",
+      cafe: "Kafe",
+      mall: "Mal / Stasiun",
+      beach: "Pantai / Gunung"
+    };
 
+    const cards = Object.values(this.games).map(g => `
+      <button data-vc-open="${g.id}" style="
+        background: rgba(255,255,255,0.07);
+        border: 1px solid rgba(255,255,255,0.14);
+        border-radius: 14px;
+        padding: 12px 10px;
+        color: #fff;
+        text-align: left;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      ">
+        <span style="font-size:26px;">${g.icon}</span>
+        <span style="font-weight:700;font-size:12.5px;line-height:1.25;">${g.title}</span>
+        <span style="font-size:10px;opacity:0.7;">📍 ${areaLabel[g.area] || g.area}</span>
+      </button>
+    `).join("");
+
+    const wrap = document.createElement("div");
+    wrap.id = "virsagi-cook-overlay";
+    wrap.style.cssText = `
+      position: fixed; inset: 0; z-index: 9000; background: #1e1824; color: #fff;
+      display: flex; flex-direction: column; max-width: 480px; margin: 0 auto;
+      font-family: system-ui, -apple-system, sans-serif;
+    `;
+    wrap.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:rgba(255,255,255,0.06);border-bottom:1px solid rgba(255,255,255,0.1);">
+        <button id="vc-hub-close" style="background:rgba(255,255,255,0.12);border:0;color:#fff;border-radius:10px;padding:6px 10px;font-size:14px;">✕</button>
+        <div style="font-weight:800;font-size:14px;">🍳 Dapur VirSagi</div>
+        <span style="font-size:12px;background:#f59e0b22;color:#fbbf24;padding:4px 8px;border-radius:999px;">🪙 ${state.coins}</span>
+      </div>
+      <div style="flex:1;overflow-y:auto;padding:12px;display:grid;grid-template-columns:repeat(2,1fr);gap:10px;align-content:start;">
+        ${cards}
+      </div>
+    `;
+    document.body.appendChild(wrap);
+
+    wrap.querySelector("#vc-hub-close").onclick = () => this.closeOverlay();
+    wrap.querySelectorAll("[data-vc-open]").forEach(btn => {
+      btn.onclick = () => this.open(btn.dataset.vcOpen);
+    });
+  };
+
+  function injectCookFab() {
+    if (document.getElementById("vc-fab-btn")) return;
+    const fab = document.createElement("button");
+    fab.id = "vc-fab-btn";
+    fab.type = "button";
+    fab.textContent = "🍳";
+    fab.title = "Buka Dapur VirSagi";
+    fab.style.cssText = `
+      position: fixed; right: 14px; bottom: 82px; z-index: 8900;
+      width: 48px; height: 48px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.35);
+      background: linear-gradient(135deg, #f97316, #ec4899);
+      color: #fff; font-size: 22px; cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+    `;
+    fab.onclick = () => CookingCore.openHub();
+    document.body.appendChild(fab);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", injectCookFab);
+  } else {
+    injectCookFab();
+  }
   window.CookingCore = CookingCore;
   window.CookingGames = window.CookingGames || {};
   CookingCore.syncFromCloud();
