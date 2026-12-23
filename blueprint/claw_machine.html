@@ -625,7 +625,9 @@
     slipWarned: false,
     holdOffsetX: 0,
     holdTilt: 0,
-    timer: 0
+    timer: 0,
+    carryTimer: 0,
+    carryMax: 9.0
   };
 
   let plushies = [];
@@ -654,10 +656,22 @@
   function updateHUD() {
     hudScore.textContent = score.toLocaleString('id-ID');
     hudCoins.textContent = `🪙 ${coins}`;
-    btnDrop.disabled = !playing || claw.state !== 'idle' || coins <= 0;
+    const canDrop = playing && claw.state === 'idle' && coins > 0;
+    const canRelease = playing && claw.state === 'carry';
+    btnDrop.disabled = !(canDrop || canRelease);
+    if (canRelease) {
+      btnDrop.textContent = 'LEPAS!';
+      const overChute = claw.x < chuteX + 6;
+      btnDrop.style.background = overChute
+        ? 'radial-gradient(circle at 35% 30%, #8effc1 0%, #19c97a 58%, #0c7847 100%)'
+        : 'radial-gradient(circle at 35% 30%, #ffe680 0%, #ff9d1a 58%, #b35f00 100%)';
+    } else {
+      btnDrop.textContent = 'CAPIT!';
+      btnDrop.style.background = '';
+    }
     btnMute.textContent = Sound.isMuted() ? '🔇' : '🔊';
 
-    if (claw.held && (claw.state === 'lift' || claw.state === 'return')) {
+    if (claw.held && (claw.state === 'lift' || claw.state === 'carry')) {
       gripLed.classList.add('show');
       if (claw.gripQuality > 0.72) {
         ledDot.style.background = '#39e88c';
@@ -736,7 +750,17 @@
   }
 
   function triggerDrop() {
-    if (!playing || claw.state !== 'idle' || coins <= 0) return;
+    if (!playing) return;
+    if (claw.state === 'carry') {
+      // Manual release over chute (or anywhere)!
+      moveDir = 0;
+      claw.state = 'release';
+      claw.timer = 0.45;
+      Sound.button();
+      updateHUD();
+      return;
+    }
+    if (claw.state !== 'idle' || coins <= 0) return;
     coins--;
     moveDir = 0;
     claw.state = 'drop';
@@ -831,16 +855,18 @@
   function update(dt) {
     globalTime += dt;
 
-    // Move gantry when idle
-    if (claw.state === 'idle' && playing) {
-      const targetVx = moveDir * 215;
+    // Move gantry manually BOTH when idle AND when carrying a plushie!
+    if ((claw.state === 'idle' || claw.state === 'carry') && playing) {
+      const speed = claw.state === 'carry' ? 165 : 215;
+      const targetVx = moveDir * speed;
       const prevVx = claw.vx;
-      claw.vx += (targetVx - claw.vx) * Math.min(1, dt * 11);
+      claw.vx += (targetVx - claw.vx) * Math.min(1, dt * (claw.state === 'carry' ? 8 : 11));
       claw.x += claw.vx * dt;
-      // Inject sway momentum when accelerating/stopping!
-      claw.angVel -= (claw.vx - prevVx) * 0.0085;
+      // Inject realistic sway momentum when accelerating/stopping!
+      claw.angVel -= (claw.vx - prevVx) * (claw.state === 'carry' ? 0.011 : 0.0085);
 
-      if (claw.x < chuteX + 26) { claw.x = chuteX + 26; claw.vx = 0; }
+      const minX = claw.state === 'carry' ? 32 : (chuteX + 26);
+      if (claw.x < minX) { claw.x = minX; claw.vx = 0; }
       if (claw.x > W - 30) { claw.x = W - 30; claw.vx = 0; }
 
       if (Math.abs(moveDir) > 0) {
@@ -850,18 +876,15 @@
           Sound.motorTick();
         }
       }
-    } else if (claw.state === 'return') {
-      const targetX = chuteX * 0.5;
-      const dx = targetX - claw.x;
-      const prevVx = claw.vx;
-      claw.vx = Math.sign(dx) * Math.min(155, Math.abs(dx) * 4);
-      claw.x += claw.vx * dt;
-      claw.angVel -= (claw.vx - prevVx) * 0.005;
-      if (Math.abs(dx) < 3) {
-        claw.x = targetX;
-        claw.vx = 0;
-        claw.state = 'release';
-        claw.timer = 0.45;
+
+      if (claw.state === 'carry') {
+        claw.carryTimer -= dt;
+        if (claw.carryTimer <= 0) {
+          moveDir = 0;
+          claw.state = 'release';
+          claw.timer = 0.45;
+          showToast('Waktu bawa habis! Lepas!', 1100);
+        }
       }
     } else {
       claw.vx *= 0.85;
@@ -895,7 +918,11 @@
       if (claw.len <= 52) {
         claw.len = 52;
         if (claw.held) {
-          claw.state = 'return';
+          claw.state = 'carry';
+          claw.carryTimer = claw.carryMax;
+          claw.slipTimer = Math.max(claw.slipTimer, 0.85 + claw.gripQuality * 2.2);
+          showToast('Bawa ke lubang hadiah lalu LEPAS! ⬅️', 1700);
+          updateHUD();
         } else {
           claw.open = 0.85;
           claw.state = 'idle';
@@ -919,18 +946,20 @@
     // Held plushie mid-air slip risk!
     if (claw.held) {
       const tip = getClawTipPos();
+      const sag = claw.slipWarned ? 6 : 0;
       claw.held.x = tip.x + claw.holdOffsetX;
-      claw.held.y = tip.y + 26;
+      claw.held.y = tip.y + 24 + sag;
       claw.held.rot = claw.angle * 0.8 + claw.holdTilt + (claw.slipWarned ? Math.sin(globalTime * 34) * 0.14 : 0);
 
-      // Sway weakens loose grip!
-      const swayPenalty = Math.abs(claw.angle) * 0.45;
-      claw.slipTimer -= dt * (1 + swayPenalty);
-      if (claw.gripQuality < 0.72 && claw.slipTimer < 0.4 && !claw.slipWarned) {
+      // Sway weakens loose grip! Moving gently keeps it safer.
+      const swayPenalty = Math.abs(claw.angle) * 1.15;
+      const movePenalty = Math.abs(claw.vx) > 60 ? 0.35 : 0;
+      claw.slipTimer -= dt * (0.78 + swayPenalty + movePenalty);
+      if (claw.gripQuality < 0.74 && claw.slipTimer < 0.55 && !claw.slipWarned) {
         claw.slipWarned = true;
-        showToast('Goyang! Hampir lepas! 😱', 900);
+        showToast('Goyang! Pelan-pelan! 😱', 900);
       }
-      if (claw.gripQuality < 0.78 && claw.slipTimer <= 0 && (claw.state === 'lift' || claw.state === 'return')) {
+      if (claw.gripQuality < 0.76 && claw.slipTimer <= 0 && (claw.state === 'lift' || claw.state === 'carry')) {
         releaseHeld('JATUH DI TENGAH JALAN! 😭');
       }
       updateHUD();
@@ -1174,64 +1203,163 @@
     ctx.restore();
   }
 
-  function drawClaw() {
+  function drawClawBack() {
     const tip = getClawTipPos();
 
+    // Subtle vertical laser guide when carrying near/over prize chute!
+    if (claw.state === 'carry') {
+      const over = claw.x < chuteX + 6;
+      ctx.save();
+      ctx.setLineDash([7, 6]);
+      ctx.strokeStyle = over ? 'rgba(25, 201, 122, 0.72)' : 'rgba(255, 190, 60, 0.45)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(tip.x, tip.y + 30);
+      ctx.lineTo(tip.x, floorY - 4);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Trolley carriage on top rail
-    ctx.fillStyle = '#3c2e54';
-    ctx.strokeStyle = '#ff4fa3';
+    const tg = ctx.createLinearGradient(claw.x - 20, railY - 16, claw.x + 20, railY + 6);
+    tg.addColorStop(0, '#4f3d6b');
+    tg.addColorStop(1, '#291d3b');
+    ctx.fillStyle = tg;
+    ctx.strokeStyle = '#ff6bb5';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(claw.x - 18, railY - 16, 36, 20, 6);
+    ctx.roundRect(claw.x - 20, railY - 16, 40, 22, 7);
     ctx.fill();
     ctx.stroke();
 
-    // Flexible steel cable
-    ctx.strokeStyle = '#221c29';
-    ctx.lineWidth = 3;
+    // Carriage roller wheels
+    ctx.fillStyle = '#d9e3f0';
     ctx.beginPath();
-    ctx.moveTo(claw.x, railY + 2);
-    ctx.quadraticCurveTo((claw.x + tip.x) * 0.5, (railY + tip.y) * 0.5, tip.x, tip.y);
+    ctx.arc(claw.x - 11, railY - 5, 3.5, 0, Math.PI * 2);
+    ctx.arc(claw.x + 11, railY - 5, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flexible braided steel cable with highlight
+    ctx.strokeStyle = '#1f1829';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(claw.x, railY + 4);
+    ctx.quadraticCurveTo((claw.x + tip.x) * 0.5, (railY + tip.y) * 0.5, tip.x, tip.y - 4);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Claw head + 3 metallic prongs
+    // Rear center prong (drawn BEHIND held plushie for true 3D wrap!)
+    ctx.save();
+    ctx.translate(tip.x, tip.y);
+    ctx.rotate(claw.angle * 0.9);
+    const spread = claw.held ? (0.48 + (1 - claw.gripQuality) * 0.16) : (0.14 + claw.open * 0.58);
+    ctx.strokeStyle = '#6c778a';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 6);
+    ctx.quadraticCurveTo(0, 22, 0, 28 + spread * 14);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawClawFront() {
+    const tip = getClawTipPos();
     ctx.save();
     ctx.translate(tip.x, tip.y);
     ctx.rotate(claw.angle * 0.9);
 
-    const spread = 0.22 + claw.open * 0.62;
-    ctx.strokeStyle = '#5c6675';
-    ctx.lineWidth = 4.5;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    const openAmt = claw.held
+      ? (0.58 + (1 - claw.gripQuality) * 0.22 + (claw.slipWarned ? Math.sin(globalTime * 34) * 0.05 : 0))
+      : (0.18 + claw.open * 0.65);
 
+    const shoulderX = 11;
+    const elbowX = 12 + openAmt * 25;
+    const elbowY = 20 + (1 - openAmt) * 5;
+    const tipX = Math.max(12, 8 + openAmt * 18);
+    const tipY = 42 - openAmt * 4;
+
+    // Articulated double-jointed metallic curved jaws!
     [-1, 1].forEach(side => {
+      // Dark outer steel silhouette
+      ctx.strokeStyle = '#2d3542';
+      ctx.lineWidth = 7.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(0, 6);
-      ctx.lineTo(side * Math.sin(spread) * 28, 6 + Math.cos(spread) * 20);
-      ctx.lineTo(side * Math.sin(spread) * 22, 34);
+      ctx.moveTo(side * shoulderX, 6);
+      ctx.quadraticCurveTo(side * elbowX, elbowY - 4, side * elbowX, elbowY + 2);
+      ctx.quadraticCurveTo(side * (elbowX + 2), tipY - 8, side * tipX, tipY);
+      ctx.stroke();
+
+      // Inner brushed chrome specular highlight
+      ctx.strokeStyle = '#d8e1ed';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(side * shoulderX, 6);
+      ctx.quadraticCurveTo(side * elbowX, elbowY - 4, side * elbowX, elbowY + 2);
+      ctx.quadraticCurveTo(side * (elbowX + 2), tipY - 8, side * tipX, tipY);
+      ctx.stroke();
+
+      // Mechanical elbow joint rivet
+      ctx.fillStyle = '#4f5b6e';
+      ctx.beginPath();
+      ctx.arc(side * elbowX, elbowY, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(side * elbowX - 1, elbowY - 1, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rubberized pink/dark grip tip pad hugging the plushie!
+      ctx.fillStyle = '#ff4fa3';
+      ctx.strokeStyle = '#2d1a2e';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(side * tipX, tipY, 5.2, 3.4, side * -0.45, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
     });
 
-    // Center prong
-    ctx.strokeStyle = '#8b97a8';
-    ctx.lineWidth = 3;
+    // Conical chrome motor bell housing
+    const cg = ctx.createLinearGradient(-15, -8, 15, 10);
+    cg.addColorStop(0, '#5a6578');
+    cg.addColorStop(0.35, '#ffffff');
+    cg.addColorStop(0.65, '#aab6c7');
+    cg.addColorStop(1, '#3d4554');
+    ctx.fillStyle = cg;
+    ctx.strokeStyle = '#2b3240';
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.moveTo(0, 6);
-    ctx.lineTo(0, 29);
+    ctx.moveTo(-8, -8);
+    ctx.lineTo(8, -8);
+    ctx.lineTo(15, 8);
+    ctx.lineTo(-15, 8);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
 
-    // Chrome bell housing
-    const cg = ctx.createLinearGradient(-12, -4, 12, 10);
-    cg.addColorStop(0, '#ffffff');
-    cg.addColorStop(0.5, '#9ea8b8');
-    cg.addColorStop(1, '#586273');
-    ctx.fillStyle = cg;
+    // Small glowing ring on housing
+    ctx.fillStyle = claw.state === 'carry' ? '#39e88c' : '#ff6bb5';
     ctx.beginPath();
-    ctx.roundRect(-11, -6, 22, 16, 6);
+    ctx.roundRect(-8, -3, 16, 4, 2);
     ctx.fill();
 
     ctx.restore();
+  }
+
+  function drawCarryTimerBar() {
+    if (claw.state !== 'carry') return;
+    const pct = Math.max(0, claw.carryTimer / claw.carryMax);
+    const bw = Math.min(180, W * 0.48);
+    const bx = (W - bw) * 0.5;
+    const by = 10;
+    ctx.fillStyle = 'rgba(25, 14, 38, 0.72)';
+    ctx.beginPath(); ctx.roundRect(bx - 3, by - 3, bw + 6, 14, 999); ctx.fill();
+    ctx.fillStyle = pct > 0.35 ? '#39e88c' : '#ff4b5c';
+    ctx.beginPath(); ctx.roundRect(bx, by, bw * pct, 8, 999); ctx.fill();
   }
 
   function render(ts) {
@@ -1246,9 +1374,11 @@
 
     // Draw plushies on floor
     for (const p of plushies) if (p !== claw.held) drawPlushie(p);
-    // Held plushie inside claw
+    // Realistic 3D claw sandwich: rear prong -> plushie -> articulated front jaws!
+    drawClawBack();
     if (claw.held) drawPlushie(claw.held);
-    drawClaw();
+    drawClawFront();
+    drawCarryTimerBar();
 
     // Confetti
     for (const c of confetti) {
@@ -1267,7 +1397,7 @@
   function bindDir(btn, dir) {
     const start = (e) => {
       e.preventDefault();
-      if (claw.state === 'idle' && playing) moveDir = dir;
+      if ((claw.state === 'idle' || claw.state === 'carry') && playing) moveDir = dir;
       btn.classList.add('pressed');
     };
     const end = () => {
@@ -1293,7 +1423,7 @@
 
   // Keyboard support
   window.addEventListener('keydown', (e) => {
-    if (!playing || claw.state !== 'idle') return;
+    if (!playing || (claw.state !== 'idle' && claw.state !== 'carry')) return;
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveDir = -1;
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveDir = 1;
     if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); triggerDrop(); }
