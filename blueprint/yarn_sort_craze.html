@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Yarn Sort Craze — Rajut &amp; Urai Benang</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap');
+
+  :root {
+    --bg-1: #fde4ec;
+    --bg-2: #f9d0df;
+    --ink: #3c2640;
+    --slot: #484a63;
+    --slot-dark: #323447;
+    --wood: #e3b278;
+    --wood-dark: #9e6b35;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    font-family: 'Fredoka', system-ui, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle at 20% 20%, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 45%),
+      linear-gradient(180deg, #ffeaf1 0%, #f8d4e1 100%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    touch-action: manipulation;
+  }
+
+  /* Subtle cozy heart wallpaper dots */
+  .wallpaper {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.24;
+    background-image:
+      radial-gradient(#f099b8 1.6px, transparent 1.6px),
+      radial-gradient(#f5b5cb 1.6px, transparent 1.6px);
+    background-size: 28px 28px;
+    background-position: 0 0, 14px 14px;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 460px;
+    height: 100dvh;
+    padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+  }
+
+  /* TOP BAR */
+  .top-bar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 0 2px;
+  }
+  .pill {
+    background: rgba(255, 255, 255, 0.88);
+    border: 2.5px solid #f0b6cb;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    box-shadow: 0 3px 0 rgba(180, 90, 125, 0.16);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .util-row { display: flex; gap: 5px; }
+  .icon-btn {
+    width: 34px; height: 34px;
+    border-radius: 11px;
+    border: 2.5px solid #f0b6cb;
+    background: rgba(255,255,255,0.92);
+    color: var(--ink);
+    font-size: 15px;
+    cursor: pointer;
+    box-shadow: 0 3px 0 rgba(180, 90, 125, 0.2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(180,90,125,0.2); }
+
+  /* MAIN GAME CANVAS */
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas#gameCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: pointer;
+  }
+
+  .toast {
+    position: fixed;
+    top: 52px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-8px);
+    background: rgba(60, 38, 64, 0.92);
+    color: #fff;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 25;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* OVERLAYS */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: rgba(68, 36, 58, 0.52);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    transition: opacity 0.2s ease;
+  }
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+  .modal {
+    width: 100%;
+    max-width: 376px;
+    background: linear-gradient(180deg, #fffafb 0%, #ffe6f0 100%);
+    border: 4px solid #fff;
+    border-radius: 28px;
+    padding: 22px 20px 20px;
+    text-align: center;
+    box-shadow: 0 18px 40px rgba(96, 36, 68, 0.34);
+    animation: popIn 0.24s cubic-bezier(.18,.89,.32,1.28);
+  }
+  @keyframes popIn {
+    from { transform: scale(0.88); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .hero { font-size: 42px; line-height: 1; margin-bottom: 6px; letter-spacing: 4px; }
+  .title {
+    margin: 0;
+    font-size: 30px;
+    color: #cf3065;
+  }
+  .sub {
+    margin: 8px 0 14px;
+    font-size: 13px;
+    color: #6b4160;
+    line-height: 1.4;
+  }
+
+  .lvl-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .lvl-card {
+    border: 2.5px solid #f0b6cb;
+    background: #fff;
+    border-radius: 16px;
+    padding: 9px 8px;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--ink);
+    box-shadow: 0 3px 0 #eab1c6;
+  }
+  .lvl-card.active {
+    border-color: #d93870;
+    background: #fff0f6;
+    box-shadow: 0 3px 0 #d93870;
+  }
+  .lvl-card strong { display: block; font-size: 14px; }
+  .lvl-card span { display: block; font-size: 11px; color: #8c5a79; }
+
+  .btn-main {
+    width: 100%;
+    border: 3px solid #fff;
+    border-radius: 18px;
+    padding: 13px;
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(180deg, #ff70a0, #db2764);
+    box-shadow: 0 5px 0 #991340;
+    cursor: pointer;
+  }
+  .btn-main:active { transform: translateY(3px); box-shadow: 0 2px 0 #991340; }
+  .btn-soft {
+    margin-top: 9px;
+    background: linear-gradient(180deg, #8b86d6, #5c54b0);
+    box-shadow: 0 5px 0 #38317a;
+  }
+</style>
+</head>
+<body>
+
+<div class="wallpaper"></div>
+
+<div class="app">
+  <div class="top-bar">
+    <div class="pill" id="levelPill">🧶 Raja Salju</div>
+    <div class="pill" id="progressPill">0%</div>
+    <div class="util-row">
+      <button class="icon-btn" id="btnMute" title="Suara">🔊</button>
+      <button class="icon-btn" id="btnMenu" title="Pilih Pola">🖼️</button>
+      <button class="icon-btn" id="btnRestart" title="Ulang">🔄</button>
+    </div>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="gameCanvas"></canvas>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- START / PATTERN SELECT -->
+<div class="overlay" id="menuOverlay">
+  <div class="modal">
+    <div class="hero">🧶⛄👑</div>
+    <h1 class="title">Yarn Sort Craze</h1>
+    <p class="sub">Ketuk gulungan benang paling depan untuk ditaruh ke 5 slot. Benang akan otomatis mengurai jahitan warna yang sama dari bawah!</p>
+
+    <div class="lvl-grid" id="lvlGrid"></div>
+
+    <button class="btn-main" id="btnStart">MULAI URAI BENANG</button>
+  </div>
+</div>
+
+<!-- WIN / LOSE MODAL -->
+<div class="overlay hidden" id="endOverlay">
+  <div class="modal">
+    <div class="hero" id="endHero">🎉🧶</div>
+    <h2 class="title" id="endTitle">Rajutan Selesai!</h2>
+    <p class="sub" id="endSub">Semua benang berhasil diurai rapi!</p>
+    <button class="btn-main" id="btnNext">POLA BERIKUTNYA ▶</button>
+    <button class="btn-main btn-soft" id="btnRetry">Ulang Pola Ini 🔄</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ======================== WEB AUDIO API ======================== */
+  const Sound = (() => {
+    let ctx = null, master = null, muted = false, unlocked = false;
+    try { muted = localStorage.getItem('yarn_muted') === '1'; } catch (e) {}
+
+    function ensure() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.ratio.value = 5;
+        master = ctx.createGain();
+        master.gain.value = muted ? 0 : 0.72;
+        master.connect(comp); comp.connect(ctx.destination);
+      }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return ctx;
+    }
+
+    function unlock() {
+      const c = ensure();
+      if (!c || unlocked) return;
+      try {
+        const b = c.createBuffer(1, 1, c.sampleRate);
+        const s = c.createBufferSource();
+        s.buffer = b; s.connect(c.destination); s.start(0);
+        unlocked = true;
+      } catch (e) {}
+    }
+    ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach(ev => {
+      window.addEventListener(ev, unlock, { capture: true, passive: true });
+    });
+
+    function run(fn) {
+      if (muted) return;
+      const c = ensure();
+      if (!c || !master) return;
+      if (c.state === 'suspended') c.resume().then(() => fn(c, c.currentTime)).catch(() => {});
+      else fn(c, c.currentTime);
+    }
+
+    function pick() {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(340, t);
+        o.frequency.exponentialRampToValueAtTime(520, t + 0.065);
+        g.gain.setValueAtTime(0.16, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.09);
+      });
+    }
+
+    function snip() {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(520 + Math.random() * 140, t);
+        o.frequency.exponentialRampToValueAtTime(280, t + 0.035);
+        g.gain.setValueAtTime(0.055, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.045);
+      });
+    }
+
+    function spoolDone() {
+      run((c, t) => {
+        [523, 659, 784].forEach((f, i) => {
+          const o = c.createOscillator(), g = c.createGain();
+          o.type = 'triangle';
+          const st = t + i * 0.04;
+          o.frequency.setValueAtTime(f, st);
+          g.gain.setValueAtTime(0.001, st);
+          g.gain.linearRampToValueAtTime(0.16, st + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.001, st + 0.16);
+          o.connect(g); g.connect(master);
+          o.start(st); o.stop(st + 0.18);
+        });
+      });
+    }
+
+    function win() {
+      run((c, t) => {
+        [523, 659, 784, 1046, 1318].forEach((f, i) => {
+          const o = c.createOscillator(), g = c.createGain();
+          o.type = 'triangle';
+          const st = t + i * 0.075;
+          o.frequency.setValueAtTime(f, st);
+          g.gain.setValueAtTime(0.001, st);
+          g.gain.linearRampToValueAtTime(0.22, st + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.001, st + 0.34);
+          o.connect(g); g.connect(master);
+          o.start(st); o.stop(st + 0.36);
+        });
+      });
+    }
+
+    function lose() {
+      run((c, t) => {
+        [330, 294, 262].forEach((f, i) => {
+          const o = c.createOscillator(), g = c.createGain();
+          o.type = 'sine';
+          const st = t + i * 0.14;
+          o.frequency.setValueAtTime(f, st);
+          g.gain.setValueAtTime(0.15, st);
+          g.gain.exponentialRampToValueAtTime(0.001, st + 0.25);
+          o.connect(g); g.connect(master);
+          o.start(st); o.stop(st + 0.26);
+        });
+      });
+    }
+
+    function isMuted() { return muted; }
+    function toggle() {
+      muted = !muted;
+      try { localStorage.setItem('yarn_muted', muted ? '1' : '0'); } catch (e) {}
+      if (master && ctx) master.gain.setValueAtTime(muted ? 0 : 0.72, ctx.currentTime);
+      return muted;
+    }
+
+    return { pick, snip, spoolDone, win, lose, isMuted, toggle };
+  })();
+
+  /* ======================== PALETTE & PATTERNS ======================== */
+  const PAL = {
+    R: { name: 'Merah',  main: '#ff424e', light: '#ff8a92', dark: '#a81822' },
+    K: { name: 'Hitam',  main: '#35353d', light: '#62626e', dark: '#17171c' },
+    Y: { name: 'Kuning', main: '#ffd93d', light: '#fff2a3', dark: '#c48f00' },
+    W: { name: 'Putih',  main: '#fff8ec', light: '#ffffff', dark: '#cfc2ad' },
+    L: { name: 'Ungu',   main: '#b8b2f0', light: '#e2dfff', dark: '#6d66ab' },
+    P: { name: 'Pink',   main: '#d44c9b', light: '#f59ed0', dark: '#851b5a' },
+    O: { name: 'Oranye', main: '#ff8f2e', light: '#ffcb91', dark: '#b84f00' },
+    B: { name: 'Biru',   main: '#59b2ff', light: '#b0dcff', dark: '#2063a8' },
+    G: { name: 'Hijau',  main: '#4bd686', light: '#a5f5c6', dark: '#1c8047' }
+  };
+
+  // Crisp 18x18 pixel-knit tapestries!
+  const PATTERNS = [
+    {
+      id: 0, name: 'Raja Salju', emoji: '⛄', diff: 'Klasik',
+      grid: [
+        'RRRRRRRRRRRRRRRRRR',
+        'RRRRRRKYRRYKRRRRRR',
+        'RRRRRKYKYYKYKRRRRR',
+        'RRRRRKYYYYYYKRRRRR',
+        'RRRRRKKKKKKKKRRRRR',
+        'RRRRKWWWWWWWWKRRRR',
+        'RRRRKWKWWWWKWKRRRR',
+        'RRRRKWWWWOOOWKRRRR',
+        'RRRRKWKWWKKWWKRRRR',
+        'RRRRKWWWWWWWWKRRRR',
+        'RRRKPPRYYYYRPPKRRR',
+        'RRKPPPPRYYRPPPPKRR',
+        'RRKPWWKWWWWKWWPKRR',
+        'RRKPPPKWWWWKPPPKRR',
+        'RRKPPKWWWWWWKPPKRR',
+        'LLKPKWWWWWWWWKPKLL',
+        'LLLLKWWWWWWWWKLLLL',
+        'LLLLKKKKKKKKKKLLLL'
+      ]
+    },
+    {
+      id: 1, name: 'Hati Pastel', emoji: '💖', diff: 'Santai',
+      grid: [
+        'BBBBBBBBBBBBBBBBBB',
+        'BBBBWWBBBBBBWWBBBB',
+        'BBBBBBBBBBBBBBBBBB',
+        'BBBRRRRRBBRRRRRBBB',
+        'BBRWWWWWRRWWWWWRBB',
+        'BBRWPPPRRRPPPWWRBB',
+        'BBRRPPPPPPPPPRRRBB',
+        'BBRRPPPPPPPPPRRRBB',
+        'BBBRRPPPPPPPPRRBBB',
+        'BBBBRRPPPPPPRRBBBB',
+        'BBBBBRRPPPPRRBBBBB',
+        'BBBBBBRRPPRRBBBBBB',
+        'BBBBBBBRRRRBBBBBBB',
+        'BBBBBBBBRRBBBBBBBB',
+        'BBBBBBBBBBBBBBBBBB',
+        'GGGBBBBBBBBBBBBGGG',
+        'GGGGGGGBBBBGGGGGGG',
+        'GGGGGGGGGGGGGGGGGG'
+      ]
+    },
+    {
+      id: 2, name: 'Kucing Oren', emoji: '🐱', diff: 'Menengah',
+      grid: [
+        'GGGGGGGGGGGGGGGGGG',
+        'GGKGGGKGGGGKGGGKGG',
+        'GGKOGOKGGGGKOGOKGG',
+        'GGKOOOKKKKKKOOOKGG',
+        'GGKOOOOOOOOOOOOKGG',
+        'GGKOOOKOOOOKOOOKGG',
+        'GGKOOOOOOOOOOOOKGG',
+        'GWKOOOOWPPWOOOOKWG',
+        'GGKOOOOWWWWOOOOKGG',
+        'GGKOOOOOOOOOOOOKGG',
+        'GGGKKKKKKKKKKKKGGG',
+        'GGGOOOOYWWYOOOOGGG',
+        'GGGOOOOOOOOOOOOGGG',
+        'GGGOOOWWWWWWOOOGGG',
+        'GGGOOWWWWWWWWOOGGG',
+        'GGGOOWWWWWWWWOOGGG',
+        'BBBGGGGGGGGGGGGBBB',
+        'BBBBBBBBBBBBBBBBBB'
+      ]
+    },
+    {
+      id: 3, name: 'Bebek Kuning', emoji: '🦆', diff: 'Seru',
+      grid: [
+        'BBBBBBBBBBBBBBBBBB',
+        'BBWWWBBBBBBBBWWBBB',
+        'BWWWWWBBBBBBBBBBBB',
+        'BBBBBBKKKKKBBBBBBB',
+        'BBBBBKYYYYYKBBBBBB',
+        'BBBBKYYYYYYYKBBBBB',
+        'BBBBKYKYYYYYKBBBBB',
+        'BBBBKYYYYYYOOOBBBB',
+        'BBBBKYYYYYOOOOBBBB',
+        'BBBBBKYYYYYYKBBBBB',
+        'BBKKKYYYYYYYYKKBBB',
+        'BKYYYYYWWYYYYYYKBB',
+        'BKYYYYWWWWYYYYYKBB',
+        'BKYYYYYYYYYYYYYKBB',
+        'BBKYYYYYYYYYYYKBBB',
+        'BBBKKKKKKKKKKKBBBB',
+        'BBBBBBBBBBBBBBBBBB',
+        'BBBBBBBBBBBBBBBBBB'
+      ]
+    }
+  ];
+
+  /* ======================== DOM & STATE ======================== */
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const levelPill = document.getElementById('levelPill');
+  const progressPill = document.getElementById('progressPill');
+  const btnMute = document.getElementById('btnMute');
+  const btnMenu = document.getElementById('btnMenu');
+  const btnRestart = document.getElementById('btnRestart');
+  const toastEl = document.getElementById('toast');
+
+  const menuOverlay = document.getElementById('menuOverlay');
+  const lvlGrid = document.getElementById('lvlGrid');
+  const btnStart = document.getElementById('btnStart');
+
+  const endOverlay = document.getElementById('endOverlay');
+  const endHero = document.getElementById('endHero');
+  const endTitle = document.getElementById('endTitle');
+  const endSub = document.getElementById('endSub');
+  const btnNext = document.getElementById('btnNext');
+  const btnRetry = document.getElementById('btnRetry');
+
+  let W = 400, H = 700, dpr = 1;
+  let currentPatIdx = 0;
+  let selectedMenuIdx = 0;
+  let playing = false;
+
+  const GRID_N = 18;
+  const SLOT_COUNT = 5;
+  const COL_COUNT = 5;
+
+  let grid = [];        // [r][c] = color key or null (unraveled!)
+  let totalStitches = 0;
+  let removedStitches = 0;
+  let slots = new Array(SLOT_COUNT).fill(null); // { color, left, max, threadX, threadY, pulse }
+  let cols = [];        // 5 columns, each array of spools (index 0 = top/front selectable!)
+
+  let layout = {};
+  let unravelTimer = 0;
+  let loseCheckTimer = 0;
+  let globalTime = 0;
+  let lastTs = 0;
+  let toastTimer = null;
+
+  const particles = [];
+  const shrinkStitches = [];
+
+  function showToast(msg, ms = 1400) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
+  }
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    W = Math.max(280, Math.floor(rect.width));
+    H = Math.max(420, Math.floor(rect.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+
+    // Compute balanced layout: Tapestry (top) -> 5 Slots (mid) -> 5 Spool Columns (bottom)
+    const padX = 14;
+    const maxTapW = Math.min(W - padX * 2, H * 0.44);
+    const tapSize = Math.floor(maxTapW);
+    const tapX = Math.floor((W - tapSize) * 0.5);
+    const tapY = 16;
+    const cell = tapSize / GRID_N;
+
+    const slotW = Math.min(58, (W - 36) / SLOT_COUNT - 6);
+    const slotGap = 8;
+    const slotsTotalW = SLOT_COUNT * slotW + (SLOT_COUNT - 1) * slotGap;
+    const slotsX = (W - slotsTotalW) * 0.5;
+    const slotsY = tapY + tapSize + 24;
+
+    const colTopY = slotsY + slotW + 20;
+    const colAreaH = Math.max(120, H - colTopY - 12);
+    const spoolR = Math.min(28, slotW * 0.48, colAreaH / 6.8);
+    const rowStep = Math.max(spoolR * 1.68, Math.min(spoolR * 2.05, colAreaH / 4.2));
+
+    layout = { tapX, tapY, tapSize, cell, slotW, slotGap, slotsX, slotsY, colTopY, spoolR, rowStep, slotsTotalW };
+  }
+
+  function buildLevel(idx) {
+    currentPatIdx = idx % PATTERNS.length;
+    const pat = PATTERNS[currentPatIdx];
+    grid = pat.grid.map(row => row.split(''));
+    totalStitches = 0;
+    removedStitches = 0;
+
+    // Count colors row by row from bottom -> top so front spools are useful early!
+    const bottomCounts = {};
+    const allCounts = {};
+    for (let r = GRID_N - 1; r >= 0; r--) {
+      for (let c = 0; c < GRID_N; c++) {
+        const k = grid[r][c];
+        allCounts[k] = (allCounts[k] || 0) + 1;
+        totalStitches++;
+        if (r >= GRID_N - 6) bottomCounts[k] = (bottomCounts[k] || 0) + 1;
+      }
+    }
+
+    // Slice each color into balanced yarn spools (max 24–42 stitches per spool)
+    const spools = [];
+    for (const [color, cnt] of Object.entries(allCounts)) {
+      let rem = cnt;
+      while (rem > 0) {
+        const take = rem <= 36 ? rem : (24 + Math.floor(Math.random() * 14));
+        const val = Math.min(rem, take);
+        spools.push({ color, left: val, max: val, priority: bottomCounts[color] ? 1 : 0 });
+        rem -= val;
+      }
+    }
+
+    // Shuffle with slight bias so bottom-edge colors appear closer to the front (fun & fair!)
+    const early = spools.filter(s => s.priority === 1).sort(() => Math.random() - 0.5);
+    const late = spools.filter(s => s.priority === 0).sort(() => Math.random() - 0.5);
+    const ordered = [...early, ...late];
+
+    cols = Array.from({ length: COL_COUNT }, () => []);
+    ordered.forEach((sp, i) => cols[i % COL_COUNT].push(sp));
+
+    slots = new Array(SLOT_COUNT).fill(null);
+    particles.length = 0;
+    shrinkStitches.length = 0;
+    playing = true;
+    loseCheckTimer = 0;
+    updateHUD();
+    menuOverlay.classList.add('hidden');
+    endOverlay.classList.add('hidden');
+  }
+
+  function updateHUD() {
+    const pat = PATTERNS[currentPatIdx];
+    levelPill.textContent = `${pat.emoji} ${pat.name}`;
+    const pct = totalStitches ? Math.round((removedStitches / totalStitches) * 100) : 0;
+    progressPill.textContent = `${pct}%`;
+    btnMute.textContent = Sound.isMuted() ? '🔇' : '🔊';
+  }
+
+  function renderLevelGrid() {
+    lvlGrid.innerHTML = '';
+    PATTERNS.forEach((p, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'lvl-card' + (idx === selectedMenuIdx ? ' active' : '');
+      btn.innerHTML = `<strong>${p.emoji} ${p.name}</strong><span>${p.diff}</span>`;
+      btn.addEventListener('click', () => {
+        selectedMenuIdx = idx;
+        renderLevelGrid();
+        Sound.pick();
+      });
+      lvlGrid.appendChild(btn);
+    });
+  }
+
+  function findExposedStitch(color) {
+    // Search from bottom row upward: a stitch is exposed if it's on bottom row OR directly below it is null OR any neighbor is null
+    for (let r = GRID_N - 1; r >= 0; r--) {
+      for (let c = 0; c < GRID_N; c++) {
+        if (grid[r][c] !== color) continue;
+        const exposed = (r === GRID_N - 1) || (grid[r + 1][c] === null) ||
+                        (c > 0 && grid[r][c - 1] === null) || (c < GRID_N - 1 && grid[r][c + 1] === null) ||
+                        (r > 0 && grid[r - 1][c] === null);
+        if (exposed) return { r, c };
+      }
+    }
+    return null;
+  }
+
+  function spawnPop(x, y, colorHex, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 45 + Math.random() * 110;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 35,
+        r: 3 + Math.random() * 3.5,
+        color: i % 3 === 0 ? '#fff' : colorHex,
+        life: 0, maxLife: 0.45 + Math.random() * 0.25
+      });
+    }
+  }
+
+  function selectColumnSpool(colIdx) {
+    if (!playing) return;
+    if (!cols[colIdx] || cols[colIdx].length === 0) return;
+    const emptyIdx = slots.findIndex(s => s === null);
+    if (emptyIdx === -1) {
+      showToast('Semua 5 slot penuh! Tunggu benang habis.');
+      return;
+    }
+    const sp = cols[colIdx].shift();
+    const sx = layout.slotsX + emptyIdx * (layout.slotW + layout.slotGap) + layout.slotW * 0.5;
+    const sy = layout.slotsY + layout.slotW * 0.24;
+    slots[emptyIdx] = {
+      color: sp.color,
+      left: sp.left,
+      max: sp.max,
+      activeTarget: null,
+      tipX: sx,
+      tipY: sy,
+      targetX: sx,
+      targetY: sy,
+      spin: 0,
+      scale: 0.45
+    };
+    loseCheckTimer = 0;
+    Sound.pick();
+  }
+
+  /* ======================== UPDATE LOOP ======================== */
+  function update(dt) {
+    globalTime += dt;
+
+    // Pop-in scale, smooth gliding yarn tips & gentle winding motion
+    for (let i = 0; i < SLOT_COUNT; i++) {
+      const s = slots[i];
+      if (!s) continue;
+      if (s.scale < 1) s.scale = Math.min(1, s.scale + dt * 5.2);
+      const sx = layout.slotsX + i * (layout.slotW + layout.slotGap) + layout.slotW * 0.5;
+      const sy = layout.slotsY + layout.slotW * 0.24;
+      if (s.activeTarget) {
+        s.tipX += (s.targetX - s.tipX) * Math.min(1, dt * 11);
+        s.tipY += (s.targetY - s.tipY) * Math.min(1, dt * 11);
+        s.spin += dt * 7.5;
+      } else {
+        s.tipX += (sx - s.tipX) * Math.min(1, dt * 8);
+        s.tipY += (sy - s.tipY) * Math.min(1, dt * 8);
+      }
+    }
+
+    // Update shrinking stitch animations
+    for (let i = shrinkStitches.length - 1; i >= 0; i--) {
+      shrinkStitches[i].life += dt;
+      if (shrinkStitches[i].life >= shrinkStitches[i].maxLife) shrinkStitches.splice(i, 1);
+    }
+
+    if (playing) {
+      // Cozy realistic unraveling pace (slower so you enjoy watching the thread pull!)
+      unravelTimer -= dt;
+      if (unravelTimer <= 0) {
+        unravelTimer = 0.135;
+        let anyUnraveled = false;
+
+        for (let i = 0; i < SLOT_COUNT; i++) {
+          const s = slots[i];
+          if (!s) continue;
+          const hit = findExposedStitch(s.color);
+          if (hit) {
+            anyUnraveled = true;
+            s.activeTarget = hit;
+            const px = layout.tapX + (hit.c + 0.5) * layout.cell;
+            const py = layout.tapY + (hit.r + 0.5) * layout.cell;
+            s.targetX = px;
+            s.targetY = py;
+            shrinkStitches.push({ r: hit.r, c: hit.c, color: s.color, life: 0, maxLife: 0.2 });
+            grid[hit.r][hit.c] = null;
+            s.left--;
+            removedStitches++;
+            if (Math.random() < 0.5) Sound.snip();
+            if (Math.random() < 0.35) spawnPop(px, py, PAL[s.color].main, 1);
+
+            if (s.left <= 0) {
+              const sx = layout.slotsX + i * (layout.slotW + layout.slotGap) + layout.slotW * 0.5;
+              const sy = layout.slotsY + layout.slotW * 0.5;
+              spawnPop(sx, sy, PAL[s.color].main, 14);
+              Sound.spoolDone();
+              slots[i] = null;
+            }
+          } else {
+            s.activeTarget = null;
+          }
+        }
+
+        if (anyUnraveled) {
+          loseCheckTimer = 0;
+          updateHUD();
+        }
+
+        // Win check!
+        if (removedStitches >= totalStitches) {
+          playing = false;
+          Sound.win();
+          updateHUD();
+          setTimeout(() => {
+            endHero.textContent = '🎉🧶✨';
+            endTitle.textContent = 'Rajutan Selesai!';
+            endSub.textContent = `Pola "${PATTERNS[currentPatIdx].name}" berhasil diurai 100%!`;
+            btnNext.style.display = 'block';
+            endOverlay.classList.remove('hidden');
+          }, 500);
+        }
+
+        // Deadlock / Full-slot lose check
+        const full = slots.every(s => s !== null);
+        if (full && !anyUnraveled) {
+          loseCheckTimer += 0.135;
+          if (loseCheckTimer > 1.2) {
+            playing = false;
+            Sound.lose();
+            endHero.textContent = '😵🧶';
+            endTitle.textContent = 'Slot Penuh!';
+            endSub.textContent = 'Tidak ada jahitan terbuka yang cocok dengan 5 gulungan di slot. Coba urutan lain!';
+            btnNext.style.display = 'none';
+            endOverlay.classList.remove('hidden');
+          }
+        }
+      }
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) { particles.splice(i, 1); continue; }
+      p.vy += 260 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+  }
+
+  /* ======================== RENDERING ======================== */
+  function drawTapestry() {
+    const { tapX, tapY, tapSize, cell } = layout;
+
+    // Backing board (linen pegboard visible when unraveled!)
+    ctx.fillStyle = '#403647';
+    ctx.beginPath();
+    ctx.roundRect(tapX - 6, tapY + 2, tapSize + 12, tapSize + 6, 8);
+    ctx.fill();
+
+    // Subtle linen grid dots where wool has been unraveled
+    for (let r = 0; r < GRID_N; r++) {
+      for (let c = 0; c < GRID_N; c++) {
+        const x = tapX + c * cell;
+        const y = tapY + r * cell;
+        const k = grid[r]?.[c];
+        if (!k) {
+          ctx.fillStyle = '#2d2633';
+          ctx.fillRect(x, y, cell, cell);
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.beginPath();
+          ctx.arc(x + cell * 0.5, y + cell * 0.5, Math.max(1.2, cell * 0.14), 0, Math.PI * 2);
+          ctx.fill();
+          continue;
+        }
+        const pal = PAL[k];
+        // V-shaped knitted wool stitch look!
+        ctx.fillStyle = pal.dark;
+        ctx.fillRect(x, y, cell, cell);
+        ctx.fillStyle = pal.main;
+        ctx.beginPath();
+        ctx.roundRect(x + 0.6, y + 0.6, cell - 1.2, cell - 1.2, 2.5);
+        ctx.fill();
+
+        // Crisp yarn sheen chevron
+        ctx.strokeStyle = pal.light;
+        ctx.lineWidth = Math.max(1, cell * 0.12);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x + cell * 0.22, y + cell * 0.28);
+        ctx.lineTo(x + cell * 0.5, y + cell * 0.72);
+        ctx.lineTo(x + cell * 0.78, y + cell * 0.28);
+        ctx.stroke();
+      }
+    }
+
+    // Wooden dowel rod holding tapestry at top
+    const rodG = ctx.createLinearGradient(0, tapY - 8, 0, tapY + 4);
+    rodG.addColorStop(0, '#f5d2a4');
+    rodG.addColorStop(0.55, '#c98e4e');
+    rodG.addColorStop(1, '#7a4d1e');
+    ctx.fillStyle = rodG;
+    ctx.beginPath();
+    ctx.roundRect(tapX - 16, tapY - 8, tapSize + 32, 11, 6);
+    ctx.fill();
+
+    // End knobs
+    ctx.fillStyle = '#e0a96b';
+    ctx.strokeStyle = '#7a4d1e';
+    ctx.lineWidth = 1.5;
+    [tapX - 18, tapX + tapSize + 18].forEach(kx => {
+      ctx.beginPath();
+      ctx.arc(kx, tapY - 2.5, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // Side brass trim bars
+    ctx.fillStyle = '#b8945e';
+    ctx.fillRect(tapX - 6, tapY + 2, 4, tapSize + 4);
+    ctx.fillRect(tapX + tapSize + 2, tapY + 2, 4, tapSize + 4);
+  }
+
+  function drawSpool(x, y, r, colorKey, count, isFront = true, scale = 1) {
+    const pal = PAL[colorKey];
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    // Subtle ground shadow
+    ctx.fillStyle = 'rgba(60, 20, 45, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.92, r * 0.88, r * 0.28, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bottom flange
+    ctx.fillStyle = pal.dark;
+    ctx.strokeStyle = isFront ? '#2b1824' : 'rgba(43,24,36,0.45)';
+    ctx.lineWidth = isFront ? 2.5 : 1.5;
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.56, r * 0.94, r * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Wound wool cylinder middle
+    ctx.fillStyle = pal.main;
+    ctx.fillRect(-r * 0.72, -r * 0.2, r * 1.44, r * 0.78);
+
+    // Top flange
+    const tg = ctx.createRadialGradient(-r * 0.25, -r * 0.45, 2, 0, -r * 0.22, r);
+    tg.addColorStop(0, pal.light);
+    tg.addColorStop(1, pal.main);
+    ctx.fillStyle = tg;
+    ctx.beginPath();
+    ctx.ellipse(0, -r * 0.22, r * 0.94, r * 0.46, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Spool number!
+    ctx.font = `700 ${Math.round(r * 0.66)}px Fredoka, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = colorKey === 'W' ? '#4a3c35' : '#241320';
+    ctx.strokeText(String(count), 0, -r * 0.20);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(String(count), 0, -r * 0.20);
+
+    ctx.restore();
+  }
+
+  function drawSlotsAndThreads() {
+    const { slotsX, slotsY, slotW, slotGap, tapX, tapY, cell } = layout;
+
+    for (let i = 0; i < SLOT_COUNT; i++) {
+      const sx = slotsX + i * (slotW + slotGap);
+      const sy = slotsY;
+
+      // Dark slot tray recess
+      ctx.fillStyle = '#4c4e66';
+      ctx.strokeStyle = '#313347';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(sx, sy, slotW, slotW * 0.92, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      const s = slots[i];
+      if (!s) continue;
+
+      const cx = sx + slotW * 0.5;
+      const cy = sy + slotW * 0.46;
+
+      // Delicate organic thin yarn thread smoothly gliding to each stitch!
+      if (s.activeTarget || Math.hypot(s.tipX - cx, s.tipY - (cy - slotW * 0.22)) > 4) {
+        const startX = cx + Math.sin(s.spin) * 2.2;
+        const startY = cy - slotW * 0.22;
+        const tx = s.tipX;
+        const ty = s.tipY;
+        const midX = (startX + tx) * 0.5;
+        const midY = (startY + ty) * 0.5;
+        const sway1 = Math.sin(globalTime * 6.5 + i * 1.7) * 9;
+        const sway2 = Math.cos(globalTime * 5.2 + i * 2.3) * 7;
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        // Subtle soft shadow under yarn strand
+        ctx.strokeStyle = 'rgba(40, 18, 32, 0.18)';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(startX + 1, startY + 2);
+        ctx.bezierCurveTo(midX + sway1 + 1, startY - (startY - ty) * 0.35 + 2, midX + sway2 + 1, midY - (midY - ty) * 0.35 + 2, tx + 1, ty + 2);
+        ctx.stroke();
+
+        // Thin real wool thread (much slimmer than before!)
+        ctx.strokeStyle = PAL[s.color].main;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.bezierCurveTo(midX + sway1, startY - (startY - ty) * 0.35, midX + sway2, midY - (midY - ty) * 0.35, tx, ty);
+        ctx.stroke();
+
+        // Delicate twisted fiber highlight
+        ctx.strokeStyle = PAL[s.color].light;
+        ctx.lineWidth = 0.85;
+        ctx.setLineDash([4, 4]);
+        ctx.lineDashOffset = -globalTime * 28;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Subtle breathing/winding wobble on active spool
+      const windPulse = s.activeTarget ? (1 + Math.sin(globalTime * 11 + i) * 0.03) : 1;
+      drawSpool(cx, cy, slotW * 0.42, s.color, s.left, true, s.scale * windPulse);
+    }
+  }
+
+  function drawColumns() {
+    const { slotsX, slotW, slotGap, colTopY, spoolR, rowStep } = layout;
+    for (let c = 0; c < COL_COUNT; c++) {
+      const col = cols[c];
+      const cx = slotsX + c * (slotW + slotGap) + slotW * 0.5;
+      // Draw back-to-front so front spool overlaps neatly
+      const maxVis = Math.min(4, col.length);
+      for (let i = maxVis - 1; i >= 0; i--) {
+        const sp = col[i];
+        const cy = colTopY + spoolR + i * rowStep;
+        drawSpool(cx, cy, spoolR, sp.color, sp.left, i === 0, i === 0 ? 1.0 : 0.92);
+      }
+    }
+  }
+
+  function render(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, W, H);
+
+    drawTapestry();
+    // Draw gently shrinking unraveled stitches so they melt into the yarn tip!
+    for (const ss of shrinkStitches) {
+      const p = ss.life / ss.maxLife;
+      const sc = Math.max(0, 1 - p);
+      const { tapX, tapY, cell } = layout;
+      const cx = tapX + (ss.c + 0.5) * cell;
+      const cy = tapY + (ss.r + 0.5) * cell;
+      ctx.save();
+      ctx.globalAlpha = 1 - p * 0.6;
+      ctx.translate(cx, cy);
+      ctx.scale(sc, sc);
+      ctx.fillStyle = PAL[ss.color].main;
+      ctx.beginPath();
+      ctx.roundRect(-cell * 0.48, -cell * 0.48, cell * 0.96, cell * 0.96, 2.5);
+      ctx.fill();
+      ctx.restore();
+    }
+    drawColumns();
+    drawSlotsAndThreads();
+
+    // Particles
+    for (const p of particles) {
+      ctx.save();
+      ctx.globalAlpha = 1 - p.life / p.maxLife;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+    requestAnimationFrame(render);
+  }
+
+  /* ======================== INPUT ======================== */
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!playing) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (y < layout.colTopY - 12) return;
+
+    const { slotsX, slotW, slotGap } = layout;
+    for (let c = 0; c < COL_COUNT; c++) {
+      const colLeft = slotsX + c * (slotW + slotGap) - 4;
+      const colRight = colLeft + slotW + 8;
+      if (x >= colLeft && x <= colRight) {
+        selectColumnSpool(c);
+        return;
+      }
+    }
+  });
+
+  btnStart.addEventListener('click', () => buildLevel(selectedMenuIdx));
+  btnNext.addEventListener('click', () => buildLevel((currentPatIdx + 1) % PATTERNS.length));
+  btnRetry.addEventListener('click', () => buildLevel(currentPatIdx));
+  btnRestart.addEventListener('click', () => buildLevel(currentPatIdx));
+  btnMenu.addEventListener('click', () => {
+    selectedMenuIdx = currentPatIdx;
+    renderLevelGrid();
+    menuOverlay.classList.remove('hidden');
+  });
+  btnMute.addEventListener('click', () => {
+    Sound.toggle();
+    updateHUD();
+  });
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('load', () => {
+    resize();
+    renderLevelGrid();
+    buildLevel(0);
+    menuOverlay.classList.remove('hidden');
+    playing = false;
+    requestAnimationFrame(render);
+  });
+})();
+</script>
+</body>
+</html>
