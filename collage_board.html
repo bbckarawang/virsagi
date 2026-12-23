@@ -1143,7 +1143,6 @@
   #lb-caption { margin-top: 12px; font-family: var(--font-hand); font-size: 26px; text-align: center; }
   #lb-controls { display: flex; gap: 10px; margin-top: 14px; }
 
-  /* ================= TOAST ================= */
   /* ================= CUTE LOADING OVERLAY ================= */
   #loading-overlay {
     position: fixed;
@@ -1315,7 +1314,7 @@
       <circle cx="900" cy="58" r="5" fill="#fde68a"/><circle cx="1050" cy="49" r="5" fill="#fef08a"/>
       <circle cx="1350" cy="52" r="6" fill="#fde68a"/><circle cx="1500" cy="58" r="5" fill="#fef08a"/>
       <circle cx="1650" cy="50" r="5" fill="#fef08a"/><circle cx="1950" cy="48" r="6" fill="#fde68a"/>
-      <circle cx="2100" cy="55" r="5" fill="#fef08a"/><circle cx="2250" cy="44" r="5" fill="#fde68a"/>
+      <circle cx="2100" cy="55" r="5" fill="#fef08a"/><circle cx="2250" cy="44" r="5" fill="#fef08a"/>
     </svg>
     <canvas id="canvas-back" class="draw-canvas" width="2400" height="1800"></canvas>
     <div id="items-layer"></div>
@@ -1532,6 +1531,9 @@
       <button class="btn" id="btn-import-json">⬆ Impor JSON</button>
       <input type="file" id="import-json-file" accept=".json" style="display:none;">
     </div>
+    <div class="btn-row" style="margin-top:8px;">
+      <button class="btn" id="btn-restore-backup" style="background:#fef3c7;color:#92400e;">🛡 Pulihkan Snapshot Lokal</button>
+    </div>
   </div>
 </div>
 
@@ -1595,6 +1597,7 @@
   // ================= CONFIG =================
   const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxa2DDgtJVyv7gQF-mbzuh2AngxiKyUEqG9W9YVoYKtLtULJKUTJh_gv6JgQ4OL6KkP/exec';
   const STORAGE_KEY = 'papan_kolase_virtual_v2';
+  const BACKUP_KEY = 'papan_kolase_virtual_v2_backup';
   const GAS_URL_KEY = 'papan_kolase_gas_url';
   const WORLD_W = 2400;
   const WORLD_H = 1800;
@@ -1615,7 +1618,7 @@
   const STICKERS = [
     '❤️','💕','✨','🌟','🌙','☁️','🌈','🌻','🌷','🍀',
     '📸','🎀','🧸','🐱','🐰','🦋','🎵','💌','📌','🎨',
-    'Matcha'.length ? '🍵' : '🍵','🧋','🍫','🍪','🍕','🍜','🍦','🍓','🍰','☕',
+    '🍵','🧋','🍫','🍪','🍕','🍜','🍦','🍓','🍰','☕',
     '♍','♐','🏍️','🌅','🎉','🎁','💎','🔥','😎','🥰'
   ];
 
@@ -1627,6 +1630,12 @@
   let editingNoteId = null;
   let editingQuoteId = null;
   let panMode = false;
+
+  // Safety guard state
+  let driveSyncedOnce = false;       // True hanya setelah pullFromDrive() berhasil minimal 1x
+  let isSeededOnly = false;          // True jika data saat ini cuma 3 item bawaan
+  let lastKnownDriveCount = 0;       // Jumlah item+coretan terakhir yang diketahui ada di Drive
+  let isPushing = false;
 
   // Viewport camera
   let cam = { x: 0, y: 0, zoom: 1 };
@@ -1646,6 +1655,7 @@
   // App Data (Multi-Papan)
   let appData = {
     version: 2,
+    updatedAt: 0,
     activeBoardId: 'utama',
     boards: [
       { id: 'utama', name: 'Utama', theme: 'sterofoam', items: [], strokesBack: [], strokesFront: [] },
@@ -1655,8 +1665,18 @@
     ]
   };
 
+  function countAllContent(data) {
+    if (!data || !Array.isArray(data.boards)) return 0;
+    return data.boards.reduce((sum, b) => {
+      const itemsLen = Array.isArray(b.items) ? b.items.length : 0;
+      const backLen = Array.isArray(b.strokesBack) ? b.strokesBack.length : 0;
+      const frontLen = Array.isArray(b.strokesFront) ? b.strokesFront.length : 0;
+      return sum + itemsLen + backLen + frontLen;
+    }, 0);
+  }
+
   function seedDefaultItems(board) {
-    if (board.id === 'utama' && board.items.length === 0) {
+    if (board.id === 'utama' && countAllContent(appData) === 0) {
       board.items = [
         {
           id: uid(), type: 'note', author: 'irfan',
@@ -1675,6 +1695,7 @@
           x: 1090, y: 660, rot: -8, scale: 1, z: 3, mount: 'none'
         }
       ];
+      isSeededOnly = true;
     }
   }
 
@@ -1898,17 +1919,18 @@
   }, { passive: true });
   viewport.addEventListener('touchend', () => { pinchDist = null; });
 
-  // ================= PERSISTENCE (LOCAL + GOOGLE DRIVE) =================
+  // ================= PERSISTENCE (LOCAL + GOOGLE DRIVE WITH SAFETY GUARDS) =================
   function normalizeLoaded(raw) {
     if (!raw || typeof raw !== 'object') return false;
     if (Array.isArray(raw.boards) && raw.boards.length > 0) {
-      appData = raw;
-      appData.boards.forEach(b => {
+      raw.boards.forEach(b => {
         b.items = Array.isArray(b.items) ? b.items : [];
         b.strokesBack = Array.isArray(b.strokesBack) ? b.strokesBack : [];
         b.strokesFront = Array.isArray(b.strokesFront) ? b.strokesFront : [];
         if (!b.theme) b.theme = 'sterofoam';
       });
+      if (!raw.updatedAt) raw.updatedAt = 0;
+      appData = raw;
       return true;
     }
     // Migrate legacy single-board JSON
@@ -1917,26 +1939,52 @@
       appData.boards[0].theme = raw.theme || 'sterofoam';
       appData.boards[0].strokesBack = raw.strokesBack || [];
       appData.boards[0].strokesFront = raw.strokesFront || raw.strokes || [];
+      appData.updatedAt = raw.updatedAt || 0;
       return true;
     }
     return false;
   }
 
-  function saveLocal() {
+  function saveBackupSnapshot(data) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      if (countAllContent(data) > 0) {
+        localStorage.setItem(BACKUP_KEY, JSON.stringify(data));
+      }
     } catch (_) {}
   }
 
-  function scheduleSave() {
-    saveLocal();
+  function saveLocal(skipIfSeeded = false) {
+    if (skipIfSeeded && isSeededOnly) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      saveBackupSnapshot(appData);
+    } catch (_) {}
+  }
+
+  function markDirty() {
+    isSeededOnly = false;
+    appData.updatedAt = Date.now();
+  }
+
+  function scheduleSave(immediate = false) {
+    markDirty();
+    saveLocal(false);
     if (!gasUrl) {
       setSyncBadge('', 'Lokal');
       return;
     }
-    setSyncBadge('saving', 'Menyimpan...');
+    if (!driveSyncedOnce) {
+      setSyncBadge('err', 'Belum Sync');
+      toast('⚠️ Data Drive belum dimuat. Auto-save ditahan agar tidak menimpa Drive.', 3800);
+      return;
+    }
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => pushToDrive(false), 1600);
+    if (immediate) {
+      pushToDrive(false);
+    } else {
+      setSyncBadge('saving', 'Menyimpan...');
+      saveTimer = setTimeout(() => pushToDrive(false), 1200);
+    }
   }
 
   async function pullFromDrive(manual = false) {
@@ -1952,14 +2000,73 @@
         throw new Error('Respon bukan JSON. Cek izin Web App = Anyone.');
       }
       const payload = json.data ? (typeof json.data === 'string' ? JSON.parse(json.data) : json.data) : json;
+
+      // Pastikan respon benar-benar memiliki struktur papan valid
+      const incomingValid = payload && typeof payload === 'object' &&
+        ((Array.isArray(payload.boards) && payload.boards.length > 0) || Array.isArray(payload.items));
+
+      if (!incomingValid) {
+        driveSyncedOnce = true;
+        setSyncBadge('ok', 'Drive Siap');
+        if (manual) toast('Drive terhubung, belum ada data papan tersimpan.');
+        return;
+      }
+
+      const incomingCount = Array.isArray(payload.boards)
+        ? countAllContent(payload)
+        : ((payload.items || []).length + (payload.strokesBack || []).length + (payload.strokesFront || payload.strokes || []).length);
+      const localCount = countAllContent(appData);
+      const localHasRealData = !isSeededOnly && localCount > 0;
+      const incomingUpdated = Number(payload.updatedAt || 0);
+      const localUpdated = Number(appData.updatedAt || 0);
+
+      // Guard 1: Drive kosong padahal data lokal punya isi asli
+      if (incomingCount === 0 && localHasRealData) {
+        driveSyncedOnce = true;
+        lastKnownDriveCount = 0;
+        setSyncBadge('err', 'Drive Kosong');
+        if (manual) {
+          const keepLocal = await showConfirm(
+            '🛡️ Perlindungan Data Aktif',
+            `Data di Google Drive kosong (0 item), sedangkan di perangkat ini ada ${localCount} item/coretan. Pertahankan data lokal dan simpan ulang ke Drive?`,
+            'Pertahankan Lokal',
+            false
+          );
+          if (keepLocal) {
+            await pushToDrive(true);
+            return;
+          }
+        } else {
+          toast('🛡️ Drive terbaca kosong. Data lokal dipertahankan (cek Menu > Simpan ke Drive).', 5000);
+          return;
+        }
+      }
+
+      // Guard 2: Data lokal lebih baru (belum sempat terkirim ke Drive)
+      if (!manual && localHasRealData && localUpdated > incomingUpdated && incomingUpdated > 0) {
+        driveSyncedOnce = true;
+        lastKnownDriveCount = incomingCount;
+        setSyncBadge('saving', 'Lokal Baru');
+        toast('🔄 Ditemukan perubahan lokal yang lebih baru. Menjaga data lokal.', 4000);
+        return;
+      }
+
+      // Simpan cadangan data lokal lama sebelum ditimpa jika ada isinya
+      if (localHasRealData) {
+        saveBackupSnapshot(appData);
+      }
+
       if (normalizeLoaded(payload)) {
-        saveLocal();
+        driveSyncedOnce = true;
+        isSeededOnly = false;
+        lastKnownDriveCount = incomingCount;
+        saveLocal(false);
         renderAll();
-        setSyncBadge('ok', 'Drive OK');
+        setSyncBadge('ok', incomingCount > 0 ? 'Drive OK' : 'Drive Kosong');
         if (manual) toast('Berhasil memuat dari Google Drive ☁️');
       } else {
+        driveSyncedOnce = true;
         setSyncBadge('ok', 'Drive Siap');
-        if (manual) toast('Drive terhubung, papan masih kosong.');
       }
     } catch (err) {
       console.warn('Drive load error:', err);
@@ -1976,6 +2083,54 @@
       if (manual) toast('URL Apps Script belum diisi.');
       return;
     }
+    if (isPushing) {
+      if (manual) toast('Sedang menyimpan, tunggu sebentar...');
+      return;
+    }
+
+    const currentCount = countAllContent(appData);
+
+    // Guard 1: Cegah auto-save sebelum pernah berhasil memuat dari Drive
+    if (!manual && !driveSyncedOnce) {
+      setSyncBadge('err', 'Belum Sync');
+      return;
+    }
+
+    // Guard 2: Cegah menimpa Drive dengan data bawaan (seed)
+    if (!manual && isSeededOnly) {
+      return;
+    }
+
+    // Guard 3: Cegah menimpa Drive berisi data dengan papan kosong
+    if (currentCount === 0 && lastKnownDriveCount > 0) {
+      if (!manual) {
+        setSyncBadge('err', 'Ditahan');
+        toast('🛡️ Auto-save ditahan agar tidak mengosongkan data di Drive!', 4500);
+        return;
+      }
+      const ok = await showConfirm(
+        '⚠️ Yakin Simpan Papan Kosong?',
+        `Di Google Drive sebelumnya tercatat ${lastKnownDriveCount} item/coretan. Menyimpan papan kosong akan menghapus isinya dari Drive.`,
+        'Tetap Simpan Kosong',
+        true
+      );
+      if (!ok) return;
+    }
+
+    // Guard 4: Manual push saat belum pernah sync dari Drive
+    if (manual && !driveSyncedOnce) {
+      const ok = await showConfirm(
+        '⚠️ Belum Sinkron dari Drive',
+        'Halaman ini belum berhasil memuat data terbaru dari Google Drive. Tetap timpa Google Drive dengan isi di layar sekarang?',
+        'Tetap Timpa',
+        true
+      );
+      if (!ok) return;
+    }
+
+    isPushing = true;
+    appData.updatedAt = Date.now();
+    saveLocal(false);
     setSyncBadge('saving', 'Menyimpan...');
     try {
       const bodyStr = JSON.stringify({ action: 'save', data: appData });
@@ -1984,14 +2139,17 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: bodyStr
       });
-      const text = await res.text();
       if (!res.ok) throw new Error('HTTP ' + res.status);
+      driveSyncedOnce = true;
+      lastKnownDriveCount = currentCount;
       setSyncBadge('ok', 'Tersimpan');
       if (manual) toast('Berhasil disimpan ke Google Drive ☁️');
     } catch (err) {
       console.warn('Drive save error:', err);
       setSyncBadge('err', 'Gagal Sync');
       if (manual) toast('Gagal simpan ke Drive. Cek deployment Apps Script.');
+    } finally {
+      isPushing = false;
     }
   }
 
@@ -2037,7 +2195,8 @@
         appData.activeBoardId = b.id;
         selectedId = null;
         renderAll();
-        scheduleSave();
+        // Ganti tab tidak memicu overwrite Drive jika masih data bawaan/kosong
+        if (!isSeededOnly && driveSyncedOnce) saveLocal(false);
       };
       scrollWrap.appendChild(btn);
     });
@@ -2201,7 +2360,6 @@
         if (moved) {
           scheduleSave();
         } else if (item.type === 'photo' && Array.isArray(item.photos) && item.photos.length > 0) {
-          // Tap to view lightbox (great for Photo Stack)
           openLightbox(item.photos, item.caption);
         }
       };
@@ -2523,9 +2681,7 @@
     e.currentTarget.textContent = soundOn ? '🔊' : '🔇';
     toast(soundOn ? 'Suara aktif' : 'Suara dibisukan');
   };
-  document.getElementById('btn-menu').onclick = () => {
-    openModal('modal-menu');
-  };
+  document.getElementById('btn-menu').onclick = () => openModal('modal-menu');
   document.getElementById('sync-badge').onclick = () => pullFromDrive(true);
 
   document.getElementById('btn-zoom-in').onclick = () => zoomAt(1.2);
@@ -2713,8 +2869,9 @@
     playSfx('pin');
     renderItems();
     selectItem(item.id);
-    scheduleSave();
-    toast(files.length > 0 ? '✅ Foto berhasil diunggah & ditempel ke papan!' : '✅ Foto berhasil ditempel!', 3500);
+    // Langsung simpan ke Drive tanpa jeda setelah unggah foto
+    scheduleSave(true);
+    toast(files.length > 0 ? '✅ Foto berhasil diunggah & langsung disimpan!' : '✅ Foto berhasil ditempel!', 3500);
   };
 
   // Save Note
@@ -2942,6 +3099,7 @@
     r.onload = (ev) => {
       try {
         if (normalizeLoaded(JSON.parse(ev.target.result))) {
+          isSeededOnly = false;
           renderAll();
           closeAllModals();
           scheduleSave();
@@ -2951,11 +3109,40 @@
     };
     r.readAsText(f);
   };
+  document.getElementById('btn-restore-backup').onclick = async () => {
+    closeAllModals();
+    try {
+      const bak = localStorage.getItem(BACKUP_KEY);
+      if (!bak) { toast('Belum ada snapshot lokal tersimpan.'); return; }
+      const parsed = JSON.parse(bak);
+      const cnt = countAllContent(parsed);
+      const ok = await showConfirm(
+        '🛡 Pulihkan Snapshot Lokal',
+        `Ditemukan cadangan lokal dengan ${cnt} item/coretan. Muat ke layar sekarang?`,
+        'Pulihkan',
+        false
+      );
+      if (!ok) return;
+      if (normalizeLoaded(parsed)) {
+        isSeededOnly = false;
+        saveLocal(false);
+        renderAll();
+        toast('Snapshot lokal berhasil dipulihkan! (Klik Simpan ke Drive jika ingin kirim ke cloud)', 4500);
+      }
+    } catch (_) {
+      toast('Gagal membaca snapshot lokal.');
+    }
+  };
 
   // ================= INIT =================
   try {
     const cached = localStorage.getItem(STORAGE_KEY);
-    if (cached) normalizeLoaded(JSON.parse(cached));
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (normalizeLoaded(parsed) && countAllContent(appData) > 0) {
+        isSeededOnly = false;
+      }
+    }
   } catch (_) {}
   seedDefaultItems(appData.boards[0]);
   centerCam();
