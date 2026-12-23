@@ -266,15 +266,10 @@
         return st.display !== "none" && st.visibility !== "hidden" && st.opacity !== "0";
       };
 
-      const loginEl = document.querySelector("#login-screen, #loginScreen, #login-modal, #loginModal, .login-screen, #start-screen, #auth-screen, #role-screen, #role-select");
-      const loginVisible = isVisible(loginEl);
+      const loginEl = document.getElementById("login-overlay");
+      const loginVisible = loginEl && loginEl.classList.contains("active");
 
-      // Default false: hanya tampil jika login tidak terlihat DAN ada tanda sudah masuk game
-      const inGame =
-        (typeof myRole !== "undefined" && !!myRole) ||
-        isVisible(document.querySelector("#game-screen, #gameScreen, #game-ui, #gameUI, #controls, #chat-input, #rn-overlay"));
-
-      fab.style.display = (!loginVisible && inGame && !cookOpen) ? "block" : "none";
+      fab.style.display = (!loginVisible && !cookOpen) ? "block" : "none";
     }, 400);
   }
 
