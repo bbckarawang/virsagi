@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Lucky 777 — Slot Machine</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Outfit:wght@500;700;800&display=swap');
+
+  :root {
+    --red-1: #e0202b;
+    --red-2: #a30b14;
+    --red-3: #5e040a;
+    --gold-1: #fff0a8;
+    --gold-2: #f5be35;
+    --gold-3: #a66c08;
+    --bg: #18080c;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    font-family: 'Outfit', system-ui, sans-serif;
+    background: radial-gradient(circle at 50% 25%, #4a121d 0%, #1c080c 60%, #0b0305 100%);
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    touch-action: manipulation;
+  }
+
+  /* Falling coin shower canvas overlay */
+  canvas#fxCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 40;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 440px;
+    padding: max(8px, env(safe-area-inset-top)) 14px max(10px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  /* TOP BALANCE & UTILS */
+  .top-bar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .bal-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(50, 20, 12, 0.92), rgba(24, 9, 6, 0.95));
+    border: 1.5px solid var(--gold-2);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    font-weight: 800;
+    font-size: 16px;
+    color: var(--gold-1);
+    font-variant-numeric: tabular-nums;
+  }
+  .util-row { display: flex; gap: 6px; }
+  .icon-btn {
+    width: 38px; height: 38px;
+    border-radius: 12px;
+    border: 1.5px solid rgba(245, 190, 53, 0.55);
+    background: rgba(36, 12, 16, 0.85);
+    color: var(--gold-1);
+    font-size: 16px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .icon-btn:active { transform: scale(0.92); }
+
+  /* SLOT MACHINE CABINET */
+  .machine-stage {
+    position: relative;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-right: 34px; /* space for red pull lever */
+  }
+
+  .cabinet {
+    position: relative;
+    width: 100%;
+    background: linear-gradient(180deg, var(--red-1) 0%, var(--red-2) 55%, var(--red-3) 100%);
+    border: 4px solid var(--gold-2);
+    border-radius: 26px;
+    padding: 12px 12px 14px;
+    box-shadow:
+      0 0 0 2px #5e3803,
+      0 20px 44px rgba(0, 0, 0, 0.65),
+      inset 0 2px 0 rgba(255, 235, 175, 0.55);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Marquee JACKPOT Header */
+  .marquee {
+    position: relative;
+    background: linear-gradient(180deg, #1b0b04 0%, #3d2105 50%, #170902 100%);
+    border: 3px solid var(--gold-2);
+    border-radius: 16px;
+    padding: 8px 10px;
+    text-align: center;
+    overflow: hidden;
+    box-shadow: inset 0 0 20px rgba(245, 190, 53, 0.3);
+  }
+  .marquee.jackpot-flash {
+    animation: marqueeFlash 0.25s linear infinite;
+  }
+  @keyframes marqueeFlash {
+    0%, 100% { box-shadow: inset 0 0 28px rgba(255, 240, 140, 0.9), 0 0 24px #ffcf33; }
+    50% { box-shadow: inset 0 0 18px rgba(255, 60, 60, 0.9), 0 0 28px #ff3344; }
+  }
+  .marquee-title {
+    margin: 0;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    background: linear-gradient(180deg, #fff5c2 0%, #f5be35 55%, #b87308 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 2px 0 #4a2300);
+  }
+  .jackpot-pot {
+    font-size: 13px;
+    font-weight: 700;
+    color: #ffe382;
+    letter-spacing: 0.6px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Chasing LED bulbs */
+  .bulbs {
+    display: flex;
+    justify-content: space-around;
+    margin-top: 5px;
+  }
+  .bulb {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #614011;
+    transition: background 0.12s, box-shadow 0.12s;
+  }
+  .bulb.on {
+    background: #fff2a8;
+    box-shadow: 0 0 8px #ffcf33, 0 0 12px #ffae00;
+  }
+
+  /* REEL WINDOW */
+  .reel-frame {
+    position: relative;
+    background: linear-gradient(180deg, #422b08, #8c6014 50%, #422b08);
+    border: 4px solid var(--gold-2);
+    border-radius: 16px;
+    padding: 8px;
+    box-shadow: inset 0 6px 14px rgba(0,0,0,0.65);
+  }
+  .reels {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    height: 156px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #1a1510;
+  }
+  .reel-col {
+    position: relative;
+    background: linear-gradient(180deg, #8b867d 0%, #f5f2ea 18%, #ffffff 50%, #f2efe6 82%, #7d7870 100%);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: inset 0 12px 16px rgba(0,0,0,0.34), inset 0 -12px 16px rgba(0,0,0,0.34);
+  }
+  .reel-strip {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    will-change: transform;
+  }
+  .reel-col.spinning .reel-strip {
+    filter: blur(1.4px);
+  }
+  .reel-col.suspense {
+    box-shadow: inset 0 0 18px rgba(255, 210, 60, 0.85), 0 0 16px rgba(255, 195, 35, 0.9);
+    animation: colPulse 0.36s ease-in-out infinite;
+  }
+  @keyframes colPulse {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.16); }
+  }
+  .reel-col.locked {
+    animation: colLock 0.18s ease-out;
+  }
+  @keyframes colLock {
+    0% { transform: scale(1.03); }
+    100% { transform: scale(1); }
+  }
+  .sym {
+    height: 156px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    line-height: 1;
+  }
+  .sym-7 {
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 92px;
+    color: #d91421;
+    -webkit-text-stroke: 3px #4f060a;
+    text-shadow: 3px 4px 0 rgba(245, 190, 53, 0.85), 0 8px 14px rgba(0,0,0,0.28);
+  }
+  .sym-bar {
+    font-size: 32px;
+    letter-spacing: 2px;
+    color: #fff;
+    background: linear-gradient(180deg, #2b6be6, #12378a);
+    border: 3px solid #f5be35;
+    border-radius: 8px;
+    padding: 8px 12px;
+    box-shadow: 0 4px 0 #0a1f52;
+  }
+  .sym-em {
+    font-size: 68px;
+    filter: drop-shadow(0 5px 6px rgba(0,0,0,0.28));
+  }
+
+  /* Center winning payline */
+  .payline {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    top: 50%;
+    height: 4px;
+    transform: translateY(-50%);
+    background: rgba(255, 65, 65, 0.28);
+    pointer-events: none;
+    border-radius: 999px;
+  }
+  .payline.win {
+    height: 6px;
+    background: #ffcf33;
+    box-shadow: 0 0 14px #ffcf33, 0 0 24px #ff4545;
+  }
+
+  /* MESSAGE READOUT */
+  .status-display {
+    background: #140709;
+    border: 2px solid rgba(245, 190, 53, 0.55);
+    border-radius: 12px;
+    padding: 7px 10px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--gold-1);
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .status-display.big {
+    color: #fff28a;
+    background: #421208;
+    border-color: #ffcf33;
+    font-size: 16px;
+  }
+
+  /* BET & SPIN DECK */
+  .bet-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .bet-btn {
+    border: 2px solid #8a5b0c;
+    border-radius: 10px;
+    padding: 7px 4px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    color: #362000;
+    background: linear-gradient(180deg, #ffe79e, #d4961a);
+    box-shadow: 0 3px 0 #5e3b00;
+    cursor: pointer;
+  }
+  .bet-btn.active {
+    border-color: #fff;
+    background: linear-gradient(180deg, #fff5c2, #ffbe26);
+    box-shadow: 0 3px 0 #7a4b00, 0 0 10px rgba(255, 220, 80, 0.65);
+  }
+  .bet-btn:disabled { opacity: 0.5; cursor: default; }
+
+  .spin-btn {
+    width: 100%;
+    border: 3px solid #fff;
+    border-radius: 16px;
+    padding: 13px;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: #361c00;
+    background: linear-gradient(180deg, #fff3ad 0%, #f5be35 60%, #c9850c 100%);
+    box-shadow: 0 5px 0 #6e4600, 0 10px 20px rgba(0,0,0,0.45);
+    cursor: pointer;
+    transition: transform 0.08s ease;
+  }
+  .spin-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #6e4600; }
+  .spin-btn:disabled { filter: grayscale(0.6) opacity(0.7); cursor: default; }
+
+  /* COIN TRAY AT BOTTOM */
+  .tray {
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #1b0f03 0%, #3d2409 45%, #8f969e 100%);
+    border: 2.5px solid var(--gold-2);
+    box-shadow: inset 0 8px 12px rgba(0,0,0,0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    letter-spacing: 2px;
+    overflow: hidden;
+  }
+
+  /* RED PULL LEVER ON RIGHT */
+  .lever-wrap {
+    position: absolute;
+    right: 0;
+    top: 46%;
+    transform: translateY(-50%);
+    width: 38px;
+    height: 180px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    cursor: pointer;
+    z-index: 5;
+  }
+  .lever-base {
+    width: 18px;
+    height: 54px;
+    border-radius: 0 10px 10px 0;
+    background: linear-gradient(180deg, #d8dfe6, #6e757d);
+    border: 2px solid #2b2f33;
+    border-left: none;
+  }
+  .lever-arm {
+    position: absolute;
+    bottom: 32px;
+    left: 6px;
+    width: 10px;
+    height: 118px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #fff, #99a1ab, #474d54);
+    transform-origin: bottom center;
+    transition: transform 0.22s cubic-bezier(.34,1.56,.64,1);
+    box-shadow: 2px 2px 8px rgba(0,0,0,0.45);
+  }
+  .lever-knob {
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 30%, #ff8282 0%, #d91421 60%, #6b050b 100%);
+    border: 2px solid #450206;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+  }
+  .lever-wrap.pulled .lever-arm {
+    transform: rotateX(68deg) scaleY(0.45) translateY(30px);
+  }
+
+  /* PAYTABLE PILLS */
+  .paytable {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+    font-size: 10.5px;
+    color: rgba(255, 240, 195, 0.86);
+  }
+  .pt-chip {
+    background: rgba(20, 6, 9, 0.72);
+    border: 1px solid rgba(245, 190, 53, 0.35);
+    border-radius: 999px;
+    padding: 3px 9px;
+  }
+
+  /* BONUS MODAL FOR ZERO COINS */
+  .free-btn {
+    background: linear-gradient(180deg, #52e896, #1ca65c);
+    color: #062b16;
+    border: 1.5px solid #fff;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    display: none;
+  }
+  .free-btn.show { display: inline-flex; }
+</style>
+</head>
+<body>
+
+<canvas id="fxCanvas"></canvas>
+
+<div class="wrap">
+  <div class="top-bar">
+    <div class="bal-pill">🪙 <span id="balanceVal">1.000</span></div>
+    <button class="free-btn" id="btnRefill">+500 Gratis</button>
+    <div class="util-row">
+      <button class="icon-btn" id="btnMute" title="Suara">🔊</button>
+      <button class="icon-btn" id="btnReset" title="Reset Koin">↺</button>
+    </div>
+  </div>
+
+  <div class="machine-stage">
+    <div class="cabinet">
+      <div class="marquee" id="marquee">
+        <h1 class="marquee-title">JACKPOT</h1>
+        <div class="jackpot-pot">POT: <span id="potVal">2.500</span> 🪙</div>
+        <div class="bulbs" id="bulbs"></div>
+      </div>
+
+      <div class="reel-frame">
+        <div class="reels">
+          <div class="reel-col"><div class="reel-strip" id="strip0"></div></div>
+          <div class="reel-col"><div class="reel-strip" id="strip1"></div></div>
+          <div class="reel-col"><div class="reel-strip" id="strip2"></div></div>
+          <div class="payline" id="payline"></div>
+        </div>
+      </div>
+
+      <div class="status-display" id="statusDisplay">Tarik tuas merah atau tekan PUTAR!</div>
+
+      <div class="bet-row" id="betRow">
+        <button class="bet-btn active" data-bet="10">10</button>
+        <button class="bet-btn" data-bet="25">25</button>
+        <button class="bet-btn" data-bet="50">50</button>
+        <button class="bet-btn" data-bet="100">100</button>
+      </div>
+
+      <button class="spin-btn" id="btnSpin">PUTAR</button>
+
+      <div class="tray" id="coinTray">🪙 🪙 🪙 🪙 🪙</div>
+    </div>
+
+    <!-- Red Ball Pull Lever -->
+    <div class="lever-wrap" id="lever" title="Tarik tuas untuk memutar!">
+      <div class="lever-arm"><div class="lever-knob"></div></div>
+      <div class="lever-base"></div>
+    </div>
+  </div>
+
+  <div class="paytable">
+    <span class="pt-chip"><b>7️⃣7️⃣7️⃣</b> JACKPOT</span>
+    <span class="pt-chip"><b>💎💎💎</b> ×25</span>
+    <span class="pt-chip"><b>🔔🔔🔔</b> ×12</span>
+    <span class="pt-chip"><b>BAR×3</b> ×8</span>
+    <span class="pt-chip"><b>🍒🍒🍒</b> ×5</span>
+    <span class="pt-chip"><b>2×🍒</b> ×2</span>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ======================== AUDIO ENGINE ======================== */
+  const Sound = (() => {
+    let ctx = null, master = null, muted = false, unlocked = false;
+    try { muted = localStorage.getItem('slot777_muted') === '1'; } catch (e) {}
+
+    function ensure() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -12; comp.ratio.value = 6;
+        master = ctx.createGain();
+        master.gain.value = muted ? 0 : 0.78;
+        master.connect(comp); comp.connect(ctx.destination);
+      }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return ctx;
+    }
+
+    function unlock() {
+      const c = ensure();
+      if (!c || unlocked) return;
+      try {
+        const b = c.createBuffer(1, 1, c.sampleRate);
+        const s = c.createBufferSource();
+        s.buffer = b; s.connect(c.destination); s.start(0);
+        unlocked = true;
+      } catch (e) {}
+    }
+    ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach(ev => {
+      window.addEventListener(ev, unlock, { capture: true, passive: true });
+    });
+
+    function run(fn) {
+      if (muted) return;
+      const c = ensure();
+      if (!c || !master) return;
+      if (c.state === 'suspended') c.resume().then(() => fn(c, c.currentTime)).catch(() => {});
+      else fn(c, c.currentTime);
+    }
+
+    function lever() {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(190, t);
+        o.frequency.exponentialRampToValueAtTime(85, t + 0.14);
+        const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500;
+        g.gain.setValueAtTime(0.18, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        o.connect(f); f.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.18);
+      });
+    }
+
+    function tick() {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'square';
+        o.frequency.setValueAtTime(480 + Math.random() * 80, t);
+        g.gain.setValueAtTime(0.035, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.025);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.03);
+      });
+    }
+
+    function stopClunk(idx) {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(160 + idx * 30, t);
+        o.frequency.exponentialRampToValueAtTime(52, t + 0.11);
+        g.gain.setValueAtTime(0.32, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.14);
+      });
+    }
+
+    function suspense() {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(520, t);
+        o.frequency.exponentialRampToValueAtTime(780, t + 0.25);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.14, t + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.32);
+      });
+    }
+
+    function winSmall() {
+      run((c, t) => {
+        [523, 659, 784, 1046].forEach((f, i) => {
+          const o = c.createOscillator(), g = c.createGain();
+          o.type = 'triangle';
+          const st = t + i * 0.065;
+          o.frequency.setValueAtTime(f, st);
+          g.gain.setValueAtTime(0.001, st);
+          g.gain.linearRampToValueAtTime(0.2, st + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.001, st + 0.25);
+          o.connect(g); g.connect(master);
+          o.start(st); o.stop(st + 0.26);
+        });
+      });
+    }
+
+    function jackpot() {
+      run((c, t) => {
+        const melody = [523, 659, 784, 1046, 784, 1046, 1318, 1568, 1318, 1568, 2093];
+        melody.forEach((f, i) => {
+          const o = c.createOscillator(), g = c.createGain();
+          o.type = i % 2 === 0 ? 'triangle' : 'square';
+          const st = t + i * 0.085;
+          o.frequency.setValueAtTime(f, st);
+          g.gain.setValueAtTime(0.001, st);
+          g.gain.linearRampToValueAtTime(i % 2 === 0 ? 0.24 : 0.1, st + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.001, st + 0.34);
+          o.connect(g); g.connect(master);
+          o.start(st); o.stop(st + 0.36);
+        });
+      });
+    }
+
+    function coinClink() {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(2200 + Math.random() * 900, t);
+        g.gain.setValueAtTime(0.055, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.1);
+      });
+    }
+
+    function isMuted() { return muted; }
+    function toggle() {
+      muted = !muted;
+      try { localStorage.setItem('slot777_muted', muted ? '1' : '0'); } catch (e) {}
+      if (master && ctx) master.gain.setValueAtTime(muted ? 0 : 0.78, ctx.currentTime);
+      return muted;
+    }
+
+    return { lever, tick, stopClunk, suspense, winSmall, jackpot, coinClink, isMuted, toggle };
+  })();
+
+  /* ======================== SYMBOLS & STATE ======================== */
+  const SYM_H = 156;
+  const SYMBOLS = [
+    { id: 'seven',   weight: 10, html: '<div class="sym sym-7">7</div>' },
+    { id: 'diamond', weight: 14, html: '<div class="sym sym-em">💎</div>' },
+    { id: 'bell',    weight: 18, html: '<div class="sym sym-em">🔔</div>' },
+    { id: 'bar',     weight: 22, html: '<div class="sym"><div class="sym-bar">BAR</div></div>' },
+    { id: 'cherry',  weight: 30, html: '<div class="sym sym-em">🍒</div>' },
+    { id: 'coin',    weight: 24, html: '<div class="sym sym-em">🪙</div>' }
+  ];
+
+  function pickWeightedSymbol() {
+    const total = SYMBOLS.reduce((s, x) => s + x.weight, 0);
+    let r = Math.random() * total;
+    for (const sym of SYMBOLS) {
+      r -= sym.weight;
+      if (r <= 0) return sym;
+    }
+    return SYMBOLS[SYMBOLS.length - 1];
+  }
+
+  let balance = 1000;
+  let pot = 2500;
+  let bet = 10;
+  let spinning = false;
+  let jackpotMode = false;
+
+  try {
+    const saved = JSON.parse(localStorage.getItem('slot777_save') || 'null');
+    if (saved && typeof saved.balance === 'number') balance = Math.max(0, saved.balance);
+    if (saved && typeof saved.pot === 'number') pot = Math.max(2500, saved.pot);
+  } catch (e) {}
+
+  function saveState() {
+    try { localStorage.setItem('slot777_save', JSON.stringify({ balance, pot })); } catch (e) {}
+  }
+
+  /* ======================== DOM REFS ======================== */
+  const balanceVal = document.getElementById('balanceVal');
+  const potVal = document.getElementById('potVal');
+  const marquee = document.getElementById('marquee');
+  const bulbsWrap = document.getElementById('bulbs');
+  const statusDisplay = document.getElementById('statusDisplay');
+  const payline = document.getElementById('payline');
+  const btnSpin = document.getElementById('btnSpin');
+  const btnRefill = document.getElementById('btnRefill');
+  const btnMute = document.getElementById('btnMute');
+  const btnReset = document.getElementById('btnReset');
+  const lever = document.getElementById('lever');
+  const betBtns = document.querySelectorAll('.bet-btn');
+  const strips = [
+    document.getElementById('strip0'),
+    document.getElementById('strip1'),
+    document.getElementById('strip2')
+  ];
+
+  // Build marquee LED bulbs
+  const bulbs = [];
+  for (let i = 0; i < 12; i++) {
+    const b = document.createElement('span');
+    b.className = 'bulb';
+    bulbsWrap.appendChild(b);
+    bulbs.push(b);
+  }
+  let bulbStep = 0;
+  setInterval(() => {
+    bulbStep = (bulbStep + 1) % bulbs.length;
+    bulbs.forEach((b, i) => {
+      if (jackpotMode) b.classList.toggle('on', (i + bulbStep) % 2 === 0);
+      else if (spinning) b.classList.toggle('on', i === bulbStep || i === (bulbStep + 6) % bulbs.length);
+      else b.classList.toggle('on', i % 3 === bulbStep % 3);
+    });
+  }, 110);
+
+  // Coin shower FX
+  const fxCanvas = document.getElementById('fxCanvas');
+  const fxCtx = fxCanvas.getContext('2d');
+  const coinsFX = [];
+  function resizeFX() {
+    fxCanvas.width = window.innerWidth;
+    fxCanvas.height = window.innerHeight;
+  }
+  function spawnCoinShower(count = 40) {
+    for (let i = 0; i < count; i++) {
+      coinsFX.push({
+        x: fxCanvas.width * (0.2 + Math.random() * 0.6),
+        y: -20 - Math.random() * 140,
+        vx: (Math.random() - 0.5) * 260,
+        vy: 180 + Math.random() * 240,
+        r: 10 + Math.random() * 6,
+        spin: Math.random() * Math.PI * 2,
+        vspin: 5 + Math.random() * 8
+      });
+    }
+  }
+  function tickFX() {
+    fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    for (let i = coinsFX.length - 1; i >= 0; i--) {
+      const c = coinsFX[i];
+      c.vy += 460 * 0.016;
+      c.x += c.vx * 0.016;
+      c.y += c.vy * 0.016;
+      c.spin += c.vspin * 0.016;
+      if (c.y > fxCanvas.height + 40) { coinsFX.splice(i, 1); continue; }
+
+      fxCtx.save();
+      fxCtx.translate(c.x, c.y);
+      const sx = Math.max(0.22, Math.abs(Math.cos(c.spin)));
+      fxCtx.scale(sx, 1);
+      const g = fxCtx.createRadialGradient(-3, -3, 1, 0, 0, c.r);
+      g.addColorStop(0, '#fff7bd');
+      g.addColorStop(0.6, '#f5be35');
+      g.addColorStop(1, '#9e6504');
+      fxCtx.fillStyle = g;
+      fxCtx.beginPath();
+      fxCtx.arc(0, 0, c.r, 0, Math.PI * 2);
+      fxCtx.fill();
+      fxCtx.strokeStyle = '#754600';
+      fxCtx.lineWidth = 2;
+      fxCtx.stroke();
+      fxCtx.restore();
+    }
+    requestAnimationFrame(tickFX);
+  }
+
+  function initReels() {
+    strips.forEach(st => {
+      st.innerHTML = SYMBOLS[0].html; // Start proudly on 7 7 7!
+      st.style.transform = 'translateY(0px)';
+    });
+  }
+
+  function updateUI() {
+    balanceVal.textContent = balance.toLocaleString('id-ID');
+    potVal.textContent = pot.toLocaleString('id-ID');
+    btnMute.textContent = Sound.isMuted() ? '🔇' : '🔊';
+    btnSpin.disabled = spinning || balance < bet;
+    betBtns.forEach(b => b.disabled = spinning);
+    btnRefill.classList.toggle('show', balance < 10 && !spinning);
+  }
+
+  function setStatus(txt, big = false) {
+    statusDisplay.textContent = txt;
+    statusDisplay.classList.toggle('big', big);
+  }
+
+  /* ======================== SPIN ENGINE ======================== */
+  function rollOutcome() {
+    // True random luck — any spin can hit Jackpot!
+    // Plus a small ~1.4% direct lucky Jackpot burst chance so players genuinely feel lucky thrills!
+    const luckyJackpot = Math.random() < 0.016;
+    if (luckyJackpot) return [SYMBOLS[0], SYMBOLS[0], SYMBOLS[0]];
+    return [pickWeightedSymbol(), pickWeightedSymbol(), pickWeightedSymbol()];
+  }
+
+  function animateReel(colIdx, finalSym, durationMs, count) {
+    return new Promise(resolve => {
+      const strip = strips[colIdx];
+      const col = strip.parentElement;
+      col.classList.remove('locked', 'suspense');
+      col.classList.add('spinning');
+
+      let html = '';
+      for (let i = 0; i < count; i++) {
+        html += SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)].html;
+      }
+      html += finalSym.html;
+      strip.innerHTML = html;
+      strip.style.transition = 'none';
+      strip.style.transform = 'translateY(0px)';
+
+      const targetY = -(count * SYM_H);
+      // Only play single shared ticking rhythm on the longest-running reel so audio stays clean
+      let tickId = colIdx === 2 ? setInterval(() => Sound.tick(), 85) : null;
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          strip.style.transition = `transform ${durationMs}ms cubic-bezier(.14,.76,.22,1.03)`;
+          strip.style.transform = `translateY(${targetY}px)`;
+        });
+      });
+
+      // Clear motion blur right before lock so final symbol snaps crisp!
+      setTimeout(() => col.classList.remove('spinning'), Math.max(200, durationMs - 420));
+
+      setTimeout(() => {
+        if (tickId) clearInterval(tickId);
+        col.classList.remove('spinning', 'suspense');
+        col.classList.add('locked');
+        Sound.stopClunk(colIdx);
+        resolve();
+      }, durationMs + 25);
+    });
+  }
+
+  async function spin() {
+    if (spinning || balance < bet) return;
+    spinning = true;
+    jackpotMode = false;
+    marquee.classList.remove('jackpot-flash');
+    payline.classList.remove('win');
+
+    balance -= bet;
+    pot += Math.max(5, Math.round(bet * 0.5));
+    updateUI();
+    setStatus('Semoga beruntung... 🍀');
+
+    // Pull lever animation
+    lever.classList.add('pulled');
+    Sound.lever();
+    setTimeout(() => lever.classList.remove('pulled'), 260);
+
+    const results = rollOutcome();
+    const tease = results[0].id === results[1].id;
+
+    // ALL 3 REELS SPIN SIMULTANEOUSLY from the very first instant!
+    const p0 = animateReel(0, results[0], 1700, 22);
+    const p1 = animateReel(1, results[1], 3100, 36);
+    const p2 = animateReel(2, results[2], tease ? 5800 : 4600, tease ? 58 : 48);
+
+    // Build suspense right after reel 2 locks in when first two match!
+    p1.then(() => {
+      if (tease && spinning) {
+        strips[2].parentElement.classList.add('suspense');
+        Sound.suspense();
+        setStatus('DUA SAMA!! Tunggu reel terakhir... ✨', true);
+      }
+    });
+
+    await Promise.all([p0, p1, p2]);
+    evaluateWin(results);
+    spinning = false;
+    saveState();
+    updateUI();
+  }
+
+  function evaluateWin(res) {
+    const [a, b, c] = res.map(x => x.id);
+    let winAmt = 0;
+    let isJP = false;
+    let msg = 'Belum beruntung—coba tarik lagi!';
+
+    if (a === 'seven' && b === 'seven' && c === 'seven') {
+      winAmt = pot;
+      isJP = true;
+      pot = 2500; // reset pot after Grand Jackpot!
+      msg = `🎉 GRAND JACKPOT! +${winAmt.toLocaleString('id-ID')} 🪙`;
+    } else if (a === 'diamond' && b === 'diamond' && c === 'diamond') {
+      winAmt = bet * 25;
+      msg = `💎 BERLIAN SUPER! +${winAmt.toLocaleString('id-ID')} 🪙`;
+    } else if (a === 'bell' && b === 'bell' && c === 'bell') {
+      winAmt = bet * 12;
+      msg = `🔔 LONCENG EMAS! +${winAmt.toLocaleString('id-ID')} 🪙`;
+    } else if (a === 'bar' && b === 'bar' && c === 'bar') {
+      winAmt = bet * 8;
+      msg = `TRIPLE BAR! +${winAmt.toLocaleString('id-ID')} 🪙`;
+    } else if (a === 'cherry' && b === 'cherry' && c === 'cherry') {
+      winAmt = bet * 5;
+      msg = `🍒 CHERRY TRIPLE! +${winAmt.toLocaleString('id-ID')} 🪙`;
+    } else if (a === 'coin' && b === 'coin' && c === 'coin') {
+      winAmt = bet * 6;
+      msg = `🪙 HUJAN KOIN! +${winAmt.toLocaleString('id-ID')} 🪙`;
+    } else if ([a, b, c].filter(x => x === 'cherry').length === 2) {
+      winAmt = bet * 2;
+      msg = `🍒 Dua Ceri! +${winAmt.toLocaleString('id-ID')} 🪙`;
+    }
+
+    if (winAmt > 0) {
+      balance += winAmt;
+      payline.classList.add('win');
+      setStatus(msg, true);
+      if (isJP) {
+        jackpotMode = true;
+        marquee.classList.add('jackpot-flash');
+        Sound.jackpot();
+        spawnCoinShower(75);
+        for (let i = 0; i < 8; i++) setTimeout(Sound.coinClink, i * 110);
+      } else {
+        Sound.winSmall();
+        spawnCoinShower(Math.min(36, 12 + Math.floor(winAmt / bet)));
+        for (let i = 0; i < 4; i++) setTimeout(Sound.coinClink, i * 100);
+      }
+    } else {
+      setStatus(msg, false);
+    }
+  }
+
+  /* ======================== EVENTS ======================== */
+  btnSpin.addEventListener('click', spin);
+  lever.addEventListener('click', spin);
+
+  betBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (spinning) return;
+      bet = parseInt(btn.dataset.bet, 10);
+      betBtns.forEach(b => b.classList.toggle('active', b === btn));
+      Sound.tick();
+      updateUI();
+    });
+  });
+
+  btnRefill.addEventListener('click', () => {
+    balance += 500;
+    Sound.winSmall();
+    setStatus('+500 Koin Gratis! Semoga hoki! 🍀');
+    saveState();
+    updateUI();
+  });
+
+  btnMute.addEventListener('click', () => {
+    Sound.toggle();
+    updateUI();
+  });
+
+  btnReset.addEventListener('click', () => {
+    if (spinning) return;
+    balance = 1000;
+    pot = 2500;
+    jackpotMode = false;
+    marquee.classList.remove('jackpot-flash');
+    payline.classList.remove('win');
+    setStatus('Koin direset ke 1.000. Siap tarik tuas!');
+    saveState();
+    updateUI();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.key === 'Enter') {
+      e.preventDefault();
+      spin();
+    }
+  });
+
+  window.addEventListener('resize', resizeFX);
+  window.addEventListener('load', () => {
+    resizeFX();
+    initReels();
+    updateUI();
+    requestAnimationFrame(tickFX);
+  });
+})();
+</script>
+</body>
+</html>
