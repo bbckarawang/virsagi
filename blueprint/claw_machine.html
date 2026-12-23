@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Kawaii Claw — Mesin Capit</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap');
+
+  :root {
+    --neon-pink: #ff4fa3;
+    --neon-cyan: #3ee8ff;
+    --chrome-1: #f4f7fb;
+    --chrome-2: #9ba7b8;
+    --cabinet-dark: #251936;
+    --gold: #ffcf33;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    font-family: 'Fredoka', system-ui, sans-serif;
+    background: radial-gradient(circle at 50% 0%, #4b246b 0%, #1d122d 62%, #0e0918 100%);
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    touch-action: manipulation;
+  }
+
+  .app {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    height: 100dvh;
+    padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  /* CABINET MARQUEE HEADER */
+  .marquee {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 10px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #ff7bc2 0%, #d92d82 100%);
+    border: 3px solid #fff;
+    box-shadow: 0 0 18px rgba(255, 79, 163, 0.55), inset 0 -3px 0 rgba(120, 10, 62, 0.45);
+  }
+  .m-stat {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.05;
+  }
+  .m-stat.right { align-items: flex-end; }
+  .m-stat span { font-size: 9px; text-transform: uppercase; letter-spacing: 0.6px; opacity: 0.92; }
+  .m-stat strong { font-size: 19px; font-weight: 700; }
+
+  .m-title {
+    text-align: center;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-shadow: 0 2px 0 rgba(105, 10, 56, 0.6);
+    white-space: nowrap;
+  }
+
+  /* GLASS WINDOW FRAME */
+  .stage {
+    position: relative;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cabinet-glass {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 22px;
+    border: 5px solid #e6edf5;
+    box-shadow:
+      0 0 0 3px var(--neon-pink),
+      0 0 24px rgba(255, 79, 163, 0.45),
+      inset 0 0 24px rgba(255, 255, 255, 0.35);
+    overflow: hidden;
+    background: #fff;
+  }
+  canvas#gameCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+
+  /* Grip LED pill floating inside glass top-right */
+  .grip-led {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(30, 18, 48, 0.78);
+    border: 1.5px solid rgba(255,255,255,0.5);
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+  }
+  .grip-led.show { opacity: 1; }
+  .led-dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: #3ee8ff;
+    box-shadow: 0 0 8px currentColor;
+  }
+
+  .status-toast {
+    position: absolute;
+    top: 38px;
+    left: 50%;
+    transform: translateX(-50%) scale(0.85);
+    background: rgba(30, 18, 48, 0.88);
+    border: 2px solid #fff;
+    color: #ffe866;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 5px 14px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+  }
+  .status-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+
+  /* ARCADE CONTROL DECK */
+  .deck {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 22px;
+    background: linear-gradient(180deg, #ffe5f2 0%, #f5b8da 55%, #d68cb8 100%);
+    border: 3px solid #fff;
+    box-shadow: 0 6px 0 #8a4270, 0 12px 24px rgba(0,0,0,0.38);
+  }
+
+  .move-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn-dir {
+    flex: 1;
+    height: 54px;
+    border-radius: 16px;
+    border: 3px solid #fff;
+    background: linear-gradient(180deg, #62ecff 0%, #1ea7d9 100%);
+    color: #072838;
+    font-size: 24px;
+    font-weight: 700;
+    box-shadow: 0 5px 0 #106385, inset 0 2px 0 rgba(255,255,255,0.55);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.06s ease;
+    touch-action: none;
+  }
+  .btn-dir:active, .btn-dir.pressed {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 #106385;
+  }
+
+  .btn-drop {
+    width: 82px;
+    height: 82px;
+    border-radius: 50%;
+    border: 4px solid #fff;
+    background: radial-gradient(circle at 35% 30%, #ff82a8 0%, #ff2e6d 58%, #b30d40 100%);
+    color: #fff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    box-shadow: 0 6px 0 #7a082b, 0 0 18px rgba(255, 46, 109, 0.55), inset 0 3px 0 rgba(255,255,255,0.45);
+    cursor: pointer;
+    transition: transform 0.06s ease;
+  }
+  .btn-drop:active { transform: translateY(4px); box-shadow: 0 2px 0 #7a082b; }
+  .btn-drop:disabled { filter: grayscale(0.75) opacity(0.65); cursor: default; }
+
+  .util-group {
+    display: flex;
+    justify-content: flex-end;
+    gap: 7px;
+  }
+  .btn-util {
+    width: 42px;
+    height: 46px;
+    border-radius: 14px;
+    border: 2.5px solid #fff;
+    background: linear-gradient(180deg, #b884ff 0%, #7d45d9 100%);
+    color: #fff;
+    font-size: 17px;
+    box-shadow: 0 4px 0 #481c91;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-util:active { transform: translateY(3px); box-shadow: 0 1px 0 #481c91; }
+
+  /* OVERLAYS */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: rgba(24, 12, 38, 0.68);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: opacity 0.2s ease;
+  }
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+  .modal {
+    width: 100%;
+    max-width: 380px;
+    background: linear-gradient(180deg, #fffafd 0%, #ffe6f3 100%);
+    border: 4px solid #fff;
+    border-radius: 28px;
+    padding: 22px 20px 20px;
+    text-align: center;
+    color: #461842;
+    box-shadow: 0 0 32px rgba(255, 79, 163, 0.45), 0 18px 40px rgba(0,0,0,0.45);
+    animation: popIn 0.22s cubic-bezier(.18,.89,.32,1.28);
+  }
+  @keyframes popIn {
+    from { transform: scale(0.88); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .hero { font-size: 42px; line-height: 1; margin-bottom: 6px; letter-spacing: 4px; }
+  .title {
+    margin: 0;
+    font-size: 30px;
+    color: #d41c72;
+  }
+  .sub {
+    margin: 8px 0 14px;
+    font-size: 13px;
+    color: #6b3161;
+    line-height: 1.4;
+  }
+  .prize-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+    margin-bottom: 14px;
+  }
+  .prize-card {
+    background: #fff;
+    border: 2px solid #ffc7e2;
+    border-radius: 14px;
+    padding: 6px 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+  .prize-card .em { font-size: 20px; display: block; }
+  .btn-main {
+    width: 100%;
+    border: 3px solid #fff;
+    border-radius: 18px;
+    padding: 13px;
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(180deg, #ff6fb5, #e61e78);
+    box-shadow: 0 5px 0 #9c0d4d;
+    cursor: pointer;
+  }
+  .btn-main:active { transform: translateY(3px); box-shadow: 0 2px 0 #9c0d4d; }
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 12px 0 14px;
+  }
+  .stat-cell {
+    background: #fff;
+    border: 2px solid #ffc7e2;
+    border-radius: 14px;
+    padding: 8px 4px;
+  }
+  .stat-cell span { display: block; font-size: 10px; color: #8c4880; }
+  .stat-cell strong { display: block; font-size: 19px; color: #d41c72; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- MARQUEE -->
+  <div class="marquee">
+    <div class="m-stat">
+      <span>Skor</span>
+      <strong id="hudScore">0</strong>
+    </div>
+    <div class="m-title">KAWAII CLAW</div>
+    <div class="m-stat right">
+      <span>Koin</span>
+      <strong id="hudCoins">🪙 8</strong>
+    </div>
+  </div>
+
+  <!-- GLASS CASE -->
+  <div class="stage">
+    <div class="cabinet-glass">
+      <canvas id="gameCanvas" width="460" height="520"></canvas>
+      <div class="grip-led" id="gripLed">
+        <span class="led-dot" id="ledDot"></span>
+        <span id="ledText">Cengkeram Kuat</span>
+      </div>
+      <div class="status-toast" id="statusToast">JATUH!</div>
+    </div>
+  </div>
+
+  <!-- ARCADE DECK -->
+  <div class="deck">
+    <div class="move-group">
+      <button class="btn-dir" id="btnLeft" aria-label="Geser Kiri">◀</button>
+      <button class="btn-dir" id="btnRight" aria-label="Geser Kanan">▶</button>
+    </div>
+
+    <button class="btn-drop" id="btnDrop">CAPIT!</button>
+
+    <div class="util-group">
+      <button class="btn-util" id="btnMute" title="Suara">🔊</button>
+      <button class="btn-util" id="btnRestart" title="Ulang">🔄</button>
+    </div>
+  </div>
+</div>
+
+<!-- START MODAL -->
+<div class="overlay" id="menuOverlay">
+  <div class="modal">
+    <div class="hero">🐙🍩🍞</div>
+    <h1 class="title">Kawaii Claw</h1>
+    <p class="sub">Rasakan sensasi mesin capit asli! Capitnya <b>berayun</b>, bisa <b>meleset</b>, kurang mencengkeram, bahkan boneka bisa <b>jatuh di tengah jalan</b> kalau posisinya miring.</p>
+
+    <div class="prize-grid">
+      <div class="prize-card"><span class="em">🍞</span>Roti<br>120</div>
+      <div class="prize-card"><span class="em">🐙</span>Gurita<br>150</div>
+      <div class="prize-card"><span class="em">🍩</span>Donat<br>220</div>
+      <div class="prize-card"><span class="em">🐧</span>Penguin<br>260</div>
+      <div class="prize-card"><span class="em">🐳</span>Paus<br>300</div>
+      <div class="prize-card"><span class="em">👑</span>Kucing<br>500 +🪙</div>
+    </div>
+
+    <button class="btn-main" id="btnStart">MASUKKAN KOIN (8🪙)</button>
+  </div>
+</div>
+
+<!-- END MODAL -->
+<div class="overlay hidden" id="endOverlay">
+  <div class="modal">
+    <div class="hero" id="endHero">🧸</div>
+    <h2 class="title" id="endTitle">Koin Habis!</h2>
+    <p class="sub" id="endSub">Boneka yang jatuh tetap menggeser posisi lainnya—coba lagi!</p>
+
+    <div class="stats-row">
+      <div class="stat-cell">
+        <span>Skor</span>
+        <strong id="endScore">0</strong>
+      </div>
+      <div class="stat-cell">
+        <span>Dapat</span>
+        <strong id="endCount">0</strong>
+      </div>
+      <div class="stat-cell">
+        <span>Rekor</span>
+        <strong id="endBest">0</strong>
+      </div>
+    </div>
+
+    <button class="btn-main" id="btnAgain">MAIN LAGI (8🪙)</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ======================== WEB AUDIO API ======================== */
+  const Sound = (() => {
+    let ctx = null, master = null, muted = false, unlocked = false;
+    try { muted = localStorage.getItem('claw_muted') === '1'; } catch (e) {}
+
+    function ensure() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.ratio.value = 6;
+        master = ctx.createGain();
+        master.gain.value = muted ? 0 : 0.78;
+        master.connect(comp); comp.connect(ctx.destination);
+      }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return ctx;
+    }
+
+    function unlock() {
+      const c = ensure();
+      if (!c || unlocked) return;
+      try {
+        const b = c.createBuffer(1, 1, c.sampleRate);
+        const s = c.createBufferSource();
+        s.buffer = b; s.connect(c.destination); s.start(0);
+        unlocked = true;
+      } catch (e) {}
+    }
+    ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach(ev => {
+      window.addEventListener(ev, unlock, { capture: true, passive: true });
+    });
+
+    function run(fn) {
+      if (muted) return;
+      const c = ensure();
+      if (!c || !master) return;
+      if (c.state === 'suspended') c.resume().then(() => fn(c, c.currentTime)).catch(() => {});
+      else fn(c, c.currentTime);
+    }
+
+    function motorTick() {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(110, t);
+        const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 320;
+        g.gain.setValueAtTime(0.03, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+        o.connect(f); f.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.05);
+      });
+    }
+
+    function button() {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'square';
+        o.frequency.setValueAtTime(520, t);
+        o.frequency.exponentialRampToValueAtTime(240, t + 0.06);
+        g.gain.setValueAtTime(0.16, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.09);
+      });
+    }
+
+    function grab(strong) {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(strong ? 360 : 210, t);
+        o.frequency.exponentialRampToValueAtTime(strong ? 620 : 160, t + 0.09);
+        g.gain.setValueAtTime(0.22, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.13);
+      });
+    }
+
+    function slip() {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(420, t);
+        o.frequency.exponentialRampToValueAtTime(140, t + 0.22);
+        g.gain.setValueAtTime(0.16, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.25);
+      });
+    }
+
+    function bounce() {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(160, t);
+        o.frequency.exponentialRampToValueAtTime(65, t + 0.1);
+        g.gain.setValueAtTime(0.2, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.13);
+      });
+    }
+
+    function win() {
+      run((c, t) => {
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+          const o = c.createOscillator(), g = c.createGain();
+          o.type = 'triangle';
+          const st = t + i * 0.07;
+          o.frequency.setValueAtTime(f, st);
+          g.gain.setValueAtTime(0.001, st);
+          g.gain.linearRampToValueAtTime(0.2, st + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.001, st + 0.28);
+          o.connect(g); g.connect(master);
+          o.start(st); o.stop(st + 0.3);
+        });
+      });
+    }
+
+    function isMuted() { return muted; }
+    function toggle() {
+      muted = !muted;
+      try { localStorage.setItem('claw_muted', muted ? '1' : '0'); } catch (e) {}
+      if (master && ctx) master.gain.setValueAtTime(muted ? 0 : 0.78, ctx.currentTime);
+      return muted;
+    }
+
+    return { motorTick, button, grab, slip, bounce, win, isMuted, toggle };
+  })();
+
+  /* ======================== DOM & SAVE ======================== */
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const hudScore = document.getElementById('hudScore');
+  const hudCoins = document.getElementById('hudCoins');
+  const gripLed = document.getElementById('gripLed');
+  const ledDot = document.getElementById('ledDot');
+  const ledText = document.getElementById('ledText');
+  const statusToast = document.getElementById('statusToast');
+
+  const btnLeft = document.getElementById('btnLeft');
+  const btnRight = document.getElementById('btnRight');
+  const btnDrop = document.getElementById('btnDrop');
+  const btnMute = document.getElementById('btnMute');
+  const btnRestart = document.getElementById('btnRestart');
+
+  const menuOverlay = document.getElementById('menuOverlay');
+  const btnStart = document.getElementById('btnStart');
+  const endOverlay = document.getElementById('endOverlay');
+  const endScore = document.getElementById('endScore');
+  const endCount = document.getElementById('endCount');
+  const endBest = document.getElementById('endBest');
+  const btnAgain = document.getElementById('btnAgain');
+
+  let bestScore = 0;
+  try { bestScore = parseInt(localStorage.getItem('claw_best') || '0', 10) || 0; } catch (e) {}
+
+  /* ======================== WORLD CONFIG ======================== */
+  let W = 440, H = 500, dpr = 1;
+  let floorY = 445;
+  let railY = 38;
+  let chuteX = 95; // right edge of left prize drop chute
+
+  const PLUSH_TYPES = [
+    { key: 'toast',   name: 'Roti Panggang', pts: 120, r: 26, weight: 0.28, color: '#f2c179', dark: '#a86524' },
+    { key: 'octopus', name: 'Gurita Merah',  pts: 150, r: 27, weight: 0.36, color: '#ff3b52', dark: '#a61428' },
+    { key: 'donut',   name: 'Donat Cokelat', pts: 220, r: 29, weight: 0.48, color: '#9c5a2c', dark: '#542c10' },
+    { key: 'penguin', name: 'Penguin Putih', pts: 260, r: 27, weight: 0.54, color: '#eef4fa', dark: '#465466' },
+    { key: 'whale',   name: 'Paus Lavender', pts: 300, r: 28, weight: 0.60, color: '#b584e0', dark: '#63388f' },
+    { key: 'neko',    name: 'Kucing Emas',   pts: 500, r: 26, weight: 0.72, color: '#ffd242', dark: '#b37b00', bonusCoin: true }
+  ];
+
+  let coins = 8;
+  let score = 0;
+  let wonCount = 0;
+  let playing = false;
+  let globalTime = 0;
+  let lastTs = 0;
+  let rafId = null;
+
+  let moveDir = 0; // -1 left, 0 stop, 1 right
+  let motorTickTimer = 0;
+  let toastTimer = null;
+
+  // Claw gantry state
+  const claw = {
+    x: 240,
+    vx: 0,
+    len: 54,          // cable length
+    angle: 0,         // pendulum angle
+    angVel: 0,        // pendulum angular velocity
+    open: 0.85,       // 0 closed .. 1 wide open
+    state: 'idle',    // 'idle' | 'drop' | 'close' | 'lift' | 'return' | 'release'
+    held: null,       // plushie object
+    gripQuality: 0,   // 0..1 (decides mid-air slip risk!)
+    slipTimer: 0,
+    slipWarned: false,
+    holdOffsetX: 0,
+    holdTilt: 0,
+    timer: 0
+  };
+
+  let plushies = [];
+  const confetti = [];
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    W = Math.max(260, Math.floor(rect.width));
+    H = Math.max(300, Math.floor(rect.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    floorY = H - 36;
+    railY = 34;
+    chuteX = Math.max(76, W * 0.24);
+    if (claw.state === 'idle') claw.x = Math.max(chuteX + 20, Math.min(W - 36, claw.x));
+  }
+
+  function showToast(msg, ms = 1200) {
+    statusToast.textContent = msg;
+    statusToast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => statusToast.classList.remove('show'), ms);
+  }
+
+  function updateHUD() {
+    hudScore.textContent = score.toLocaleString('id-ID');
+    hudCoins.textContent = `🪙 ${coins}`;
+    btnDrop.disabled = !playing || claw.state !== 'idle' || coins <= 0;
+    btnMute.textContent = Sound.isMuted() ? '🔇' : '🔊';
+
+    if (claw.held && (claw.state === 'lift' || claw.state === 'return')) {
+      gripLed.classList.add('show');
+      if (claw.gripQuality > 0.72) {
+        ledDot.style.background = '#39e88c';
+        ledText.textContent = 'Cengkeram Kuat';
+      } else if (claw.gripQuality > 0.42) {
+        ledDot.style.background = '#ffd43b';
+        ledText.textContent = 'Agak Longgar!';
+      } else {
+        ledDot.style.background = '#ff4b5c';
+        ledText.textContent = 'Mau Jatuh!!';
+      }
+    } else {
+      gripLed.classList.remove('show');
+    }
+  }
+
+  function spawnPlushPile() {
+    plushies = [];
+    const pool = ['toast', 'octopus', 'octopus', 'donut', 'penguin', 'whale', 'toast', 'donut', 'neko', 'octopus', 'penguin'];
+    const usableW = W - chuteX - 58;
+    pool.forEach((key, idx) => {
+      const def = PLUSH_TYPES.find(p => p.key === key);
+      const px = chuteX + 34 + (usableW * ((idx + 0.5) / pool.length)) + (Math.random() - 0.5) * 26;
+      const py = floorY - def.r - (idx % 3) * 34;
+      plushies.push({
+        id: idx,
+        ...def,
+        x: Math.max(chuteX + def.r + 12, Math.min(W - def.r - 12, px)),
+        y: py,
+        vx: (Math.random() - 0.5) * 20,
+        vy: 0,
+        rot: (Math.random() - 0.5) * 0.4,
+        vrot: 0,
+        scored: false
+      });
+    });
+  }
+
+  function startGame() {
+    coins = 8;
+    score = 0;
+    wonCount = 0;
+    playing = true;
+    confetti.length = 0;
+    claw.state = 'idle';
+    claw.held = null;
+    claw.len = 52;
+    claw.open = 0.85;
+    claw.angle = 0;
+    claw.angVel = 0;
+    claw.x = Math.min(W - 60, chuteX + (W - chuteX) * 0.55);
+    spawnPlushPile();
+    menuOverlay.classList.add('hidden');
+    endOverlay.classList.add('hidden');
+    updateHUD();
+  }
+
+  function finishGame() {
+    playing = false;
+    if (score > bestScore) {
+      bestScore = score;
+      try { localStorage.setItem('claw_best', String(bestScore)); } catch (e) {}
+    }
+    endScore.textContent = score.toLocaleString('id-ID');
+    endCount.textContent = wonCount;
+    endBest.textContent = bestScore.toLocaleString('id-ID');
+    endOverlay.classList.remove('hidden');
+    updateHUD();
+  }
+
+  function getClawTipPos() {
+    return {
+      x: claw.x + Math.sin(claw.angle) * claw.len,
+      y: railY + Math.cos(claw.angle) * claw.len
+    };
+  }
+
+  function triggerDrop() {
+    if (!playing || claw.state !== 'idle' || coins <= 0) return;
+    coins--;
+    moveDir = 0;
+    claw.state = 'drop';
+    claw.open = 1.0;
+    claw.held = null;
+    claw.slipWarned = false;
+    Sound.button();
+    updateHUD();
+  }
+
+  function tryGrab() {
+    const tip = getClawTipPos();
+    let best = null;
+    let bestDist = Infinity;
+
+    for (const p of plushies) {
+      if (p.scored || p.x < chuteX) continue;
+      const d = Math.hypot(tip.x - p.x, (tip.y + 16) - p.y);
+      if (d < p.r * 1.45 && d < bestDist) {
+        bestDist = d;
+        best = p;
+      }
+    }
+
+    if (!best) {
+      showToast('Meleset! 😅');
+      Sound.slip();
+      claw.state = 'lift';
+      return;
+    }
+
+    // Offset determines grip strength!
+    const offsetRatio = Math.min(1, Math.abs(tip.x - best.x) / best.r);
+    if (offsetRatio > 0.88) {
+      // Just nudged it!
+      best.vx += (best.x > tip.x ? 1 : -1) * 145;
+      best.vy = -85;
+      showToast('Tersenggol! 😆');
+      Sound.bounce();
+      claw.state = 'lift';
+      return;
+    }
+
+    // Compute grip quality: centered = higher, heavier = harder!
+    let grip = (1 - offsetRatio * 0.85) * (1.05 - best.weight * 0.42);
+    // Small arcade randomness so every grab feels tense!
+    grip += (Math.random() - 0.5) * 0.22;
+    grip = Math.max(0.18, Math.min(0.95, grip));
+
+    claw.held = best;
+    claw.gripQuality = grip;
+    claw.holdOffsetX = (best.x - tip.x) * 0.45;
+    claw.holdTilt = Math.max(-0.55, Math.min(0.55, (best.x - tip.x) / best.r * 0.7));
+    claw.slipTimer = 0.65 + grip * 1.35;
+    Sound.grab(grip > 0.6);
+    if (grip < 0.45) showToast('Aduh, Miring! 😬');
+    else if (grip > 0.76) showToast('Mantap! Pas! ✨');
+    claw.state = 'lift';
+    updateHUD();
+  }
+
+  function releaseHeld(reasonText = null) {
+    if (!claw.held) return;
+    const p = claw.held;
+    p.vx = claw.vx * 0.4 + (Math.random() - 0.5) * 28;
+    p.vy = 20;
+    p.vrot = (Math.random() - 0.5) * 4;
+    claw.held = null;
+    if (reasonText) {
+      showToast(reasonText, 1250);
+      Sound.slip();
+    }
+    updateHUD();
+  }
+
+  function spawnConfetti(x, y) {
+    const cols = ['#ff4fa3', '#3ee8ff', '#ffcf33', '#66ff99', '#fff'];
+    for (let i = 0; i < 24; i++) {
+      const a = -Math.PI * 0.85 + Math.random() * Math.PI * 0.7;
+      const s = 90 + Math.random() * 160;
+      confetti.push({
+        x, y,
+        vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40,
+        size: 5 + Math.random() * 4,
+        color: cols[i % cols.length],
+        life: 0, maxLife: 1.0 + Math.random() * 0.4
+      });
+    }
+  }
+
+  /* ======================== UPDATE LOOP ======================== */
+  function update(dt) {
+    globalTime += dt;
+
+    // Move gantry when idle
+    if (claw.state === 'idle' && playing) {
+      const targetVx = moveDir * 215;
+      const prevVx = claw.vx;
+      claw.vx += (targetVx - claw.vx) * Math.min(1, dt * 11);
+      claw.x += claw.vx * dt;
+      // Inject sway momentum when accelerating/stopping!
+      claw.angVel -= (claw.vx - prevVx) * 0.0085;
+
+      if (claw.x < chuteX + 26) { claw.x = chuteX + 26; claw.vx = 0; }
+      if (claw.x > W - 30) { claw.x = W - 30; claw.vx = 0; }
+
+      if (Math.abs(moveDir) > 0) {
+        motorTickTimer -= dt;
+        if (motorTickTimer <= 0) {
+          motorTickTimer = 0.085;
+          Sound.motorTick();
+        }
+      }
+    } else if (claw.state === 'return') {
+      const targetX = chuteX * 0.5;
+      const dx = targetX - claw.x;
+      const prevVx = claw.vx;
+      claw.vx = Math.sign(dx) * Math.min(155, Math.abs(dx) * 4);
+      claw.x += claw.vx * dt;
+      claw.angVel -= (claw.vx - prevVx) * 0.005;
+      if (Math.abs(dx) < 3) {
+        claw.x = targetX;
+        claw.vx = 0;
+        claw.state = 'release';
+        claw.timer = 0.45;
+      }
+    } else {
+      claw.vx *= 0.85;
+    }
+
+    // Pendulum physics
+    const g = 16.5 / Math.max(0.6, claw.len / 120);
+    claw.angVel += -g * Math.sin(claw.angle) * dt;
+    claw.angVel *= Math.pow(0.28, dt);
+    claw.angle += claw.angVel * dt;
+    claw.angle = Math.max(-0.48, Math.min(0.48, claw.angle));
+
+    // Claw vertical state machine
+    if (claw.state === 'drop') {
+      claw.len += 270 * dt;
+      const tip = getClawTipPos();
+      // Stop on floor or hitting plushie squarely
+      const hitPlush = plushies.some(p => !p.scored && p.x >= chuteX && Math.hypot(tip.x - p.x, (tip.y + 18) - p.y) < p.r * 0.95);
+      if (tip.y + 24 >= floorY || hitPlush) {
+        claw.state = 'close';
+        claw.timer = 0.34;
+      }
+    } else if (claw.state === 'close') {
+      claw.open += (0.16 - claw.open) * Math.min(1, dt * 12);
+      claw.timer -= dt;
+      if (claw.timer <= 0) {
+        tryGrab();
+      }
+    } else if (claw.state === 'lift') {
+      claw.len -= 175 * dt;
+      if (claw.len <= 52) {
+        claw.len = 52;
+        if (claw.held) {
+          claw.state = 'return';
+        } else {
+          claw.open = 0.85;
+          claw.state = 'idle';
+          if (coins <= 0) setTimeout(finishGame, 500);
+          updateHUD();
+        }
+      }
+    } else if (claw.state === 'release') {
+      claw.open += (1.0 - claw.open) * Math.min(1, dt * 10);
+      if (claw.held) releaseHeld(null);
+      claw.timer -= dt;
+      if (claw.timer <= 0) {
+        claw.state = 'idle';
+        // Refill pile lightly if almost empty
+        if (plushies.filter(p => !p.scored).length < 4) spawnPlushPile();
+        if (coins <= 0) setTimeout(finishGame, 650);
+        updateHUD();
+      }
+    }
+
+    // Held plushie mid-air slip risk!
+    if (claw.held) {
+      const tip = getClawTipPos();
+      claw.held.x = tip.x + claw.holdOffsetX;
+      claw.held.y = tip.y + 26;
+      claw.held.rot = claw.angle * 0.8 + claw.holdTilt + (claw.slipWarned ? Math.sin(globalTime * 34) * 0.14 : 0);
+
+      // Sway weakens loose grip!
+      const swayPenalty = Math.abs(claw.angle) * 0.45;
+      claw.slipTimer -= dt * (1 + swayPenalty);
+      if (claw.gripQuality < 0.72 && claw.slipTimer < 0.4 && !claw.slipWarned) {
+        claw.slipWarned = true;
+        showToast('Goyang! Hampir lepas! 😱', 900);
+      }
+      if (claw.gripQuality < 0.78 && claw.slipTimer <= 0 && (claw.state === 'lift' || claw.state === 'return')) {
+        releaseHeld('JATUH DI TENGAH JALAN! 😭');
+      }
+      updateHUD();
+    }
+
+    // Plushie physics & chute scoring
+    for (const p of plushies) {
+      if (p.scored || p === claw.held) continue;
+      p.vy += 680 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vrot * dt;
+
+      // Walls
+      if (p.x + p.r > W - 8) { p.x = W - 8 - p.r; p.vx *= -0.45; }
+      if (p.x - p.r < 8) { p.x = 8 + p.r; p.vx *= -0.45; }
+
+      // Acrylic chute divider wall (height 115px from floor)
+      const wallTop = floorY - 108;
+      if (p.y + p.r > wallTop && p.x - p.r < chuteX + 4 && p.x + p.r > chuteX - 4) {
+        if (p.x > chuteX) {
+          p.x = chuteX + 4 + p.r;
+          p.vx = Math.abs(p.vx) * 0.4;
+        } else {
+          p.x = chuteX - 4 - p.r;
+          p.vx = -Math.abs(p.vx) * 0.4;
+        }
+      }
+
+      // Floor collision
+      if (p.y + p.r > floorY) {
+        p.y = floorY - p.r;
+        if (p.vy > 110) Sound.bounce();
+        p.vy *= -0.32;
+        p.vx *= 0.84;
+        p.vrot *= 0.8;
+      }
+
+      // Dropped INSIDE prize chute!
+      if (p.x < chuteX - 6 && p.y + p.r >= floorY - 6) {
+        p.scored = true;
+        wonCount++;
+        score += p.pts;
+        if (p.bonusCoin) {
+          coins++;
+          showToast(`DAPAT ${p.name}! +${p.pts} & +1🪙`, 1700);
+        } else {
+          showToast(`DAPAT ${p.name}! +${p.pts} 🎉`, 1500);
+        }
+        Sound.win();
+        spawnConfetti(p.x, floorY - 40);
+        updateHUD();
+      }
+    }
+
+    // Simple plush-to-plush circle collision so falling toys bump others!
+    for (let i = 0; i < plushies.length; i++) {
+      const a = plushies[i];
+      if (a.scored || a === claw.held) continue;
+      for (let j = i + 1; j < plushies.length; j++) {
+        const b = plushies[j];
+        if (b.scored || b === claw.held) continue;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        const minD = (a.r + b.r) * 0.92;
+        if (dist > 0.01 && dist < minD) {
+          const nx = dx / dist, ny = dy / dist;
+          const overlap = (minD - dist) * 0.5;
+          a.x -= nx * overlap; a.y -= ny * overlap;
+          b.x += nx * overlap; b.y += ny * overlap;
+          const rvx = b.vx - a.vx;
+          const rvy = b.vy - a.vy;
+          const vel = rvx * nx + rvy * ny;
+          if (vel < 0) {
+            const imp = -vel * 0.55;
+            a.vx -= imp * nx; a.vy -= imp * ny;
+            b.vx += imp * nx; b.vy += imp * ny;
+          }
+        }
+      }
+    }
+
+    // Confetti
+    for (let i = confetti.length - 1; i >= 0; i--) {
+      const c = confetti[i];
+      c.life += dt;
+      if (c.life >= c.maxLife) { confetti.splice(i, 1); continue; }
+      c.vy += 420 * dt;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+    }
+  }
+
+  /* ======================== RENDERING ======================== */
+  function drawBackground() {
+    // Crisp pink-and-white diagonal striped Tokyo arcade wall (homage to image_098594.jpg!)
+    ctx.fillStyle = '#fff5fa';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffd6ea';
+    const stripe = 36;
+    for (let x = -H; x < W + H; x += stripe * 2) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + stripe, 0);
+      ctx.lineTo(x + stripe - H * 0.45, H);
+      ctx.lineTo(x - H * 0.45, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Subtle glowing side LED strip reflection
+    const leftGlow = ctx.createLinearGradient(0, 0, 26, 0);
+    leftGlow.addColorStop(0, 'rgba(255, 79, 163, 0.35)');
+    leftGlow.addColorStop(1, 'rgba(255, 79, 163, 0)');
+    ctx.fillStyle = leftGlow;
+    ctx.fillRect(0, 0, 26, H);
+
+    const rightGlow = ctx.createLinearGradient(W, 0, W - 26, 0);
+    rightGlow.addColorStop(0, 'rgba(62, 232, 255, 0.32)');
+    rightGlow.addColorStop(1, 'rgba(62, 232, 255, 0)');
+    ctx.fillStyle = rightGlow;
+    ctx.fillRect(W - 26, 0, 26, H);
+
+    // Chrome top rail
+    const railG = ctx.createLinearGradient(0, railY - 12, 0, railY + 6);
+    railG.addColorStop(0, '#eef3f8');
+    railG.addColorStop(0.5, '#8c99ab');
+    railG.addColorStop(1, '#dce4ed');
+    ctx.fillStyle = railG;
+    ctx.fillRect(0, railY - 10, W, 12);
+
+    // Floor tray
+    ctx.fillStyle = '#f2f5fa';
+    ctx.fillRect(0, floorY, W, H - floorY);
+    ctx.fillStyle = '#cfd8e3';
+    ctx.fillRect(0, floorY, W, 5);
+
+    // Prize drop chute pit on the left
+    const chuteGrad = ctx.createLinearGradient(0, floorY - 108, 0, H);
+    chuteGrad.addColorStop(0, 'rgba(255,255,255,0.22)');
+    chuteGrad.addColorStop(1, 'rgba(90, 40, 110, 0.32)');
+    ctx.fillStyle = chuteGrad;
+    ctx.fillRect(0, floorY - 108, chuteX, H - (floorY - 108));
+
+    // Dark drop hole label
+    ctx.fillStyle = '#331c4a';
+    ctx.fillRect(8, floorY + 2, chuteX - 16, H - floorY);
+    ctx.fillStyle = '#ff9bd0';
+    ctx.font = '700 10px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('LUBANG HADIAH', chuteX * 0.5, floorY + 22);
+
+    // Clear acrylic divider glass wall
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+    ctx.fillRect(chuteX - 3, floorY - 108, 7, 110);
+    ctx.strokeStyle = 'rgba(130, 175, 220, 0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(chuteX - 3, floorY - 108, 7, 110);
+  }
+
+  function drawPlushie(p) {
+    if (p.scored) return;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    const r = p.r;
+
+    // Soft contact shadow
+    ctx.fillStyle = 'rgba(60, 20, 50, 0.16)';
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.86, r * 0.76, r * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (p.key === 'octopus') {
+      // Cute red octopus (from image_098594.jpg!)
+      ctx.fillStyle = '#e6223d';
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.ellipse(i * r * 0.34, r * 0.56, r * 0.22, r * 0.34, i * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const g = ctx.createRadialGradient(-r * 0.25, -r * 0.3, 3, 0, 0, r);
+      g.addColorStop(0, '#ff7385'); g.addColorStop(1, '#d11932');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, -r * 0.05, r * 0.9, 0, Math.PI * 2); ctx.fill();
+      // Mouth O
+      ctx.fillStyle = '#8a0e1f';
+      ctx.beginPath(); ctx.arc(0, r * 0.25, r * 0.16, 0, Math.PI * 2); ctx.fill();
+    } else if (p.key === 'donut') {
+      ctx.fillStyle = '#e6b87a';
+      ctx.beginPath(); ctx.ellipse(0, r * 0.1, r * 1.02, r * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#783f1d';
+      ctx.beginPath(); ctx.ellipse(0, -r * 0.04, r * 0.98, r * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff5fa';
+      ctx.beginPath(); ctx.ellipse(0, -r * 0.02, r * 0.32, r * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return;
+    } else if (p.key === 'toast') {
+      ctx.fillStyle = '#d48d3f';
+      ctx.beginPath(); ctx.roundRect(-r * 0.92, -r * 0.88, r * 1.84, r * 1.72, r * 0.42); ctx.fill();
+      ctx.fillStyle = '#fff0c9';
+      ctx.beginPath(); ctx.roundRect(-r * 0.76, -r * 0.72, r * 1.52, r * 1.4, r * 0.3); ctx.fill();
+    } else if (p.key === 'penguin') {
+      ctx.fillStyle = '#404e61';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.ellipse(0, r * 0.16, r * 0.64, r * 0.68, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff9c24';
+      ctx.beginPath(); ctx.moveTo(-5, r * 0.05); ctx.lineTo(5, r * 0.05); ctx.lineTo(0, r * 0.25); ctx.closePath(); ctx.fill();
+    } else if (p.key === 'whale') {
+      ctx.fillStyle = '#b487e3';
+      ctx.beginPath(); ctx.ellipse(0, r * 0.05, r * 1.02, r * 0.78, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f2e8ff';
+      ctx.beginPath(); ctx.ellipse(0, r * 0.42, r * 0.72, r * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+    } else {
+      // Golden rare Neko!
+      ctx.fillStyle = '#ffd23f';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.65, -r * 0.45); ctx.lineTo(-r * 0.8, -r * 1.1); ctx.lineTo(-r * 0.15, -r * 0.75);
+      ctx.moveTo(r * 0.65, -r * 0.45); ctx.lineTo(r * 0.8, -r * 1.1); ctx.lineTo(r * 0.15, -r * 0.75);
+      ctx.fill();
+      const g = ctx.createRadialGradient(-r * 0.2, -r * 0.3, 3, 0, 0, r);
+      g.addColorStop(0, '#fff29c'); g.addColorStop(1, '#e69e00');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Cute kawaii eyes
+    ctx.fillStyle = '#241320';
+    ctx.beginPath();
+    ctx.arc(-r * 0.28, -r * 0.12, r * 0.11, 0, Math.PI * 2);
+    ctx.arc(r * 0.28, -r * 0.12, r * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(-r * 0.31, -r * 0.16, r * 0.04, 0, Math.PI * 2);
+    ctx.arc(r * 0.25, -r * 0.16, r * 0.04, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawClaw() {
+    const tip = getClawTipPos();
+
+    // Trolley carriage on top rail
+    ctx.fillStyle = '#3c2e54';
+    ctx.strokeStyle = '#ff4fa3';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(claw.x - 18, railY - 16, 36, 20, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Flexible steel cable
+    ctx.strokeStyle = '#221c29';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(claw.x, railY + 2);
+    ctx.quadraticCurveTo((claw.x + tip.x) * 0.5, (railY + tip.y) * 0.5, tip.x, tip.y);
+    ctx.stroke();
+
+    // Claw head + 3 metallic prongs
+    ctx.save();
+    ctx.translate(tip.x, tip.y);
+    ctx.rotate(claw.angle * 0.9);
+
+    const spread = 0.22 + claw.open * 0.62;
+    ctx.strokeStyle = '#5c6675';
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    [-1, 1].forEach(side => {
+      ctx.beginPath();
+      ctx.moveTo(0, 6);
+      ctx.lineTo(side * Math.sin(spread) * 28, 6 + Math.cos(spread) * 20);
+      ctx.lineTo(side * Math.sin(spread) * 22, 34);
+      ctx.stroke();
+    });
+
+    // Center prong
+    ctx.strokeStyle = '#8b97a8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 6);
+    ctx.lineTo(0, 29);
+    ctx.stroke();
+
+    // Chrome bell housing
+    const cg = ctx.createLinearGradient(-12, -4, 12, 10);
+    cg.addColorStop(0, '#ffffff');
+    cg.addColorStop(0.5, '#9ea8b8');
+    cg.addColorStop(1, '#586273');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.roundRect(-11, -6, 22, 16, 6);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function render(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    drawBackground();
+
+    // Draw plushies on floor
+    for (const p of plushies) if (p !== claw.held) drawPlushie(p);
+    // Held plushie inside claw
+    if (claw.held) drawPlushie(claw.held);
+    drawClaw();
+
+    // Confetti
+    for (const c of confetti) {
+      ctx.save();
+      ctx.globalAlpha = 1 - c.life / c.maxLife;
+      ctx.fillStyle = c.color;
+      ctx.fillRect(c.x, c.y, c.size, c.size * 0.7);
+      ctx.restore();
+    }
+
+    ctx.restore();
+    rafId = requestAnimationFrame(render);
+  }
+
+  /* ======================== INPUT ======================== */
+  function bindDir(btn, dir) {
+    const start = (e) => {
+      e.preventDefault();
+      if (claw.state === 'idle' && playing) moveDir = dir;
+      btn.classList.add('pressed');
+    };
+    const end = () => {
+      if (moveDir === dir) moveDir = 0;
+      btn.classList.remove('pressed');
+    };
+    btn.addEventListener('pointerdown', start);
+    btn.addEventListener('pointerup', end);
+    btn.addEventListener('pointerleave', end);
+    btn.addEventListener('pointercancel', end);
+  }
+  bindDir(btnLeft, -1);
+  bindDir(btnRight, 1);
+
+  btnDrop.addEventListener('click', triggerDrop);
+  btnStart.addEventListener('click', startGame);
+  btnAgain.addEventListener('click', startGame);
+  btnRestart.addEventListener('click', startGame);
+  btnMute.addEventListener('click', () => {
+    Sound.toggle();
+    updateHUD();
+  });
+
+  // Keyboard support
+  window.addEventListener('keydown', (e) => {
+    if (!playing || claw.state !== 'idle') return;
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveDir = -1;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveDir = 1;
+    if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); triggerDrop(); }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveDir = 0;
+  });
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('load', () => {
+    resize();
+    spawnPlushPile();
+    updateHUD();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(render);
+  });
+})();
+</script>
+</body>
+</html>
