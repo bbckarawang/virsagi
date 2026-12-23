@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B1026" />
+  <title>VirSagi Monster Lab</title>
+  <style>
+    :root {
+      --glass-bg: rgba(14, 20, 46, 0.62);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --glass-strong: rgba(18, 25, 58, 0.86);
+      --text-main: #F4F7FF;
+      --text-dim: rgba(226, 234, 255, 0.72);
+      --accent: #FFD966;
+      --primary: #8FA8FF;
+      --safe-top: env(safe-area-inset-top, 12px);
+      --safe-bottom: env(safe-area-inset-bottom, 14px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0B1026;
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      touch-action: manipulation;
+    }
+
+    /* Kanvas Full-Screen tanpa frame luar */
+    #worldCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* HUD Atas */
+    .hud-top {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      padding: calc(var(--safe-top) + 10px) 16px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .hud-top > * {
+      pointer-events: auto;
+    }
+
+    .monster-pill {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 9px 14px;
+      border-radius: 18px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      max-width: 66%;
+      cursor: pointer;
+    }
+
+    .monster-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #uiName {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .edit-hint {
+      font-size: 11px;
+      opacity: 0.7;
+    }
+
+    #uiMeta {
+      font-size: 11.5px;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--text-main);
+      font-size: 17px;
+      display: grid;
+      place-items: center;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      cursor: pointer;
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .sync-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #6ED18B;
+      box-shadow: 0 0 8px #6ED18B;
+      position: absolute;
+      top: 7px;
+      right: 7px;
+    }
+
+    .sync-dot.syncing {
+      background: #FFD966;
+      box-shadow: 0 0 8px #FFD966;
+    }
+
+    .sync-dot.offline {
+      background: #FF8A65;
+      box-shadow: 0 0 8px #FF8A65;
+    }
+
+    /* Zoom Dial Virtual di sisi kanan */
+    .zoom-dial {
+      position: fixed;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 6px;
+      border-radius: 28px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    .dial-btn {
+      width: 48px;
+      height: 52px;
+      border-radius: 20px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-dim);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .dial-btn span.ico {
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .dial-btn.active {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.34);
+      color: var(--accent);
+      box-shadow: 0 0 14px rgba(255, 217, 102, 0.22);
+    }
+
+    .dial-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* Hint sentuh monster di tengah */
+    .tap-hint {
+      position: fixed;
+      left: 50%;
+      bottom: calc(var(--safe-bottom) + 98px);
+      transform: translateX(-50%);
+      z-index: 6;
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.62);
+      letter-spacing: 0.2px;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    /* Dock bawah untuk Layer Habitat */
+    .hud-bottom {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 11;
+      padding: 10px 14px calc(var(--safe-bottom) + 12px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .hud-bottom > * {
+      pointer-events: auto;
+    }
+
+    .item-tray {
+      display: none;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 8px;
+      border-radius: 18px;
+      background: var(--glass-strong);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      scrollbar-width: none;
+    }
+
+    .item-tray.open {
+      display: flex;
+    }
+
+    .item-tray::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tray-chip {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 13px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tray-chip:active {
+      transform: scale(0.94);
+    }
+
+    .action-dock {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 8px;
+      border-radius: 22px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .dock-btn {
+      border: 1px solid transparent;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      padding: 10px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .dock-btn .ico {
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .dock-btn.active {
+      background: rgba(255, 217, 102, 0.18);
+      border-color: rgba(255, 217, 102, 0.4);
+      color: var(--accent);
+    }
+
+    .dock-btn:active {
+      transform: scale(0.93);
+    }
+
+    /* Overlay Panel untuk Layer Sel & Orbit */
+    .layer-panel {
+      position: fixed;
+      left: 14px;
+      right: 76px;
+      bottom: calc(var(--safe-bottom) + 14px);
+      max-height: 52dvh;
+      overflow-y: auto;
+      z-index: 11;
+      padding: 15px;
+      border-radius: 22px;
+      background: var(--glass-strong);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .layer-panel.open {
+      display: flex;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .stat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .stat-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stat-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .stat-bar {
+      width: 100%;
+      height: 8px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .stat-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      transition: width 0.35s ease;
+    }
+
+    .gene-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .gene-box {
+      padding: 9px 10px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .gene-box b {
+      display: block;
+      margin-top: 2px;
+      font-size: 12.5px;
+      color: var(--text-main);
+    }
+
+    /* Orbit / Pod & Dex */
+    .orbit-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .orbit-tab {
+      border: none;
+      border-radius: 10px;
+      padding: 7px 10px;
+      background: transparent;
+      color: var(--text-dim);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .orbit-tab.active {
+      background: rgba(255, 255, 255, 0.16);
+      color: var(--text-main);
+    }
+
+    .pod-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pod-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .pod-card.is-active {
+      border-color: var(--accent);
+      background: rgba(255, 217, 102, 0.1);
+    }
+
+    .pod-info {
+      min-width: 0;
+    }
+
+    .pod-info strong {
+      display: block;
+      font-size: 13.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pod-info small {
+      color: var(--text-dim);
+      font-size: 11px;
+    }
+
+    .pill-btn {
+      flex: 0 0 auto;
+      padding: 7px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-main);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pill-btn.primary {
+      background: var(--accent);
+      color: #161A2E;
+      border-color: transparent;
+    }
+
+    .dex-log {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12px;
+    }
+
+    .dex-item {
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border-left: 3px solid var(--primary);
+    }
+
+    .dex-item small {
+      display: block;
+      color: var(--text-dim);
+      font-size: 10.5px;
+      margin-top: 2px;
+    }
+
+    /* Custom Modal (pengganti prompt/confirm bawaan) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(5, 8, 22, 0.68);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 340px;
+      padding: 18px;
+      border-radius: 22px;
+      background: #141C3D;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-box h3 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .modal-box p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-dim);
+      line-height: 1.45;
+    }
+
+    .modal-input {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 13px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* Toast Kustom */
+    #toastWrap {
+      position: fixed;
+      top: calc(var(--safe-top) + 64px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      width: min(90vw, 340px);
+    }
+
+    .toast {
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: rgba(16, 23, 52, 0.92);
+      border: 1px solid rgba(255, 217, 102, 0.45);
+      color: var(--text-main);
+      font-size: 12.5px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+      animation: toastIn 0.22s ease;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-8px) scale(0.96); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Loading Overlay */
+    #loadingScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: #0B1026;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      transition: opacity 0.35s ease;
+    }
+
+    #loadingScreen.hide {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.16);
+      border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- Kanvas Full-Screen -->
+  <canvas id="worldCanvas"></canvas>
+
+  <!-- HUD Atas -->
+  <header class="hud-top">
+    <div class="monster-pill" id="btnRename" title="Ketuk untuk ganti nama">
+      <div class="monster-name-row">
+        <span id="uiName">Memuat...</span>
+        <span class="edit-hint">✎</span>
+      </div>
+      <div id="uiMeta">Tahap — • Mgg —/12</div>
+    </div>
+
+    <div class="top-actions">
+      <button class="icon-btn" id="btnMute" aria-label="Suara">🔊</button>
+      <button class="icon-btn" id="btnSync" aria-label="Sinkronisasi" style="position:relative;">
+        ↻
+        <span class="sync-dot" id="syncDot"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Zoom Dial Virtual (adaptasi dial Tamagotchi Paradise) -->
+  <nav class="zoom-dial" aria-label="Zoom Layer">
+    <button class="dial-btn" data-layer="cell">
+      <span class="ico">🧬</span>
+      <span>Sel</span>
+    </button>
+    <button class="dial-btn active" data-layer="habitat">
+      <span class="ico">✨</span>
+      <span>Hab</span>
+    </button>
+    <button class="dial-btn" data-layer="orbit">
+      <span class="ico">🔮</span>
+      <span>Orb</span>
+    </button>
+  </nav>
+
+  <!-- Hint sentuh monster -->
+  <div class="tap-hint" id="tapHint">Ketuk monster untuk menyapa</div>
+
+  <!-- Dock bawah: Layer Habitat -->
+  <footer class="hud-bottom" id="habitatHud">
+    <div class="item-tray" id="itemTray"></div>
+    <div class="action-dock">
+      <button class="dock-btn" data-action="feed">
+        <span class="ico">🍵</span>
+        <span>Makan</span>
+      </button>
+      <button class="dock-btn" data-action="play">
+        <span class="ico">🫧</span>
+        <span>Main</span>
+      </button>
+      <button class="dock-btn" data-action="pet">
+        <span class="ico">🤍</span>
+        <span>Elus</span>
+      </button>
+      <button class="dock-btn" data-action="pod">
+        <span class="ico">🔮</span>
+        <span>Kapsul</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Panel Layer Sel (Inti / Stats & Gen) -->
+  <section class="layer-panel" id="cellPanel">
+    <div class="panel-title">
+      <span>Status &amp; Gen Inti</span>
+      <span id="cellNextEvolve">—</span>
+    </div>
+
+    <div class="stat-list">
+      <div class="stat-row">
+        <div class="stat-label"><span>Kenyang</span><span id="valHunger">0%</span></div>
+        <div class="stat-bar"><div class="stat-fill" id="barHunger" style="width:0%"></div></div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-label"><span>Bahagia</span><span id="valHappy">0%</span></div>
+        <div class="stat-bar"><div class="stat-fill" id="barHappy" style="width:0%"></div></div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-label"><span>Energi</span><span id="valEnergy">0%</span></div>
+        <div class="stat-bar"><div class="stat-fill" id="barEnergy" style="width:0%"></div></div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-label"><span>Ikatan</span><span id="valBond">0%</span></div>
+        <div class="stat-bar"><div class="stat-fill" id="barBond" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="gene-grid">
+      <div class="gene-box">Elemen<b id="geneElement">—</b></div>
+      <div class="gene-box">Umur<b id="geneAge">—</b></div>
+      <div class="gene-box">Gene Seed<b id="geneSeed">—</b></div>
+      <div class="gene-box">Tahap<b id="geneStage">—</b></div>
+    </div>
+  </section>
+
+  <!-- Panel Layer Orbit (Kapsul / Koleksi & Monster Dex) -->
+  <section class="layer-panel" id="orbitPanel">
+    <div class="panel-title">
+      <span>Orbit Koleksi</span>
+      <button class="pill-btn primary" id="btnNewEgg">+ Telur Baru</button>
+    </div>
+
+    <div class="orbit-tabs">
+      <button class="orbit-tab active" data-tab="pods">Kapsul Pod</button>
+      <button class="orbit-tab" data-tab="dex">Monster Dex</button>
+    </div>
+
+    <div class="pod-list" id="podList"></div>
+    <div class="dex-log hidden" id="dexLog"></div>
+  </section>
+
+  <!-- Custom Modal -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-box">
+      <h3 id="modalTitle">Judul</h3>
+      <p id="modalDesc" class="hidden"></p>
+      <input type="text" class="modal-input hidden" id="modalInput" maxlength="24" />
+      <div class="modal-actions">
+        <button class="pill-btn" id="modalCancel">Batal</button>
+        <button class="pill-btn primary" id="modalConfirm">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastWrap"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loadingScreen">
+    <div class="spinner"></div>
+    <div style="font-size:13px; color:rgba(255,255,255,0.78);">Menyiapkan dunia Monster Lab...</div>
+  </div>
+
+  <!-- Script Modular -->
+  <script src="monster_data.js"></script>
+  <script src="monster_sprites.js"></script>
+  <script src="monster_audio.js"></script>
+  <script src="monster_app.js"></script>
+</body>
+</html>
