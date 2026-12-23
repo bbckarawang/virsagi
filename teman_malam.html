@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#070b14" />
+  <title>Teman Malam — VirSagi</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg-soft: #0f1626;
+      --card: #131c31;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #e6ebf5;
+      --muted: #8a97b3;
+      --accent: #f3c978;
+      --accent-dim: rgba(243, 201, 120, 0.16);
+      --indigo: #7b93e0;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: radial-gradient(circle at 50% -10%, #16203a 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+      padding-bottom: 130px;
+    }
+
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 440px;
+      padding: 18px 18px 20px;
+      position: relative;
+      z-index: 10;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .moon-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(243, 201, 120, 0.1);
+      border: 1px solid rgba(243, 201, 120, 0.25);
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+
+    .brand span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .btn-blackout {
+      background: #0d1322;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--bg-soft);
+      padding: 5px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 6px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+
+    .panel {
+      display: none;
+      animation: fadeIn 0.35s ease;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* KARTU PENENANG */
+    .card-scene {
+      perspective: 1000px;
+      width: 100%;
+      height: 290px;
+      margin: 8px 0 12px;
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+      cursor: pointer;
+    }
+
+    .card-inner.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 22px;
+      border: 1px solid var(--border);
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      background: linear-gradient(160deg, #16223c 0%, #0e1628 100%);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .card-back {
+      transform: rotateY(180deg);
+      background: linear-gradient(160deg, #1a243d 0%, #101727 100%);
+      border-color: rgba(243, 201, 120, 0.28);
+    }
+
+    .card-front .symbol {
+      font-size: 38px;
+      margin-bottom: 14px;
+      opacity: 0.9;
+    }
+
+    .card-front p {
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    .card-front .hint {
+      margin-top: 18px;
+      font-size: 11px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--accent);
+      opacity: 0.85;
+    }
+
+    .card-msg {
+      font-size: 16.5px;
+      line-height: 1.7;
+      color: var(--text);
+      margin: 0;
+      font-weight: 400;
+    }
+
+    .card-meta {
+      margin-top: 22px;
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+    }
+
+    .sub-note {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+      margin-top: 10px;
+    }
+
+    /* TULIS & LEPAS */
+    .release-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+    }
+
+    .release-box p {
+      margin: 0 0 12px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 150px;
+      resize: none;
+      background: rgba(7, 11, 20, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      color: var(--text);
+      padding: 14px;
+      font-size: 14.5px;
+      line-height: 1.6;
+      font-family: inherit;
+      outline: none;
+      user-select: text;
+      transition: opacity 0.6s ease, transform 0.8s ease;
+    }
+
+    textarea:focus {
+      border-color: rgba(243, 201, 120, 0.35);
+    }
+
+    textarea.releasing {
+      opacity: 0;
+      transform: scale(0.85) translateY(-20px);
+    }
+
+    .btn-primary {
+      width: 100%;
+      margin-top: 12px;
+      padding: 13px;
+      border-radius: 13px;
+      border: 0;
+      background: linear-gradient(135deg, #d8b263 0%, #f3c978 100%);
+      color: #16140f;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    /* NAPAS BARENG SPICA */
+    .breath-modes {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .mode-pill {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 6px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .mode-pill.active {
+      border-color: rgba(243, 201, 120, 0.45);
+      color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    .breath-stage {
+      height: 230px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .breath-orb {
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(243, 201, 120, 0.45), rgba(123, 147, 224, 0.22) 60%, rgba(19, 28, 49, 0.1));
+      border: 1px solid rgba(243, 201, 120, 0.35);
+      box-shadow: 0 0 40px rgba(123, 147, 224, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 4s ease-in-out;
+      overflow: hidden;
+    }
+
+    .breath-orb img {
+      width: 72%;
+      height: 72%;
+      object-fit: contain;
+      opacity: 0.9;
+    }
+
+    .breath-fallback {
+      font-size: 38px;
+    }
+
+    .breath-label {
+      margin-top: 22px;
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--text);
+      min-height: 24px;
+    }
+
+    .breath-count {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 4px;
+      min-height: 18px;
+    }
+
+    .breath-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .btn-ghost {
+      flex: 1;
+      padding: 11px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .btn-ghost.active {
+      border-color: rgba(243, 201, 120, 0.4);
+      color: var(--accent);
+    }
+
+    /* AMBIENT BAR */
+    .ambient-dock {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 440px;
+      background: rgba(11, 16, 29, 0.94);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      border-radius: 18px 18px 0 0;
+      padding: 12px 16px 16px;
+      z-index: 25;
+    }
+
+    .ambient-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .sound-pills {
+      display: flex;
+      gap: 6px;
+      flex: 1;
+      overflow-x: auto;
+    }
+
+    .sound-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 11.5px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .sound-btn.active {
+      background: rgba(123, 147, 224, 0.2);
+      border-color: rgba(123, 147, 224, 0.5);
+      color: #dbe4ff;
+    }
+
+    .timer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--muted);
+      gap: 10px;
+    }
+
+    select {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 11.5px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+
+    /* LAYAR HITAM AMOLED */
+    .blackout {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.14);
+      text-align: center;
+      padding: 24px;
+    }
+
+    .blackout.active {
+      display: flex;
+    }
+
+    .blackout-time {
+      font-size: 40px;
+      font-weight: 300;
+      letter-spacing: 2px;
+      margin-bottom: 10px;
+    }
+
+    .blackout-hint {
+      font-size: 11.5px;
+    }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-24px);
+      background: #1b2640;
+      border: 1px solid rgba(243, 201, 120, 0.35);
+      color: var(--text);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s ease;
+      z-index: 80;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fx-canvas"></canvas>
+  <div class="toast" id="toast"></div>
+
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="moon-badge" id="moon-icon">🌙</div>
+        <div>
+          <h1>Teman Malam</h1>
+          <span id="moon-text">Mode tenang tengah malam</span>
+        </div>
+      </div>
+      <button class="btn-blackout" id="btn-blackout">Tutup Lampu</button>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="kartu">Kartu Malam</button>
+      <button class="tab-btn" data-tab="lepas">Tulis &amp; Lepas</button>
+      <button class="tab-btn" data-tab="napas">Napas Spica</button>
+    </div>
+
+    <!-- PANEL 1: KARTU MALAM -->
+    <section class="panel active" id="panel-kartu">
+      <div class="card-scene">
+        <div class="card-inner" id="card-inner">
+          <div class="card-face card-front">
+            <div class="symbol">✨</div>
+            <p>Ada 1 kartu tenang yang disiapkan khusus untuk malam ini.</p>
+            <div class="hint" id="card-hint">Ketuk untuk membuka</div>
+          </div>
+          <div class="card-face card-back">
+            <p class="card-msg" id="card-msg">Menghubungkan ke langit malam...</p>
+            <div class="card-meta" id="card-meta">—</div>
+          </div>
+        </div>
+      </div>
+      <p class="sub-note">1 malam hanya ada 1 kartu. Besok malam setelah jam 05.00 WIB, kartu baru akan muncul otomatis.</p>
+    </section>
+
+    <!-- PANEL 2: TULIS & LEPAS -->
+    <section class="panel" id="panel-lepas">
+      <div class="release-box">
+        <p>Tulis semua yang bikin kepalamu ramai malam ini. Tulisanmu <strong>tidak disimpan ke mana-mana</strong>—langsung menghilang begitu dilepas.</p>
+        <textarea id="thought-input" placeholder="Apa yang lagi mengganggu pikiranmu sekarang?"></textarea>
+        <button class="btn-primary" id="btn-release">Lepaskan ke Langit</button>
+      </div>
+      <p class="sub-note" id="release-note">Efek pelepasan berubah acak setiap malam: bintang jatuh, lampion, atau kunang-kunang.</p>
+    </section>
+
+    <!-- PANEL 3: NAPAS BARENG SPICA -->
+    <section class="panel" id="panel-napas">
+      <div class="breath-modes">
+        <div class="mode-pill active" data-mode="478"><strong>4-7-8</strong><br />Biar ngantuk</div>
+        <div class="mode-pill" data-mode="4444"><strong>4-4-4-4</strong><br />Rame pikiran</div>
+        <div class="mode-pill" data-mode="46"><strong>4-6</strong><br />Paling santai</div>
+      </div>
+
+      <div class="breath-stage">
+        <div class="breath-orb" id="breath-orb">
+          <img src="https://bbckarawang.github.io/virsagi/spica.png" alt="Spica" onerror="this.style.display='none';document.getElementById('spica-fallback').style.display='block';" />
+          <span class="breath-fallback" id="spica-fallback" style="display:none;">🌟</span>
+        </div>
+        <div class="breath-label" id="breath-label">Siap mulai?</div>
+        <div class="breath-count" id="breath-count">Bisa sambil merem dengan getar halus</div>
+      </div>
+
+      <div class="breath-actions">
+        <button class="btn-primary" id="btn-breath-toggle" style="margin-top:0;flex:1.5;">Mulai</button>
+        <button class="btn-ghost active" id="btn-vibrate">Getar: On</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- AMBIENT BAR -->
+  <div class="ambient-dock">
+    <div class="ambient-row">
+      <div class="sound-pills">
+        <button class="sound-btn" data-sound="brown">Brown Noise</button>
+        <button class="sound-btn" data-sound="rain">Hujan Rintik</button>
+        <button class="sound-btn" data-sound="night">Malam Tenang</button>
+      </div>
+    </div>
+    <div class="timer-row">
+      <span>Vol</span>
+      <input type="range" id="vol-slider" min="0" max="1" step="0.02" value="0.35" />
+      <select id="sleep-timer">
+        <option value="0">Timer: Off</option>
+        <option value="15" selected>15 menit</option>
+        <option value="30">30 menit</option>
+        <option value="45">45 menit</option>
+      </select>
+      <span id="timer-left"></span>
+    </div>
+  </div>
+
+  <!-- LAYAR HITAM AMOLED -->
+  <div class="blackout" id="blackout">
+    <div class="blackout-time" id="blackout-time">00:00</div>
+    <div class="blackout-hint">Ketuk 2x untuk kembali menyalakan layar</div>
+  </div>
+
+  <script>
+    // GANTI dengan URL Deployment Web App Google Apps Script kamu
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxsHiAQJOsoNe9MVtc1NqfVjRTFAeF095A5v_PwgtxjxvL3fjflV5icYk3xfhQNtUxC/exec';
+
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+    }
+
+    // --- FASE BULAN OTOMATIS ---
+    function updateMoonPhase() {
+      const now = new Date();
+      const lp = 2551443; // panjang siklus bulan (detik)
+      const newMoon = new Date(1970, 0, 7, 20, 35, 0);
+      const phase = ((now.getTime() - newMoon.getTime()) / 1000) % lp;
+      const idx = Math.floor((phase / lp) * 8);
+      const icons = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'];
+      const names = [
+        'Bulan baru · Malam yang hening',
+        'Sabit muda · Awal yang pelan',
+        'Perbani awal · Setengah cahaya',
+        'Cembung awal · Hampir purnama',
+        'Bulan purnama · Terang tenang',
+        'Cembung akhir · Mereda perlahan',
+        'Perbani akhir · Waktu istirahat',
+        'Sabit tua · Menjelang pagi'
+      ];
+      document.getElementById('moon-icon').textContent = icons[idx] || '🌙';
+      document.getElementById('moon-text').textContent = names[idx] || 'Mode tenang tengah malam';
+    }
+    updateMoonPhase();
+
+    // --- TAB SWITCH ---
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // --- KARTU MALAM (DARI GOOGLE SHEETS) ---
+    let cardLoaded = false;
+    let isLoadingCard = false;
+    const cardInner = document.getElementById('card-inner');
+    const cardMsg = document.getElementById('card-msg');
+    const cardMeta = document.getElementById('card-meta');
+    const cardHint = document.getElementById('card-hint');
+
+    async function loadNightCard() {
+      if (cardLoaded || isLoadingCard) return;
+      isLoadingCard = true;
+      cardHint.textContent = 'Mengambil kartu malam ini...';
+      try {
+        if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.startsWith('GANTI_')) {
+          throw new Error('URL Apps Script belum diisi');
+        }
+        const res = await fetch(`${APPS_SCRIPT_URL}?action=getCard`, { cache: 'no-store' });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Gagal memuat kartu');
+        cardMsg.textContent = data.pesan;
+        cardMeta.textContent = `Kartu #${data.id} · Malam ${data.nightKey}`;
+        cardLoaded = true;
+      } catch (err) {
+        cardMsg.textContent = 'Sekarang masih tengah malam. Tarik napas pelan, semua yang bikin kepikiran boleh ditunda sampai pagi.';
+        cardMeta.textContent = 'Mode cadangan (belum tersambung ke Sheets)';
+        showToast('Belum terhubung ke Apps Script');
+      } finally {
+        isLoadingCard = false;
+        cardHint.textContent = 'Ketuk untuk membuka';
+      }
+    }
+
+    cardInner.addEventListener('click', async () => {
+      if (!cardInner.classList.contains('flipped')) {
+        await loadNightCard();
+        cardInner.classList.add('flipped');
+      } else {
+        cardInner.classList.remove('flipped');
+      }
+    });
+
+    // --- TULIS & LEPAS (PARTIKEL ACAK) ---
+    const canvas = document.getElementById('fx-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    let animId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function spawnParticles(mode) {
+      const w = canvas.width;
+      const h = canvas.height;
+      const count = mode === 'lantern' ? 14 : mode === 'star' ? 18 : 28;
+      for (let i = 0; i < count; i++) {
+        if (mode === 'star') {
+          particles.push({
+            mode,
+            x: Math.random() * w * 0.7,
+            y: h * 0.35 + (Math.random() * 140),
+            vx: 5 + Math.random() * 6,
+            vy: -(3 + Math.random() * 4),
+            size: 2 + Math.random() * 2.5,
+            alpha: 1,
+            life: 0.012 + Math.random() * 0.01
+          });
+        } else if (mode === 'lantern') {
+          particles.push({
+            mode,
+            x: w * 0.15 + Math.random() * w * 0.7,
+            y: h * 0.55 + Math.random() * 100,
+            vx: (Math.random() - 0.5) * 0.6,
+            vy: -(0.9 + Math.random() * 1.1),
+            size: 9 + Math.random() * 10,
+            alpha: 0.95,
+            life: 0.004 + Math.random() * 0.003
+          });
+        } else {
+          particles.push({
+            mode,
+            x: w * 0.2 + Math.random() * w * 0.6,
+            y: h * 0.4 + Math.random() * 160,
+            vx: (Math.random() - 0.5) * 1.4,
+            vy: -(0.4 + Math.random() * 0.9),
+            size: 2.5 + Math.random() * 3,
+            alpha: 1,
+            phase: Math.random() * Math.PI * 2,
+            life: 0.006 + Math.random() * 0.005
+          });
+        }
+      }
+      if (!animId) tickParticles();
+    }
+
+    function tickParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles = particles.filter(p => p.alpha > 0.02);
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= p.life;
+
+        if (p.mode === 'star') {
+          const grad = ctx.createLinearGradient(p.x, p.y, p.x - p.vx * 6, p.y - p.vy * 6);
+          grad.addColorStop(0, `rgba(255, 244, 204, ${p.alpha})`);
+          grad.addColorStop(1, 'rgba(255, 244, 204, 0)');
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = p.size;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 6, p.y - p.vy * 6);
+          ctx.stroke();
+        } else if (p.mode === 'lantern') {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.alpha);
+          ctx.fillStyle = '#f5b864';
+          ctx.shadowColor = '#f5a638';
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.roundRect(p.x - p.size * 0.45, p.y - p.size * 0.6, p.size * 0.9, p.size * 1.2, 4);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          const glow = 0.55 + 0.45 * Math.sin((p.phase += 0.14));
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.alpha * glow);
+          ctx.fillStyle = '#e7ff9e';
+          ctx.shadowColor = '#d4ff6a';
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      if (particles.length > 0) {
+        animId = requestAnimationFrame(tickParticles);
+      } else {
+        animId = null;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    document.getElementById('btn-release').addEventListener('click', () => {
+      const input = document.getElementById('thought-input');
+      if (!input.value.trim()) {
+        showToast('Tulis dulu sedikit yang mau kamu lepas');
+        return;
+      }
+      const modes = ['star', 'lantern', 'firefly'];
+      const chosen = modes[Math.floor(Math.random() * modes.length)];
+      const label = chosen === 'star' ? 'bintang jatuh' : chosen === 'lantern' ? 'lampion terbang' : 'kunang-kunang';
+      input.classList.add('releasing');
+      spawnParticles(chosen);
+      setTimeout(() => {
+        input.value = '';
+        input.classList.remove('releasing');
+        showToast(`Sudah dilepas menjadi ${label} ✨`);
+      }, 650);
+    });
+
+    // --- NAPAS BARENG SPICA ---
+    const BREATH_PATTERNS = {
+      '478': [
+        { label: 'Tarik napas...', sec: 4, scale: 1.38, vib: [45] },
+        { label: 'Tahan pelan...', sec: 7, scale: 1.38, vib: [] },
+        { label: 'Hembuskan perlahan...', sec: 8, scale: 0.88, vib: [35, 70, 35] }
+      ],
+      '4444': [
+        { label: 'Tarik napas...', sec: 4, scale: 1.36, vib: [45] },
+        { label: 'Tahan...', sec: 4, scale: 1.36, vib: [] },
+        { label: 'Hembuskan...', sec: 4, scale: 0.88, vib: [35, 70, 35] },
+        { label: 'Jeda sejenak...', sec: 4, scale: 0.88, vib: [] }
+      ],
+      '46': [
+        { label: 'Tarik napas...', sec: 4, scale: 1.34, vib: [45] },
+        { label: 'Hembuskan panjang...', sec: 6, scale: 0.88, vib: [35, 70, 35] }
+      ]
+    };
+
+    let currentMode = '478';
+    let breathRunning = false;
+    let breathTimeout = null;
+    let breathInterval = null;
+    let vibEnabled = true;
+
+    const orb = document.getElementById('breath-orb');
+    const bLabel = document.getElementById('breath-label');
+    const bCount = document.getElementById('breath-count');
+    const bToggle = document.getElementById('btn-breath-toggle');
+    const bVib = document.getElementById('btn-vibrate');
+
+    document.querySelectorAll('.mode-pill').forEach(p => {
+      p.addEventListener('click', () => {
+        document.querySelectorAll('.mode-pill').forEach(x => x.classList.remove('active'));
+        p.classList.add('active');
+        currentMode = p.dataset.mode;
+        if (breathRunning) {
+          stopBreathing();
+          startBreathing();
+        }
+      });
+    });
+
+    bVib.addEventListener('click', () => {
+      vibEnabled = !vibEnabled;
+      bVib.classList.toggle('active', vibEnabled);
+      bVib.textContent = vibEnabled ? 'Getar: On' : 'Getar: Off';
+    });
+
+    function runBreathStep(stepIdx) {
+      if (!breathRunning) return;
+      const steps = BREATH_PATTERNS[currentMode];
+      const step = steps[stepIdx % steps.length];
+      bLabel.textContent = step.label;
+      orb.style.transition = `transform ${step.sec}s ease-in-out`;
+      orb.style.transform = `scale(${step.scale})`;
+      if (vibEnabled && navigator.vibrate && step.vib.length) {
+        navigator.vibrate(step.vib);
+      }
+
+      let rem = step.sec;
+      bCount.textContent = `${rem} detik`;
+      clearInterval(breathInterval);
+      breathInterval = setInterval(() => {
+        rem--;
+        if (rem > 0) bCount.textContent = `${rem} detik`;
+      }, 1000);
+
+      breathTimeout = setTimeout(() => runBreathStep(stepIdx + 1), step.sec * 1000);
+    }
+
+    function startBreathing() {
+      breathRunning = true;
+      bToggle.textContent = 'Hentikan';
+      runBreathStep(0);
+    }
+
+    function stopBreathing() {
+      breathRunning = false;
+      clearTimeout(breathTimeout);
+      clearInterval(breathInterval);
+      bToggle.textContent = 'Mulai';
+      orb.style.transition = 'transform 1s ease';
+      orb.style.transform = 'scale(1)';
+      bLabel.textContent = 'Beristirahatlah pelan-pelan';
+      bCount.textContent = 'Bisa sambil merem dengan getar halus';
+    }
+
+    bToggle.addEventListener('click', () => {
+      breathRunning ? stopBreathing() : startBreathing();
+    });
+
+    // --- WEB AUDIO API AMBIENT + SLEEP TIMER ---
+    let audioCtx = null;
+    let masterGain = null;
+    let activeSoundNodes = [];
+    let currentSound = null;
+    let sleepEnd = null;
+    let sleepTick = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = parseFloat(document.getElementById('vol-slider').value);
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function stopAmbient() {
+      activeSoundNodes.forEach(n => {
+        try { if (n.stop) n.stop(); } catch (_) {}
+        try { n.disconnect(); } catch (_) {}
+      });
+      activeSoundNodes = [];
+      currentSound = null;
+      document.querySelectorAll('.sound-btn').forEach(b => b.classList.remove('active'));
+      clearInterval(sleepTick);
+      document.getElementById('timer-left').textContent = '';
+    }
+
+    function createNoiseBuffer(type) {
+      const bufferSize = audioCtx.sampleRate * 3;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        if (type === 'brown') {
+          data[i] = (lastOut + 0.02 * white) / 1.02;
+          lastOut = data[i];
+          data[i] *= 2.8;
+        } else {
+          data[i] = white * 0.45;
+        }
+      }
+      return buffer;
+    }
+
+    function playAmbient(kind) {
+      ensureAudio();
+      if (currentSound === kind) {
+        stopAmbient();
+        return;
+      }
+      stopAmbient();
+      currentSound = kind;
+      masterGain.gain.setValueAtTime(parseFloat(document.getElementById('vol-slider').value), audioCtx.currentTime);
+
+      const src = audioCtx.createBufferSource();
+      src.buffer = createNoiseBuffer(kind === 'brown' ? 'brown' : 'rain');
+      src.loop = true;
+
+      const filter = audioCtx.createBiquadFilter();
+      if (kind === 'brown') {
+        filter.type = 'lowpass';
+        filter.frequency.value = 340;
+        src.connect(filter);
+        filter.connect(masterGain);
+        src.start();
+        activeSoundNodes.push(src, filter);
+      } else if (kind === 'rain') {
+        filter.type = 'bandpass';
+        filter.frequency.value = 950;
+        filter.Q.value = 0.7;
+        src.connect(filter);
+        filter.connect(masterGain);
+        src.start();
+        activeSoundNodes.push(src, filter);
+      } else {
+        // Malam tenang: drone pad super pelan
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const padGain = audioCtx.createGain();
+        osc1.type = 'sine';
+        osc2.type = 'sine';
+        osc1.frequency.value = 130.81; // C3
+        osc2.frequency.value = 196.0;  // G3
+        padGain.gain.value = 0.14;
+        osc1.connect(padGain);
+        osc2.connect(padGain);
+        padGain.connect(masterGain);
+        osc1.start();
+        osc2.start();
+        activeSoundNodes.push(osc1, osc2, padGain);
+      }
+
+      document.querySelector(`.sound-btn[data-sound="${kind}"]`).classList.add('active');
+      startSleepTimer();
+    }
+
+    function startSleepTimer() {
+      clearInterval(sleepTick);
+      const mins = parseInt(document.getElementById('sleep-timer').value, 10);
+      const leftEl = document.getElementById('timer-left');
+      if (!mins || !currentSound) {
+        leftEl.textContent = '';
+        return;
+      }
+      sleepEnd = Date.now() + mins * 60 * 1000;
+      sleepTick = setInterval(() => {
+        const rem = Math.max(0, sleepEnd - Date.now());
+        if (rem <= 0) {
+          // Fade out lembut 3 detik sebelum berhenti
+          if (masterGain && audioCtx) {
+            masterGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 3);
+          }
+          setTimeout(stopAmbient, 3100);
+          return;
+        }
+        const m = Math.floor(rem / 60000);
+        const s = Math.floor((rem % 60000) / 1000);
+        leftEl.textContent = `${m}:${String(s).padStart(2, '0')}`;
+      }, 1000);
+    }
+
+    document.querySelectorAll('.sound-btn').forEach(btn => {
+      btn.addEventListener('click', () => playAmbient(btn.dataset.sound));
+    });
+
+    document.getElementById('vol-slider').addEventListener('input', e => {
+      if (masterGain && audioCtx) {
+        masterGain.gain.setTargetAtTime(parseFloat(e.target.value), audioCtx.currentTime, 0.08);
+      }
+    });
+
+    document.getElementById('sleep-timer').addEventListener('change', startSleepTimer);
+
+    // --- LAYAR HITAM AMOLED (TUTUP LAMPU) ---
+    const blackout = document.getElementById('blackout');
+    const blackoutTime = document.getElementById('blackout-time');
+    let clockInterval = null;
+    let lastTap = 0;
+
+    function updateClock() {
+      const now = new Date();
+      blackoutTime.textContent =
+        String(now.getHours()).padStart(2, '0') + ':' +
+        String(now.getMinutes()).padStart(2, '0');
+    }
+
+    document.getElementById('btn-blackout').addEventListener('click', () => {
+      updateClock();
+      blackout.classList.add('active');
+      clockInterval = setInterval(updateClock, 15000);
+    });
+
+    blackout.addEventListener('click', () => {
+      const now = Date.now();
+      if (now - lastTap < 350) {
+        blackout.classList.remove('active');
+        clearInterval(clockInterval);
+      }
+      lastTap = now;
+    });
+  </script>
+</body>
+</html>
