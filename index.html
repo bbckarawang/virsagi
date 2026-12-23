@@ -2303,7 +2303,7 @@
 
     function launchGameSub(url, label) {
       closeGameHub();
-      openApp(url, label);
+      openApp(url, label, true);
     }
 
     /* ========================================================================
@@ -2331,7 +2331,7 @@
 
     function openSkyRadarApp() {
       closeSkyRadar();
-      openApp(SKY_RADAR_URL, 'Scanning Sky Radar...');
+      openApp(SKY_RADAR_URL, 'Scanning Sky Radar...', true);
     }
 
     window.openSkyRadar = openSkyRadarApp;
@@ -2494,7 +2494,7 @@
       loader.classList.add('hidden');
     };
 
-    function openApp(url, titleText) {
+    function openApp(url, titleText, replaceHistory = false) {
       ensureAudioContext();
       closeGameHub();
       closeSpecialGiftPortal(false);
@@ -2505,10 +2505,23 @@
       appContainer.style.display = 'block';
       mainMenu.style.display = 'none';
 
-      iframe.src = url;
       try {
-        history.pushState({ page: 'app', url }, '', '');
+        if (replaceHistory) {
+          history.replaceState({ page: 'app', url }, '', '');
+        } else {
+          history.pushState({ page: 'app', url }, '', '');
+        }
       } catch (e) {}
+
+      try {
+        if (iframe.contentWindow) {
+          iframe.contentWindow.location.replace(url);
+        } else {
+          iframe.src = url;
+        }
+      } catch (e) {
+        iframe.src = url;
+      }
     }
 
     function showMainMenu() {
@@ -2518,7 +2531,16 @@
       appContainer.style.display = 'none';
       mainMenu.style.display = 'flex';
       loader.classList.add('hidden');
-      iframe.src = '';
+
+      try {
+        if (iframe.contentWindow) {
+          iframe.contentWindow.location.replace('about:blank');
+        } else {
+          iframe.removeAttribute('src');
+        }
+      } catch (e) {
+        iframe.src = 'about:blank';
+      }
     }
 
     function openSpecialGiftPortal() {
@@ -2581,7 +2603,7 @@
     }
 
     function enterSpecialGiftNow() {
-      openApp(SPECIAL_GIFT_URL, 'Entering Special Gift...');
+      openApp(SPECIAL_GIFT_URL, 'Entering Special Gift...', true);
     }
 
     window.addEventListener('popstate', function () {
