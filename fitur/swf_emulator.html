@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Arcade SWF - Emulator Flash Mobile</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Space Grotesk -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Konfigurasi Ruffle sebelum memuat library -->
+    <script>
+        window.RufflePlayer = window.RufflePlayer || {};
+        window.RufflePlayer.config = {
+            publicPath: "https://unpkg.com/@ruffle-rs/ruffle",
+            polyfills: true,
+            autoplay: "on",
+            unmuteOverlay: "visible",
+            backgroundColor: "#09090b",
+            letterbox: "on",
+            warnOnUnsupportedContent: false,
+            contextMenu: "off",
+            showSwfDownload: false,
+            upgradeToHttps: window.location.protocol === "https:",
+            scale: "showAll",
+            quality: "high",
+            favorFlash: false
+        };
+    </script>
+    <!-- Library Ruffle dari CDN -->
+    <script src="https://unpkg.com/@ruffle-rs/ruffle" id="ruffle-script" onerror="window.ruffleLoadFailed = true;"></script>
+
+    <style>
+        /* Styling Kustom bertema Dark Arcade & Optimalisasi Layar Sentuh */
+        :root {
+            --bg-dark: #09090b;
+            --surface: #18181b;
+            --accent: #6366f1;
+            --accent-glow: rgba(99, 102, 241, 0.45);
+        }
+
+        html, body {
+            background-color: var(--bg-dark);
+            color: #f4f4f5;
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            height: 100dvh;
+            width: 100%;
+            overflow: hidden;
+            overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-display {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+
+        /* Mencegah zoom/scroll/seleksi teks saat bermain di HP */
+        .game-touch-area {
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        /* Pastikan player Ruffle mengisi penuh container */
+        #ruffle-container ruffle-player,
+        #ruffle-container object,
+        #ruffle-container embed {
+            width: 100% !important;
+            height: 100% !important;
+            display: block;
+            touch-action: manipulation;
+        }
+
+        /* Tombol Gamepad Virtual bergaya Arcade */
+        .vpad-btn {
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            background: rgba(24, 24, 27, 0.72);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1.5px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            transition: transform 0.06s ease, background-color 0.06s ease, border-color 0.06s ease;
+        }
+
+        .vpad-btn:active,
+        .vpad-btn.active {
+            transform: scale(0.92);
+            background: rgba(99, 102, 241, 0.65);
+            border-color: rgba(165, 180, 252, 0.9);
+            box-shadow: 0 0 16px var(--accent-glow);
+        }
+
+        /* Scrollbar halus untuk daftar game */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 999px;
+        }
+
+        /* Animasi Drag & Drop */
+        .drag-active {
+            border-color: #818cf8 !important;
+            background-color: rgba(99, 102, 241, 0.12) !important;
+            box-shadow: inset 0 0 30px rgba(99, 102, 241, 0.25);
+        }
+
+        /* Glow neon halus */
+        .neon-border {
+            box-shadow: 0 0 25px -5px rgba(99, 102, 241, 0.3);
+        }
+    </style>
+</head>
+<body class="flex flex-col game-touch-area">
+
+    <!-- Input File Tersembunyi (Mendukung Multiple SWF) -->
+    <input type="file" id="swf-file-input" accept=".swf,application/x-shockwave-flash" multiple class="hidden">
+
+    <!-- HEADER / TOOLBAR ATAS RINGKAS -->
+    <header class="shrink-0 h-14 px-3 bg-zinc-900/95 border-b border-zinc-800/80 flex items-center justify-between gap-2 z-30">
+        <!-- Logo & Judul Game Aktif -->
+        <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shrink-0 shadow-lg shadow-indigo-500/20">
+                <i data-lucide="zap" class="w-4 h-4 text-white fill-white"></i>
+            </div>
+            <div class="min-w-0">
+                <h1 class="font-display font-bold text-sm leading-tight text-white tracking-tight truncate" id="active-game-title">Arcade SWF</h1>
+                <p class="text-[11px] text-zinc-400 leading-tight truncate" id="active-game-subtitle">Emulator Flash Mobile</p>
+            </div>
+        </div>
+
+        <!-- Tombol Aksi Cepat -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <!-- Tambah File SWF -->
+            <button id="btn-upload-top" title="Tambah File .SWF" class="h-9 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">Tambah</span>
+            </button>
+
+            <!-- Daftar Game (Playlist) -->
+            <button id="btn-playlist" title="Daftar Game" class="h-9 px-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 border border-zinc-700/70 text-xs font-medium flex items-center gap-1.5 transition relative">
+                <i data-lucide="list-video" class="w-4 h-4"></i>
+                <span class="hidden md:inline">Daftar</span>
+                <span id="playlist-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-indigo-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+            </button>
+
+            <!-- Toggle Gamepad Virtual -->
+            <button id="btn-gamepad" title="Tampilkan/Sembunyikan Gamepad" class="h-9 w-9 rounded-lg bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-300 border border-zinc-700/70 flex items-center justify-center transition">
+                <i data-lucide="gamepad-2" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Ulangi / Reload Game -->
+            <button id="btn-reload" title="Ulangi Game" class="h-9 w-9 rounded-lg bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-300 border border-zinc-700/70 flex items-center justify-center transition disabled:opacity-40" disabled>
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Mute / Unmute Audio -->
+            <button id="btn-mute" title="Mute / Unmute Suara" class="h-9 w-9 rounded-lg bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-300 border border-zinc-700/70 flex items-center justify-center transition disabled:opacity-40" disabled>
+                <i data-lucide="volume-2" class="w-4 h-4" id="icon-volume"></i>
+            </button>
+
+            <!-- Layar Penuh (Fullscreen) -->
+            <button id="btn-fullscreen" title="Layar Penuh" class="h-9 w-9 rounded-lg bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-300 border border-zinc-700/70 flex items-center justify-center transition">
+                <i data-lucide="maximize" class="w-4 h-4" id="icon-fullscreen"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- AREA UTAMA (PLAYER & WELCOME SCREEN) -->
+    <main id="player-stage" class="relative flex-1 w-full bg-zinc-950 overflow-hidden flex items-center justify-center">
+        
+        <!-- 1. Wadah Ruffle Player -->
+        <div id="ruffle-container" class="w-full h-full hidden items-center justify-center bg-zinc-950"></div>
+
+        <!-- 2. Tampilan Awal (Sebelum File Dipilih) & Drop Zone -->
+        <div id="welcome-screen" class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6 overflow-y-auto custom-scroll">
+            <div id="drop-zone" class="w-full max-w-lg rounded-3xl bg-zinc-900/90 border-2 border-dashed border-zinc-700/80 p-6 sm:p-8 text-center neon-border transition-all duration-200">
+                
+                <!-- Ikon Utama -->
+                <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-indigo-500/30 flex items-center justify-center">
+                    <i data-lucide="flame" class="w-8 h-8 text-indigo-400"></i>
+                </div>
+
+                <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-2">Mainkan Game SWF di HP</h2>
+                <p class="text-sm text-zinc-400 mb-5">
+                    Pilih dari katalog online GitHub, koleksi pribadi, atau muat file <span class="text-indigo-400 font-semibold">.swf</span> langsung dari memori HP.
+                </p>
+
+                <!-- Tombol Aksi Utama -->
+                <div class="space-y-2.5 mb-6">
+                    <button id="btn-browse-online" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.98] text-white font-bold text-sm sm:text-base shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2.5 transition">
+                        <i data-lucide="globe" class="w-5 h-5"></i>
+                        <span id="online-btn-label">Memuat Katalog Online...</span>
+                    </button>
+
+                    <button id="btn-browse-personal" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-600/90 to-orange-600/90 hover:from-amber-500 hover:to-orange-500 active:scale-[0.98] text-white font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-amber-600/20 transition">
+                        <i data-lucide="star" class="w-4 h-4"></i>
+                        <span id="personal-btn-label">Memuat Koleksi Pribadi...</span>
+                    </button>
+
+                    <button id="btn-upload-hero" class="w-full py-3 px-6 rounded-2xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 active:scale-[0.98] text-zinc-200 font-semibold text-sm flex items-center justify-center gap-2 transition">
+                        <i data-lucide="folder-open" class="w-4 h-4"></i>
+                        <span>Pilih File .SWF Lokal</span>
+                    </button>
+                </div>
+
+                <!-- Panduan Singkat -->
+                <div class="text-left bg-zinc-950/60 rounded-2xl p-4 border border-zinc-800/80 space-y-2.5 text-xs sm:text-sm text-zinc-300">
+                    <div class="flex items-start gap-2.5">
+                        <span class="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">1</span>
+                        <p>Ketuk <strong>Buka Katalog Online</strong> atau <strong>Koleksi Pribadi</strong> untuk memainkan game langsung dari GitHub tanpa memenuhi memori HP.</p>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <span class="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">2</span>
+                        <p>Game bertipe <em>point-and-click</em> (seperti <strong>Trollface Quest</strong>, <strong>The Impossible Quiz</strong>, atau <strong>Animator vs Animation</strong>) bisa langsung dimainkan dengan sentuhan layar.</p>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <span class="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">3</span>
+                        <p>Untuk game aksi/arcade, aktifkan tombol <strong>Gamepad</strong> <i data-lucide="gamepad-2" class="w-3.5 h-3.5 inline text-indigo-400"></i> di kanan atas dan putar HP ke mode <em>landscape</em>.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Overlay Peringatan Error (Ruffle Gagal / Repo Dihapus / File Bermasalah) -->
+        <div id="error-banner" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md rounded-2xl bg-red-950/95 border border-red-500/50 backdrop-blur-md p-4 shadow-2xl">
+            <div class="flex items-start gap-3">
+                <i data-lucide="alert-triangle" class="w-5 h-5 text-red-400 shrink-0 mt-0.5"></i>
+                <div class="flex-1 min-w-0">
+                    <h3 class="text-sm font-bold text-red-200" id="error-title">Terjadi Kesalahan</h3>
+                    <p class="text-xs text-red-300/90 mt-1 leading-relaxed" id="error-message">Tidak dapat memuat emulator.</p>
+                </div>
+                <button id="btn-close-error" class="text-red-300 hover:text-white p-1">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 4. Overlay Loading Saat Membaca File SWF -->
+        <div id="loading-overlay" class="hidden absolute inset-0 bg-zinc-950/80 backdrop-blur-sm z-40 flex flex-col items-center justify-center gap-3">
+            <div class="w-10 h-10 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
+            <p class="text-sm font-medium text-zinc-200" id="loading-text">Memuat game SWF...</p>
+        </div>
+
+        <!-- 5. KONTROL VIRTUAL SENTUH (GAMEPAD ON-SCREEN) - Default Tersembunyi -->
+        <div id="virtual-gamepad" class="hidden pointer-events-none absolute inset-x-0 bottom-0 p-4 sm:p-6 flex items-end justify-between z-20">
+            <!-- D-Pad Kiri Bawah -->
+            <div class="pointer-events-auto grid grid-cols-3 grid-rows-3 gap-1.5 w-36 h-36 sm:w-44 sm:h-44 opacity-85">
+                <div></div>
+                <button class="vpad-btn rounded-xl flex items-center justify-center text-white" data-key="ArrowUp" data-code="ArrowUp" data-keycode="38" aria-label="Atas">
+                    <i data-lucide="chevron-up" class="w-7 h-7"></i>
+                </button>
+                <div></div>
+
+                <button class="vpad-btn rounded-xl flex items-center justify-center text-white" data-key="ArrowLeft" data-code="ArrowLeft" data-keycode="37" aria-label="Kiri">
+                    <i data-lucide="chevron-left" class="w-7 h-7"></i>
+                </button>
+                <div class="flex items-center justify-center">
+                    <div class="w-4 h-4 rounded-full bg-zinc-800/70 border border-zinc-700"></div>
+                </div>
+                <button class="vpad-btn rounded-xl flex items-center justify-center text-white" data-key="ArrowRight" data-code="ArrowRight" data-keycode="39" aria-label="Kanan">
+                    <i data-lucide="chevron-right" class="w-7 h-7"></i>
+                </button>
+
+                <div></div>
+                <button class="vpad-btn rounded-xl flex items-center justify-center text-white" data-key="ArrowDown" data-code="ArrowDown" data-keycode="40" aria-label="Bawah">
+                    <i data-lucide="chevron-down" class="w-7 h-7"></i>
+                </button>
+                <div></div>
+            </div>
+
+            <!-- Tombol Aksi Kanan Bawah -->
+            <div class="pointer-events-auto flex flex-col items-end gap-2.5 opacity-85">
+                <!-- Baris Atas: Esc, Z, X -->
+                <div class="flex items-center gap-2">
+                    <button class="vpad-btn h-10 px-3 rounded-xl text-xs font-bold text-zinc-200" data-key="Escape" data-code="Escape" data-keycode="27">ESC</button>
+                    <button class="vpad-btn w-12 h-12 rounded-full text-sm font-bold text-white" data-key="z" data-code="KeyZ" data-keycode="90">Z</button>
+                    <button class="vpad-btn w-12 h-12 rounded-full text-sm font-bold text-white" data-key="x" data-code="KeyX" data-keycode="88">X</button>
+                </div>
+                <!-- Baris Bawah: Enter & Space -->
+                <div class="flex items-center gap-2">
+                    <button class="vpad-btn h-12 px-4 rounded-xl text-xs font-bold text-white" data-key="Enter" data-code="Enter" data-keycode="13">ENTER</button>
+                    <button class="vpad-btn h-12 px-5 rounded-xl text-xs font-bold text-indigo-200 border-indigo-400/50" data-key=" " data-code="Space" data-keycode="32">SPACE</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. PANEL / DRAWER DAFTAR GAME (PLAYLIST) -->
+        <div id="playlist-backdrop" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-40"></div>
+        <aside id="playlist-drawer" class="fixed top-0 right-0 h-full w-80 max-w-[85vw] bg-zinc-900 border-l border-zinc-800 z-50 transform translate-x-full transition-transform duration-250 ease-out flex flex-col shadow-2xl">
+            <div class="h-14 px-4 border-b border-zinc-800 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="list-video" class="w-4 h-4 text-indigo-400"></i>
+                    <h2 class="font-display font-bold text-sm text-white">Daftar Game (<span id="playlist-count-text">0</span>)</h2>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button id="btn-refresh-repo" title="Muat Ulang dari GitHub" class="w-8 h-8 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-400 hover:text-white">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    </button>
+                    <button id="btn-close-playlist" class="w-8 h-8 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-400 hover:text-white">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filter Sumber Game -->
+            <div class="px-3 pt-3 pb-1 flex items-center gap-1.5 shrink-0">
+                <button data-filter="all" class="source-filter-btn flex-1 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white border border-indigo-500 transition">Semua</button>
+                <button data-filter="github" class="source-filter-btn flex-1 py-1.5 rounded-lg text-[11px] font-semibold bg-zinc-800 text-zinc-400 border border-zinc-700/70 hover:text-zinc-200 transition">Online</button>
+                <button data-filter="personal" class="source-filter-btn flex-1 py-1.5 rounded-lg text-[11px] font-semibold bg-zinc-800 text-zinc-400 border border-zinc-700/70 hover:text-zinc-200 transition">Pribadi</button>
+                <button data-filter="local" class="source-filter-btn flex-1 py-1.5 rounded-lg text-[11px] font-semibold bg-zinc-800 text-zinc-400 border border-zinc-700/70 hover:text-zinc-200 transition">Lokal</button>
+            </div>
+
+            <!-- Kolom Pencarian Game -->
+            <div class="p-3 pb-2 border-b border-zinc-800/70 shrink-0">
+                <div class="relative">
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="playlist-search" placeholder="Cari nama game..." class="w-full h-9 pl-9 pr-3 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-indigo-500 focus:outline-none text-xs text-zinc-100 placeholder-zinc-500">
+                </div>
+            </div>
+
+            <!-- Daftar Item SWF -->
+            <div id="playlist-items" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2">
+                <div id="playlist-empty" class="py-12 text-center text-zinc-500 text-xs px-4">
+                    <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+                    Belum ada game yang dimuat.<br>Ketuk tombol refresh atau tambahkan file .swf lokal.
+                </div>
+            </div>
+
+            <!-- Footer Drawer -->
+            <div class="p-3 border-t border-zinc-800 shrink-0 space-y-2">
+                <button id="btn-upload-drawer" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center gap-2 transition">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>Tambah File .SWF Lokal</span>
+                </button>
+                <p class="text-[10px] text-center text-zinc-500 truncate">Online &amp; bbckarawang.github.io/swf-collection</p>
+            </div>
+        </aside>
+
+        <!-- Toast Notifikasi Ringkas -->
+        <div id="toast" class="pointer-events-none opacity-0 transition-opacity duration-200 fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-zinc-800/95 border border-zinc-700 text-zinc-100 text-xs font-medium shadow-xl whitespace-nowrap">
+            Notifikasi
+        </div>
+    </main>
+
+    <script>
+        // Inisialisasi ikon Lucide
+        lucide.createIcons();
+
+        // Konfigurasi Repository GitHub Publik
+        const GITHUB_REPO_API = "https://api.github.com/repos/AmmarSAA/Flash-Games-Directory/contents/";
+        const GITHUB_RAW_BASE = "https://raw.githubusercontent.com/AmmarSAA/Flash-Games-Directory/main/";
+
+        // Konfigurasi Koleksi Pribadi (bbckarawang/swf-collection)
+        const PERSONAL_REPO_API = "https://api.github.com/repos/bbckarawang/swf-collection/contents/";
+        const PERSONAL_PAGES_BASE = "https://bbckarawang.github.io/swf-collection/";
+
+        // State Aplikasi
+        const state = {
+            playlist: [],       // Array of { id, name, rawName, size, source: 'github' | 'personal' | 'local', file, url }
+            activeIndex: -1,    // Indeks game yang sedang dimainkan
+            searchQuery: '',    // Filter pencarian playlist
+            sourceFilter: 'all', // Filter sumber: 'all' | 'github' | 'personal' | 'local'
+            player: null,       // Instance ruffle-player
+            isMuted: false,     // Status audio
+            isGamepadVisible: false,
+            isLoadingRepo: false,
+            isLoadingPersonal: false
+        };
+
+        // Elemen DOM
+        const el = {
+            fileInput: document.getElementById('swf-file-input'),
+            ruffleContainer: document.getElementById('ruffle-container'),
+            welcomeScreen: document.getElementById('welcome-screen'),
+            dropZone: document.getElementById('drop-zone'),
+            playerStage: document.getElementById('player-stage'),
+            activeTitle: document.getElementById('active-game-title'),
+            activeSubtitle: document.getElementById('active-game-subtitle'),
+            btnUploadTop: document.getElementById('btn-upload-top'),
+            btnUploadHero: document.getElementById('btn-upload-hero'),
+            btnUploadDrawer: document.getElementById('btn-upload-drawer'),
+            btnBrowseOnline: document.getElementById('btn-browse-online'),
+            onlineBtnLabel: document.getElementById('online-btn-label'),
+            btnBrowsePersonal: document.getElementById('btn-browse-personal'),
+            personalBtnLabel: document.getElementById('personal-btn-label'),
+            btnPlaylist: document.getElementById('btn-playlist'),
+            btnClosePlaylist: document.getElementById('btn-close-playlist'),
+            btnRefreshRepo: document.getElementById('btn-refresh-repo'),
+            playlistDrawer: document.getElementById('playlist-drawer'),
+            playlistBackdrop: document.getElementById('playlist-backdrop'),
+            playlistSearch: document.getElementById('playlist-search'),
+            playlistItems: document.getElementById('playlist-items'),
+            playlistEmpty: document.getElementById('playlist-empty'),
+            playlistBadge: document.getElementById('playlist-badge'),
+            playlistCountText: document.getElementById('playlist-count-text'),
+            btnGamepad: document.getElementById('btn-gamepad'),
+            virtualGamepad: document.getElementById('virtual-gamepad'),
+            btnReload: document.getElementById('btn-reload'),
+            btnMute: document.getElementById('btn-mute'),
+            iconVolume: document.getElementById('icon-volume'),
+            btnFullscreen: document.getElementById('btn-fullscreen'),
+            iconFullscreen: document.getElementById('icon-fullscreen'),
+            errorBanner: document.getElementById('error-banner'),
+            errorTitle: document.getElementById('error-title'),
+            errorMessage: document.getElementById('error-message'),
+            btnCloseError: document.getElementById('btn-close-error'),
+            loadingOverlay: document.getElementById('loading-overlay'),
+            loadingText: document.getElementById('loading-text'),
+            toast: document.getElementById('toast')
+        };
+
+        // Fungsi Helper Notifikasi Toast
+        let toastTimer = null;
+        function showToast(msg) {
+            el.toast.textContent = msg;
+            el.toast.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.toast.classList.add('opacity-0');
+            }, 2800);
+        }
+
+        // Fungsi Helper Error Banner
+        function showError(title, message) {
+            el.errorTitle.textContent = title;
+            el.errorMessage.textContent = message;
+            el.errorBanner.classList.remove('hidden');
+        }
+
+        function hideError() {
+            el.errorBanner.classList.add('hidden');
+        }
+
+        el.btnCloseError.addEventListener('click', hideError);
+
+        // Format Ukuran File
+        function formatBytes(bytes) {
+            if (!bytes || bytes === 0) return 'Online';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        // Format Nama Game agar lebih rapi dibaca
+        function prettyGameName(filename) {
+            return filename
+                .replace(/\.swf$/i, '')
+                .replace(/[_-]+/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        // Cek ketersediaan Ruffle
+        function checkRuffleAvailable() {
+            if (window.ruffleLoadFailed || !window.RufflePlayer || typeof window.RufflePlayer.newest !== 'function') {
+                showError(
+                    'Emulator Ruffle Gagal Dimuat',
+                    'Pastikan HP terhubung ke internet dan browser tidak memblokir CDN (unpkg.com/@ruffle-rs/ruffle).'
+                );
+                return false;
+            }
+            return true;
+        }
+
+        // Helper untuk menggabungkan ulang playlist tanpa menghilangkan sumber lain
+        function updatePlaylistSource(sourceType, newItems) {
+            const activeItem = state.activeIndex >= 0 ? state.playlist[state.activeIndex] : null;
+            const localGames = sourceType === 'local' ? newItems : state.playlist.filter(item => item.source === 'local');
+            const personalGames = sourceType === 'personal' ? newItems : state.playlist.filter(item => item.source === 'personal');
+            const githubGames = sourceType === 'github' ? newItems : state.playlist.filter(item => item.source === 'github');
+
+            state.playlist = [...localGames, ...personalGames, ...githubGames];
+
+            if (activeItem) {
+                state.activeIndex = state.playlist.findIndex(item => item.id === activeItem.id);
+            }
+        }
+
+        // --- AMBIL DAFTAR GAME DARI GITHUB REPOSITORY PUBLIK ---
+
+        async function loadGamesFromGitHub(isManualRefresh = false) {
+            if (state.isLoadingRepo) return;
+            state.isLoadingRepo = true;
+            el.onlineBtnLabel.textContent = 'Memuat Katalog Online...';
+
+            try {
+                const res = await fetch(GITHUB_REPO_API);
+
+                if (res.status === 404) {
+                    el.onlineBtnLabel.textContent = 'Repository Tidak Tersedia';
+                    showError(
+                        'Repository Tidak Ditemukan',
+                        'Repository public sudah dihapus atau berubah menjadi private.'
+                    );
+                    showToast('Repository public sudah dihapus atau berubah private.');
+                    return;
+                }
+
+                if (res.status === 403) {
+                    el.onlineBtnLabel.textContent = 'Batas Akses GitHub Tercapai';
+                    showError(
+                        'Rate Limit GitHub API',
+                        'Terlalu banyak permintaan ke GitHub API. Coba lagi beberapa menit lagi atau pilih file .swf lokal.'
+                    );
+                    return;
+                }
+
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+
+                const files = await res.json();
+                if (!Array.isArray(files)) {
+                    throw new Error('Format respons GitHub tidak sesuai');
+                }
+
+                const githubGames = files
+                    .filter(file => file.type === 'file' && file.name.toLowerCase().endsWith('.swf'))
+                    .map(file => ({
+                        id: 'gh-' + file.sha,
+                        name: prettyGameName(file.name),
+                        rawName: file.name,
+                        size: file.size || 0,
+                        source: 'github',
+                        file: null,
+                        url: GITHUB_RAW_BASE + encodeURIComponent(file.name)
+                    }))
+                    .sort((a, b) => a.name.localeCompare(b.name));
+
+                if (githubGames.length === 0) {
+                    el.onlineBtnLabel.textContent = 'Tidak Ada File SWF';
+                    showToast('Tidak ditemukan file .swf di repository.');
+                    return;
+                }
+
+                updatePlaylistSource('github', githubGames);
+
+                el.onlineBtnLabel.textContent = `Buka Katalog Online (${githubGames.length} Game)`;
+                renderPlaylist();
+
+                if (isManualRefresh) {
+                    showToast(`${githubGames.length} game online dimuat ulang`);
+                }
+            } catch (err) {
+                console.error('Gagal memuat daftar dari GitHub:', err);
+                el.onlineBtnLabel.textContent = 'Coba Muat Ulang Katalog';
+                showError(
+                    'Gagal Menghubungkan ke GitHub',
+                    'Repository tidak dapat diakses atau koneksi internet sedang bermasalah.'
+                );
+            } finally {
+                state.isLoadingRepo = false;
+            }
+        }
+
+        // --- AMBIL DAFTAR GAME DARI KOLEKSI PRIBADI (bbckarawang/swf-collection) ---
+
+        async function loadGamesFromPersonal(isManualRefresh = false) {
+            if (state.isLoadingPersonal) return;
+            state.isLoadingPersonal = true;
+            el.personalBtnLabel.textContent = 'Memuat Koleksi Pribadi...';
+
+            try {
+                const res = await fetch(PERSONAL_REPO_API);
+
+                if (res.status === 404) {
+                    el.personalBtnLabel.textContent = 'Koleksi Pribadi Belum Tersedia';
+                    if (isManualRefresh) {
+                        showError(
+                            'Koleksi Pribadi Tidak Ditemukan',
+                            'Repo bbckarawang/swf-collection belum dibuat, kosong, atau masih private.'
+                        );
+                    }
+                    return;
+                }
+
+                if (res.status === 403) {
+                    el.personalBtnLabel.textContent = 'Batas Akses GitHub Tercapai';
+                    if (isManualRefresh) {
+                        showError(
+                            'Rate Limit GitHub API',
+                            'Terlalu banyak permintaan ke GitHub API. Coba lagi beberapa menit lagi.'
+                        );
+                    }
+                    return;
+                }
+
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+
+                const files = await res.json();
+                if (!Array.isArray(files)) {
+                    throw new Error('Format respons GitHub tidak sesuai');
+                }
+
+                const personalGames = files
+                    .filter(file => file.type === 'file' && file.name.toLowerCase().endsWith('.swf'))
+                    .map(file => ({
+                        id: 'ps-' + file.sha,
+                        name: prettyGameName(file.name),
+                        rawName: file.name,
+                        size: file.size || 0,
+                        source: 'personal',
+                        file: null,
+                        url: PERSONAL_PAGES_BASE + encodeURIComponent(file.name)
+                    }))
+                    .sort((a, b) => a.name.localeCompare(b.name));
+
+                if (personalGames.length === 0) {
+                    el.personalBtnLabel.textContent = 'Koleksi Pribadi (0 Game)';
+                    if (isManualRefresh) {
+                        showToast('Belum ada file .swf di repo swf-collection.');
+                    }
+                    return;
+                }
+
+                updatePlaylistSource('personal', personalGames);
+
+                el.personalBtnLabel.textContent = `Koleksi Pribadi (${personalGames.length} Game)`;
+                renderPlaylist();
+
+                if (isManualRefresh) {
+                    showToast(`${personalGames.length} game pribadi dimuat ulang`);
+                }
+            } catch (err) {
+                console.error('Gagal memuat koleksi pribadi:', err);
+                el.personalBtnLabel.textContent = 'Coba Muat Koleksi Pribadi';
+                if (isManualRefresh) {
+                    showError(
+                        'Gagal Memuat Koleksi Pribadi',
+                        'Repo bbckarawang/swf-collection tidak dapat diakses atau koneksi bermasalah.'
+                    );
+                }
+            } finally {
+                state.isLoadingPersonal = false;
+            }
+        }
+
+        window.addEventListener('load', () => {
+            if (window.ruffleLoadFailed) {
+                checkRuffleAvailable();
+            }
+            loadGamesFromGitHub(false);
+            loadGamesFromPersonal(false);
+        });
+
+        function setSourceFilter(filter) {
+            state.sourceFilter = filter;
+            document.querySelectorAll('.source-filter-btn').forEach(btn => {
+                const isActive = btn.dataset.filter === filter;
+                btn.className = `source-filter-btn flex-1 py-1.5 rounded-lg text-[11px] font-semibold transition border ${
+                    isActive
+                        ? 'bg-indigo-600 text-white border-indigo-500'
+                        : 'bg-zinc-800 text-zinc-400 border-zinc-700/70 hover:text-zinc-200'
+                }`;
+            });
+            renderPlaylist();
+        }
+
+        document.querySelectorAll('.source-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => setSourceFilter(btn.dataset.filter));
+        });
+
+        el.btnBrowseOnline.addEventListener('click', () => {
+            setSourceFilter('github');
+            if (state.playlist.some(item => item.source === 'github')) {
+                openPlaylist();
+            } else {
+                loadGamesFromGitHub(true).then(() => openPlaylist());
+            }
+        });
+
+        el.btnBrowsePersonal.addEventListener('click', () => {
+            setSourceFilter('personal');
+            if (state.playlist.some(item => item.source === 'personal')) {
+                openPlaylist();
+            } else {
+                loadGamesFromPersonal(true).then(() => openPlaylist());
+            }
+        });
+
+        el.btnRefreshRepo.addEventListener('click', () => {
+            loadGamesFromGitHub(true);
+            loadGamesFromPersonal(true);
+        });
+
+        // --- MANAJEMEN FILE LOKAL & PLAYLIST ---
+
+        function triggerFileSelect() {
+            el.fileInput.value = '';
+            el.fileInput.click();
+        }
+
+        el.btnUploadTop.addEventListener('click', triggerFileSelect);
+        el.btnUploadHero.addEventListener('click', triggerFileSelect);
+        el.btnUploadDrawer.addEventListener('click', triggerFileSelect);
+
+        el.fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files.length > 0) {
+                handleFilesAdded(e.target.files);
+            }
+        });
+
+        // Drag & Drop pada seluruh area player
+        ['dragenter', 'dragover'].forEach(evtName => {
+            el.playerStage.addEventListener(evtName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                el.dropZone.classList.add('drag-active');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(evtName => {
+            el.playerStage.addEventListener(evtName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                el.dropZone.classList.remove('drag-active');
+            });
+        });
+
+        el.playerStage.addEventListener('drop', (e) => {
+            const files = e.dataTransfer && e.dataTransfer.files;
+            if (files && files.length > 0) {
+                handleFilesAdded(files);
+            }
+        });
+
+        function handleFilesAdded(fileList) {
+            const swfFiles = Array.from(fileList).filter(file => 
+                file.name.toLowerCase().endsWith('.swf') || file.type === 'application/x-shockwave-flash'
+            );
+
+            if (swfFiles.length === 0) {
+                showError('Format Tidak Didukung', 'Silakan pilih file berekstensi .swf (Flash game).');
+                return;
+            }
+
+            const firstNewItems = swfFiles.map(file => ({
+                id: 'local-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+                name: prettyGameName(file.name),
+                rawName: file.name,
+                size: file.size,
+                source: 'local',
+                file: file,
+                url: null
+            }));
+
+            // Taruh file lokal di paling atas daftar agar mudah ditemukan
+            state.playlist = [...firstNewItems, ...state.playlist];
+            if (state.activeIndex !== -1) {
+                state.activeIndex += firstNewItems.length;
+            }
+
+            setSourceFilter('all');
+            showToast(`${swfFiles.length} game SWF lokal ditambahkan`);
+
+            if (state.activeIndex === -1) {
+                loadGameAtIndex(0);
+            } else {
+                openPlaylist();
+            }
+        }
+
+        // Filter pencarian playlist
+        el.playlistSearch.addEventListener('input', (e) => {
+            state.searchQuery = e.target.value.trim().toLowerCase();
+            renderPlaylist();
+        });
+
+        function renderPlaylist() {
+            const totalCount = state.playlist.length;
+            el.playlistCountText.textContent = totalCount;
+            
+            if (totalCount > 0) {
+                el.playlistBadge.textContent = totalCount;
+                el.playlistBadge.classList.remove('hidden');
+            } else {
+                el.playlistBadge.classList.add('hidden');
+            }
+
+            const filtered = state.playlist
+                .map((item, originalIndex) => ({ item, originalIndex }))
+                .filter(({ item }) => {
+                    const matchSource = state.sourceFilter === 'all' || item.source === state.sourceFilter;
+                    const matchSearch = !state.searchQuery || item.name.toLowerCase().includes(state.searchQuery);
+                    return matchSource && matchSearch;
+                });
+
+            if (filtered.length === 0) {
+                el.playlistEmpty.classList.remove('hidden');
+            } else {
+                el.playlistEmpty.classList.add('hidden');
+            }
+
+            // Hapus item lama (kecuali placeholder empty)
+            Array.from(el.playlistItems.querySelectorAll('.playlist-item')).forEach(node => node.remove());
+
+            filtered.forEach(({ item, originalIndex }) => {
+                const isActive = originalIndex === state.activeIndex;
+                let badgeClass = 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30';
+                let badgeText = 'Online';
+                let itemIcon = 'globe';
+
+                if (item.source === 'local') {
+                    badgeClass = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+                    badgeText = 'Lokal';
+                    itemIcon = 'file-code';
+                } else if (item.source === 'personal') {
+                    badgeClass = 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+                    badgeText = 'Pribadi';
+                    itemIcon = 'star';
+                }
+
+                const btn = document.createElement('button');
+                btn.className = `playlist-item w-full text-left p-3 rounded-xl border transition flex items-center gap-3 ${
+                    isActive 
+                        ? 'bg-indigo-600/20 border-indigo-500/60 text-white' 
+                        : 'bg-zinc-800/50 border-zinc-800 hover:bg-zinc-800 text-zinc-300'
+                }`;
+                btn.innerHTML = `
+                    <div class="w-8 h-8 rounded-lg shrink-0 flex items-center justify-center ${isActive ? 'bg-indigo-500 text-white' : 'bg-zinc-700/70 text-zinc-400'}">
+                        <i data-lucide="${isActive ? 'play' : itemIcon}" class="w-4 h-4"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-semibold truncate capitalize">${item.name}</div>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                            <span class="px-1.5 py-0.2 rounded text-[9px] font-semibold border ${badgeClass}">${badgeText}</span>
+                            <span class="text-[10px] ${isActive ? 'text-indigo-300' : 'text-zinc-500'} truncate">${formatBytes(item.size)}</span>
+                        </div>
+                    </div>
+                `;
+                btn.addEventListener('click', () => {
+                    loadGameAtIndex(originalIndex);
+                    closePlaylist();
+                });
+                el.playlistItems.appendChild(btn);
+            });
+
+            lucide.createIcons();
+        }
+
+        // --- PEMUATAN GAME KE RUFFLE ---
+
+        async function loadGameAtIndex(index) {
+            if (index < 0 || index >= state.playlist.length) return;
+            if (!checkRuffleAvailable()) return;
+
+            hideError();
+            const item = state.playlist[index];
+            state.activeIndex = index;
+
+            // Update UI
+            el.loadingText.textContent = `Memuat ${item.name}...`;
+            el.loadingOverlay.classList.remove('hidden');
+            el.welcomeScreen.classList.add('hidden');
+            el.ruffleContainer.classList.remove('hidden');
+            el.ruffleContainer.classList.add('flex');
+
+            let sourceLabel = 'GitHub Online';
+            if (item.source === 'personal') sourceLabel = 'Koleksi Pribadi';
+            else if (item.source === 'local') sourceLabel = 'File Lokal';
+
+            el.activeTitle.textContent = item.name;
+            el.activeSubtitle.textContent = `${formatBytes(item.size)} • ${sourceLabel}`;
+            el.btnReload.disabled = false;
+            el.btnMute.disabled = false;
+
+            renderPlaylist();
+
+            try {
+                // Bersihkan player sebelumnya agar tidak menumpuk memori
+                el.ruffleContainer.innerHTML = '';
+                const ruffle = window.RufflePlayer.newest();
+                const player = ruffle.createPlayer();
+                
+                player.style.width = '100%';
+                player.style.height = '100%';
+                el.ruffleContainer.appendChild(player);
+                state.player = player;
+
+                // Terapkan status mute jika sebelumnya di-mute
+                if (typeof player.volume !== 'undefined') {
+                    player.volume = state.isMuted ? 0 : 1;
+                }
+
+                if (item.source === 'github' || item.source === 'personal') {
+                    // Muat langsung dari URL raw GitHub atau GitHub Pages pribadi
+                    await player.load({
+                        url: item.url,
+                        autoplay: "on",
+                        unmuteOverlay: "visible",
+                        letterbox: "on",
+                        quality: "high",
+                        scale: "showAll",
+                        warnOnUnsupportedContent: false
+                    });
+                } else {
+                    // Baca file lokal sebagai ArrayBuffer lalu muat ke Ruffle
+                    const arrayBuffer = await readFileAsArrayBuffer(item.file);
+                    try {
+                        await player.load({
+                            data: new Uint8Array(arrayBuffer),
+                            autoplay: "on",
+                            unmuteOverlay: "visible",
+                            letterbox: "on",
+                            quality: "high",
+                            scale: "showAll",
+                            warnOnUnsupportedContent: false
+                        });
+                    } catch (dataErr) {
+                        console.warn('Fallback ke URL.createObjectURL:', dataErr);
+                        if (!item.url) {
+                            item.url = URL.createObjectURL(item.file);
+                        }
+                        await player.load(item.url);
+                    }
+                }
+
+                el.loadingOverlay.classList.add('hidden');
+                showToast(`Memainkan: ${item.name}`);
+            } catch (err) {
+                console.error('Gagal memuat SWF:', err);
+                el.loadingOverlay.classList.add('hidden');
+                let errDetail = `File "${item.rawName}" mungkin rusak atau menggunakan fitur Flash yang belum didukung Ruffle.`;
+                if (item.source === 'github') {
+                    errDetail = `File "${item.rawName}" gagal diunduh. Kemungkinan repository public sudah dihapus atau koneksi terputus.`;
+                } else if (item.source === 'personal') {
+                    errDetail = `File "${item.rawName}" gagal dimuat dari bbckarawang.github.io/swf-collection/. Pastikan GitHub Pages aktif.`;
+                }
+                showError('Gagal Memuat Game SWF', errDetail);
+            }
+        }
+
+        function readFileAsArrayBuffer(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(reader.error || new Error('Gagal membaca file'));
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        // --- KONTROL TOOLBAR ---
+
+        function openPlaylist() {
+            el.playlistBackdrop.classList.remove('hidden');
+            el.playlistDrawer.classList.remove('translate-x-full');
+        }
+
+        function closePlaylist() {
+            el.playlistBackdrop.classList.add('hidden');
+            el.playlistDrawer.classList.add('translate-x-full');
+        }
+
+        el.btnPlaylist.addEventListener('click', openPlaylist);
+        el.btnClosePlaylist.addEventListener('click', closePlaylist);
+        el.playlistBackdrop.addEventListener('click', closePlaylist);
+
+        // Toggle Gamepad Virtual
+        el.btnGamepad.addEventListener('click', () => {
+            state.isGamepadVisible = !state.isGamepadVisible;
+            if (state.isGamepadVisible) {
+                el.virtualGamepad.classList.remove('hidden');
+                el.btnGamepad.classList.add('bg-indigo-600', 'text-white', 'border-indigo-400');
+                el.btnGamepad.classList.remove('bg-zinc-800', 'text-zinc-300');
+                showToast('Gamepad virtual diaktifkan');
+            } else {
+                el.virtualGamepad.classList.add('hidden');
+                el.btnGamepad.classList.remove('bg-indigo-600', 'text-white', 'border-indigo-400');
+                el.btnGamepad.classList.add('bg-zinc-800', 'text-zinc-300');
+                showToast('Gamepad virtual disembunyikan');
+            }
+        });
+
+        // Ulangi / Reload Game
+        el.btnReload.addEventListener('click', () => {
+            if (state.activeIndex !== -1) {
+                loadGameAtIndex(state.activeIndex);
+            }
+        });
+
+        // Mute / Unmute Audio
+        el.btnMute.addEventListener('click', () => {
+            state.isMuted = !state.isMuted;
+            if (state.player && typeof state.player.volume !== 'undefined') {
+                state.player.volume = state.isMuted ? 0 : 1;
+            }
+            el.iconVolume.setAttribute('data-lucide', state.isMuted ? 'volume-x' : 'volume-2');
+            if (state.isMuted) {
+                el.btnMute.classList.add('text-red-400');
+                showToast('Suara dimatikan');
+            } else {
+                el.btnMute.classList.remove('text-red-400');
+                showToast('Suara diaktifkan');
+            }
+            lucide.createIcons();
+        });
+
+        // Layar Penuh (Fullscreen)
+        el.btnFullscreen.addEventListener('click', () => {
+            const target = el.playerStage;
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                if (target.requestFullscreen) {
+                    target.requestFullscreen().catch(() => {});
+                } else if (target.webkitRequestFullscreen) {
+                    target.webkitRequestFullscreen();
+                }
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                }
+            }
+        });
+
+        function updateFullscreenIcon() {
+            const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+            el.iconFullscreen.setAttribute('data-lucide', isFs ? 'minimize' : 'maximize');
+            lucide.createIcons();
+        }
+        document.addEventListener('fullscreenchange', updateFullscreenIcon);
+        document.addEventListener('webkitfullscreenchange', updateFullscreenIcon);
+
+        // --- KONTROL VIRTUAL SENTUH (DISPATCH KEYBOARD EVENT) ---
+
+        function dispatchVirtualKey(type, key, code, keyCode) {
+            const eventInit = {
+                key: key,
+                code: code,
+                keyCode: keyCode,
+                which: keyCode,
+                bubbles: true,
+                cancelable: true,
+                composed: true
+            };
+
+            const event = new KeyboardEvent(type, eventInit);
+            try {
+                Object.defineProperty(event, 'keyCode', { get: () => keyCode });
+                Object.defineProperty(event, 'which', { get: () => keyCode });
+            } catch (e) {}
+
+            window.dispatchEvent(event);
+            document.dispatchEvent(event);
+            if (state.player) {
+                state.player.dispatchEvent(event);
+            }
+        }
+
+        document.querySelectorAll('.vpad-btn').forEach(btn => {
+            const key = btn.dataset.key;
+            const code = btn.dataset.code;
+            const keyCode = parseInt(btn.dataset.keycode, 10);
+
+            const press = (e) => {
+                e.preventDefault();
+                if (!btn.classList.contains('active')) {
+                    btn.classList.add('active');
+                    dispatchVirtualKey('keydown', key, code, keyCode);
+                    if (navigator.vibrate) {
+                        navigator.vibrate(12);
+                    }
+                }
+            };
+
+            const release = (e) => {
+                e.preventDefault();
+                if (btn.classList.contains('active')) {
+                    btn.classList.remove('active');
+                    dispatchVirtualKey('keyup', key, code, keyCode);
+                }
+            };
+
+            btn.addEventListener('pointerdown', press);
+            btn.addEventListener('pointerup', release);
+            btn.addEventListener('pointercancel', release);
+            btn.addEventListener('pointerleave', release);
+            btn.addEventListener('touchstart', press, { passive: false });
+            btn.addEventListener('touchend', release, { passive: false });
+            btn.addEventListener('touchcancel', release, { passive: false });
+        });
+    </script>
+</body>
+</html>
