@@ -1143,6 +1143,7 @@
   #lb-caption { margin-top: 12px; font-family: var(--font-hand); font-size: 26px; text-align: center; }
   #lb-controls { display: flex; gap: 10px; margin-top: 14px; }
 
+  /* ================= TOAST ================= */
   /* ================= CUTE LOADING OVERLAY ================= */
   #loading-overlay {
     position: fixed;
@@ -1314,7 +1315,7 @@
       <circle cx="900" cy="58" r="5" fill="#fde68a"/><circle cx="1050" cy="49" r="5" fill="#fef08a"/>
       <circle cx="1350" cy="52" r="6" fill="#fde68a"/><circle cx="1500" cy="58" r="5" fill="#fef08a"/>
       <circle cx="1650" cy="50" r="5" fill="#fef08a"/><circle cx="1950" cy="48" r="6" fill="#fde68a"/>
-      <circle cx="2100" cy="55" r="5" fill="#fef08a"/><circle cx="2250" cy="44" r="5" fill="#fef08a"/>
+      <circle cx="2100" cy="55" r="5" fill="#fef08a"/><circle cx="2250" cy="44" r="5" fill="#fde68a"/>
     </svg>
     <canvas id="canvas-back" class="draw-canvas" width="2400" height="1800"></canvas>
     <div id="items-layer"></div>
@@ -1404,8 +1405,7 @@
 
     <label>1. Unggah dari Galeri / Kamera</label>
     <input type="file" id="photo-file" accept="image/*" multiple style="font-size:13px;">
-    <div id="photo-file-status" style="font-size:11.5px;font-weight:700;color:#475569;margin-top:6px;display:none;padding:7px 10px;border-radius:10px;background:#f1f5f9;"></div>
-    <div style="font-size:11px;color:#64748b;margin-top:4px;">Pilih beberapa foto sekaligus untuk otomatis dijadikan <b>Photo Stack (Tumpukan Foto)</b>!</div>
+    <div style="font-size:11px;color:#64748b;margin-top:3px;">Pilih beberapa foto sekaligus untuk otomatis dijadikan <b>Photo Stack (Tumpukan Foto)</b>!</div>
 
     <div class="divider">atau tempel dari internet</div>
 
@@ -1532,9 +1532,6 @@
       <button class="btn" id="btn-import-json">⬆ Impor JSON</button>
       <input type="file" id="import-json-file" accept=".json" style="display:none;">
     </div>
-    <div class="btn-row" style="margin-top:8px;">
-      <button class="btn" id="btn-restore-backup" style="background:#fef3c7;color:#92400e;">🛡 Pulihkan Snapshot Lokal</button>
-    </div>
   </div>
 </div>
 
@@ -1598,7 +1595,6 @@
   // ================= CONFIG =================
   const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxa2DDgtJVyv7gQF-mbzuh2AngxiKyUEqG9W9YVoYKtLtULJKUTJh_gv6JgQ4OL6KkP/exec';
   const STORAGE_KEY = 'papan_kolase_virtual_v2';
-  const BACKUP_KEY = 'papan_kolase_virtual_v2_backup';
   const GAS_URL_KEY = 'papan_kolase_gas_url';
   const WORLD_W = 2400;
   const WORLD_H = 1800;
@@ -1619,7 +1615,7 @@
   const STICKERS = [
     '❤️','💕','✨','🌟','🌙','☁️','🌈','🌻','🌷','🍀',
     '📸','🎀','🧸','🐱','🐰','🦋','🎵','💌','📌','🎨',
-    '🍵','🧋','🍫','🍪','🍕','🍜','🍦','🍓','🍰','☕',
+    'Matcha'.length ? '🍵' : '🍵','🧋','🍫','🍪','🍕','🍜','🍦','🍓','🍰','☕',
     '♍','♐','🏍️','🌅','🎉','🎁','💎','🔥','😎','🥰'
   ];
 
@@ -1631,12 +1627,6 @@
   let editingNoteId = null;
   let editingQuoteId = null;
   let panMode = false;
-
-  // Safety guard state
-  let driveSyncedOnce = false;       // True hanya setelah pullFromDrive() berhasil minimal 1x
-  let isSeededOnly = false;          // True jika data saat ini cuma 3 item bawaan
-  let lastKnownDriveCount = 0;       // Jumlah item+coretan terakhir yang diketahui ada di Drive
-  let isPushing = false;
 
   // Viewport camera
   let cam = { x: 0, y: 0, zoom: 1 };
@@ -1656,7 +1646,6 @@
   // App Data (Multi-Papan)
   let appData = {
     version: 2,
-    updatedAt: 0,
     activeBoardId: 'utama',
     boards: [
       { id: 'utama', name: 'Utama', theme: 'sterofoam', items: [], strokesBack: [], strokesFront: [] },
@@ -1666,18 +1655,8 @@
     ]
   };
 
-  function countAllContent(data) {
-    if (!data || !Array.isArray(data.boards)) return 0;
-    return data.boards.reduce((sum, b) => {
-      const itemsLen = Array.isArray(b.items) ? b.items.length : 0;
-      const backLen = Array.isArray(b.strokesBack) ? b.strokesBack.length : 0;
-      const frontLen = Array.isArray(b.strokesFront) ? b.strokesFront.length : 0;
-      return sum + itemsLen + backLen + frontLen;
-    }, 0);
-  }
-
   function seedDefaultItems(board) {
-    if (board.id === 'utama' && countAllContent(appData) === 0) {
+    if (board.id === 'utama' && board.items.length === 0) {
       board.items = [
         {
           id: uid(), type: 'note', author: 'irfan',
@@ -1696,7 +1675,6 @@
           x: 1090, y: 660, rot: -8, scale: 1, z: 3, mount: 'none'
         }
       ];
-      isSeededOnly = true;
     }
   }
 
@@ -1840,39 +1818,6 @@
     applyCam();
   }
 
-  function focusBoardItems(board) {
-    const b = board || getBoard();
-    if (!b || !Array.isArray(b.items) || b.items.length === 0) {
-      centerCam();
-      return;
-    }
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    b.items.forEach(it => {
-      const x = Number(it.x) || 0;
-      const y = Number(it.y) || 0;
-      const s = Number(it.scale) || 1;
-      const w = (it.type === 'sticker' ? 80 : it.type === 'quote' ? 240 : it.type === 'note' ? 220 : 210) * s;
-      const h = (it.type === 'sticker' ? 80 : it.type === 'quote' ? 160 : it.type === 'note' ? 160 : 260) * s;
-      if (x < minX) minX = x;
-      if (y < minY) minY = y;
-      if (x + w > maxX) maxX = x + w;
-      if (y + h > maxY) maxY = y + h;
-    });
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const bw = Math.max(180, maxX - minX);
-    const bh = Math.max(180, maxY - minY);
-    const padX = vw < 520 ? 50 : 120;
-    const padY = 170;
-    const fitZoom = Math.min((vw - padX) / bw, (vh - padY) / bh);
-    cam.zoom = Math.min(1.05, Math.max(0.35, Math.min(vw < 520 ? 0.82 : 1, fitZoom)));
-    const midX = (minX + maxX) / 2;
-    const midY = (minY + maxY) / 2;
-    cam.x = (vw / 2) - midX * cam.zoom;
-    cam.y = (vh / 2) - midY * cam.zoom;
-    applyCam();
-  }
-
   function zoomAt(factor, clientX, clientY) {
     const prev = cam.zoom;
     const next = Math.min(2.2, Math.max(0.35, prev * factor));
@@ -1953,18 +1898,17 @@
   }, { passive: true });
   viewport.addEventListener('touchend', () => { pinchDist = null; });
 
-  // ================= PERSISTENCE (LOCAL + GOOGLE DRIVE WITH SAFETY GUARDS) =================
+  // ================= PERSISTENCE (LOCAL + GOOGLE DRIVE) =================
   function normalizeLoaded(raw) {
     if (!raw || typeof raw !== 'object') return false;
     if (Array.isArray(raw.boards) && raw.boards.length > 0) {
-      raw.boards.forEach(b => {
+      appData = raw;
+      appData.boards.forEach(b => {
         b.items = Array.isArray(b.items) ? b.items : [];
         b.strokesBack = Array.isArray(b.strokesBack) ? b.strokesBack : [];
         b.strokesFront = Array.isArray(b.strokesFront) ? b.strokesFront : [];
         if (!b.theme) b.theme = 'sterofoam';
       });
-      if (!raw.updatedAt) raw.updatedAt = 0;
-      appData = raw;
       return true;
     }
     // Migrate legacy single-board JSON
@@ -1973,52 +1917,26 @@
       appData.boards[0].theme = raw.theme || 'sterofoam';
       appData.boards[0].strokesBack = raw.strokesBack || [];
       appData.boards[0].strokesFront = raw.strokesFront || raw.strokes || [];
-      appData.updatedAt = raw.updatedAt || 0;
       return true;
     }
     return false;
   }
 
-  function saveBackupSnapshot(data) {
-    try {
-      if (countAllContent(data) > 0) {
-        localStorage.setItem(BACKUP_KEY, JSON.stringify(data));
-      }
-    } catch (_) {}
-  }
-
-  function saveLocal(skipIfSeeded = false) {
-    if (skipIfSeeded && isSeededOnly) return;
+  function saveLocal() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-      saveBackupSnapshot(appData);
     } catch (_) {}
   }
 
-  function markDirty() {
-    isSeededOnly = false;
-    appData.updatedAt = Date.now();
-  }
-
-  function scheduleSave(immediate = false) {
-    markDirty();
-    saveLocal(false);
+  function scheduleSave() {
+    saveLocal();
     if (!gasUrl) {
       setSyncBadge('', 'Lokal');
       return;
     }
-    if (!driveSyncedOnce) {
-      setSyncBadge('err', 'Belum Sync');
-      toast('⚠️ Data Drive belum dimuat. Auto-save ditahan agar tidak menimpa Drive.', 3800);
-      return;
-    }
+    setSyncBadge('saving', 'Menyimpan...');
     clearTimeout(saveTimer);
-    if (immediate) {
-      pushToDrive(false);
-    } else {
-      setSyncBadge('saving', 'Menyimpan...');
-      saveTimer = setTimeout(() => pushToDrive(false), 1200);
-    }
+    saveTimer = setTimeout(() => pushToDrive(false), 1600);
   }
 
   async function pullFromDrive(manual = false) {
@@ -2034,73 +1952,14 @@
         throw new Error('Respon bukan JSON. Cek izin Web App = Anyone.');
       }
       const payload = json.data ? (typeof json.data === 'string' ? JSON.parse(json.data) : json.data) : json;
-
-      // Pastikan respon benar-benar memiliki struktur papan valid
-      const incomingValid = payload && typeof payload === 'object' &&
-        ((Array.isArray(payload.boards) && payload.boards.length > 0) || Array.isArray(payload.items));
-
-      if (!incomingValid) {
-        driveSyncedOnce = true;
-        setSyncBadge('ok', 'Drive Siap');
-        if (manual) toast('Drive terhubung, belum ada data papan tersimpan.');
-        return;
-      }
-
-      const incomingCount = Array.isArray(payload.boards)
-        ? countAllContent(payload)
-        : ((payload.items || []).length + (payload.strokesBack || []).length + (payload.strokesFront || payload.strokes || []).length);
-      const localCount = countAllContent(appData);
-      const localHasRealData = !isSeededOnly && localCount > 0;
-      const incomingUpdated = Number(payload.updatedAt || 0);
-      const localUpdated = Number(appData.updatedAt || 0);
-
-      // Guard 1: Drive kosong padahal data lokal punya isi asli
-      if (incomingCount === 0 && localHasRealData) {
-        driveSyncedOnce = true;
-        lastKnownDriveCount = 0;
-        setSyncBadge('err', 'Drive Kosong');
-        if (manual) {
-          const keepLocal = await showConfirm(
-            '🛡️ Perlindungan Data Aktif',
-            `Data di Google Drive kosong (0 item), sedangkan di perangkat ini ada ${localCount} item/coretan. Pertahankan data lokal dan simpan ulang ke Drive?`,
-            'Pertahankan Lokal',
-            false
-          );
-          if (keepLocal) {
-            await pushToDrive(true);
-            return;
-          }
-        } else {
-          toast('🛡️ Drive terbaca kosong. Data lokal dipertahankan (cek Menu > Simpan ke Drive).', 5000);
-          return;
-        }
-      }
-
-      // Guard 2: Data lokal lebih baru (belum sempat terkirim ke Drive)
-      if (!manual && localHasRealData && localUpdated > incomingUpdated && incomingUpdated > 0) {
-        driveSyncedOnce = true;
-        lastKnownDriveCount = incomingCount;
-        setSyncBadge('saving', 'Lokal Baru');
-        toast('🔄 Ditemukan perubahan lokal yang lebih baru. Menjaga data lokal.', 4000);
-        return;
-      }
-
-      // Simpan cadangan data lokal lama sebelum ditimpa jika ada isinya
-      if (localHasRealData) {
-        saveBackupSnapshot(appData);
-      }
-
       if (normalizeLoaded(payload)) {
-        driveSyncedOnce = true;
-        isSeededOnly = false;
-        lastKnownDriveCount = incomingCount;
-        saveLocal(false);
+        saveLocal();
         renderAll();
-        setSyncBadge('ok', incomingCount > 0 ? 'Drive OK' : 'Drive Kosong');
+        setSyncBadge('ok', 'Drive OK');
         if (manual) toast('Berhasil memuat dari Google Drive ☁️');
       } else {
-        driveSyncedOnce = true;
         setSyncBadge('ok', 'Drive Siap');
+        if (manual) toast('Drive terhubung, papan masih kosong.');
       }
     } catch (err) {
       console.warn('Drive load error:', err);
@@ -2117,54 +1976,6 @@
       if (manual) toast('URL Apps Script belum diisi.');
       return;
     }
-    if (isPushing) {
-      if (manual) toast('Sedang menyimpan, tunggu sebentar...');
-      return;
-    }
-
-    const currentCount = countAllContent(appData);
-
-    // Guard 1: Cegah auto-save sebelum pernah berhasil memuat dari Drive
-    if (!manual && !driveSyncedOnce) {
-      setSyncBadge('err', 'Belum Sync');
-      return;
-    }
-
-    // Guard 2: Cegah menimpa Drive dengan data bawaan (seed)
-    if (!manual && isSeededOnly) {
-      return;
-    }
-
-    // Guard 3: Cegah menimpa Drive berisi data dengan papan kosong
-    if (currentCount === 0 && lastKnownDriveCount > 0) {
-      if (!manual) {
-        setSyncBadge('err', 'Ditahan');
-        toast('🛡️ Auto-save ditahan agar tidak mengosongkan data di Drive!', 4500);
-        return;
-      }
-      const ok = await showConfirm(
-        '⚠️ Yakin Simpan Papan Kosong?',
-        `Di Google Drive sebelumnya tercatat ${lastKnownDriveCount} item/coretan. Menyimpan papan kosong akan menghapus isinya dari Drive.`,
-        'Tetap Simpan Kosong',
-        true
-      );
-      if (!ok) return;
-    }
-
-    // Guard 4: Manual push saat belum pernah sync dari Drive
-    if (manual && !driveSyncedOnce) {
-      const ok = await showConfirm(
-        '⚠️ Belum Sinkron dari Drive',
-        'Halaman ini belum berhasil memuat data terbaru dari Google Drive. Tetap timpa Google Drive dengan isi di layar sekarang?',
-        'Tetap Timpa',
-        true
-      );
-      if (!ok) return;
-    }
-
-    isPushing = true;
-    appData.updatedAt = Date.now();
-    saveLocal(false);
     setSyncBadge('saving', 'Menyimpan...');
     try {
       const bodyStr = JSON.stringify({ action: 'save', data: appData });
@@ -2173,17 +1984,14 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: bodyStr
       });
+      const text = await res.text();
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      driveSyncedOnce = true;
-      lastKnownDriveCount = currentCount;
       setSyncBadge('ok', 'Tersimpan');
       if (manual) toast('Berhasil disimpan ke Google Drive ☁️');
     } catch (err) {
       console.warn('Drive save error:', err);
       setSyncBadge('err', 'Gagal Sync');
       if (manual) toast('Gagal simpan ke Drive. Cek deployment Apps Script.');
-    } finally {
-      isPushing = false;
     }
   }
 
@@ -2229,9 +2037,7 @@
         appData.activeBoardId = b.id;
         selectedId = null;
         renderAll();
-        focusBoardItems(b);
-        // Ganti tab tidak memicu overwrite Drive jika masih data bawaan/kosong
-        if (!isSeededOnly && driveSyncedOnce) saveLocal(false);
+        scheduleSave();
       };
       scrollWrap.appendChild(btn);
     });
@@ -2395,6 +2201,7 @@
         if (moved) {
           scheduleSave();
         } else if (item.type === 'photo' && Array.isArray(item.photos) && item.photos.length > 0) {
+          // Tap to view lightbox (great for Photo Stack)
           openLightbox(item.photos, item.caption);
         }
       };
@@ -2716,7 +2523,9 @@
     e.currentTarget.textContent = soundOn ? '🔊' : '🔇';
     toast(soundOn ? 'Suara aktif' : 'Suara dibisukan');
   };
-  document.getElementById('btn-menu').onclick = () => openModal('modal-menu');
+  document.getElementById('btn-menu').onclick = () => {
+    openModal('modal-menu');
+  };
   document.getElementById('sync-badge').onclick = () => pullFromDrive(true);
 
   document.getElementById('btn-zoom-in').onclick = () => zoomAt(1.2);
@@ -2731,15 +2540,10 @@
   // Dock buttons
   document.getElementById('dock-photo').onclick = () => {
     setDrawMode(false);
-    stagedPhotos = [];
-    isStagingPhotos = false;
     document.getElementById('photo-url').value = '';
     document.getElementById('photo-caption').value = '';
     document.getElementById('photo-file').value = '';
     document.getElementById('url-preview').style.display = 'none';
-    const st = document.getElementById('photo-file-status');
-    st.style.display = 'none';
-    st.innerHTML = '';
     openModal('modal-photo');
   };
   document.getElementById('dock-note').onclick = () => {
@@ -2796,193 +2600,44 @@
   });
 
   // Compress local image gently so JSON stays manageable
-  function compressImageToDataUrl(img) {
-    const max = 900;
-    let w = img.naturalWidth || img.width;
-    let h = img.naturalHeight || img.height;
-    if (!w || !h) {
-      throw new Error('Dimensi gambar tidak valid.');
-    }
-    if (w > max || h > max) {
-      const ratio = Math.min(max / w, max / h);
-      w = Math.round(w * ratio);
-      h = Math.round(h * ratio);
-    }
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    c.getContext('2d').drawImage(img, 0, 0, w, h);
-    return c.toDataURL('image/jpeg', 0.80);
-  }
-
-  function loadImgFromSrc(src) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      const imgTimer = setTimeout(() => {
-        reject(new Error('Waktu memuat gambar habis. Format file mungkin tidak didukung (misalnya HEIC).'));
-      }, 15000);
-      img.onload = () => {
-        clearTimeout(imgTimer);
-        resolve(img);
+  function fileToDataUrl(file) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const max = 900;
+          let w = img.width, h = img.height;
+          if (w > max || h > max) {
+            const ratio = Math.min(max / w, max / h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL('image/jpeg', 0.80));
+        };
+        img.src = ev.target.result;
       };
-      img.onerror = () => {
-        clearTimeout(imgTimer);
-        reject(new Error('File gambar tidak bisa dibuka browser (coba pakai JPG/PNG/WebP).'));
-      };
-      img.src = src;
+      reader.readAsDataURL(file);
     });
   }
-
-  let stagedPhotos = [];
-  let isStagingPhotos = false;
-
-  async function fileToDataUrl(file) {
-    if (!file) throw new Error('Tidak ada file foto yang dipilih.');
-    if (file.size === 0) throw new Error('File foto kosong (0 byte). Coba pilih ulang dari galeri.');
-
-    let lastErr = null;
-
-    // 1. Cara utama: createImageBitmap (paling tahan error decoding di Chrome Android)
-    if (typeof createImageBitmap === 'function') {
-      try {
-        const bitmap = await createImageBitmap(file);
-        const max = 900;
-        let w = bitmap.width;
-        let h = bitmap.height;
-        if (!w || !h) throw new Error('Dimensi gambar tidak valid.');
-        if (w > max || h > max) {
-          const ratio = Math.min(max / w, max / h);
-          w = Math.round(w * ratio);
-          h = Math.round(h * ratio);
-        }
-        const c = document.createElement('canvas');
-        c.width = w; c.height = h;
-        c.getContext('2d').drawImage(bitmap, 0, 0, w, h);
-        if (typeof bitmap.close === 'function') bitmap.close();
-        return c.toDataURL('image/jpeg', 0.80);
-      } catch (err) {
-        lastErr = err;
-      }
-    }
-
-    // 2. Cadangan 1: URL.createObjectURL
-    let objUrl = null;
-    try {
-      objUrl = URL.createObjectURL(file);
-      const img = await loadImgFromSrc(objUrl);
-      return compressImageToDataUrl(img);
-    } catch (err) {
-      lastErr = err;
-    } finally {
-      if (objUrl) {
-        try { URL.revokeObjectURL(objUrl); } catch (_) {}
-      }
-    }
-
-    // 3. Cadangan 2: FileReader
-    try {
-      const dataUrlRaw = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => {
-          const detail = (reader.error && (reader.error.name || reader.error.message)) || 'NotReadableError';
-          reject(new Error(`Gagal membaca file foto dari perangkat (${detail}).`));
-        };
-        reader.onabort = () => reject(new Error('Pembacaan file foto dibatalkan.'));
-        reader.onload = (ev) => resolve(ev.target.result);
-        reader.readAsDataURL(file);
-      });
-      const img = await loadImgFromSrc(dataUrlRaw);
-      return compressImageToDataUrl(img);
-    } catch (err) {
-      const detail = (err && err.message) || (lastErr && lastErr.name) || 'NotReadableError';
-      throw new Error(detail.includes('Gagal membaca') ? detail : `Gagal membaca file foto dari perangkat (${detail}).`);
-    }
-  }
-
-  async function stageSelectedFiles(fileList) {
-    const files = Array.from(fileList || []);
-    const statusEl = document.getElementById('photo-file-status');
-    const addBtn = document.getElementById('btn-add-photo');
-    stagedPhotos = [];
-    if (files.length === 0) {
-      statusEl.style.display = 'none';
-      statusEl.innerHTML = '';
-      return;
-    }
-
-    isStagingPhotos = true;
-    addBtn.disabled = true;
-    statusEl.style.display = 'block';
-    statusEl.style.background = '#eff6ff';
-    statusEl.style.color = '#1d4ed8';
-    statusEl.textContent = `⏳ Membaca & menyiapkan ${files.length} foto...`;
-
-    const results = [];
-    const errors = [];
-    for (let i = 0; i < files.length; i++) {
-      const f = files[i];
-      try {
-        statusEl.textContent = `⏳ Menyiapkan foto ${i + 1}/${files.length}...`;
-        const dataUrl = await fileToDataUrl(f);
-        results.push({ name: f.name || `foto_${Date.now()}_${i}.jpg`, dataUrl });
-      } catch (err) {
-        errors.push(err.message || 'Gagal membaca foto');
-      }
-    }
-
-    stagedPhotos = results;
-    isStagingPhotos = false;
-    addBtn.disabled = false;
-
-    if (results.length > 0 && errors.length === 0) {
-      statusEl.style.background = '#ecfdf5';
-      statusEl.style.color = '#047857';
-      statusEl.innerHTML = `✅ <b>${results.length} foto siap ditempel!</b> (Sudah dibaca & dikompres)`;
-    } else if (results.length > 0 && errors.length > 0) {
-      statusEl.style.background = '#fffbeb';
-      statusEl.style.color = '#b45309';
-      statusEl.innerHTML = `⚠️ ${results.length} foto siap, ${errors.length} gagal dibaca.<br><span style="font-weight:600;">${esc(errors[0])}</span>`;
-    } else {
-      statusEl.style.background = '#fef2f2';
-      statusEl.style.color = '#b91c1c';
-      statusEl.innerHTML = `❌ ${esc(errors[0] || 'Gagal membaca file foto.')}<br><button type="button" id="btn-retry-stage" style="margin-top:6px;border:none;background:#b91c1c;color:#fff;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer;">↻ Coba baca ulang</button>`;
-      const retryBtn = document.getElementById('btn-retry-stage');
-      if (retryBtn) {
-        retryBtn.onclick = () => stageSelectedFiles(document.getElementById('photo-file').files);
-      }
-    }
-  }
-
-  document.getElementById('photo-file').addEventListener('change', (e) => {
-    stageSelectedFiles(e.target.files);
-  });
 
   async function uploadImageToDrive(dataUrl, filename) {
     const base64 = dataUrl.split(',')[1];
     const mimeType = (dataUrl.match(/^data:(.*?);/) || [])[1] || 'image/jpeg';
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 30000);
-    let res;
-    try {
-      res = await fetch(gasUrl, {
-        method: 'POST',
-        redirect: 'follow',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          action: 'upload',
-          filename: filename || ('foto_' + Date.now() + '.jpg'),
-          mimeType,
-          base64
-        })
-      });
-    } catch (err) {
-      if (err && err.name === 'AbortError') {
-        throw new Error('Unggah ke Google Drive timeout (>30 detik). Cek koneksi atau Apps Script.');
-      }
-      throw new Error('Koneksi ke Google Drive gagal saat mengunggah foto.');
-    } finally {
-      clearTimeout(timeoutId);
-    }
+    const res = await fetch(gasUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'upload',
+        filename: filename || ('foto_' + Date.now() + '.jpg'),
+        mimeType,
+        base64
+      })
+    });
     const text = (await res.text() || '').trim();
     let json = null;
     try {
@@ -3008,32 +2663,20 @@
     const photos = [];
     const btn = document.getElementById('btn-add-photo');
 
-    if (isStagingPhotos) {
-      toast('Foto masih dibaca, tunggu sebentar ya...');
-      return;
-    }
-
-    if (stagedPhotos.length > 0 || files.length > 0) {
-      // Kalau belum sempat di-stage, coba baca sekarang
-      if (stagedPhotos.length === 0 && files.length > 0) {
-        await stageSelectedFiles(files);
-        if (stagedPhotos.length === 0) {
-          return;
-        }
-      }
-
+    if (files.length > 0) {
       btn.disabled = true;
       btn.textContent = 'Mengunggah...';
       closeAllModals();
       try {
-        for (let idx = 0; idx < stagedPhotos.length; idx++) {
-          const itemFile = stagedPhotos[idx];
+        for (let idx = 0; idx < files.length; idx++) {
+          const f = files[idx];
           showLoading(
-            `Mengunggah Foto ${idx + 1}/${stagedPhotos.length}`,
+            `Mengunggah Foto ${idx + 1}/${files.length}`,
             'Lagi ditempel ke Google Drive & papan kita...',
             '📸'
           );
-          const uploaded = await uploadImageToDrive(itemFile.dataUrl, itemFile.name);
+          const dataUrl = await fileToDataUrl(f);
+          const uploaded = await uploadImageToDrive(dataUrl, f.name);
           photos.push({ src: uploaded.url, fileId: uploaded.fileId, caption });
         }
       } catch (err) {
@@ -3067,13 +2710,11 @@
       mount: chosenFrame === 'plain' ? 'none' : getThemeMeta(b.theme).defMount
     };
     b.items.push(item);
-    stagedPhotos = [];
     playSfx('pin');
     renderItems();
     selectItem(item.id);
-    // Langsung simpan ke Drive tanpa jeda setelah unggah foto
-    scheduleSave(true);
-    toast(photos.length > 0 && files.length > 0 ? '✅ Foto berhasil diunggah & langsung disimpan!' : '✅ Foto berhasil ditempel!', 3500);
+    scheduleSave();
+    toast(files.length > 0 ? '✅ Foto berhasil diunggah & ditempel ke papan!' : '✅ Foto berhasil ditempel!', 3500);
   };
 
   // Save Note
@@ -3301,9 +2942,7 @@
     r.onload = (ev) => {
       try {
         if (normalizeLoaded(JSON.parse(ev.target.result))) {
-          isSeededOnly = false;
           renderAll();
-          focusBoardItems(getBoard());
           closeAllModals();
           scheduleSave();
           toast('Backup JSON berhasil diimpor!');
@@ -3312,41 +2951,11 @@
     };
     r.readAsText(f);
   };
-  document.getElementById('btn-restore-backup').onclick = async () => {
-    closeAllModals();
-    try {
-      const bak = localStorage.getItem(BACKUP_KEY);
-      if (!bak) { toast('Belum ada snapshot lokal tersimpan.'); return; }
-      const parsed = JSON.parse(bak);
-      const cnt = countAllContent(parsed);
-      const ok = await showConfirm(
-        '🛡 Pulihkan Snapshot Lokal',
-        `Ditemukan cadangan lokal dengan ${cnt} item/coretan. Muat ke layar sekarang?`,
-        'Pulihkan',
-        false
-      );
-      if (!ok) return;
-      if (normalizeLoaded(parsed)) {
-        isSeededOnly = false;
-        saveLocal(false);
-        renderAll();
-        focusBoardItems(getBoard());
-        toast('Snapshot lokal berhasil dipulihkan! (Klik Simpan ke Drive jika ingin kirim ke cloud)', 4500);
-      }
-    } catch (_) {
-      toast('Gagal membaca snapshot lokal.');
-    }
-  };
 
   // ================= INIT =================
   try {
     const cached = localStorage.getItem(STORAGE_KEY);
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      if (normalizeLoaded(parsed) && countAllContent(appData) > 0) {
-        isSeededOnly = false;
-      }
-    }
+    if (cached) normalizeLoaded(JSON.parse(cached));
   } catch (_) {}
   seedDefaultItems(appData.boards[0]);
   centerCam();
