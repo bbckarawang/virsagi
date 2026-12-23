@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jeda: lima tempat untuk bernapas</title>
+<meta name="claude:search" content="Aplikasi relaksasi dengan lima pemandangan animasi 360 derajat: air terjun siang, pantai sore, puncak gunung pagi, dan atap gedung tinggi malam, desa dini hari. Pengguna memilih tempat, menyalakan suara alam, dan mengikuti panduan napas.">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+html,body{margin:0;height:100%;overflow:hidden;background:#081418;color:#fff;font:15px/1.5 Marcellus,Georgia,serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;transition:opacity .7s}
+header,footer{position:fixed;left:0;right:0;padding:20px 24px;text-shadow:0 1px 8px #000a}
+header{top:0;padding-top:calc(20px + env(safe-area-inset-top,0px))}
+h1{margin:0;font-weight:400;font-size:clamp(26px,5vw,44px)}
+p{margin:4px 0 0;max-width:46ch}
+footer{bottom:0;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));background:linear-gradient(#0000,#000b)}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 16px}
+button{font:inherit;color:#fff;background:none;border:0;cursor:pointer;text-align:left;padding:10px 0}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+nav button{border-top:2px solid #fff4;opacity:.75}
+nav button[aria-pressed=true]{border-color:#fff;opacity:1}
+.alat{display:flex;gap:24px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.alat button{text-decoration:underline;text-underline-offset:5px}
+#napas{position:fixed;top:46%;left:50%;width:150px;height:150px;margin:-75px;border:1px solid #fffc;border-radius:50%;display:grid;place-items:center;transform:scale(.6);text-shadow:0 1px 8px #000;background:#0002}
+#napas[hidden]{display:none}
+footer{display:flex;flex-direction:column;align-items:center;gap:8px;background:none}
+nav,.alat{display:flex;gap:8px;margin:0;justify-content:center}
+nav button,footer .alat button{font-size:22px;width:46px;height:46px;padding:0;text-align:center;text-decoration:none;border:1px solid #fff3;border-radius:50%;background:#0006;opacity:.7}
+nav button[aria-pressed=true],.alat button[aria-pressed=true]{opacity:1;border-color:#fff;background:#fff3}
+#vol{width:80px}#pt{touch-action:none;cursor:grab}
+#petunjuk{position:fixed;top:24px;left:0;right:0;text-align:center;text-shadow:0 1px 6px #000;pointer-events:none;transition:opacity 1s}
+</style></head><body>
+<canvas id="bg"></canvas><canvas id="pt"></canvas>
+<div id="napas" hidden></div>
+<footer><nav id="nav"></nav><div class="alat">
+<button id="suara" aria-label="Suara">🔇</button><button id="latih" aria-label="Latihan napas">🫁</button><button id="putar" aria-label="Putar otomatis" aria-pressed="true">🔄</button><button id="layar" aria-label="Layar penuh">⛶</button><input id="vol" type="range" min="0" max="1" step=".05" value=".5" aria-label="Volume"></div></footer>
+<div id="petunjuk" aria-hidden="true">👆 ↔ 360°</div>
+<script>
+const S=[['💦','Air terjun',[.35,2600,0]],['🏖️','Pantai sore',[.06,1100,.127]],['⛰️','Gunung pagi',[.04,500,.07]],['🌃','Gedung malam',[0,260,.05]],['🏡','Desa dini hari',[.05,350,0]]];
+const $=id=>document.getElementById(id),bg=$('bg'),pt=$('pt');
+const g=bg.getContext('webgl'),q=pt.getContext('webgl');
+const VS='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+const FS=`precision highp float;uniform vec2 R;uniform float T,S,Y,P;
+float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+float n(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 o=vec2(1,0);
+return mix(mix(mix(h(i),h(i+o.xyy),f.x),mix(h(i+o.yxy),h(i+o.xxy),f.x),f.y),mix(mix(h(i+o.yyx),h(i+o.xyx),f.x),mix(h(i+o.yxx),h(i+1.),f.x),f.y),f.z);}
+float f(vec3 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*n(p);p*=2.03;a*=.5;}return v;}
+void main(){vec2 s=(gl_FragCoord.xy/R*2.-1.)*vec2(R.x/R.y,1.)*.7;
+vec3 d=normalize(vec3(s,1.));d.yz=mat2(cos(P),sin(P),-sin(P),cos(P))*d.yz;d.xz=mat2(cos(Y),-sin(Y),sin(Y),cos(Y))*d.xz;
+float a=atan(d.x,d.z),e=asin(d.y);vec3 r=vec3(sin(a),0.,cos(a)),c;vec2 g=d.xz/max(-d.y,.02);
+if(S<.5){
+ c=mix(vec3(.75,.9,1.),vec3(.2,.5,.9),e);c=mix(c,vec3(1),smoothstep(.45,.75,f(d*3.+vec3(T*.02,0,0))));
+ float tb=.34+.3*f(r*3.)+.1*smoothstep(0.,1.,abs(a));
+ if(e<tb){c=mix(vec3(.1,.15,.1),vec3(.45,.44,.34),f(d*11.));c=mix(c,vec3(.1,.42,.14),smoothstep(.42,.65,f(d*19.+4.)));}
+ float w=.1+(.3-e)*.14+.04*n(vec3(e*14.+T*3.,a*9.,0));
+ float side=smoothstep(.035,.01,abs(abs(a)-.55-.05*n(vec3(e*9.,0,0))));
+ if(e<.45&&e>-.16){float k=f(vec3(a*40.,e*7.+T*3.5,0));c=mix(c,mix(vec3(.55,.82,.92),vec3(1),k),max(smoothstep(w,w*.4,abs(a)),side*.8));}
+ if(e<-.14){float k=f(vec3(g.x*3.,g.y*3.-T,T*.4));c=mix(vec3(.02,.25,.27),vec3(.25,.65,.65),k);c+=smoothstep(.62,.8,n(vec3(g*9.,T*2.)))*.3;
+  float ring=sin(length(g-vec2(0,3.5))*7.-T*5.);c+=ring*.12*exp(-length(g-vec2(0,3.5))*.4);}
+ float m=f(vec3(a*7.,e*9.-T*.9,T*.3));c=mix(c,vec3(.95,.98,1.),smoothstep(.2,.8,m)*exp(-9.*abs(e+.14))*exp(-3.*a*a));
+ float q=(length(vec2(a,e+.27))-.25)/.07;
+ if(abs(q)<.5&&e>-.25){vec3 rb=clamp(abs(fract((.5-q)*.8+vec3(0,.67,.33))*6.-3.)-1.,0.,1.);c+=rb*.4*(1.-4.*q*q)*smoothstep(-.25,-.12,e);}
+}else if(S<1.5){
+ vec3 sun=normalize(vec3(0,.12,1));float ds=length(d-sun);
+ c=mix(vec3(1.,.58,.3),vec3(.22,.16,.42),smoothstep(0.,.8,e));c+=vec3(1.,.5,.2)*exp(-ds*5.)*.6;c=mix(c,vec3(1.,.9,.6),smoothstep(.075,.069,ds));
+ c=mix(c,vec3(.75,.3,.4),smoothstep(.45,.75,f(d*vec3(3,16,3)+vec3(T*.015,0,0)))*.7);
+ if(cos(a)<0.&&e<.05+.2*f(r*5.)*-cos(a))c=vec3(.12,.1,.12);
+ if(e<0.){
+  float wob=.5*n(vec3(g.x*1.3,T*.4,0));
+  float edge=2.6+1.3*sin(T*.8+g.x*.25)+wob;
+  vec3 sand=mix(vec3(.62,.38,.26),vec3(.75,.5,.33),n(vec3(g*25.,0)));
+  sand*=1.-.35*smoothstep(1.,1.6,g.y-wob);
+  c=sand;
+  if(g.y>edge){float depth=g.y-edge;float wv=sin(g.y*2.5+T*2.+n(vec3(g*.7,T*.2))*4.);
+   vec3 sea=mix(vec3(.55,.35,.33),vec3(.07,.14,.3),smoothstep(0.,9.,depth));sea+=wv*.05*exp(-g.y*.08);
+   sea+=vec3(1.,.55,.2)*exp(-abs(a)*9.)*smoothstep(.4,.9,n(vec3(g*3.,T*1.5)))*.9;
+   sea=mix(sea,vec3(1.,.85,.75),smoothstep(.8,1.,wv)*smoothstep(5.,2.,depth)*n(vec3(g*5.,T)));
+   c=mix(sand,sea,smoothstep(0.,1.2,depth)*.9+.1);}
+  float foam=smoothstep(.55,0.,abs(g.y-edge))*smoothstep(.25,.7,f(vec3(g*5.,T*.6)));c=mix(c,vec3(1.,.93,.86),foam);
+  c=mix(c,vec3(.8,.45,.35),smoothstep(-.06,0.,e));}
+}else if(S<2.5){
+ vec3 sun=normalize(vec3(.4,.2,1));float ds=length(d-sun);
+ c=mix(vec3(1.,.8,.62),vec3(.35,.6,.88),smoothstep(0.,.7,e));c+=vec3(1.,.8,.4)*exp(-ds*5.)*.6;c=mix(c,vec3(1.,.97,.85),smoothstep(.055,.049,ds));
+ vec2 sk=d.xz/(abs(d.y)+.18);c=mix(c,vec3(1.,.95,.92),smoothstep(.45,.75,f(vec3(sk*1.3+vec2(T*.035,0),0)))*.85*step(0.,e));
+ for(int i=0;i<4;i++){float k=float(i),t=.22-k*.11+(f(r*(2.5+k*.4)+k*7.)-.47)*(.55-k*.07);
+  if(e<t){c=mix(vec3(.55,.6,.76),vec3(.06,.17,.16),k/3.)+vec3(.3,.18,.06)*exp(-(t-e)*35.);}
+  float cl=f(r*(2.+k)+vec3(T*(.025+k*.012),e*9.,k));c=mix(c,vec3(.98,.91,.87),smoothstep(.38,.7,cl)*exp(-pow((e-.04+k*.12)*12.,2.))*.9);}
+ if(e<-.55){c=mix(vec3(.12,.2,.1),vec3(.4,.34,.2),f(vec3(g*7.,0)));}
+}else if(S<3.5){
+ c=mix(vec3(.17,.14,.32),vec3(.01,.02,.08),smoothstep(0.,.8,e));
+ c+=step(.996,h(floor(d*260.)))*(.5+.4*sin(T+a*90.))*step(0.,e);
+ float dm=length(d-normalize(vec3(.4,.4,1)));c+=vec3(.5,.6,.8)*exp(-dm*12.)*.4;c=mix(c,vec3(.92,.93,.85),smoothstep(.045,.042,dm));
+ if(e<0.){vec2 q=g*5.;c=vec3(.03,.035,.08);float on=step(.8,h(floor(vec3(q,1.))));c+=on*smoothstep(.3,.1,length(fract(q)-.5))*vec3(1.,.65,.3)*exp(e*.5);
+  c+=vec3(1.,.5,.2)*step(.9,fract(g.x*.6))*step(.6,n(vec3(g.x,g.y*8.-T*3.,0)))*.5;}
+ for(int i=0;i<3;i++){float k=float(i),N=150.-k*40.,u=(a/6.28318+.5)*N,col=floor(u),t=-.03+h(vec3(col,k,1))*(.3-k*.06)-k*.11;
+  if(e<t&&e>-.42){c=vec3(.09,.09,.19)*(1.-k*.3);vec2 w=vec2(fract(u)*4.,e*90.);
+   float on=step(.72,h(vec3(floor(w)+col,k+floor(T*.05+h(vec3(floor(w),col))))));
+   c+=on*step(.3,fract(w.x))*step(.4,fract(w.y))*mix(vec3(1.,.72,.35),vec3(.55,.8,1.),step(.8,h(vec3(floor(w).yx,col))))*(.45+k*.2);}}
+ if(e<-.5)c=vec3(.025,.03,.055)+.03*step(.95,fract(g.x*4.));
+ c+=vec3(.5,.6,.8)*(smoothstep(.006,0.,abs(e+.4))+step(e,-.4)*step(-.5,e)*step(.96,fract(a*14.)))*.35;
+}else{
+ c=mix(vec3(.12,.2,.32),vec3(.008,.015,.06),smoothstep(0.,.6,e));
+ c+=vec3(.5,.25,.2)*exp(-abs(e)*12.)*exp(-a*a);
+ c+=vec3(.2,.22,.35)*exp(-pow((d.y-d.x*.5-.45)*5.,2.))*f(d*14.);
+ c+=step(.995,h(floor(d*240.)))*(.6+.3*sin(T*2.+a*70.));
+ float dm=length(d-normalize(vec3(-.6,.45,.7)));float moon=smoothstep(.042,.038,dm)*smoothstep(.034,.042,length(d-normalize(vec3(-.57,.46,.7))));c+=moon*vec3(1.,.95,.75);
+ if(e<.04+.16*f(r*3.))c=vec3(.035,.06,.11);
+ if(e<-.005){vec2 q=g*vec2(.7,1.6);float ln=step(.9,fract(q.y))+step(.95,fract(q.x));
+  c=mix(vec3(.04,.09,.12),vec3(.03,.08,.04),n(vec3(g*14.,sin(T+g.x))));c=mix(c,vec3(.09,.08,.06),min(ln,1.));
+  c+=step(.995,h(floor(vec3(g*30.,2.))))*.2;}
+ float u=(a/6.28318+.5)*14.,id=floor(u),x=(fract(u)-.5)*.45;
+ if(h(vec3(id,3,3))>.35){float body=step(abs(x),.11)*step(-.04,e)*step(e,.06),roof=step(.06,e)*step(e,.14-abs(x)*.55);
+  if(body+roof>0.){c=mix(vec3(.045,.04,.06),vec3(.08,.045,.05),roof);
+   float wn=step(abs(abs(x)-.05),.018)*step(abs(e-.012),.018)*step(.35,h(vec3(id,5,5)));c+=wn*vec3(1.,.62,.22)*(.9+.1*sin(T*5.+id));}}
+ else{float tr=length(vec2(x,(e-.1)*.8))-.07-.04*n(d*40.);if(tr<0.||(abs(x)<.008&&e<.1&&e>-.04))c=vec3(.015,.035,.04);}
+}
+if(S<.5){vec2 q=gl_FragCoord.xy/R.y*9.;q.y+=T*.35*(.5+h(vec3(floor(q.x),0,0)));vec2 id=floor(q);vec2 o=fract(q)-.5;o.y*=.7;
+ if(h(vec3(id,9))>.9){float l=length(o);float k=smoothstep(.2,.15,l);c=mix(c,c*.85+.12,k);c+=smoothstep(.07,.02,length(o-vec2(-.05,.06)))*.5;}}
+gl_FragColor=vec4(c,1);}
+`;
+function prog(c,v,f){const p=c.createProgram();for(const[t,s]of[[c.VERTEX_SHADER,v],[c.FRAGMENT_SHADER,f]]){const o=c.createShader(t);c.shaderSource(o,s);c.compileShader(o);c.attachShader(p,o)}c.linkProgram(p);c.useProgram(p);c.bindBuffer(c.ARRAY_BUFFER,c.createBuffer());const l=c.getAttribLocation(p,'p');c.enableVertexAttribArray(l);return[p,l]}
+let U={};
+if(g&&q){
+ const[p,l]=prog(g,VS,FS);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);
+ for(const k of['R','T','S','Y','P'])U[k]=g.getUniformLocation(p,k);
+ const[p2,l2]=prog(q,'attribute vec2 p;uniform float z;void main(){gl_Position=vec4(p*2.-1.,0.,1.);gl_PointSize=z;}','precision mediump float;uniform vec4 col;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(col.rgb,col.a*smoothstep(.5,.1,d));}');
+ U.l=l2;U.z=q.getUniformLocation(p2,'z');U.c=q.getUniformLocation(p2,'col');q.enable(q.BLEND);q.blendFunc(q.SRC_ALPHA,q.ONE);
+}
+const N=350;let W=null,F=new Float32Array(65536),cur=0,clock=0,last=0,yaw=0,pitch=0,auto=!matchMedia('(prefers-reduced-motion: reduce)').matches,drag=null,mulai=0;
+const R=(a,b)=>a+Math.random()*(b-a);
+const count=()=>[350,120,120,80,70][cur];
+function seed(){for(let i=0;i<N;i++)F.set([[R(0,1),R(0,1),R(-.05,.05),R(.15,.6)],[R(0,1),R(0,1),R(-.01,.01),0],[R(0,1),R(0,1),R(.001,.005),R(-.004,.006)],[R(0,1),R(0,1),R(-.001,.001),R(.002,.008)],[R(0,1),R(0,1),R(.008,.03)*(i%3?1:-1),0]][cur],i*4)}
+function dunia(i){const x=F[i*4],y=F[i*4+1];
+ if(cur==0){const s=Math.sin(y*Math.PI);return[(x-.5)*(.4+y*.7),-.17+s*(.06+.2*((i*37)%100)/100)]}
+ if(cur==1)return[(x-.5)*.5,-.04-y*.25];
+ if(cur==2)return[x*6.283,-.3+y*.7];
+ if(cur==3)return[x*6.283,.05+y*.8];
+ return[x*6.283+.05*Math.sin(clock*1.3+i),-.28+y*.36+.05*Math.sin(clock*1.7+i*2)]}
+const P=[[3,[.9,.97,1,.45]],[3,[1,.8,.4,.6]],[3,[1,.95,.7,.45]],[2.5,[1,.85,.6,.4]],[11,[.8,1,.25,1]]];
+const pos=new Float32Array(N*2);
+function titik(d,w,h,grup){let m=0;const a=w/h,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ for(let i=grup;i<count();i+=3){const[az,el]=dunia(i),x=Math.cos(el)*Math.sin(az),y=Math.sin(el),z=Math.cos(el)*Math.cos(az),
+  X=cy*x-sy*z,Z=sy*x+cy*z,Yv=cp*y-sp*Z,Zv=sp*y+cp*Z;if(Zv<.2)continue;pos[m++]=X/Zv/(.7*a)*.5+.5;pos[m++]=Yv/Zv/.7*.5+.5}
+ const col=P[cur][1].slice();if(cur==4)col[3]=.25+.75*Math.max(0,Math.sin(clock*2+grup*2.1));
+ q.bufferData(q.ARRAY_BUFFER,pos.subarray(0,m),q.DYNAMIC_DRAW);q.vertexAttribPointer(U.l,2,q.FLOAT,false,0,0);q.uniform1f(U.z,P[cur][0]*d);q.uniform4fv(U.c,col);q.drawArrays(q.POINTS,0,m/2)}
+function frame(t){
+ const dt=Math.min((t-last)/1000,.05);last=t;clock+=dt;if(auto&&!drag)yaw+=dt*.04;
+ const d=Math.min(devicePixelRatio,1.25),w=innerWidth*d|0,h=innerHeight*d|0;
+ for(const c of[bg,pt])if(c.width!=w||c.height!=h){c.width=w;c.height=h}
+ if(W)W.update(N,dt);else for(let i=0;i<N*4;i+=4)for(let j=0;j<2;j++){const v=F[i+j]+F[i+j+2]*dt;F[i+j]=v-Math.floor(v)}
+ if(g&&q){g.viewport(0,0,w,h);g.uniform2f(U.R,w,h);g.uniform1f(U.T,clock);g.uniform1f(U.S,cur);g.uniform1f(U.Y,yaw);g.uniform1f(U.P,pitch);g.drawArrays(g.TRIANGLES,0,3);
+  q.viewport(0,0,w,h);q.clear(q.COLOR_BUFFER_BIT);for(let k=0;k<3;k++)titik(d,w,h,k)}
+ const e=$('napas');if(!e.hidden){const s=(t/1000-mulai)%14,k=s<4?s/4:s<8?1:1-(s-8)/6;e.style.transform=`scale(${.6+.5*k})`;e.textContent=s<4?'⬆️':s<8?'⏸️':'⬇️'}
+ requestAnimationFrame(frame)}
+let ac,gain,filt,lfo,depth,on=false;
+function buffer(){const n=ac.sampleRate*6,b=ac.createBuffer(1,n,ac.sampleRate),out=b.getChannelData(0);
+ if(W){const C=16384;for(let i=0;i<n;i+=C){const m=Math.min(C,n-i);W.noise(65536,m,.25);out.set(new Float32Array(W.mem.buffer,65536,m),i)}}
+ else{let z=0;for(let i=0;i<n;i++){const r=Math.random()*2-1;z=(z+.02*r)*.98;out[i]=z*2.5+r*.25}}
+ return b}
+function tune(){if(!ac)return;const[,hz,wave]=S[cur][2],v=on?+$('vol').value*[.9,.7,.4,.35,.2][cur]:0,t=ac.currentTime;
+ filt.frequency.setTargetAtTime(hz,t,.5);gain.gain.setTargetAtTime(v,t,.4);lfo.frequency.value=wave||.1;depth.gain.setTargetAtTime(wave?v*.7:0,t,.4)}
+$('suara').onclick=()=>{
+ if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();const s=ac.createBufferSource();s.buffer=buffer();s.loop=true;filt=ac.createBiquadFilter();gain=ac.createGain();gain.gain.value=0;lfo=ac.createOscillator();depth=ac.createGain();depth.gain.value=0;s.connect(filt).connect(gain).connect(ac.destination);lfo.connect(depth).connect(gain.gain);s.start();lfo.start()}
+ ac.resume();on=!on;$('suara').textContent=on?'🔊':'🔇';tune()};
+$('vol').oninput=tune;
+function nada(f0,f1,mulaiT,lama,v,az){const o=ac.createOscillator(),a=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():ac.createGain();
+ o.frequency.setValueAtTime(f0,mulaiT);o.frequency.exponentialRampToValueAtTime(f1,mulaiT+lama);if(p.pan)p.pan.value=Math.sin(az-yaw);
+ a.gain.setValueAtTime(0,mulaiT);a.gain.linearRampToValueAtTime(v*$('vol').value,mulaiT+lama*.2);a.gain.linearRampToValueAtTime(0,mulaiT+lama);o.connect(a).connect(p).connect(ac.destination);o.start(mulaiT);o.stop(mulaiT+lama)}
+let tik=0;setInterval(()=>{if(!on||document.hidden)return;tik++;const t=ac.currentTime+.05;
+ if(cur==4){for(const[f,tiap,az]of[[4300,3,-1.2],[4750,4,1.4],[3900,5,3]])if(tik%tiap==0)for(let j=0;j<4;j++)nada(f,f,t+j*.045,.03,.07,az)}
+ if(cur==2&&Math.random()<.12){const f=R(2200,3400),az=R(-3,3);for(let j=0;j<3;j++)nada(f,f*1.35,t+j*.14,.09,.08,az)}},250);
+$('latih').onclick=()=>{const e=$('napas');e.hidden=!e.hidden;mulai=performance.now()/1000;$('latih').setAttribute('aria-pressed',!e.hidden)};
+$('putar').onclick=()=>{auto=!auto;$('putar').setAttribute('aria-pressed',auto)};
+$('layar').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();p?.catch(()=>{})};
+if(!document.fullscreenEnabled)$('layar').hidden=true;
+const geser=(x,y)=>{yaw+=x;pitch=Math.max(-.8,Math.min(.9,pitch+y));$('petunjuk').style.opacity=0};
+pt.onpointerdown=e=>{drag=[e.clientX,e.clientY];pt.setPointerCapture(e.pointerId)};
+pt.onpointermove=e=>{if(!drag)return;const k=1.4/innerHeight;geser((drag[0]-e.clientX)*k,(e.clientY-drag[1])*k);drag=[e.clientX,e.clientY]};
+pt.onpointerup=pt.onpointercancel=()=>drag=null;
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;const k={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,.08],ArrowDown:[0,-.08]}[e.key];if(k)geser(...k)});
+function pilih(i){cur=i;yaw=0;pitch=0;seed();[...$('nav').children].forEach((b,j)=>b.setAttribute('aria-pressed',i==j));tune()}
+S.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s[0];b.title=s[1];b.setAttribute('aria-label',s[1]);b.onclick=()=>{if(i==cur)return;bg.style.opacity=pt.style.opacity=0;setTimeout(()=>{pilih(i);bg.style.opacity=pt.style.opacity=1},600)};$('nav').append(b)});
+(async()=>{try{const r=await WebAssembly.instantiate(Uint8Array.from(atob('AGFzbQEAAAABDAJgAn99AGADf399AAMDAgABBQMBAAQGEgJ/AUGimdqWeQt9AUMAAAAACwcYAwNtZW0CAAZ1cGRhdGUAAAVub2lzZQABCskBAlQCAn8BfSAAQRBsIQMDQCACKgIAIAIqAgggAZSSIQQgAiAEIASOkzgCACACKgIEIAIqAgwgAZSSIQQgAiAEIASOkzgCBCACQRBqIQIgAiADSQ0ACwtyAgF/AX0DQCMAIQMgAyADQQ10cyEDIAMgA0ERdnMhAyADIANBBXRzIQMgAyQAIAOyQ9L//y+UIQQjASAEQwrXozyUkkNI4Xo/lCQBIAAjAUMAACBAlCAEIAKUkjgCACAAQQRqIQAgAUEBayEBIAENAAsL'),c=>c.charCodeAt(0)));W=r.instance.exports;F=new Float32Array(W.mem.buffer,0,N*4);0}catch(e){console.warn(e)}
+ pilih(0);if(!g||!q)$('petunjuk').textContent='⚠️ WebGL tidak didukung peramban ini';requestAnimationFrame(frame)})();
+</script></body></html>
