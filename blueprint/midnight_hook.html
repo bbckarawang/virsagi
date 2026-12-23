@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Midnight Hook — Pancing Putar</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+
+  :root {
+    --bg-1: #0c171b;
+    --bg-2: #070d10;
+    --brass-1: #f0cf85;
+    --brass-2: #b98b3c;
+    --brass-3: #6e4f1d;
+    --teal-1: #1e5963;
+    --teal-2: #0e2f36;
+    --ivory: #f5efe0;
+    --danger: #ff5454;
+    --emerald: #39d999;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    color: var(--ivory);
+    background: radial-gradient(circle at 50% 42%, #173038 0%, #0b161b 58%, #050a0c 100%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    touch-action: manipulation;
+  }
+
+  .app {
+    position: relative;
+    width: 100%;
+    max-width: 500px;
+    height: 100dvh;
+    padding: max(8px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  /* TOP LUXE BRASS HUD */
+  .hud-top {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(180deg, rgba(22, 39, 46, 0.92), rgba(11, 22, 27, 0.95));
+    border: 1.5px solid rgba(240, 207, 133, 0.38);
+    border-radius: 16px;
+    padding: 8px 12px;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 240, 200, 0.16);
+  }
+  .metric {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+  }
+  .metric.right { align-items: flex-end; }
+  .metric span {
+    font-size: 9.5px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: rgba(240, 207, 133, 0.72);
+    font-weight: 700;
+  }
+  .metric strong {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--ivory);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dial {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 74px;
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #27444c, #14272c);
+    border: 1.5px solid rgba(240, 207, 133, 0.55);
+    line-height: 1.05;
+  }
+  .dial.urgent {
+    border-color: var(--danger);
+    box-shadow: 0 0 12px rgba(255, 84, 84, 0.45);
+    animation: pulseRed 0.7s ease-in-out infinite;
+  }
+  @keyframes pulseRed {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
+  .dial span { font-size: 8.5px; letter-spacing: 0.9px; text-transform: uppercase; color: var(--brass-1); }
+  .dial strong { font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  .status-strip {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px;
+    font-size: 12px;
+    color: rgba(245, 239, 224, 0.78);
+  }
+  .status-pill {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(240, 207, 133, 0.12);
+    border: 1px solid rgba(240, 207, 133, 0.28);
+    color: var(--brass-1);
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.3px;
+  }
+  .status-pill.tense {
+    background: rgba(255, 84, 84, 0.2);
+    border-color: rgba(255, 84, 84, 0.65);
+    color: #ff9c9c;
+  }
+
+  /* STAGE */
+  .stage {
+    position: relative;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .table-frame {
+    position: relative;
+    width: min(100%, 448px);
+    aspect-ratio: 1 / 1;
+    max-height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas#gameCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: pointer;
+  }
+
+  .reel-hint {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(10, 20, 24, 0.86);
+    border: 1px solid rgba(240, 207, 133, 0.5);
+    color: var(--brass-1);
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 5px 14px;
+    border-radius: 999px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+    white-space: nowrap;
+  }
+  .reel-hint.show { opacity: 1; }
+
+  /* BOTTOM HUD */
+  .hud-bottom {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: linear-gradient(180deg, rgba(22, 39, 46, 0.9), rgba(10, 20, 24, 0.95));
+    border: 1.5px solid rgba(240, 207, 133, 0.3);
+    border-radius: 14px;
+    padding: 7px 10px;
+  }
+  .guide-text {
+    font-size: 11px;
+    color: rgba(245, 239, 224, 0.78);
+    line-height: 1.3;
+  }
+  .guide-text b { color: var(--brass-1); }
+  .btns {
+    display: flex;
+    gap: 6px;
+  }
+  .btn-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid rgba(240, 207, 133, 0.35);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--ivory);
+    font-size: 15px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.12s ease, transform 0.08s ease;
+  }
+  .btn-icon:active { transform: scale(0.92); background: rgba(240, 207, 133, 0.18); }
+
+  /* OVERLAYS */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: rgba(5, 11, 14, 0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: opacity 0.22s ease;
+  }
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .modal {
+    width: 100%;
+    max-width: 396px;
+    background: linear-gradient(180deg, #162930 0%, #0d191e 100%);
+    border: 1.5px solid rgba(240, 207, 133, 0.48);
+    border-radius: 24px;
+    padding: 24px 22px 22px;
+    text-align: center;
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 236, 185, 0.2);
+    animation: popIn 0.24s cubic-bezier(.18,.89,.32,1.28);
+  }
+  @keyframes popIn {
+    from { transform: scale(0.9); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .crest {
+    font-size: 11px;
+    letter-spacing: 2.8px;
+    text-transform: uppercase;
+    color: var(--brass-1);
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .title {
+    margin: 0;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 30px;
+    letter-spacing: 0.6px;
+    background: linear-gradient(180deg, #fff1c9 0%, #d4a64e 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .sub {
+    margin: 8px 0 16px;
+    font-size: 12.8px;
+    color: rgba(245, 239, 224, 0.78);
+    line-height: 1.45;
+  }
+
+  .mode-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .mode-card {
+    border: 1.5px solid rgba(240, 207, 133, 0.24);
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 14px;
+    padding: 11px 8px;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--ivory);
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .mode-card.active {
+    border-color: var(--brass-1);
+    background: rgba(240, 207, 133, 0.14);
+  }
+  .mode-card strong { display: block; font-size: 14px; }
+  .mode-card span { display: block; font-size: 10.5px; color: rgba(245, 239, 224, 0.68); margin-top: 2px; }
+
+  .fish-legend {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin-bottom: 16px;
+    text-align: left;
+  }
+  .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 6px 8px;
+    font-size: 10.8px;
+    color: rgba(245, 239, 224, 0.85);
+  }
+  .leg-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .btn-main {
+    width: 100%;
+    border: 1px solid rgba(255, 240, 195, 0.6);
+    border-radius: 14px;
+    padding: 13px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: #161006;
+    background: linear-gradient(180deg, #f7d98e 0%, #c9963c 100%);
+    box-shadow: 0 5px 0 #704f18, 0 12px 24px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+    transition: transform 0.08s ease;
+  }
+  .btn-main:active { transform: translateY(3px); box-shadow: 0 2px 0 #704f18; }
+  .btn-ghost {
+    width: 100%;
+    margin-top: 9px;
+    border: 1px solid rgba(240, 207, 133, 0.3);
+    border-radius: 12px;
+    padding: 10px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ivory);
+    background: rgba(255, 255, 255, 0.05);
+    cursor: pointer;
+  }
+
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 12px 0 16px;
+  }
+  .stat-box {
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(240, 207, 133, 0.22);
+    border-radius: 12px;
+    padding: 8px 4px;
+  }
+  .stat-box span { display: block; font-size: 9.5px; color: rgba(240, 207, 133, 0.72); text-transform: uppercase; }
+  .stat-box strong { display: block; font-size: 18px; color: var(--ivory); margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- TOP HUD -->
+  <div class="hud-top">
+    <div class="metric">
+      <span>Tangkapan</span>
+      <strong id="hudScore">0</strong>
+    </div>
+
+    <div class="dial" id="dialBox">
+      <span id="dialLabel">Waktu</span>
+      <strong id="hudTime">90</strong>
+    </div>
+
+    <div class="metric right">
+      <span>Kail</span>
+      <strong id="hudLines">🪝🪝🪝</strong>
+    </div>
+  </div>
+
+  <div class="status-strip">
+    <div class="status-pill" id="statePill">PUTARAN NORMAL</div>
+    <div id="bestLabel">Rekor: 0</div>
+  </div>
+
+  <!-- TURNTABLE CANVAS -->
+  <div class="stage">
+    <div class="table-frame">
+      <canvas id="gameCanvas" width="480" height="480"></canvas>
+      <div class="reel-hint" id="reelHint">TAHAN untuk menarik • LEPAS saat merah!</div>
+    </div>
+  </div>
+
+  <!-- BOTTOM HUD -->
+  <div class="hud-bottom">
+    <div class="guide-text">
+      <b>Ketuk</b> lubang saat mulut terbuka • <b>Tahan/Lepas</b> jaga tegangan benang agar tak putus!
+    </div>
+    <div class="btns">
+      <button class="btn-icon" id="btnMute" title="Suara">🔊</button>
+      <button class="btn-icon" id="btnMenu" title="Menu">☰</button>
+      <button class="btn-icon" id="btnRestart" title="Ulang">↻</button>
+    </div>
+  </div>
+</div>
+
+<!-- START MENU -->
+<div class="overlay" id="menuOverlay">
+  <div class="modal">
+    <div class="crest">Edisi Mekanik Dewasa</div>
+    <h1 class="title">Midnight Hook</h1>
+    <p class="sub">Kolam putar 2-ring berlawanan arah. Pancing tepat saat mulut terbuka, lalu <b>tahan &amp; ulur benang</b> ketika ikan besar menarik kailmu!</p>
+
+    <div class="mode-grid">
+      <button class="mode-card active" id="modeTimed">
+        <strong>Shift 90 Detik</strong>
+        <span>Kejar nilai tertinggi</span>
+      </button>
+      <button class="mode-card" id="modeEndless">
+        <strong>Arus Dalam</strong>
+        <span>Makin cepat &amp; bolak-balik</span>
+      </button>
+    </div>
+
+    <div class="fish-legend">
+      <div class="leg-item"><span class="leg-dot" style="background:#5ec2b7"></span>Ikan Perak (+100)</div>
+      <div class="leg-item"><span class="leg-dot" style="background:#e66c4e"></span>Snapper Lincah (+220)</div>
+      <div class="leg-item"><span class="leg-dot" style="background:#f5c542"></span>Koi Emas (Tarik kuat! +500)</div>
+      <div class="leg-item"><span class="leg-dot" style="background:#b96cf0"></span>Buntal / Belut (Awas putus!)</div>
+    </div>
+
+    <button class="btn-main" id="btnStart">Mulai Memancing</button>
+  </div>
+</div>
+
+<!-- END MODAL -->
+<div class="overlay hidden" id="endOverlay">
+  <div class="modal">
+    <div class="crest" id="endCrest">Sesi Selesai</div>
+    <h2 class="title" id="endTitle" style="font-size:26px;">Tangkapan Malam Ini</h2>
+    <p class="sub" id="endSub" style="margin-bottom:6px;">Semua kail terpakai.</p>
+
+    <div class="stat-row">
+      <div class="stat-box">
+        <span>Skor</span>
+        <strong id="endScore">0</strong>
+      </div>
+      <div class="stat-box">
+        <span>Rekor</span>
+        <strong id="endBest">0</strong>
+      </div>
+      <div class="stat-box">
+        <span>Ikan</span>
+        <strong id="endCount">0</strong>
+      </div>
+    </div>
+
+    <button class="btn-main" id="btnAgain">Main Lagi</button>
+    <button class="btn-ghost" id="btnEndMenu">Pilih Mode</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ======================== AUDIO ENGINE ======================== */
+  const Sound = (() => {
+    let ctx = null, master = null, muted = false, unlocked = false;
+    try { muted = localStorage.getItem('mh_muted') === '1'; } catch (e) {}
+
+    function ensure() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.ratio.value = 6;
+        master = ctx.createGain();
+        master.gain.value = muted ? 0 : 0.78;
+        master.connect(comp); comp.connect(ctx.destination);
+      }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return ctx;
+    }
+
+    function unlock() {
+      const c = ensure();
+      if (!c || unlocked) return;
+      try {
+        const b = c.createBuffer(1, 1, c.sampleRate);
+        const s = c.createBufferSource();
+        s.buffer = b; s.connect(c.destination); s.start(0);
+        unlocked = true;
+      } catch (e) {}
+    }
+    ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach(ev => {
+      window.addEventListener(ev, unlock, { capture: true, passive: true });
+    });
+
+    function run(fn) {
+      if (muted) return;
+      const c = ensure();
+      if (!c || !master) return;
+      if (c.state === 'suspended') c.resume().then(() => fn(c, c.currentTime)).catch(() => {});
+      else fn(c, c.currentTime);
+    }
+
+    function plop() {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(220, t);
+        o.frequency.exponentialRampToValueAtTime(95, t + 0.08);
+        g.gain.setValueAtTime(0.18, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.11);
+      });
+    }
+
+    function clank() {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(920, t);
+        o.frequency.exponentialRampToValueAtTime(420, t + 0.07);
+        g.gain.setValueAtTime(0.24, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.1);
+      });
+    }
+
+    function reelTick(tension) {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'square';
+        o.frequency.setValueAtTime(360 + tension * 540, t);
+        g.gain.setValueAtTime(0.04, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.025);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.03);
+      });
+    }
+
+    function catchChime(big = false) {
+      run((c, t) => {
+        const notes = big ? [440, 554.37, 659.25, 880] : [523.25, 659.25, 783.99];
+        notes.forEach((f, i) => {
+          const o = c.createOscillator(), g = c.createGain();
+          o.type = 'triangle';
+          const st = t + i * 0.055;
+          o.frequency.setValueAtTime(f, st);
+          g.gain.setValueAtTime(0.001, st);
+          g.gain.linearRampToValueAtTime(0.18, st + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.001, st + 0.28);
+          o.connect(g); g.connect(master);
+          o.start(st); o.stop(st + 0.3);
+        });
+      });
+    }
+
+    function snap() {
+      run((c, t) => {
+        const len = Math.floor(c.sampleRate * 0.22);
+        const buf = c.createBuffer(1, len, c.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.18));
+        const ns = c.createBufferSource(); ns.buffer = buf;
+        const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1100;
+        const g = c.createGain(); g.gain.value = 0.34;
+        ns.connect(f); f.connect(g); g.connect(master);
+        ns.start(t);
+
+        const o = c.createOscillator(), og = c.createGain();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(280, t);
+        o.frequency.exponentialRampToValueAtTime(55, t + 0.2);
+        og.gain.setValueAtTime(0.24, t);
+        og.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        o.connect(og); og.connect(master);
+        o.start(t); o.stop(t + 0.24);
+      });
+    }
+
+    function shiftWarn() {
+      run((c, t) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(320, t);
+        o.frequency.linearRampToValueAtTime(480, t + 0.18);
+        g.gain.setValueAtTime(0.11, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.24);
+      });
+    }
+
+    function isMuted() { return muted; }
+    function toggle() {
+      muted = !muted;
+      try { localStorage.setItem('mh_muted', muted ? '1' : '0'); } catch (e) {}
+      if (master && ctx) master.gain.setValueAtTime(muted ? 0 : 0.78, ctx.currentTime);
+      return muted;
+    }
+
+    return { plop, clank, reelTick, catchChime, snap, shiftWarn, isMuted, toggle };
+  })();
+
+  /* ======================== DOM & SAVE ======================== */
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const hudScore = document.getElementById('hudScore');
+  const hudTime = document.getElementById('hudTime');
+  const dialBox = document.getElementById('dialBox');
+  const dialLabel = document.getElementById('dialLabel');
+  const hudLines = document.getElementById('hudLines');
+  const statePill = document.getElementById('statePill');
+  const bestLabel = document.getElementById('bestLabel');
+  const reelHint = document.getElementById('reelHint');
+
+  const btnMute = document.getElementById('btnMute');
+  const btnMenu = document.getElementById('btnMenu');
+  const btnRestart = document.getElementById('btnRestart');
+
+  const menuOverlay = document.getElementById('menuOverlay');
+  const modeTimed = document.getElementById('modeTimed');
+  const modeEndless = document.getElementById('modeEndless');
+  const btnStart = document.getElementById('btnStart');
+
+  const endOverlay = document.getElementById('endOverlay');
+  const endCrest = document.getElementById('endCrest');
+  const endTitle = document.getElementById('endTitle');
+  const endSub = document.getElementById('endSub');
+  const endScore = document.getElementById('endScore');
+  const endBest = document.getElementById('endBest');
+  const endCount = document.getElementById('endCount');
+  const btnAgain = document.getElementById('btnAgain');
+  const btnEndMenu = document.getElementById('btnEndMenu');
+
+  let bestScores = { timed: 0, endless: 0 };
+  try {
+    const raw = localStorage.getItem('mh_best');
+    if (raw) bestScores = { ...bestScores, ...JSON.parse(raw) };
+  } catch (e) {}
+  function saveBest() {
+    try { localStorage.setItem('mh_best', JSON.stringify(bestScores)); } catch (e) {}
+  }
+
+  /* ======================== CONFIG & SPECIES ======================== */
+  const SPECIES = {
+    silver:  { name: 'Perak',   pts: 100, main: '#5ec2b7', dark: '#276661', jaw: '#a3f0e7', pull: 0.42, openRate: 0.42, size: 1.0,  heavy: false },
+    snapper: { name: 'Snapper', pts: 220, main: '#e66c4e', dark: '#8c311b', jaw: '#ffba9e', pull: 0.72, openRate: 0.34, size: 1.08, heavy: true  },
+    koi:     { name: 'Koi Emas',pts: 500, main: '#f5c542', dark: '#9e7010', jaw: '#fff0ad', pull: 0.96, openRate: 0.25, size: 1.2,  heavy: true  },
+    eel:     { name: 'Belut',   pts: 360, main: '#8a5ef0', dark: '#45248c', jaw: '#d4b8ff', pull: 1.15, openRate: 0.32, size: 1.1,  heavy: true, drags: true },
+    puffer:  { name: 'Buntal',  pts: -1,  main: '#c94f7c', dark: '#6b1d3b', jaw: '#ffb8d1', pull: 0,    openRate: 0.28, size: 1.0,  hazard: true },
+    pearl:   { name: 'Mutiara', pts: 300, main: '#eef4f8', dark: '#8da7b8', jaw: '#fff8d4', pull: 0.2,  openRate: 0.40, size: 0.95, bonusLine: true }
+  };
+
+  let sizePx = 480, dpr = 1, cx = 240, cy = 240, boardR = 210;
+  let mode = 'timed'; // 'timed' | 'endless'
+  let playing = false;
+  let score = 0;
+  let caughtCount = 0;
+  let linesLeft = 3;
+  let timeLeft = 90;
+  let elapsed = 0;
+  let globalTime = 0;
+  let lastTs = 0;
+  let rafId = null;
+
+  let outerAngle = 0;
+  let innerAngle = 0;
+  let ringDir = 1;
+  let shiftTimer = 14;
+  let currentSpeedMult = 1;
+
+  let fish = []; // 12 outer + 6 inner = 18 slots
+  const ripples = [];
+  const floatTexts = [];
+  const particles = [];
+
+  let shakeTime = 0, shakeMag = 0;
+
+  // Hook & Fight state
+  const hook = {
+    x: 240,
+    y: 240,
+    state: 'idle', // 'idle' | 'drop' | 'fighting' | 'reeling_free'
+    dropTimer: 0,
+    targetFish: null,
+    tension: 0,     // 0 .. 1 (1 = SNAP!)
+    progress: 0,    // 0 .. 1 (1 = CAUGHT!)
+    holding: false,
+    tickAccum: 0,
+    thrashTimer: 0,
+    thrashing: false,
+    sway: 0
+  };
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const s = Math.max(240, Math.floor(Math.min(rect.width, rect.height)));
+    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    canvas.width = Math.floor(s * dpr);
+    canvas.height = Math.floor(s * dpr);
+    canvas.style.width = s + 'px';
+    canvas.style.height = s + 'px';
+    sizePx = s;
+    cx = s / 2;
+    cy = s / 2;
+    boardR = s * 0.455;
+  }
+
+  function rollSpecies(ring) {
+    const r = Math.random();
+    if (r < 0.09) return 'puffer';
+    if (r < 0.14 && linesLeft < 3) return 'pearl';
+    if (ring === 1) {
+      if (r < 0.28) return 'koi';
+      if (r < 0.48) return 'eel';
+      if (r < 0.72) return 'snapper';
+      return 'silver';
+    } else {
+      if (r < 0.23) return 'koi';
+      if (r < 0.40) return 'eel';
+      if (r < 0.68) return 'snapper';
+      return 'silver';
+    }
+  }
+
+  function createFishSlot(ring, idx, total) {
+    const key = rollSpecies(ring);
+    return {
+      ring, // 0 outer, 1 inner
+      baseAngle: (idx / total) * Math.PI * 2,
+      speciesKey: key,
+      sp: SPECIES[key],
+      phase: Math.random() * Math.PI * 2,
+      jawFreq: 1.5 + Math.random() * 1.15,
+      openVal: 0, // 0 closed .. 1 wide open
+      caught: false,
+      respawnTimer: 0,
+      fakeSnap: Math.random() < 0.25, // some fish tease before snapping shut!
+      x: cx,
+      y: cy
+    };
+  }
+
+  function initFish() {
+    fish = [];
+    for (let i = 0; i < 10; i++) fish.push(createFishSlot(0, i, 10));
+    for (let i = 0; i < 5; i++) fish.push(createFishSlot(1, i, 5));
+  }
+
+  function updateHUD() {
+    hudScore.textContent = score.toLocaleString('id-ID');
+    hudLines.textContent = '🪝'.repeat(Math.max(0, linesLeft)) + '·'.repeat(Math.max(0, 3 - linesLeft));
+    if (mode === 'timed') {
+      dialLabel.textContent = 'Waktu';
+      hudTime.textContent = Math.max(0, Math.ceil(timeLeft));
+      dialBox.classList.toggle('urgent', playing && timeLeft <= 12);
+    } else {
+      dialLabel.textContent = 'Arus';
+      hudTime.textContent = '×' + currentSpeedMult.toFixed(1);
+      dialBox.classList.remove('urgent');
+    }
+    bestLabel.textContent = `Rekor: ${(bestScores[mode] || 0).toLocaleString('id-ID')}`;
+    btnMute.textContent = Sound.isMuted() ? '🔇' : '🔊';
+
+    if (hook.state === 'fighting') {
+      statePill.textContent = hook.thrashing ? '⚠️ IKAN MERONTA! LEPAS!' : '🎣 TARIK SEKARANG!';
+      statePill.classList.toggle('tense', hook.thrashing || hook.tension > 0.72);
+    } else {
+      statePill.textContent = ringDir > 0 ? 'PUTARAN SEARAH ↻' : 'PUTARAN BALIK ↺';
+      statePill.classList.remove('tense');
+    }
+    reelHint.classList.toggle('show', hook.state === 'fighting');
+  }
+
+  function spawnRipple(x, y, color = 'rgba(180,245,245,0.65)', maxR = 28) {
+    ripples.push({ x, y, color, maxR, life: 0, maxLife: 0.55 });
+  }
+
+  function spawnParticles(x, y, color, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 55 + Math.random() * 140;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        r: 2.5 + Math.random() * 3.5,
+        color: i % 3 === 0 ? '#fff' : color,
+        life: 0, maxLife: 0.45 + Math.random() * 0.25
+      });
+    }
+  }
+
+  function spawnFloat(x, y, text, color = '#f5efe0', size = 17) {
+    floatTexts.push({ x, y, text, color, size, life: 0, maxLife: 0.9 });
+  }
+
+  function addShake(mag = 6, dur = 0.18) {
+    shakeMag = Math.max(shakeMag, mag);
+    shakeTime = Math.max(shakeTime, dur);
+  }
+
+  function startGame() {
+    playing = true;
+    score = 0;
+    caughtCount = 0;
+    linesLeft = 3;
+    timeLeft = 90;
+    elapsed = 0;
+    ringDir = 1;
+    shiftTimer = 14;
+    currentSpeedMult = 1;
+    hook.state = 'idle';
+    hook.targetFish = null;
+    hook.tension = 0;
+    hook.progress = 0;
+    hook.holding = false;
+    ripples.length = 0;
+    floatTexts.length = 0;
+    particles.length = 0;
+    initFish();
+    menuOverlay.classList.add('hidden');
+    endOverlay.classList.add('hidden');
+    updateHUD();
+  }
+
+  function endGame(reason = 'Kail habis!') {
+    playing = false;
+    hook.state = 'idle';
+    hook.targetFish = null;
+    const prev = bestScores[mode] || 0;
+    const isNew = score > prev;
+    if (isNew) {
+      bestScores[mode] = score;
+      saveBest();
+    }
+    Sound.catchChime(isNew);
+    updateHUD();
+    setTimeout(() => {
+      endCrest.textContent = isNew ? 'Rekor Baru' : 'Sesi Selesai';
+      endTitle.textContent = isNew ? 'Pemancing Ulung!' : 'Tangkapan Malam Ini';
+      endSub.textContent = reason;
+      endScore.textContent = score.toLocaleString('id-ID');
+      endBest.textContent = (bestScores[mode] || 0).toLocaleString('id-ID');
+      endCount.textContent = caughtCount;
+      endOverlay.classList.remove('hidden');
+    }, 360);
+  }
+
+  function loseLine(x, y, msg) {
+    linesLeft = Math.max(0, linesLeft - 1);
+    Sound.snap();
+    addShake(10, 0.3);
+    spawnParticles(x, y, '#ff5454', 16);
+    spawnFloat(x, y - 16, msg, '#ff8080', 18);
+    if (hook.targetFish) {
+      hook.targetFish.caught = false;
+      hook.targetFish.openVal = 0;
+    }
+    hook.targetFish = null;
+    hook.state = 'idle';
+    hook.tension = 0;
+    hook.progress = 0;
+    hook.holding = false;
+    updateHUD();
+    if (linesLeft <= 0) endGame('Semua kail putus terbawa arus!');
+  }
+
+  function landFish(f) {
+    f.caught = true;
+    f.respawnTimer = 2.6 + Math.random() * 1.4;
+    caughtCount++;
+    score += f.sp.pts;
+    if (f.sp.bonusLine && linesLeft < 3) {
+      linesLeft++;
+      spawnFloat(f.x, f.y - 36, '+1 KAIL!', '#73ffcb', 18);
+    }
+    Sound.catchChime(f.sp.pts >= 300);
+    spawnRipple(f.x, f.y, 'rgba(245, 200, 90, 0.8)', 40);
+    spawnParticles(f.x, f.y, f.sp.main, 16);
+    spawnFloat(f.x, f.y - 14, `+${f.sp.pts} ${f.sp.name}`, f.sp.pts >= 350 ? '#ffe175' : '#f5efe0', 18);
+    hook.targetFish = null;
+    hook.state = 'idle';
+    hook.tension = 0;
+    hook.progress = 0;
+    hook.holding = false;
+    updateHUD();
+  }
+
+  function getFishPos(f) {
+    const r = f.ring === 0 ? boardR * 0.72 : boardR * 0.41;
+    const ang = f.baseAngle + (f.ring === 0 ? outerAngle : innerAngle);
+    return { x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r, ang };
+  }
+
+  function tryDropHook(px, py) {
+    if (!playing || hook.state !== 'idle') return;
+    hook.x = px;
+    hook.y = py;
+    Sound.plop();
+    spawnRipple(px, py, 'rgba(180,245,245,0.68)', 28);
+
+    // Find nearest uncaught fish
+    let best = null;
+    let bestDist = 42 * (sizePx / 440);
+    for (const f of fish) {
+      if (f.caught) continue;
+      const d = Math.hypot(px - f.x, py - f.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = f;
+      }
+    }
+
+    if (!best) {
+      spawnFloat(px, py - 10, 'Luput', 'rgba(220,235,240,0.7)', 14);
+      return;
+    }
+
+    // Check if jaw is open enough!
+    if (best.openVal < 0.48) {
+      spawnFloat(best.x, best.y - 14, 'Mulut Tertutup!', '#ffd080', 14);
+      return;
+    }
+
+    // Puffer hazard!
+    if (best.sp.hazard) {
+      loseLine(best.x, best.y, 'BUNTAL! KAIL PUTUS!');
+      best.caught = true;
+      best.respawnTimer = 4.0;
+      return;
+    }
+
+    // Light silver fish = instant quick catch!
+    if (!best.sp.heavy) {
+      Sound.clank();
+      landFish(best);
+      return;
+    }
+
+    // Heavy fish / eel / koi = HOOKED! FIGHT & LINE TENSION!
+    Sound.clank();
+    hook.state = 'fighting';
+    hook.targetFish = best;
+    hook.tension = 0.28;
+    hook.progress = 0.12;
+    hook.holding = true;
+    hook.thrashing = false;
+    hook.thrashTimer = 0.8 + Math.random() * 0.6;
+    spawnRipple(best.x, best.y, 'rgba(255, 210, 90, 0.85)', 36);
+    updateHUD();
+  }
+
+  /* ======================== UPDATE LOOP ======================== */
+  function update(dt) {
+    globalTime += dt;
+    if (shakeTime > 0) {
+      shakeTime = Math.max(0, shakeTime - dt);
+      shakeMag *= 0.86;
+    }
+
+    if (playing) {
+      elapsed += dt;
+      if (mode === 'timed') {
+        timeLeft -= dt;
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          endGame('Waktu Shift 90 detik berakhir!');
+          return;
+        }
+      }
+
+      // Dynamic speed & direction shifts for adult challenge!
+      currentSpeedMult = 1 + Math.min(1.4, elapsed / 75);
+      shiftTimer -= dt;
+      if (shiftTimer <= 0) {
+        ringDir *= -1;
+        shiftTimer = mode === 'endless' ? (10 + Math.random() * 5) : (14 + Math.random() * 6);
+        Sound.shiftWarn();
+        spawnFloat(cx, cy - boardR * 0.15, ringDir > 0 ? 'ARUS ↻' : 'ARUS ↺', '#f0cf85', 20);
+      }
+
+      outerAngle += dt * 0.42 * currentSpeedMult * ringDir;
+      innerAngle -= dt * 0.56 * currentSpeedMult * ringDir;
+    } else {
+      // Ambient idle spin on menu
+      outerAngle += dt * 0.16;
+      innerAngle -= dt * 0.22;
+    }
+
+    // Update fish
+    for (const f of fish) {
+      if (f.caught) {
+        f.respawnTimer -= dt;
+        if (f.respawnTimer <= 0) {
+          const key = rollSpecies(f.ring);
+          f.speciesKey = key;
+          f.sp = SPECIES[key];
+          f.caught = false;
+          f.openVal = 0;
+          f.fakeSnap = Math.random() < 0.28;
+        }
+        continue;
+      }
+
+      const pos = getFishPos(f);
+      f.x = pos.x;
+      f.y = pos.y;
+
+      // Mouth open/close cycle
+      f.phase += dt * f.jawFreq * (f.sp.heavy ? 1.15 : 1);
+      const raw = Math.sin(f.phase);
+      if (hook.targetFish === f) {
+        f.openVal = 1; // locked on hook!
+      } else if (f.fakeSnap && raw > 0.72) {
+        f.openVal = Math.max(0, f.openVal - dt * 6); // teases & snaps shut
+      } else {
+        const thresh = 1 - f.sp.openRate * 1.9;
+        const target = raw > thresh ? 1 : 0;
+        f.openVal += (target - f.openVal) * Math.min(1, dt * 8);
+      }
+    }
+
+    // Fight tension physics (kail terbawa putaran!)
+    if (playing && hook.state === 'fighting' && hook.targetFish) {
+      const f = hook.targetFish;
+      // Hook literally gets dragged around by the spinning fish!
+      hook.x = f.x;
+      hook.y = f.y;
+
+      hook.thrashTimer -= dt;
+      if (hook.thrashTimer <= 0) {
+        hook.thrashing = !hook.thrashing;
+        hook.thrashTimer = hook.thrashing ? (0.45 + Math.random() * 0.45) : (0.75 + Math.random() * 0.7);
+        if (hook.thrashing) spawnRipple(f.x, f.y, 'rgba(255, 110, 110, 0.75)', 30);
+      }
+
+      const pullStrength = f.sp.pull * (hook.thrashing ? 1.55 : 0.72);
+      if (hook.holding) {
+        // Reeling in raises progress AND tension!
+        hook.tension += dt * (0.34 + pullStrength * 0.48);
+        hook.progress += dt * (hook.thrashing ? 0.22 : 0.62) / (0.6 + f.sp.pull * 0.4);
+        hook.tickAccum += dt;
+        if (hook.tickAccum >= 0.085) {
+          hook.tickAccum = 0;
+          Sound.reelTick(hook.tension);
+        }
+      } else {
+        // Releasing lets line cool down, but fish slightly escapes
+        hook.tension -= dt * (hook.thrashing ? 0.55 : 0.78);
+        hook.progress -= dt * (hook.thrashing ? 0.06 : 0.14);
+      }
+
+      hook.tension = Math.max(0, Math.min(1, hook.tension));
+      hook.progress = Math.max(0, Math.min(1, hook.progress));
+
+      if (hook.tension >= 1) {
+        loseLine(f.x, f.y, 'BENANG PUTUS!');
+      } else if (hook.progress <= 0) {
+        spawnFloat(f.x, f.y - 16, 'Lepas!', '#ffd080', 15);
+        hook.targetFish = null;
+        hook.state = 'idle';
+        hook.holding = false;
+      } else if (hook.progress >= 1) {
+        landFish(f);
+      }
+      updateHUD();
+    } else if (playing) {
+      updateHUD();
+    }
+
+    // Ripples
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      ripples[i].life += dt;
+      if (ripples[i].life >= ripples[i].maxLife) ripples.splice(i, 1);
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) { particles.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 0.93; p.vy *= 0.93;
+    }
+
+    // Float texts
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+      floatTexts[i].life += dt;
+      if (floatTexts[i].life >= floatTexts[i].maxLife) floatTexts.splice(i, 1);
+    }
+  }
+
+  /* ======================== RENDERING ======================== */
+  function drawTurntable() {
+    // Outer walnut wooden housing
+    const outerWood = ctx.createRadialGradient(cx, cy, boardR * 0.78, cx, cy, boardR * 1.07);
+    outerWood.addColorStop(0, '#422d1b');
+    outerWood.addColorStop(0.75, '#2b1c10');
+    outerWood.addColorStop(1, '#140d07');
+    ctx.fillStyle = outerWood;
+    ctx.beginPath();
+    ctx.arc(cx, cy, boardR * 1.06, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brushed brass bezel rim
+    const bezel = ctx.createLinearGradient(cx - boardR, cy - boardR, cx + boardR, cy + boardR);
+    bezel.addColorStop(0, '#f5d996');
+    bezel.addColorStop(0.35, '#9c7129');
+    bezel.addColorStop(0.7, '#f0cc7a');
+    bezel.addColorStop(1, '#614415');
+    ctx.strokeStyle = bezel;
+    ctx.lineWidth = Math.max(5, sizePx * 0.015);
+    ctx.beginPath();
+    ctx.arc(cx, cy, boardR * 1.01, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Deep slate-teal pond basin
+    const pondGrad = ctx.createRadialGradient(cx, cy, boardR * 0.08, cx, cy, boardR);
+    pondGrad.addColorStop(0, '#1f616b');
+    pondGrad.addColorStop(0.55, '#0f333b');
+    pondGrad.addColorStop(1, '#071a20');
+    ctx.fillStyle = pondGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, boardR * 0.97, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer gear tick marks (rotating!)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(outerAngle);
+    ctx.strokeStyle = 'rgba(240, 207, 133, 0.28)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * Math.PI * 2;
+      const r1 = boardR * 0.87;
+      const r2 = i % 4 === 0 ? boardR * 0.94 : boardR * 0.91;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+      ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Ring separator brass groove
+    ctx.strokeStyle = 'rgba(240, 207, 133, 0.35)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, boardR * 0.56, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Inner counter-rotating tick ring
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(innerAngle);
+    ctx.strokeStyle = 'rgba(130, 225, 225, 0.24)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * boardR * 0.50, Math.sin(a) * boardR * 0.50);
+      ctx.lineTo(Math.cos(a) * boardR * 0.54, Math.sin(a) * boardR * 0.54);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Center brass compass cap
+    const capG = ctx.createRadialGradient(cx - 6, cy - 6, 4, cx, cy, boardR * 0.19);
+    capG.addColorStop(0, '#f7dfa0');
+    capG.addColorStop(0.55, '#b88635');
+    capG.addColorStop(1, '#5c3f11');
+    ctx.fillStyle = capG;
+    ctx.beginPath();
+    ctx.arc(cx, cy, boardR * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#291a06';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Rotating direction arrow etched in center cap
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(outerAngle * 0.6);
+    ctx.strokeStyle = 'rgba(30, 18, 6, 0.72)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, boardR * 0.095, -0.7, 1.4);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(30, 18, 6, 0.8)';
+    ctx.beginPath();
+    ctx.arc(Math.cos(1.4) * boardR * 0.095, Math.sin(1.4) * boardR * 0.095, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFishSlot(f) {
+    const pos = getFishPos(f);
+    const holeR = (sizePx / 440) * 23 * f.sp.size;
+
+    // Dark mechanical socket well
+    ctx.fillStyle = '#040c0f';
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, holeR * 1.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(240, 207, 133, 0.22)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    if (f.caught) return;
+
+    const sp = f.sp;
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+    ctx.rotate(pos.ang + Math.PI * 0.5);
+
+    // Subtle open-jaw ready glow ring
+    if (f.openVal > 0.55) {
+      ctx.strokeStyle = sp.hazard ? 'rgba(255, 84, 84, 0.8)' : 'rgba(255, 232, 130, 0.82)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, holeR * 1.18, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Sleek sculpted fish dome
+    const fg = ctx.createRadialGradient(-holeR * 0.25, -holeR * 0.3, 2, 0, 0, holeR);
+    fg.addColorStop(0, sp.jaw);
+    fg.addColorStop(0.55, sp.main);
+    fg.addColorStop(1, sp.dark);
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.arc(0, 0, holeR * 0.92, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Opening jaw cavity (classic Let's Go Fishin' top-down hinged mouth!)
+    const mouthR = holeR * (0.14 + f.openVal * 0.44);
+    ctx.fillStyle = '#09070b';
+    ctx.beginPath();
+    ctx.ellipse(0, -holeR * 0.1, holeR * 0.42, mouthR, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Metallic catch pin inside open mouth
+    if (f.openVal > 0.5) {
+      ctx.fillStyle = sp.hazard ? '#ff4a4a' : '#ffe382';
+      ctx.beginPath();
+      ctx.arc(0, -holeR * 0.1, holeR * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Spikes for Puffer hazard
+    if (sp.hazard) {
+      ctx.strokeStyle = '#ff9bb5';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + globalTime * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * holeR * 0.85, Math.sin(a) * holeR * 0.85);
+        ctx.lineTo(Math.cos(a) * holeR * 1.15, Math.sin(a) * holeR * 1.15);
+        ctx.stroke();
+      }
+    }
+
+    // Sharp glassy eyes
+    ctx.fillStyle = '#0c1214';
+    ctx.beginPath();
+    ctx.arc(-holeR * 0.45, -holeR * 0.36, holeR * 0.13, 0, Math.PI * 2);
+    ctx.arc(holeR * 0.45, -holeR * 0.36, holeR * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.arc(-holeR * 0.48, -holeR * 0.4, holeR * 0.045, 0, Math.PI * 2);
+    ctx.arc(holeR * 0.42, -holeR * 0.4, holeR * 0.045, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawFightGauge() {
+    if (hook.state !== 'fighting' || !hook.targetFish) return;
+    const x = hook.x, y = hook.y;
+    const r = 42 * (sizePx / 440);
+
+    // Fishing line curving toward top-right brass rod
+    ctx.save();
+    ctx.strokeStyle = hook.tension > 0.72 ? '#ff6464' : 'rgba(245, 239, 224, 0.88)';
+    ctx.lineWidth = hook.holding ? 2.8 : 1.8;
+    const rodX = sizePx * 0.94;
+    const rodY = sizePx * 0.05;
+    ctx.beginPath();
+    ctx.moveTo(rodX, rodY);
+    const sag = hook.holding ? 0 : 26;
+    ctx.quadraticCurveTo((rodX + x) * 0.5, (rodY + y) * 0.5 + sag, x, y);
+    ctx.stroke();
+
+    // Brass hook glow directly locked on fish
+    ctx.fillStyle = '#ffe175';
+    ctx.beginPath();
+    ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer background track
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.65)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Tension arc (left-bottom to top)
+    const tCol = hook.tension > 0.75 ? '#ff4a4a' : (hook.tension > 0.48 ? '#ffd24c' : '#39d999');
+    ctx.strokeStyle = tCol;
+    ctx.beginPath();
+    ctx.arc(x, y, r, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * hook.tension);
+    ctx.stroke();
+
+    // Progress inner ring
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#73f5ff';
+    ctx.beginPath();
+    ctx.arc(x, y, r - 9, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * hook.progress);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function render(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+
+    let sx = 0, sy = 0;
+    if (shakeTime > 0) {
+      sx = (Math.random() - 0.5) * 2 * shakeMag;
+      sy = (Math.random() - 0.5) * 2 * shakeMag;
+    }
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, sizePx, sizePx);
+    ctx.translate(sx, sy);
+
+    drawTurntable();
+    for (const f of fish) drawFishSlot(f);
+
+    // Ripples
+    for (const rp of ripples) {
+      const p = rp.life / rp.maxLife;
+      ctx.save();
+      ctx.strokeStyle = rp.color;
+      ctx.globalAlpha = 1 - p;
+      ctx.lineWidth = 2.5 * (1 - p) + 1;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.maxR * p, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Particles
+    for (const pt of particles) {
+      const a = 1 - pt.life / pt.maxLife;
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawFightGauge();
+
+    // Floating texts
+    for (const ft of floatTexts) {
+      const p = ft.life / ft.maxLife;
+      ctx.save();
+      ctx.globalAlpha = 1 - Math.pow(p, 1.5);
+      ctx.font = `700 ${ft.size}px "Plus Jakarta Sans", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+      ctx.lineWidth = 4;
+      ctx.strokeText(ft.text, ft.x, ft.y - p * 30);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y - p * 30);
+      ctx.restore();
+    }
+
+    ctx.restore();
+    rafId = requestAnimationFrame(render);
+  }
+
+  /* ======================== INPUT ======================== */
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!playing) return;
+    if (hook.state === 'fighting') {
+      hook.holding = true;
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    tryDropHook(e.clientX - rect.left, e.clientY - rect.top);
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (hook.state === 'fighting') hook.holding = false;
+  });
+  window.addEventListener('pointercancel', () => {
+    if (hook.state === 'fighting') hook.holding = false;
+  });
+
+  // Spacebar support for tension hold on desktop
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && hook.state === 'fighting') {
+      e.preventDefault();
+      hook.holding = true;
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') hook.holding = false;
+  });
+
+  function selectMode(m) {
+    mode = m;
+    modeTimed.classList.toggle('active', m === 'timed');
+    modeEndless.classList.toggle('active', m === 'endless');
+    updateHUD();
+  }
+  modeTimed.addEventListener('click', () => selectMode('timed'));
+  modeEndless.addEventListener('click', () => selectMode('endless'));
+
+  btnStart.addEventListener('click', startGame);
+  btnAgain.addEventListener('click', startGame);
+  btnRestart.addEventListener('click', startGame);
+
+  btnMenu.addEventListener('click', () => {
+    playing = false;
+    endOverlay.classList.add('hidden');
+    menuOverlay.classList.remove('hidden');
+  });
+  btnEndMenu.addEventListener('click', () => {
+    endOverlay.classList.add('hidden');
+    menuOverlay.classList.remove('hidden');
+  });
+  btnMute.addEventListener('click', () => {
+    Sound.toggle();
+    updateHUD();
+  });
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('load', () => {
+    resize();
+    initFish();
+    updateHUD();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(render);
+  });
+})();
+</script>
+</body>
+</html>
