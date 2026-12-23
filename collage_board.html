@@ -1404,7 +1404,8 @@
 
     <label>1. Unggah dari Galeri / Kamera</label>
     <input type="file" id="photo-file" accept="image/*" multiple style="font-size:13px;">
-    <div style="font-size:11px;color:#64748b;margin-top:3px;">Pilih beberapa foto sekaligus untuk otomatis dijadikan <b>Photo Stack (Tumpukan Foto)</b>!</div>
+    <div id="photo-file-status" style="font-size:11.5px;font-weight:700;color:#475569;margin-top:6px;display:none;padding:7px 10px;border-radius:10px;background:#f1f5f9;"></div>
+    <div style="font-size:11px;color:#64748b;margin-top:4px;">Pilih beberapa foto sekaligus untuk otomatis dijadikan <b>Photo Stack (Tumpukan Foto)</b>!</div>
 
     <div class="divider">atau tempel dari internet</div>
 
@@ -2730,10 +2731,15 @@
   // Dock buttons
   document.getElementById('dock-photo').onclick = () => {
     setDrawMode(false);
+    stagedPhotos = [];
+    isStagingPhotos = false;
     document.getElementById('photo-url').value = '';
     document.getElementById('photo-caption').value = '';
     document.getElementById('photo-file').value = '';
     document.getElementById('url-preview').style.display = 'none';
+    const st = document.getElementById('photo-file-status');
+    st.style.display = 'none';
+    st.innerHTML = '';
     openModal('modal-photo');
   };
   document.getElementById('dock-note').onclick = () => {
@@ -2826,40 +2832,129 @@
     });
   }
 
+  let stagedPhotos = [];
+  let isStagingPhotos = false;
+
   async function fileToDataUrl(file) {
     if (!file) throw new Error('Tidak ada file foto yang dipilih.');
     if (file.size === 0) throw new Error('File foto kosong (0 byte). Coba pilih ulang dari galeri.');
 
-    // 1. Cara utama: createObjectURL (lebih stabil & hemat memori di HP/Chrome)
+    let lastErr = null;
+
+    // 1. Cara utama: createImageBitmap (paling tahan error decoding di Chrome Android)
+    if (typeof createImageBitmap === 'function') {
+      try {
+        const bitmap = await createImageBitmap(file);
+        const max = 900;
+        let w = bitmap.width;
+        let h = bitmap.height;
+        if (!w || !h) throw new Error('Dimensi gambar tidak valid.');
+        if (w > max || h > max) {
+          const ratio = Math.min(max / w, max / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        c.getContext('2d').drawImage(bitmap, 0, 0, w, h);
+        if (typeof bitmap.close === 'function') bitmap.close();
+        return c.toDataURL('image/jpeg', 0.80);
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+
+    // 2. Cadangan 1: URL.createObjectURL
     let objUrl = null;
     try {
       objUrl = URL.createObjectURL(file);
       const img = await loadImgFromSrc(objUrl);
       return compressImageToDataUrl(img);
-    } catch (firstErr) {
-      // 2. Cadangan: FileReader jika createObjectURL gagal
-      try {
-        const dataUrlRaw = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onerror = () => {
-            const detail = (reader.error && (reader.error.name || reader.error.message)) || 'NotReadableError';
-            reject(new Error(`Gagal membaca file foto dari perangkat (${detail}). Coba pilih foto yang sudah tersimpan di memori HP.`));
-          };
-          reader.onabort = () => reject(new Error('Pembacaan file foto dibatalkan.'));
-          reader.onload = (ev) => resolve(ev.target.result);
-          reader.readAsDataURL(file);
-        });
-        const img = await loadImgFromSrc(dataUrlRaw);
-        return compressImageToDataUrl(img);
-      } catch (secondErr) {
-        throw secondErr;
-      }
+    } catch (err) {
+      lastErr = err;
     } finally {
       if (objUrl) {
         try { URL.revokeObjectURL(objUrl); } catch (_) {}
       }
     }
+
+    // 3. Cadangan 2: FileReader
+    try {
+      const dataUrlRaw = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => {
+          const detail = (reader.error && (reader.error.name || reader.error.message)) || 'NotReadableError';
+          reject(new Error(`Gagal membaca file foto dari perangkat (${detail}).`));
+        };
+        reader.onabort = () => reject(new Error('Pembacaan file foto dibatalkan.'));
+        reader.onload = (ev) => resolve(ev.target.result);
+        reader.readAsDataURL(file);
+      });
+      const img = await loadImgFromSrc(dataUrlRaw);
+      return compressImageToDataUrl(img);
+    } catch (err) {
+      const detail = (err && err.message) || (lastErr && lastErr.name) || 'NotReadableError';
+      throw new Error(detail.includes('Gagal membaca') ? detail : `Gagal membaca file foto dari perangkat (${detail}).`);
+    }
   }
+
+  async function stageSelectedFiles(fileList) {
+    const files = Array.from(fileList || []);
+    const statusEl = document.getElementById('photo-file-status');
+    const addBtn = document.getElementById('btn-add-photo');
+    stagedPhotos = [];
+    if (files.length === 0) {
+      statusEl.style.display = 'none';
+      statusEl.innerHTML = '';
+      return;
+    }
+
+    isStagingPhotos = true;
+    addBtn.disabled = true;
+    statusEl.style.display = 'block';
+    statusEl.style.background = '#eff6ff';
+    statusEl.style.color = '#1d4ed8';
+    statusEl.textContent = `⏳ Membaca & menyiapkan ${files.length} foto...`;
+
+    const results = [];
+    const errors = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      try {
+        statusEl.textContent = `⏳ Menyiapkan foto ${i + 1}/${files.length}...`;
+        const dataUrl = await fileToDataUrl(f);
+        results.push({ name: f.name || `foto_${Date.now()}_${i}.jpg`, dataUrl });
+      } catch (err) {
+        errors.push(err.message || 'Gagal membaca foto');
+      }
+    }
+
+    stagedPhotos = results;
+    isStagingPhotos = false;
+    addBtn.disabled = false;
+
+    if (results.length > 0 && errors.length === 0) {
+      statusEl.style.background = '#ecfdf5';
+      statusEl.style.color = '#047857';
+      statusEl.innerHTML = `✅ <b>${results.length} foto siap ditempel!</b> (Sudah dibaca & dikompres)`;
+    } else if (results.length > 0 && errors.length > 0) {
+      statusEl.style.background = '#fffbeb';
+      statusEl.style.color = '#b45309';
+      statusEl.innerHTML = `⚠️ ${results.length} foto siap, ${errors.length} gagal dibaca.<br><span style="font-weight:600;">${esc(errors[0])}</span>`;
+    } else {
+      statusEl.style.background = '#fef2f2';
+      statusEl.style.color = '#b91c1c';
+      statusEl.innerHTML = `❌ ${esc(errors[0] || 'Gagal membaca file foto.')}<br><button type="button" id="btn-retry-stage" style="margin-top:6px;border:none;background:#b91c1c;color:#fff;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer;">↻ Coba baca ulang</button>`;
+      const retryBtn = document.getElementById('btn-retry-stage');
+      if (retryBtn) {
+        retryBtn.onclick = () => stageSelectedFiles(document.getElementById('photo-file').files);
+      }
+    }
+  }
+
+  document.getElementById('photo-file').addEventListener('change', (e) => {
+    stageSelectedFiles(e.target.files);
+  });
 
   async function uploadImageToDrive(dataUrl, filename) {
     const base64 = dataUrl.split(',')[1];
@@ -2913,20 +3008,32 @@
     const photos = [];
     const btn = document.getElementById('btn-add-photo');
 
-    if (files.length > 0) {
+    if (isStagingPhotos) {
+      toast('Foto masih dibaca, tunggu sebentar ya...');
+      return;
+    }
+
+    if (stagedPhotos.length > 0 || files.length > 0) {
+      // Kalau belum sempat di-stage, coba baca sekarang
+      if (stagedPhotos.length === 0 && files.length > 0) {
+        await stageSelectedFiles(files);
+        if (stagedPhotos.length === 0) {
+          return;
+        }
+      }
+
       btn.disabled = true;
       btn.textContent = 'Mengunggah...';
       closeAllModals();
       try {
-        for (let idx = 0; idx < files.length; idx++) {
-          const f = files[idx];
+        for (let idx = 0; idx < stagedPhotos.length; idx++) {
+          const itemFile = stagedPhotos[idx];
           showLoading(
-            `Mengunggah Foto ${idx + 1}/${files.length}`,
+            `Mengunggah Foto ${idx + 1}/${stagedPhotos.length}`,
             'Lagi ditempel ke Google Drive & papan kita...',
             '📸'
           );
-          const dataUrl = await fileToDataUrl(f);
-          const uploaded = await uploadImageToDrive(dataUrl, f.name);
+          const uploaded = await uploadImageToDrive(itemFile.dataUrl, itemFile.name);
           photos.push({ src: uploaded.url, fileId: uploaded.fileId, caption });
         }
       } catch (err) {
@@ -2960,12 +3067,13 @@
       mount: chosenFrame === 'plain' ? 'none' : getThemeMeta(b.theme).defMount
     };
     b.items.push(item);
+    stagedPhotos = [];
     playSfx('pin');
     renderItems();
     selectItem(item.id);
     // Langsung simpan ke Drive tanpa jeda setelah unggah foto
     scheduleSave(true);
-    toast(files.length > 0 ? '✅ Foto berhasil diunggah & langsung disimpan!' : '✅ Foto berhasil ditempel!', 3500);
+    toast(photos.length > 0 && files.length > 0 ? '✅ Foto berhasil diunggah & langsung disimpan!' : '✅ Foto berhasil ditempel!', 3500);
   };
 
   // Save Note
