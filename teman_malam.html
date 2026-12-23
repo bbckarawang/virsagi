@@ -1203,17 +1203,8 @@
       if (!breathRunning) return;
       const steps = BREATH_PATTERNS[currentMode];
       const step = steps[stepIdx % steps.length];
+
       bLabel.textContent = step.label;
-      orb.style.transition = `transform ${step.sec}s ease-in-out`;
-      halo.style.transition = `transform ${step.sec}s ease-in-out`;
-      orb.style.transform = `scale(${step.scale})`;
-      halo.style.transform = `scale(${step.halo})`;
-
-      if (step.cue) sfxBreathCue(step.cue);
-      if (vibEnabled && navigator.vibrate && step.vib.length) {
-        navigator.vibrate(step.vib);
-      }
-
       let rem = step.sec;
       bCount.textContent = `${rem} detik`;
       clearInterval(breathInterval);
@@ -1222,7 +1213,27 @@
         if (rem > 0) bCount.textContent = `${rem} detik`;
       }, 1000);
 
+      clearTimeout(breathTimeout);
       breathTimeout = setTimeout(() => runBreathStep(stepIdx + 1), step.sec * 1000);
+
+      if (orb) {
+        orb.style.transition = `transform ${step.sec}s ease-in-out`;
+        orb.style.transform = `scale(${step.scale})`;
+      }
+      if (halo) {
+        halo.style.transition = `transform ${step.sec}s ease-in-out`;
+        halo.style.transform = `scale(${step.halo})`;
+      }
+
+      try {
+        if (step.cue && typeof sfxBreathCue === 'function') sfxBreathCue(step.cue);
+      } catch (_) {}
+
+      try {
+        if (vibEnabled && navigator.vibrate && step.vib.length) {
+          navigator.vibrate(step.vib);
+        }
+      } catch (_) {}
     }
 
     function startBreathing() {
