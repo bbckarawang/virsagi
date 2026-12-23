@@ -125,8 +125,8 @@ window.MONSTER_CARE_ITEMS = {
     { id: 'starfruit',label: 'Bintang',   icon: '✨', hunger: 22, energy: 22, bond: 6, elementBias: 'starlight' }
   ],
   play: [
-    { id: 'pet',      label: 'Elus',      icon: '🤍', happiness: 20, energy: -4, bond: 7, elementBias: 'cloud' },
-    { id: 'bubble',   label: 'Gelembung', icon: '🫧', happiness: 24, energy: -8, bond: 6, elementBias: 'ocean' },
+    { id: 'bounce',   label: 'Lompat',        icon: '🎈', happiness: 20, energy: -6, bond: 6, elementBias: 'ember' },
+    { id: 'bubble',   label: 'Gelembung',     icon: '🫧', happiness: 24, energy: -8, bond: 6, elementBias: 'ocean' },
     { id: 'stargaze', label: 'Lihat Bintang', icon: '🌙', happiness: 22, energy: -3, bond: 8, elementBias: 'starlight' }
   ]
 };
