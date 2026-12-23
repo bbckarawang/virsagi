@@ -263,10 +263,23 @@
     m.updated_at = Date.now();
     updateCareStats(m, 'plays', item.elementBias);
 
-    setMood('happy', 2.8);
-    spawnParticles(app.w * 0.5, app.h * 0.44, 'bubble', getPalette(m).secondary, 12);
-    window.MonsterAudio.play();
-    toast(`Main ${item.label} bareng ${m.name}!`);
+    if (item.id === 'bubble') {
+      setMood('happy', 2.8);
+      spawnParticles(app.w * 0.5, app.h * 0.44, 'bubble', '#A6EFFF', 14);
+      window.MonsterAudio.play();
+      toast(`Main gelembung bareng ${m.name}! 🫧`);
+    } else if (item.id === 'stargaze') {
+      setMood('sleepy', 3.0);
+      spawnParticles(app.w * 0.5, app.h * 0.36, 'star', '#FFD966', 16);
+      window.MonsterAudio.pet();
+      toast(`Menatap bintang bareng ${m.name}... ✨`);
+    } else {
+      setMood('excited', 2.6);
+      spawnParticles(app.w * 0.5, app.h * 0.45, 'heart', '#FF9EC7', 10);
+      spawnParticles(app.w * 0.5, app.h * 0.42, 'star', '#FFD166', 8);
+      window.MonsterAudio.feed();
+      toast(`${m.name} melompat senang! 🎈`);
+    }
 
     checkEvolution();
     refreshUI();
