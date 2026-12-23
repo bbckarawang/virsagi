@@ -2757,22 +2757,40 @@
 
   // Compress local image gently so JSON stays manageable
   function fileToDataUrl(file) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Gagal membaca file foto dari perangkat.'));
+      reader.onabort = () => reject(new Error('Pembacaan file foto dibatalkan.'));
       reader.onload = (ev) => {
         const img = new Image();
+        const imgTimer = setTimeout(() => {
+          reject(new Error('Waktu memuat gambar habis. Format file mungkin tidak didukung (misalnya HEIC).'));
+        }, 15000);
+        img.onerror = () => {
+          clearTimeout(imgTimer);
+          reject(new Error('File gambar tidak bisa dibuka browser (coba pakai JPG/PNG/WebP).'));
+        };
         img.onload = () => {
-          const max = 900;
-          let w = img.width, h = img.height;
-          if (w > max || h > max) {
-            const ratio = Math.min(max / w, max / h);
-            w = Math.round(w * ratio);
-            h = Math.round(h * ratio);
+          clearTimeout(imgTimer);
+          try {
+            const max = 900;
+            let w = img.width, h = img.height;
+            if (!w || !h) {
+              reject(new Error('Dimensi gambar tidak valid.'));
+              return;
+            }
+            if (w > max || h > max) {
+              const ratio = Math.min(max / w, max / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL('image/jpeg', 0.80));
+          } catch (err) {
+            reject(new Error('Gagal mengompres gambar: ' + err.message));
           }
-          const c = document.createElement('canvas');
-          c.width = w; c.height = h;
-          c.getContext('2d').drawImage(img, 0, 0, w, h);
-          resolve(c.toDataURL('image/jpeg', 0.80));
         };
         img.src = ev.target.result;
       };
@@ -2783,17 +2801,30 @@
   async function uploadImageToDrive(dataUrl, filename) {
     const base64 = dataUrl.split(',')[1];
     const mimeType = (dataUrl.match(/^data:(.*?);/) || [])[1] || 'image/jpeg';
-    const res = await fetch(gasUrl, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'upload',
-        filename: filename || ('foto_' + Date.now() + '.jpg'),
-        mimeType,
-        base64
-      })
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    let res;
+    try {
+      res = await fetch(gasUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          action: 'upload',
+          filename: filename || ('foto_' + Date.now() + '.jpg'),
+          mimeType,
+          base64
+        })
+      });
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        throw new Error('Unggah ke Google Drive timeout (>30 detik). Cek koneksi atau Apps Script.');
+      }
+      throw new Error('Koneksi ke Google Drive gagal saat mengunggah foto.');
+    } finally {
+      clearTimeout(timeoutId);
+    }
     const text = (await res.text() || '').trim();
     let json = null;
     try {
