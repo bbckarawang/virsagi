@@ -2790,46 +2790,75 @@
   });
 
   // Compress local image gently so JSON stays manageable
-  function fileToDataUrl(file) {
+  function compressImageToDataUrl(img) {
+    const max = 900;
+    let w = img.naturalWidth || img.width;
+    let h = img.naturalHeight || img.height;
+    if (!w || !h) {
+      throw new Error('Dimensi gambar tidak valid.');
+    }
+    if (w > max || h > max) {
+      const ratio = Math.min(max / w, max / h);
+      w = Math.round(w * ratio);
+      h = Math.round(h * ratio);
+    }
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', 0.80);
+  }
+
+  function loadImgFromSrc(src) {
     return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('Gagal membaca file foto dari perangkat.'));
-      reader.onabort = () => reject(new Error('Pembacaan file foto dibatalkan.'));
-      reader.onload = (ev) => {
-        const img = new Image();
-        const imgTimer = setTimeout(() => {
-          reject(new Error('Waktu memuat gambar habis. Format file mungkin tidak didukung (misalnya HEIC).'));
-        }, 15000);
-        img.onerror = () => {
-          clearTimeout(imgTimer);
-          reject(new Error('File gambar tidak bisa dibuka browser (coba pakai JPG/PNG/WebP).'));
-        };
-        img.onload = () => {
-          clearTimeout(imgTimer);
-          try {
-            const max = 900;
-            let w = img.width, h = img.height;
-            if (!w || !h) {
-              reject(new Error('Dimensi gambar tidak valid.'));
-              return;
-            }
-            if (w > max || h > max) {
-              const ratio = Math.min(max / w, max / h);
-              w = Math.round(w * ratio);
-              h = Math.round(h * ratio);
-            }
-            const c = document.createElement('canvas');
-            c.width = w; c.height = h;
-            c.getContext('2d').drawImage(img, 0, 0, w, h);
-            resolve(c.toDataURL('image/jpeg', 0.80));
-          } catch (err) {
-            reject(new Error('Gagal mengompres gambar: ' + err.message));
-          }
-        };
-        img.src = ev.target.result;
+      const img = new Image();
+      const imgTimer = setTimeout(() => {
+        reject(new Error('Waktu memuat gambar habis. Format file mungkin tidak didukung (misalnya HEIC).'));
+      }, 15000);
+      img.onload = () => {
+        clearTimeout(imgTimer);
+        resolve(img);
       };
-      reader.readAsDataURL(file);
+      img.onerror = () => {
+        clearTimeout(imgTimer);
+        reject(new Error('File gambar tidak bisa dibuka browser (coba pakai JPG/PNG/WebP).'));
+      };
+      img.src = src;
     });
+  }
+
+  async function fileToDataUrl(file) {
+    if (!file) throw new Error('Tidak ada file foto yang dipilih.');
+    if (file.size === 0) throw new Error('File foto kosong (0 byte). Coba pilih ulang dari galeri.');
+
+    // 1. Cara utama: createObjectURL (lebih stabil & hemat memori di HP/Chrome)
+    let objUrl = null;
+    try {
+      objUrl = URL.createObjectURL(file);
+      const img = await loadImgFromSrc(objUrl);
+      return compressImageToDataUrl(img);
+    } catch (firstErr) {
+      // 2. Cadangan: FileReader jika createObjectURL gagal
+      try {
+        const dataUrlRaw = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => {
+            const detail = (reader.error && (reader.error.name || reader.error.message)) || 'NotReadableError';
+            reject(new Error(`Gagal membaca file foto dari perangkat (${detail}). Coba pilih foto yang sudah tersimpan di memori HP.`));
+          };
+          reader.onabort = () => reject(new Error('Pembacaan file foto dibatalkan.'));
+          reader.onload = (ev) => resolve(ev.target.result);
+          reader.readAsDataURL(file);
+        });
+        const img = await loadImgFromSrc(dataUrlRaw);
+        return compressImageToDataUrl(img);
+      } catch (secondErr) {
+        throw secondErr;
+      }
+    } finally {
+      if (objUrl) {
+        try { URL.revokeObjectURL(objUrl); } catch (_) {}
+      }
+    }
   }
 
   async function uploadImageToDrive(dataUrl, filename) {
