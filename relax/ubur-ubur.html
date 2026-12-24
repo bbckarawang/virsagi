@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { margin: 0; background: #0a0a1a; overflow: hidden; }
+        #ui { position: absolute; top: 20px; left: 20px; color: #fff; font-family: sans-serif; cursor: pointer; border: 1px solid white; padding: 10px; }
+    </style>
+</head>
+<body>
+    <div id="ui">KLIK UNTUK MENGAKTIFKAN UBUR-UBUR</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // 1. Setup Dasar
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setClearColor(0x050510); // Warna background biru gelap
+        document.body.appendChild(renderer.domElement);
+
+        // 2. Objek Ubur-ubur (Material yang memancarkan cahaya sendiri)
+        const geometry = new THREE.SphereGeometry(1, 32, 32);
+        const material = new THREE.MeshPhongMaterial({ 
+            color: 0x00ffff, 
+            transparent: true, 
+            opacity: 0.8,
+            shininess: 100
+        });
+        const jelly = new THREE.Mesh(geometry, material);
+        scene.add(jelly);
+
+        // 3. Pencahayaan (Penting agar tidak hitam)
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+        const pointLight = new THREE.PointLight(0xffffff, 2);
+        pointLight.position.set(5, 5, 5);
+        scene.add(pointLight);
+
+        camera.position.z = 3;
+
+        let analyser, data;
+
+        // 4. Inisialisasi Audio
+        async function initAudio() {
+            document.getElementById('ui').innerHTML = "Mendengarkan Napas...";
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const source = ctx.createMediaStreamSource(stream);
+            analyser = ctx.createAnalyser();
+            analyser.fftSize = 64;
+            source.connect(analyser);
+            data = new Uint8Array(analyser.frequencyBinCount);
+            
+            animate();
+        }
+
+        // 5. Animasi Loop
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            let scale = 1;
+            if(analyser) {
+                analyser.getByteFrequencyData(data);
+                let sum = data.reduce((a,b) => a+b) / data.length;
+                scale = 1 + (sum / 128); // Ubur-ubur membesar saat suara masuk
+            }
+            
+            // Gerakan Napas Alami
+            let breath = Math.sin(Date.now() * 0.002) * 0.2;
+            jelly.scale.set(scale + breath, scale + breath, scale + breath);
+            jelly.rotation.y += 0.01;
+
+            renderer.render(scene, camera);
+        }
+
+        document.getElementById('ui').addEventListener('click', initAudio, { once: true });
+    </script>
+</body>
+</html>

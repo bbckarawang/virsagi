@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Akuarium Raksasa</title>
+<meta name="claude:search" content="Akuarium laut interaktif untuk relaksasi dengan ikan badut, penyu, ubur-ubur, pari, anemon, dan terumbu karang. Ketuk kaca untuk membuat ikan berhamburan. Bernuansa biru dengan cahaya bergerak.">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sea:#020b24;--ink:#d8f3ff}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--sea)}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:manipulation}
+#pair{position:fixed;left:50%;bottom:0;height:33%;max-width:94%;filter:drop-shadow(0 0 5px #6fd0ff77);transform:translateX(-50%);pointer-events:none}
+#msg{position:fixed;top:14px;left:50%;transform:translateX(-50%);color:var(--ink);font:15px system-ui;background:#04163acc;padding:8px 14px;border-radius:20px;width:max-content;max-width:90%}#msg:empty{display:none}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:4px;padding:6px;width:max-content;max-width:calc(100% - 16px);box-sizing:border-box;flex-wrap:wrap;justify-content:center;border-radius:32px;background:linear-gradient(160deg,#9fdcff26,#04163a73);border:1px solid #bfe9ff33;backdrop-filter:blur(16px);box-shadow:0 8px 32px #0008;transition:opacity 1.2s}
+button{font:italic 500 17px 'Cormorant Garamond',Georgia,serif;letter-spacing:.02em;color:var(--ink);background:none;border:0;border-radius:24px;padding:8px 16px;cursor:pointer}
+button[aria-pressed=true]{background:#8fd8ff2e;box-shadow:inset 0 0 0 1px #bfe9ff66,0 0 18px #4fc3ff55}
+nav.idle{opacity:0}nav.idle:focus-within{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Akuarium laut 3D. Ketuk kaca untuk mengejutkan ikan."></canvas>
+<svg id="pair" viewBox="0 0 240 200" fill="#01040c" aria-hidden="true">
+<path d="M4 184C50 180 100 183 140 181S210 180 236 183L238 200H2Z"/>
+<path d="M90 69C83 65 80 57 81 49C76 47 77 55 82 59C78 47 78 33 87 27C91 20 103 19 108 24C116 25 119 35 117 45C120 44 120 53 115 57C113 65 109 69 108 71C108 73 111 75 116 76C130 79 141 84 145 96C148 110 138 130 134 148C132 162 136 174 140 184H62C62 174 72 166 74 156C75 144 72 132 69 122C68 140 66 162 65 174Q66 181 70 185H45Q48 178 47 168L46 150C45 130 48 108 55 95C61 82 74 78 86 74C90 73 91 71 90 69Z"/>
+<path d="M118 58C124 45 143 43 152 53C160 62 157 74 160 86C163 98 172 108 170 122C169 132 172 140 166 148C160 144 158 150 152 146C146 150 140 142 133 140C126 130 130 112 127 100C126 92 118 88 116 80C113 72 114 65 118 58Z"/>
+<path d="M126 112C134 96 156 94 172 106C182 114 180 130 176 144C174 156 182 170 184 184H124C128 170 130 160 128 148C124 136 122 124 126 112Z"/>
+<path d="M166 107C174 106 182 111 184 119C185 124 181 125 180 121C181 127 176 128 175 123C175 128 170 128 170 122L162 116Z"/>
+</svg>
+<div id="msg" role="status"></div>
+<nav>
+<button id="snd" aria-pressed="false">∿ Suara laut</button>
+<button id="mus" aria-pressed="false">♪ Musik mendayu</button>
+<button id="sil" aria-pressed="true">♡ Pasangan</button>
+<button id="full">⛶ Layar penuh</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const c=document.getElementById('c'),$=id=>document.getElementById(id);
+const R=(a,b)=>a+Math.random()*(b-a),P=a=>a[Math.random()*a.length|0],PI=Math.PI,TAU=PI*2;
+const V=(a,b,d)=>new THREE.Vector3(a,b,d),C=h=>new THREE.Color(h);
+const ren=new THREE.WebGLRenderer({canvas:c,antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,1,120);cam.position.z=30;
+sc.fog=new THREE.Fog(0x042466,24,55);
+sc.add(new THREE.HemisphereLight(0xbfe8ff,0x102050,.95));
+const sun=new THREE.DirectionalLight(0xffffff,.65);sun.position.set(3,10,8);sc.add(sun);
+const U={t:{value:0},r:{value:new THREE.Vector2()}};
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:U,depthWrite:false,depthTest:false,
+vertexShader:'void main(){gl_Position=vec4(position.xy,0,1);}',
+fragmentShader:`uniform float t;uniform vec2 r;void main(){vec2 u=gl_FragCoord.xy/r;
+float a=(u.x-.5)/(1.4-u.y);float ray=pow(.5+.5*sin(a*21.+t*.25),4.)*(.5+.5*sin(a*9.-t*.17))*u.y*u.y;
+gl_FragColor=vec4(mix(vec3(.004,.03,.11),vec3(.02,.24,.72),pow(u.y,1.5))+vec3(.15,.45,.8)*ray*.7,1);}`}));
+sea.frustumCulled=false;sea.renderOrder=-1;sc.add(sea);
+let HW=20;const HH=12.4;
+function resize(){ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();HW=HH*cam.aspect;ren.getDrawingBufferSize(U.r.value)}
+addEventListener('resize',resize);resize();
+function geo(pos,col,idx){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();return g}
+const lam=(color,o={})=>new THREE.MeshLambertMaterial(Object.assign({color,side:2},o));
+
+/* ikan: badan 3D, kepala ke arah +x */
+function fishGeo(type){
+const[main,fin,tall]={nemo:['#ff7416','#e85a0c',.42],tang:['#1d62f0','#ffd21f',.5],yellow:['#ffd91c','#f0aa00',.62],butter:['#fff0a8','#f2b21c',.62],purple:['#b45cf0','#6a32b8',.38],silver:['#bfe2ff','#7ea8cc',.24]}[type];
+const p=[],col=[],id=[],N=40,M=24;
+const put=(a,b,d,k)=>{p.push(a,b,d);col.push(k.r,k.g,k.b)};
+for(let i=0;i<=N;i++){const u=i/N,a=-1+2*u,h=tall*Math.pow(Math.sin(PI*(.08+.92*Math.pow(u,.9))),.75)+.02;
+for(let j=0;j<=M;j++){const q=j/M*TAU,b=Math.sin(q)*h,d=Math.cos(q)*h*.42;
+let k=C(main);
+if(type=='nemo')for(const s of[-.55,.02,.5]){const e=Math.abs(a-s);if(e<.14)k=C(e<.09?'#ffffff':'#151515')}
+if(type=='tang'&&a<.4&&a>-.6&&Math.abs(b-.08-a*.15)<.14)k=C('#071250');
+if(type=='butter'&&(Math.abs(a-.6)<.08||Math.abs(a+.3)<.05))k=C('#242424');
+k.multiplyScalar(1.05-.28*Math.max(0,Math.sin(q))+.2*Math.max(0,-Math.sin(q)));
+const e=Math.hypot(a-.66,b-h*.22);if(e<.12&&Math.abs(d)>.03)k=C(e<.075?'#02040a':'#ffffff');
+put(a,b,d,k);
+if(i<N&&j<M){const n=i*(M+1)+j;id.push(n,n+M+1,n+1,n+1,n+M+1,n+M+2)}}}
+const tri=(...v)=>{const n=p.length/3;v.forEach(q=>put(q[0],q[1],0,C(fin)));id.push(n,n+1,n+2)};
+tri([-.9,0],[-1.5,tall*.95],[-1.28,0]);tri([-.9,0],[-1.28,0],[-1.5,-tall*.95]);
+tri([.35,tall*.8],[-.5,tall*1.45],[-.65,tall*.45]);tri([.1,-tall*.8],[-.6,-tall*1.25],[-.65,-tall*.4]);
+return geo(p,col,id)}
+const G={};['nemo','tang','yellow','butter','purple','silver'].forEach(t=>G[t]=fishGeo(t));
+
+/* benda yang berenang */
+const all=[];
+function swimmer(obj,o){
+obj.rotation.order='YZX';sc.add(obj);
+const f=Object.assign({o:obj,pos:V(R(-HW,HW),R(-5,9),R(-9,5)),yaw:R(0,TAU),pitch:0,w:0,sp:2,v:1,ph:R(0,9),fear:0,turn:1.4,t:V(0,0,0),wait:0,away:V(0,0,0)},o);all.push(f);return f}
+function fish(type,size,o={}){
+const ph={value:0},bend={value:0},m=lam(0xffffff,{vertexColors:true});
+m.onBeforeCompile=s=>{s.uniforms.ph=ph;s.uniforms.bend=bend;s.vertexShader='uniform float ph,bend;\n'+s.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position;float w=(1.-position.x)*.5;transformed.z+=sin(ph+position.x*2.6)*w*w*.34+bend*w*w;')};
+const mesh=new THREE.Mesh(G[type],m);mesh.scale.setScalar(size);mesh.frustumCulled=false;
+return swimmer(mesh,Object.assign({type,ph2:ph,bend},o))}
+[['nemo',14],['tang',11],['yellow',13],['butter',8],['purple',12]].forEach(([t,n])=>{for(let i=0;i<n;i++)fish(t,R(.5,.8),{sp:R(1.6,2.8),home:t=='nemo'?i%3:undefined})});
+for(let i=0;i<50;i++)fish('silver',R(.28,.38),{sp:R(3,3.6),turn:1.8,off:V(R(-4,4),R(-2,2),R(-2,2))});
+
+/* penyu */
+function part(g,color,par,a,b,d,sx=1,sy=1,sz=1){const m=new THREE.Mesh(g,typeof color=='number'?lam(color):color);m.position.set(a,b,d);m.scale.set(sx,sy,sz);par.add(m);return m}
+const ball=new THREE.SphereGeometry(1,20,14);
+function flipper(par,a,d,len,side){const s=new THREE.Shape();s.moveTo(-.25,0);s.quadraticCurveTo(.5,len*.4,-len*.45,len);s.quadraticCurveTo(-len*.55,len*.55,-.55,0);
+const piv=new THREE.Group();piv.position.set(a,-.15,d*.8);const m=part(new THREE.ShapeGeometry(s),0x4f9474,piv,0,0,0);m.rotation.x=side*PI/2;par.add(piv);return piv}
+const shellG=new THREE.SphereGeometry(1,36,24);{const q=shellG.attributes.position,col=[];for(let i=0;i<q.count;i++){const a=q.getX(i),d=q.getZ(i),edge=Math.abs(Math.sin(a*5+Math.sin(d*4)))<.18||Math.abs(Math.sin(d*5.5))<.14,k=C(edge?'#9a9a55':'#4d6b32');col.push(k.r,k.g,k.b)}shellG.setAttribute('color',new THREE.Float32BufferAttribute(col,3))}
+for(let i=0;i<3;i++){const g=new THREE.Group();
+part(shellG,lam(0xffffff,{vertexColors:true}),g,0,.1,0,1.5,.65,1.15);part(ball,0xc4bd85,g,0,-.12,0,1.4,.35,1.05);
+part(ball,0x5c9c7c,g,1.55,0,0,.65,.3,.3);part(ball,0x5c9c7c,g,2.1,.08,0,.52,.4,.42);
+for(const d of[.36,-.36])part(ball,0x04100c,g,2.35,.2,d,.1,.1,.08);
+const fl=[1,-1].map(s=>[flipper(g,.9,s*.8,2.1,s),flipper(g,-1,s*.7,1,s),s]);
+g.scale.setScalar(R(.8,1.15));swimmer(g,{type:'turtle',fl,sp:R(1,1.5),turn:.55})}
+
+/* pari */
+{const g=new THREE.PlaneGeometry(2,2,16,20);const m=new THREE.Mesh(g,lam(0x1c4a80));m.frustumCulled=false;swimmer(m,{type:'ray',sp:2.2,turn:.5,base:g.attributes.position.array.slice()})}
+
+/* terumbu karang */
+const floorY=a=>-11.5+Math.pow(Math.min(1,Math.abs(a)/HW),2.2)*8;
+const inst=(g,n,color=0xffffff)=>{const m=new THREE.InstancedMesh(g,lam(color),n);m.frustumCulled=false;sc.add(m);return m};
+const D=new THREE.Object3D(),UP=V(0,1,0);
+function set(m,i,pos,sx,sy,sz,dir){D.position.copy(pos);D.scale.set(sx,sy,sz);dir?D.quaternion.setFromUnitVectors(UP,dir):D.rotation.set(R(-.3,.3),R(0,TAU),R(-.3,.3));D.updateMatrix();m.setMatrixAt(i,D.matrix)}
+const hues=['#b83c8a','#e0703a','#3f6fd0','#7a4ac0','#2aa8a0','#c9a040','#c8506a'];
+const rock=new THREE.IcosahedronGeometry(1,1),cyl=new THREE.CylinderGeometry(.6,1,1,6);cyl.translate(0,.5,0);
+const rocks=inst(rock,600),br=inst(cyl,900);let nr=0,nb=0;
+const spot=()=>{const a=R(-34,34),d=R(-14,4);return V(a,floorY(a)-R(0,1.5)-Math.max(0,d)*.2,d)};
+for(let i=0;i<600;i++){const big=i<150,s=big?R(1.2,2.6):R(.2,.75),q=spot();if(big)q.y-=1.5;else q.y+=R(0,1);set(rocks,i,q,s,s*R(.4,.9),s);rocks.setColorAt(i,C(big?'#1b2f66':P(hues)))}
+function branch(a,dir,len,w,col,n){if(nb>=900)return;set(br,nb,a,w,len,w,dir);br.setColorAt(nb++,col);if(n)for(let k=0;k<2;k++){const d=dir.clone().add(V(R(-.8,.8),R(-.2,.5),R(-.8,.8))).normalize();branch(a.clone().addScaledVector(dir,len),d,len*.75,w*.65,col,n-1)}}
+for(let i=0;i<60;i++){const q=spot();q.y+=.6;branch(q,UP,R(.6,1.3),R(.12,.22),C(P(hues)),3)}
+br.count=nb;
+const anem=[-.62,-.3,.05,.4,.68].map((u,i)=>({p:V(u*HW,floorY(u*HW)+1,R(0,3)),c:P(['#ff6fb5','#5ff0d0','#ffa050','#c88cff'])}));
+const tent=inst(cyl,anem.length*60);
+anem.forEach((a,i)=>{a.d=Array.from({length:60},()=>({r:V(R(-.8,.8),0,R(-.8,.8)),l:R(1,1.8),ph:R(0,2)}));a.d.forEach((_,j)=>tent.setColorAt(i*60+j,C(a.c)))});
+
+/* ubur-ubur */
+const dome=new THREE.SphereGeometry(1,24,12,0,TAU,0,PI*.55);
+const jelly=Array.from({length:7},()=>{const g=new THREE.Group(),col=P([0x8fd0ff,0xd99bff,0xff9ad5]);
+const o={color:col,transparent:true,opacity:.4,depthWrite:false,emissive:col,emissiveIntensity:.3};
+const bell=part(dome,lam(col,o),g,0,0,0);
+const tl=Array.from({length:10},(_,i)=>{const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({length:14},()=>V(0,0,0))),new THREE.LineBasicMaterial({color:col,transparent:true,opacity:.45}));l.frustumCulled=false;g.add(l);return l});
+g.position.set(R(-HW,HW),R(-8,10),R(-6,3));g.scale.setScalar(R(.55,1.1));sc.add(g);return{g,bell,tl,ph:R(0,9),vy:0}});
+
+/* gelembung */
+const tx=document.createElement('canvas');tx.width=tx.height=32;{const k=tx.getContext('2d');k.strokeStyle='#dff4ff';k.lineWidth=2;k.beginPath();k.arc(16,16,13,0,TAU);k.stroke();k.fillStyle='#fff';k.fillRect(9,8,5,5)}
+const bg=new THREE.BufferGeometry(),bp=new Float32Array(600);
+for(let i=0;i<200;i++){const a=anem[i%5].p;bp.set([a.x+R(-.5,.5),R(a.y,13),a.z],i*3)}
+bg.setAttribute('position',new THREE.BufferAttribute(bp,3));
+const bubbles=new THREE.Points(bg,new THREE.PointsMaterial({size:.3,map:new THREE.CanvasTexture(tx),transparent:true,opacity:.7,depthWrite:false}));bubbles.frustumCulled=false;sc.add(bubbles);
+
+const des=V(0,0,0),school=V(0,0,0);
+function steer(f,T,dt){
+f.wait-=dt;
+if(f.wait<0||f.pos.distanceTo(f.t)<2){f.wait=R(5,14);f.t.set(R(-HW,HW)*.9,f.type=='turtle'||f.type=='ray'?R(-2,8):R(-7,9),R(-9,5))}
+des.copy(f.t);
+if(f.off)des.copy(school).add(f.off);
+if(f.home!==undefined){const a=anem[f.home*2].p;des.set(a.x+Math.sin(T*.4+f.ph)*2.5,a.y+2.5+Math.sin(T*.7+f.ph*3),a.z+Math.cos(T*.4+f.ph)*2)}
+des.sub(f.pos).normalize();
+if(f.fear>.05)des.lerp(f.away,f.fear).normalize();
+if(Math.abs(f.pos.x)>HW*.95)des.x-=Math.sign(f.pos.x)*2;
+if(f.pos.y>10)des.y-=2;if(f.pos.y<floorY(f.pos.x)+2.5)des.y+=2;
+if(f.pos.z>6)des.z-=2;if(f.pos.z<-10)des.z+=2;
+des.normalize();
+let dy=Math.atan2(-des.z,des.x)-f.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
+const max=f.turn*(1+f.fear*3);
+f.w+=(Math.max(-max,Math.min(max,dy*1.5))-f.w)*Math.min(1,dt*(2.5+f.fear*8));
+f.yaw+=f.w*dt;
+f.pitch+=(Math.max(-.5,Math.min(.5,Math.asin(des.y)))-f.pitch)*Math.min(1,dt*1.2);
+const beat=.8+.35*Math.max(0,Math.sin(T*1.1+f.ph*5));
+f.v+=(f.sp*beat*(1+f.fear*3.5)-f.v)*Math.min(1,dt*(f.fear>.1?5:.9));
+f.fear*=Math.pow(.35,dt);
+const k=Math.cos(f.pitch)*f.v*dt;
+f.pos.x+=Math.cos(f.yaw)*k;f.pos.z-=Math.sin(f.yaw)*k;f.pos.y+=Math.sin(f.pitch)*f.v*dt;
+f.o.position.copy(f.pos);
+f.o.rotation.set(-f.w*(f.type=='turtle'?.35:.18),f.yaw,f.pitch);
+if(f.ph2){f.ph2.value+=dt*(3+f.v*3);f.bend.value+=(f.w*.3-f.bend.value)*.1}
+if(f.fl){f.ph+=dt*(1.3+f.v*.5);for(const[a,b,s]of f.fl){a.rotation.x=s*Math.sin(f.ph)*.65;a.rotation.y=s*Math.cos(f.ph)*.25;b.rotation.x=s*Math.sin(f.ph-1)*.2}}
+if(f.base){const q=f.o.geometry.attributes.position;for(let i=0;i<q.count;i++){const u=f.base[i*3],s=f.base[i*3+1],e=Math.abs(s);
+q.setXYZ(i,u*1.7*(1-e*.75)-e*.8,Math.sin(T*2.4+u*1.3-e)*e*e*1.1+(1-e)*(1-u*u)*.25*((i%3)?1:.96),s*2.8)}q.needsUpdate=true;f.o.geometry.computeVertexNormals()}}
+let ac,master;
+function audio(){
+ac=new AudioContext();master=ac.createGain();master.gain.value=0;master.connect(ac.destination);
+const buf=ac.createBuffer(1,ac.sampleRate*6,ac.sampleRate),d=buf.getChannelData(0);let v=0;
+for(let i=0;i<d.length;i++){v=(v+.02*(Math.random()*2-1))/1.02;d[i]=v*2.5}
+const n=ac.createBufferSource(),f=ac.createBiquadFilter();n.buffer=buf;n.loop=true;f.frequency.value=420;n.connect(f).connect(master);n.start();
+}
+let mus,musOn=false,step=0;
+function note(hz,t,dur,vol){for(const[m,type,q]of[[1,'sine',1],[1.003,'triangle',.35]]){
+const o=ac.createOscillator(),n=ac.createGain(),l=ac.createOscillator(),lg=ac.createGain();o.type=type;o.frequency.value=hz*m;
+l.frequency.value=4.5;lg.gain.value=hz*.004;l.connect(lg).connect(o.frequency);
+n.gain.setValueAtTime(0,t);n.gain.linearRampToValueAtTime(vol*q,t+dur*.35);n.gain.linearRampToValueAtTime(0,t+dur);
+o.connect(n).connect(mus);o.start(t);l.start(t);o.stop(t+dur);l.stop(t+dur)}}
+function music(){
+mus=ac.createGain();mus.gain.value=0;const dl=ac.createDelay(1),fb=ac.createGain();dl.delayTime.value=.55;fb.gain.value=.4;
+mus.connect(ac.destination);mus.connect(dl);dl.connect(fb).connect(dl);dl.connect(ac.destination);
+const chords=[[146.8,220,293.7],[123.5,185,246.9],[98,196,246.9],[110,164.8,277.2]],mel=[587,659,740,659,587,494,440,494,587,740,880,740,659,587,494,440];
+const play=()=>{if(!musOn)return;const t=ac.currentTime+.05;if(step%4==0)chords[step/4%4].forEach(h=>note(h,t,7,.035));note(mel[step%16],t,2.6,.07);step++};
+setInterval(play,1600)}
+function tone(a,b,dur,vol){
+if(!ac||!sndOn)return;const o=ac.createOscillator(),n=ac.createGain(),t=ac.currentTime;
+o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+dur);n.gain.setValueAtTime(vol,t);n.gain.exponentialRampToValueAtTime(.001,t+dur);
+o.connect(n).connect(ac.destination);o.start();o.stop(t+dur)}
+let sndOn=false;
+c.addEventListener('pointerdown',e=>{
+const n=V(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2,.5).unproject(cam).sub(cam.position).normalize();
+const hit=cam.position.clone().addScaledVector(n,-cam.position.z/n.z);tone(190,60,.25,.5);
+for(const f of all){f.away.copy(f.pos).sub(hit);const d=f.away.length();f.away.z-=2;f.away.normalize();f.fear=Math.max(.3,1-d/35)*(f.type=='turtle'||f.type=='ray'?.4:1)}
+for(let i=0;i<30;i++)bp.set([hit.x+R(-1,1),hit.y+R(-1,1),R(0,2)],i*3)});
+$('snd').onclick=e=>{if(!ac)audio();ac.resume();sndOn=!sndOn;master.gain.setTargetAtTime(sndOn?.7:0,ac.currentTime,.5);e.target.setAttribute('aria-pressed',sndOn)};
+$('mus').onclick=e=>{if(!ac)audio();ac.resume();if(!mus)music();musOn=!musOn;mus.gain.setTargetAtTime(musOn?1:0,ac.currentTime,.8);e.target.setAttribute('aria-pressed',musOn)};
+$('sil').onclick=e=>{const on=$('pair').style.display=='none';$('pair').style.display=on?'':'none';e.target.setAttribute('aria-pressed',on)};
+let msgT;const say=s=>{$('msg').textContent=s;clearTimeout(msgT);msgT=setTimeout(()=>$('msg').textContent='',6000)};
+$('full').onclick=()=>{const el=document.documentElement,no=()=>say('Layar penuh diblokir di tampilan ini. Di komputer, tekan F11 (Mac: Control + Command + F).');
+if(document.fullscreenElement)return document.exitFullscreen();
+el.requestFullscreen?el.requestFullscreen().catch(no):no()};
+let idle;const wake=()=>{const n=document.querySelector('nav');n.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>n.classList.add('idle'),5000)};
+['pointerdown','pointermove','keydown'].forEach(n=>addEventListener(n,wake));wake();
+let last=0;
+function loop(now){
+const dt=Math.min(.05,(now-last)/1000),T=now/1000;last=now;U.t.value=T%600;
+school.set(Math.sin(T*.11)*HW*.7,3+Math.sin(T*.17)*4,-3+Math.cos(T*.11)*5);
+for(const f of all)steer(f,T,dt);
+anem.forEach((a,i)=>a.d.forEach((d,j)=>{const dir=V(d.r.x+Math.sin(T*1.1+d.ph+a.p.x)*.25,1.1,d.r.z+Math.cos(T*.9+d.ph)*.2).normalize();set(tent,i*60+j,D.position.copy(a.p).add(d.r).clone(),.09,d.l,.09,dir)}));
+tent.instanceMatrix.needsUpdate=true;
+for(const j of jelly){const s=Math.sin(T*1.7+j.ph),push=Math.max(0,s);j.vy+=(push*1.6-.45-j.vy)*dt*1.5;
+j.g.position.y+=j.vy*dt;j.g.position.x+=Math.sin(T*.2+j.ph)*.25*dt;if(j.g.position.y>14)j.g.position.y=-12;
+j.bell.scale.set(1-push*.2,.8+push*.2,1-push*.2);
+j.tl.forEach((l,i)=>{const q=l.geometry.attributes.position,a=i/10*TAU,r=.8-push*.2;for(let n=0;n<14;n++){const w=Math.sin(T*1.7+j.ph-n*.45+i)*n*.025;q.setXYZ(n,Math.cos(a)*r*(1-n*.03)+w,-n*.22,Math.sin(a)*r*(1-n*.03)+w)}q.needsUpdate=true})}
+for(let i=0;i<200;i++){bp[i*3+1]+=dt*(1+i%5*.35);bp[i*3]+=Math.sin(T*3+i)*dt*.2;if(bp[i*3+1]>13){const a=anem[i%5].p;bp.set([a.x,a.y,a.z],i*3)}}
+bg.attributes.position.needsUpdate=true;
+ren.render(sc,cam);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
