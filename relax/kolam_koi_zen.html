@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kolam Koi Zen</title>
+<meta name="claude:search" content="Kolam koi interaktif dilihat dari atas dengan air bergelombang 3D, daun dan bunga teratai, serta riak air. Ketuk kolam untuk menabur pakan dan ikan akan mendekat. Gaya taman Jepang yang tenang.">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&family=Yuji+Syuku&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--cream:#f6ecd4;--gold:#e8c272;--seal:#b8321f;--deep:#06201e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--deep);color:var(--cream);font:italic 500 18px/1.4 "Cormorant Garamond",Georgia,serif}
+canvas{position:fixed;inset:0;touch-action:none;cursor:pointer}
+.ui{position:relative;height:100%;pointer-events:none;text-shadow:0 2px 10px #000c}
+header{position:absolute;top:16px;left:18px;display:flex;gap:12px;align-items:flex-start}
+.kanji{font:normal 44px/1.05 "Yuji Syuku",serif;writing-mode:vertical-rl;color:var(--cream)}
+.seal{font:normal 15px/1.1 "Yuji Syuku",serif;writing-mode:vertical-rl;background:var(--seal);padding:6px 4px;border-radius:5px;transform:rotate(-4deg);text-shadow:none}
+h1{margin:4px 0 0;font-size:clamp(1.7rem,6vw,2.8rem);font-weight:600;line-height:1;background:linear-gradient(#fff6dd,var(--gold) 60%,#a97b34);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 6px #000b)}
+header p{margin:6px 0 0;max-width:15em}
+footer{position:absolute;left:0;right:0;bottom:18px;text-align:center}
+#msg{margin:0 0 10px;font-size:1.25rem}
+button{pointer-events:auto;font:inherit;color:#3a1e08;background:linear-gradient(#fbe7b5,#d9a94f);border:1px solid #fff3cf;border-radius:99px;padding:9px 26px;box-shadow:0 4px 18px #0008,inset 0 -2px 4px #0003;cursor:pointer}
+button:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+</style>
+</head>
+<body>
+<div class="ui">
+  <header>
+    <div class="kanji">鯉の池</div>
+    <div><h1>Kolam Koi Zen</h1><p>Air tenang, hati pun tenang.</p></div>
+    <div class="seal">静寂</div>
+  </header>
+  <footer><p id="msg" aria-live="polite">Sentuh air untuk menebar pakan</p><button id="feed">Tabur pakan</button></footer>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+if(!window.THREE){document.getElementById('msg').textContent='Three.js gagal dimuat. Periksa koneksi lalu muat ulang.';throw new Error('three')}
+const T=THREE,R=Math.random,rnd=(a,b)=>a+R()*(b-a);
+// Simplex noise 2D (GLSL, algoritma Ashima/Gustavson)
+const SN=`
+vec3 perm(vec3 x){return mod(((x*34.)+1.)*x,289.);}
+float snoise(vec2 v){const vec4 C=vec4(.211324865,.366025404,-.577350269,.024390244);
+vec2 i=floor(v+dot(v,C.yy)),x0=v-i+dot(i,C.xx);vec2 i1=x0.x>x0.y?vec2(1,0):vec2(0,1);
+vec4 x12=x0.xyxy+C.xxzz;x12.xy-=i1;i=mod(i,289.);
+vec3 p=perm(perm(i.y+vec3(0,i1.y,1))+i.x+vec3(0,i1.x,1));
+vec3 m=max(.5-vec3(dot(x0,x0),dot(x12.xy,x12.xy),dot(x12.zw,x12.zw)),0.);m*=m;m*=m;
+vec3 x=2.*fract(p*C.www)-1.,h=abs(x)-.5,a0=x-floor(x+.5);
+m*=1.79284291-.85373472*(a0*a0+h*h);
+vec3 g;g.x=a0.x*x0.x+h.x*x0.y;g.yz=a0.yz*x12.xz+h.yz*x12.yw;return 130.*dot(m,g);}`;
+
+const renderer=new T.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+document.body.prepend(renderer.domElement);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.1,100);
+scene.add(new T.HemisphereLight(0xfff4dc,0x0b2a26,.95));
+const sun=new T.DirectionalLight(0xffe3b0,.7);sun.position.set(-4,8,-3);scene.add(sun);
+const U={t:{value:0},rip:{value:Array.from({length:24},()=>new T.Vector3(0,0,-99))}};
+
+// Dasar kolam: heightfield berbatu + kaustik
+const floor=new T.Mesh(new T.PlaneGeometry(40,40,200,200).rotateX(-Math.PI/2),new T.ShaderMaterial({uniforms:U,
+vertexShader:SN+`varying vec3 p;void main(){p=position;p.y=-1.8+snoise(p.xz*.35)*.4+snoise(p.xz*1.7)*.09;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+fragmentShader:SN+`uniform float t;varying vec3 p;void main(){
+float n=snoise(p.xz*2.3),m=snoise(p.xz*.5+7.);
+vec3 c=mix(vec3(.02,.1,.09),vec3(.13,.24,.17),smoothstep(-.7,.9,n));c=mix(c,vec3(.2,.19,.11),smoothstep(.1,.9,m)*.5);
+vec2 q=p.xz+vec2(snoise(p.xz*.6+t*.12),snoise(p.xz*.6-t*.1))*.6;
+float k=pow(1.-abs(snoise(q*.9+t*.05)),7.);c+=vec3(.16,.3,.2)*k;
+gl_FragColor=vec4(c*(1.-smoothstep(5.,16.,length(p.xz))*.6),1.);}`}));
+scene.add(floor);
+
+// Permukaan air: heightfield dinamis (simplex + riak)
+const water=new T.Mesh(new T.PlaneGeometry(30,30,240,240).rotateX(-Math.PI/2),new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,
+vertexShader:SN+`uniform float t;uniform vec3 rip[24];varying vec3 p;varying vec3 n;
+float H(vec2 q){float h=snoise(q*.45+t*.13)*.07+snoise(q*1.4-t*.22)*.022;
+for(int i=0;i<24;i++){float a=t-rip[i].z;if(a>0.&&a<4.){float d=distance(q,rip[i].xy)-a*1.4;h+=sin(d*13.)*exp(-d*d*7.)*exp(-a*1.1)*.11;}}return h;}
+void main(){p=position;float h=H(p.xz),e=.06;n=normalize(vec3(h-H(p.xz+vec2(e,0)),e,h-H(p.xz+vec2(0,e))));p.y=h;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+fragmentShader:`varying vec3 p;varying vec3 n;void main(){vec3 N=normalize(n),V=normalize(cameraPosition-p);
+float spec=pow(max(dot(reflect(-normalize(vec3(-.35,1.,-.3)),N),V),0.),90.);
+float slope=clamp(length(N.xz)*2.2,0.,1.);
+vec3 c=mix(vec3(.03,.22,.22),vec3(.55,.78,.72),slope)+vec3(1.,.93,.72)*spec;
+gl_FragColor=vec4(c,.15+slope*.3+spec*.7);}`}));
+water.renderOrder=1;scene.add(water);
+let ri=0;const ripple=(x,z)=>U.rip.value[ri++%24].set(x,z,U.t.value);
+
+// Koi: badan + sirip, meliuk di vertex shader
+function koiGeo(){
+  const v=[],f=[],ix=[],S=28,A=16;
+  for(let i=0;i<=S;i++){const u=i/S,x=-.8+1.8*u,r=Math.max(.012,Math.pow(Math.sin(Math.PI*Math.pow(u,.85)),.8)*.23+(u<.5?.035*(1-u):0));
+    for(let j=0;j<=A;j++){const a=j/A*Math.PI*2;v.push(x,Math.sin(a)*r*.8,Math.cos(a)*r);f.push(0)}}
+  for(let i=0;i<S;i++)for(let j=0;j<A;j++){const a=i*(A+1)+j,b=a+A+1;ix.push(a,b,a+1,b,b+1,a+1)}
+  const fin=pts=>{const s=v.length/3;pts.forEach(p=>{v.push(...p);f.push(1)});for(let i=1;i<pts.length-1;i++)ix.push(s,s+i,s+i+1)};
+  fin([[-.74,0,0],[-1.3,0,.3],[-1.12,0,0],[-1.3,0,-.3]]);
+  for(const s of[1,-1]){fin([[.4,-.04,.18*s],[.22,-.08,.52*s],[.04,-.08,.43*s],[.2,-.05,.19*s]]);fin([[-.25,-.05,.14*s],[-.46,-.07,.3*s],[-.45,-.05,.1*s]])}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('fin',new T.Float32BufferAttribute(f,1));g.setIndex(ix);g.computeVertexNormals();return g;
+}
+const geo=koiGeo(),shadowGeo=new T.CircleGeometry(1,20).rotateX(-Math.PI/2);
+const PAL=[[0xf4ead8,0xe2481c,0xf4ead8],[0xf4ead8,0xd63a18,0x151515],[0xf2b63a,0xf7cf6a,0xf2b63a],[0x17191c,0xe8641e,0xf0e6d4],[0xee6a1f,0xf4ead8,0xee6a1f]];
+const fish=Array.from({length:18},(_,i)=>{
+  const c=PAL[i%5].map(h=>new T.Color(h));
+  const m=new T.Mesh(geo,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{ph:{value:0},seed:{value:R()*50},a:{value:c[0]},b:{value:c[1]},d:{value:c[2]}},
+  vertexShader:`uniform float ph;attribute float fin;varying vec3 o,n;varying float F;void main(){o=position;F=fin;n=normalize(mat3(modelMatrix)*normal);vec3 p=position;float s=(1.-p.x)*.5;p.z+=sin(ph-s*4.)*.2*s*s;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+  fragmentShader:SN+`uniform float seed;uniform vec3 a,b,d;varying vec3 o,n;varying float F;void main(){
+  vec3 c=mix(a,b,smoothstep(.05,.12,snoise(o.xz*2.4+seed)));c=mix(c,d,smoothstep(.4,.46,snoise(o.xz*4.+seed*3.)));
+  if(F>.5)c=mix(c,vec3(1.,.95,.85),.45)*(.8+.2*sin(o.z*90.));
+  else{c*=.55+.5*max(dot(normalize(n),normalize(vec3(-.35,1.,-.3))),0.);c*=.94+.06*sin(o.x*60.)*sin(o.z*60.);
+  if(length(vec2(o.x-.77,abs(o.z)-.11))<.032)c=vec3(.02);}
+  gl_FragColor=vec4(c,1.);}`}));
+  const size=rnd(.55,.95);m.scale.setScalar(size);
+  const sh=new T.Mesh(shadowGeo,new T.MeshBasicMaterial({color:0,transparent:true,opacity:.25,depthWrite:false}));
+  sh.scale.set(size*.85,1,size*.22);scene.add(m,sh);
+  return{m,sh,x:rnd(-4,4),z:rnd(-5,5),y:rnd(-1,-.35),h:R()*6.28,v:.6,seed:R()*99};
+});
+
+// Teratai
+const pads=[];
+function padTex(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  const g=x.createRadialGradient(128,128,5,128,128,128);g.addColorStop(0,'#9bb84a');g.addColorStop(.7,'#3f7d38');g.addColorStop(1,'#285a2c');x.fillStyle=g;x.fillRect(0,0,256,256);
+  x.strokeStyle='#c6d97a66';x.lineWidth=2;for(let i=0;i<17;i++){const a=i*.37;x.beginPath();x.moveTo(128,128);x.quadraticCurveTo(128+Math.cos(a+.2)*60,128+Math.sin(a+.2)*60,128+Math.cos(a)*125,128+Math.sin(a)*125);x.stroke()}
+  return new T.CanvasTexture(c)}
+const leaf=new T.MeshLambertMaterial({map:padTex(),side:T.DoubleSide});
+const petal=new T.SphereGeometry(1,10,8).scale(.3,.05,.12).translate(.26,0,0);
+const pink=[0xffc4d6,0xfff0f3].map(c=>new T.MeshLambertMaterial({color:c,emissive:0x552233}));
+for(let i=0;i<13;i++){
+  const g=new T.Group(),r=rnd(.45,.9);
+  g.add(new T.Mesh(new T.CircleGeometry(r,40,.25,6.28-.5).rotateX(-Math.PI/2),leaf));
+  if(i%4==0){const fl=new T.Group();for(let k=0;k<2;k++)for(let j=0;j<9;j++){const h=new T.Group(),p=new T.Mesh(petal,pink[k]);p.rotation.z=.35+k*.55;p.scale.setScalar(1-k*.3);h.rotation.y=j*.698+k*.35;h.add(p);fl.add(h)}
+    const core=new T.Mesh(new T.SphereGeometry(.08,10,8),new T.MeshLambertMaterial({color:0xffcf3a}));core.position.y=.1;fl.add(core);fl.position.y=.07;g.add(fl)}
+  g.rotation.y=R()*6.28;scene.add(g);
+  pads.push({g,u:(i%2?1:-1)*rnd(.55,.98),w:rnd(-.9,.9),s:R()*9});
+}
+
+// Pakan
+const food=[],pg=new T.SphereGeometry(.07,8,6),pm=new T.MeshLambertMaterial({color:0xc88a3a,emissive:0x3a2000});
+let eaten=0,W=5,D=5;
+function drop(x,z){for(let i=0;i<6&&food.length<60;i++){const m=new T.Mesh(pg,pm);m.position.set(x+rnd(-.4,.4),.08,z+rnd(-.4,.4));scene.add(m);food.push({m,age:0})}ripple(x,z)}
+const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0),hit=new T.Vector3();
+renderer.domElement.addEventListener('pointerdown',e=>{ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);if(ray.ray.intersectPlane(plane,hit))drop(hit.x,hit.z)});
+document.getElementById('feed').onclick=()=>drop(rnd(-W,W)*.5,rnd(-D,D)*.5);
+
+function resize(){const a=innerWidth/innerHeight;renderer.setSize(innerWidth,innerHeight);cam.aspect=a;
+  const tan=Math.tan(20*Math.PI/180),h=Math.min(22,4.5/(tan*Math.min(a,1)));
+  cam.position.set(0,h,h*.18);cam.lookAt(0,0,0);cam.updateProjectionMatrix();D=h*tan;W=D*a}
+addEventListener('resize',resize);resize();
+
+let last=performance.now(),drip=0;
+renderer.setAnimationLoop(now=>{
+  const dt=Math.min((now-last)/1000,.05);last=now;const t=U.t.value+=dt;
+  if((drip-=dt)<0){drip=rnd(1.5,4);const f=fish[R()*fish.length|0];ripple(f.x,f.z)}
+  for(let i=food.length-1;i>=0;i--){const p=food[i];p.age+=dt;p.m.position.y=.08+Math.sin(t*3+i)*.02;if(p.age>18){scene.remove(p.m);food.splice(i,1)}}
+  for(const f of fish){
+    let best=null,bd=1e9;for(const p of food){const d=(p.m.position.x-f.x)**2+(p.m.position.z-f.z)**2;if(d<bd){bd=d;best=p}}
+    let want,speed=.65,depth=-.75+Math.sin(t*.4+f.seed)*.3;
+    if(best){want=Math.atan2(best.m.position.z-f.z,best.m.position.x-f.x);speed=bd<.5?1:2;depth=-.18}
+    else if(Math.abs(f.x)>W*.8||Math.abs(f.z)>D*.8)want=Math.atan2(-f.z,-f.x);
+    else want=f.h+Math.sin(t*.5+f.seed)*.8;
+    const diff=Math.atan2(Math.sin(want-f.h),Math.cos(want-f.h));
+    f.h+=Math.max(-1,Math.min(1,diff))*dt*(best?3.2:1);
+    f.v+=(speed-f.v)*dt*2;f.x+=Math.cos(f.h)*f.v*dt;f.z+=Math.sin(f.h)*f.v*dt;f.y+=(depth-f.y)*dt*1.5;
+    f.m.position.set(f.x,f.y,f.z);f.m.rotation.y=-f.h;f.m.material.uniforms.ph.value+=dt*(3+f.v*5);
+    f.sh.position.set(f.x+.35,-1.3,f.z+.35);f.sh.rotation.y=-f.h;
+    if(best){const nx=f.x+Math.cos(f.h)*f.m.scale.x,nz=f.z+Math.sin(f.h)*f.m.scale.x;
+      if(Math.hypot(best.m.position.x-nx,best.m.position.z-nz)<.25){scene.remove(best.m);food.splice(food.indexOf(best),1);ripple(nx,nz);
+        document.getElementById('msg').textContent=++eaten+' butir pakan telah dinikmati'}}
+  }
+  for(const p of pads){p.g.position.set(p.u*W+Math.sin(t*.15+p.s)*.25,.09+Math.sin(t+p.s)*.02,p.w*D+Math.cos(t*.12+p.s)*.25);p.g.rotation.y+=dt*.02*Math.sin(p.s)}
+  renderer.render(scene,cam);
+});
+</script>
+</body>
+</html>
