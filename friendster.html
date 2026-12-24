@@ -1008,6 +1008,7 @@
     let currentCategory = 'status';
     let currentFilter = 'all';
     let currentDateFilter = '';
+    let currentLocationFilter = '';
     let pendingMediaFile = null;
     let pendingMediaType = '';
     let isAvatarZoomed = false;
@@ -1314,7 +1315,23 @@
 
     function clearDateFilter() {
       currentDateFilter = '';
+      currentLocationFilter = '';
       document.getElementById('dateFilterInput').value = '';
+      renderFeed();
+    }
+
+    function filterByLocation(encodedLoc) {
+      const loc = decodeURIComponent(encodedLoc);
+      if (currentLocationFilter.toLowerCase() === loc.toLowerCase()) {
+        currentLocationFilter = '';
+        showToast('Menampilkan semua lokasi.');
+      } else {
+        currentLocationFilter = loc;
+        const count = state.posts.filter(
+          p => (p.location_name || '').trim().toLowerCase() === loc.trim().toLowerCase()
+        ).length;
+        showToast(`📍 ${loc}: sudah dikunjungi ${count} kali!`);
+      }
       renderFeed();
     }
 
@@ -1804,7 +1821,9 @@
       const items = state.posts.filter(p => {
         const matchCat = currentFilter === 'all' || p.category === currentFilter;
         const matchDate = !currentDateFilter || toLocalDateKey(p.created_at) === currentDateFilter;
-        return matchCat && matchDate;
+        const matchLoc = !currentLocationFilter ||
+          (p.location_name || '').trim().toLowerCase() === currentLocationFilter.trim().toLowerCase();
+        return matchCat && matchDate && matchLoc;
       });
 
       if (!items.length) {
@@ -1821,7 +1840,7 @@
         if (p.media_url) {
           mediaHtml = p.media_type === 'video'
             ? `<div class="post-media"><video src="${escapeHtml(p.media_url)}" controls playsinline></video></div>`
-            : `<div class="post-media"><img src="${escapeHtml(p.media_url)}" loading="lazy" alt="media" /></div>`;
+            : `<div class="post-media"><img src="${escapeHtml(p.media_url)}" loading="lazy" alt="media" onerror="this.style.display='none'" /></div>`;
         }
 
         const comHtml = comments.map(c => `
@@ -1843,7 +1862,7 @@
                   <span class="badge ${p.category}">${catLabel}</span>
                   <div class="post-meta">
                     ${timeAgo(p.created_at)}
-                    ${p.location_name ? ` • 📍 ${escapeHtml(p.location_name)}` : ''}
+                    ${p.location_name ? ` • <a href="javascript:void(0)" onclick="filterByLocation('${encodeURIComponent(p.location_name)}')" style="color:#1a4d8f;font-weight:600;text-decoration:none;cursor:pointer;" title="Lihat semua kunjungan ke lokasi ini">📍 ${escapeHtml(p.location_name)}</a>` : ''}
                   </div>
                 </div>
               </div>
