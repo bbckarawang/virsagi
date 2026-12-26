@@ -31,7 +31,7 @@ button:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
     <div><h1>Kolam Koi Zen</h1><p>Air tenang, hati pun tenang.</p></div>
     <div class="seal">静寂</div>
   </header>
-  <footer><p id="msg" aria-live="polite">Sentuh air untuk menebar pakan</p><button id="feed">Tabur pakan</button></footer>
+  <footer><p id="msg" aria-live="polite">Sentuh air untuk menebar pakan</p><button id="feed">Tabur pakan</button> <button id="snd" aria-pressed="false">Nyalakan suara</button></footer>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -58,7 +58,7 @@ const sun=new T.DirectionalLight(0xffe3b0,.7);sun.position.set(-4,8,-3);scene.ad
 const U={t:{value:0},rip:{value:Array.from({length:24},()=>new T.Vector3(0,0,-99))}};
 
 // Dasar kolam: heightfield berbatu + kaustik
-const floor=new T.Mesh(new T.PlaneGeometry(40,40,200,200).rotateX(-Math.PI/2),new T.ShaderMaterial({uniforms:U,
+const floor=new T.Mesh(new T.PlaneGeometry(40,40,110,110).rotateX(-Math.PI/2),new T.ShaderMaterial({uniforms:U,
 vertexShader:SN+`varying vec3 p;void main(){p=position;p.y=-1.8+snoise(p.xz*.35)*.4+snoise(p.xz*1.7)*.09;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
 fragmentShader:SN+`uniform float t;varying vec3 p;void main(){
 float n=snoise(p.xz*2.3),m=snoise(p.xz*.5+7.);
@@ -69,7 +69,7 @@ gl_FragColor=vec4(c*(1.-smoothstep(5.,16.,length(p.xz))*.6),1.);}`}));
 scene.add(floor);
 
 // Permukaan air: heightfield dinamis (simplex + riak)
-const water=new T.Mesh(new T.PlaneGeometry(30,30,240,240).rotateX(-Math.PI/2),new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,
+const water=new T.Mesh(new T.PlaneGeometry(30,30,140,140).rotateX(-Math.PI/2),new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,
 vertexShader:SN+`uniform float t;uniform vec3 rip[24];varying vec3 p;varying vec3 n;
 float H(vec2 q){float h=snoise(q*.45+t*.13)*.07+snoise(q*1.4-t*.22)*.022;
 for(int i=0;i<24;i++){float a=t-rip[i].z;if(a>0.&&a<4.){float d=distance(q,rip[i].xy)-a*1.4;h+=sin(d*13.)*exp(-d*d*7.)*exp(-a*1.1)*.11;}}return h;}
@@ -77,38 +77,58 @@ void main(){p=position;float h=H(p.xz),e=.06;n=normalize(vec3(h-H(p.xz+vec2(e,0)
 fragmentShader:`varying vec3 p;varying vec3 n;void main(){vec3 N=normalize(n),V=normalize(cameraPosition-p);
 float spec=pow(max(dot(reflect(-normalize(vec3(-.35,1.,-.3)),N),V),0.),90.);
 float slope=clamp(length(N.xz)*2.2,0.,1.);
-vec3 c=mix(vec3(.03,.22,.22),vec3(.55,.78,.72),slope)+vec3(1.,.93,.72)*spec;
-gl_FragColor=vec4(c,.15+slope*.3+spec*.7);}`}));
+vec3 c=mix(vec3(.03,.22,.22),vec3(.55,.78,.72),slope)+vec3(1.,.93,.72)*spec*.55;
+gl_FragColor=vec4(c,.15+slope*.3+spec*.45);}`}));
 water.renderOrder=1;scene.add(water);
 let ri=0;const ripple=(x,z)=>U.rip.value[ri++%24].set(x,z,U.t.value);
 
 // Koi: badan + sirip, meliuk di vertex shader
 function koiGeo(){
-  const v=[],f=[],ix=[],S=28,A=16;
-  for(let i=0;i<=S;i++){const u=i/S,x=-.8+1.8*u,r=Math.max(.012,Math.pow(Math.sin(Math.PI*Math.pow(u,.85)),.8)*.23+(u<.5?.035*(1-u):0));
-    for(let j=0;j<=A;j++){const a=j/A*Math.PI*2;v.push(x,Math.sin(a)*r*.8,Math.cos(a)*r);f.push(0)}}
+  const v=[],f=[],fr=[],ix=[],S=36,A=20,P=[[0,.045],[.15,.065],[.4,.16],[.62,.23],[.77,.215],[.88,.165],[.95,.11],[1,.025]];
+  const wid=u=>{let i=1;while(u>P[i][0])i++;const[a,b]=P[i-1],[c,d]=P[i];let k=(u-a)/(c-a);return b+(d-b)*(k*k*(3-2*k)*.5+k*.5)};
+  for(let i=0;i<=S;i++){const u=i/S,x=-.8+1.8*u,w=wid(u);
+    for(let j=0;j<=A;j++){const a=j/A*Math.PI*2;v.push(x,Math.sin(a)*w*.85,Math.cos(a)*w);f.push(0);fr.push(0,0)}}
   for(let i=0;i<S;i++)for(let j=0;j<A;j++){const a=i*(A+1)+j,b=a+A+1;ix.push(a,b,a+1,b,b+1,a+1)}
-  const fin=pts=>{const s=v.length/3;pts.forEach(p=>{v.push(...p);f.push(1)});for(let i=1;i<pts.length-1;i++)ix.push(s,s+i,s+i+1)};
-  fin([[-.74,0,0],[-1.3,0,.3],[-1.12,0,0],[-1.3,0,-.3]]);
-  for(const s of[1,-1]){fin([[.4,-.04,.18*s],[.22,-.08,.52*s],[.04,-.08,.43*s],[.2,-.05,.19*s]]);fin([[-.25,-.05,.14*s],[-.46,-.07,.3*s],[-.45,-.05,.1*s]])}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('fin',new T.Float32BufferAttribute(f,1));g.setIndex(ix);g.computeVertexNormals();return g;
+  const fin=(root,pts,type=1)=>{const s=v.length/3;v.push(...root);f.push(type);fr.push(.5,0);
+    pts.forEach((p,i)=>{v.push(...p);f.push(type);fr.push(i/(pts.length-1),1)});for(let i=1;i<pts.length;i++)ix.push(s,s+i,s+i+1)};
+  fin([-.74,0,0],[[-1.12,0,.34],[-1.38,0,.36],[-1.3,0,.17],[-1.17,0,0],[-1.3,0,-.17],[-1.38,0,-.36],[-1.12,0,-.34]]);
+  for(const s of[1,-1]){
+    fin([.46,-.03,.19*s],[[.42,-.08,.42*s],[.24,-.09,.54*s],[.08,-.09,.52*s],[.06,-.08,.4*s],[.2,-.06,.25*s]]);
+    fin([-.2,-.05,.12*s],[[-.3,-.07,.27*s],[-.47,-.07,.29*s],[-.46,-.06,.16*s]]);
+    fin([.95,0,.07*s],[[1.08,0,.13*s],[1.11,0,.19*s],[1.09,0,.19*s],[1.05,0,.13*s]],2)}
+  fin([.3,.18,0],[[.1,.27,.015],[-.2,.22,.03],[-.45,.13,.02],[-.4,.08,0]]);
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('fin',new T.Float32BufferAttribute(f,1));g.setAttribute('fr',new T.Float32BufferAttribute(fr,2));g.setIndex(ix);g.computeVertexNormals();return g;
 }
-const geo=koiGeo(),shadowGeo=new T.CircleGeometry(1,20).rotateX(-Math.PI/2);
+const geo=koiGeo();
 const PAL=[[0xf4ead8,0xe2481c,0xf4ead8],[0xf4ead8,0xd63a18,0x151515],[0xf2b63a,0xf7cf6a,0xf2b63a],[0x17191c,0xe8641e,0xf0e6d4],[0xee6a1f,0xf4ead8,0xee6a1f]];
 const fish=Array.from({length:18},(_,i)=>{
   const c=PAL[i%5].map(h=>new T.Color(h));
-  const m=new T.Mesh(geo,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{ph:{value:0},seed:{value:R()*50},a:{value:c[0]},b:{value:c[1]},d:{value:c[2]}},
-  vertexShader:`uniform float ph;attribute float fin;varying vec3 o,n;varying float F;void main(){o=position;F=fin;n=normalize(mat3(modelMatrix)*normal);vec3 p=position;float s=(1.-p.x)*.5;p.z+=sin(ph-s*4.)*.2*s*s;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-  fragmentShader:SN+`uniform float seed;uniform vec3 a,b,d;varying vec3 o,n;varying float F;void main(){
-  vec3 c=mix(a,b,smoothstep(.05,.12,snoise(o.xz*2.4+seed)));c=mix(c,d,smoothstep(.4,.46,snoise(o.xz*4.+seed*3.)));
-  if(F>.5)c=mix(c,vec3(1.,.95,.85),.45)*(.8+.2*sin(o.z*90.));
-  else{c*=.55+.5*max(dot(normalize(n),normalize(vec3(-.35,1.,-.3))),0.);c*=.94+.06*sin(o.x*60.)*sin(o.z*60.);
-  if(length(vec2(o.x-.77,abs(o.z)-.11))<.032)c=vec3(.02);}
-  gl_FragColor=vec4(c,1.);}`}));
+  const m=new T.Mesh(geo,new T.ShaderMaterial({side:T.DoubleSide,transparent:true,uniforms:{ph:{value:0},seed:{value:R()*50},a:{value:c[0]},b:{value:c[1]},d:{value:c[2]}},
+  vertexShader:`uniform float ph;attribute float fin;attribute vec2 fr;varying vec3 o,n,w;varying vec2 R2;varying float F;
+  void main(){o=position;F=fin;R2=fr;n=normalize(mat3(modelMatrix)*normal);vec3 p=position;float s=(1.-p.x)*.5;p.z+=sin(ph-s*4.)*.2*s*s;
+  if(fin>.5&&fin<1.5&&p.x>-.7){float k=sin(ph*.7+p.x*3.)*fr.y;p.y+=k*.05;p.x+=k*.04;}
+  vec4 q=modelMatrix*vec4(p,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}`,
+  fragmentShader:SN+`uniform float seed;uniform vec3 a,b,d;varying vec3 o,n,w;varying vec2 R2;varying float F;void main(){
+  vec3 c=mix(a,b,smoothstep(.04,.1,snoise(o.xz*2.1+seed)));c=mix(c,d,smoothstep(.42,.47,snoise(o.xz*3.6+seed*3.)));float al=1.;
+  if(F>1.5)c=mix(a,vec3(.8,.55,.35),.5);
+  else if(F>.5){float ray=.5+.5*sin(R2.x*75.);c=mix(c,vec3(1.,.95,.86),.25+.5*R2.y)*(.82+.18*ray);al=mix(.95,.4,R2.y)+ray*.12;}
+  else{
+    vec2 g=vec2(o.x*19.,atan(o.z,o.y)*7.);g.y+=mod(floor(g.x),2.)*.5;float sc=length(fract(g)-vec2(.15,.5));
+    float body=1.-smoothstep(.45,.6,o.x);
+    c*=1.+body*(smoothstep(.35,.65,sc)*-.24+.1*(1.-smoothstep(0.,.4,sc)));
+    c=mix(c,c*vec3(1.08,1.,.9)+.04,1.-body);
+    c*=1.-.35*(1.-smoothstep(.008,.022,abs(length(vec2(o.x-.77,o.z*.85))-.2)))*step(o.x,.7);
+    vec3 N=normalize(n),L=normalize(vec3(-.35,1.,-.3)),V=normalize(cameraPosition-w);
+    c*=.32+.78*max(dot(N,L),0.);c+=vec3(1.,.96,.85)*pow(max(dot(reflect(-L,N),V),0.),28.)*.4;
+    c*=1.-.22*(1.-smoothstep(.004,.02,abs(o.z)))*step(o.x,.35)*step(0.,o.y);
+    float e=length(vec2(o.x-.84,abs(o.z)-.12));
+    if(e<.043)c=vec3(.75,.62,.35);if(e<.029)c=vec3(.015);if(length(vec2(o.x-.85,abs(o.z)-.128))<.008)c=vec3(1.);
+  }
+  gl_FragColor=vec4(c,al);}`}));
   const size=rnd(.55,.95);m.scale.setScalar(size);
-  const sh=new T.Mesh(shadowGeo,new T.MeshBasicMaterial({color:0,transparent:true,opacity:.25,depthWrite:false}));
-  sh.scale.set(size*.85,1,size*.22);scene.add(m,sh);
-  return{m,sh,x:rnd(-4,4),z:rnd(-5,5),y:rnd(-1,-.35),h:R()*6.28,v:.6,seed:R()*99};
+  m.rotation.order='YZX';const sh=new T.Mesh(geo,new T.MeshBasicMaterial({color:0,side:T.DoubleSide,transparent:true,opacity:.28,depthWrite:false}));
+  sh.scale.set(size,.02,size);scene.add(m,sh);
+  return{m,sh,x:rnd(-4,4),z:rnd(-5,5),y:rnd(-1,-.35),h:R()*6.28,v:.6,up:0,seed:R()*99};
 });
 
 // Teratai
@@ -129,10 +149,55 @@ for(let i=0;i<13;i++){
   pads.push({g,u:(i%2?1:-1)*rnd(.55,.98),w:rnd(-.9,.9),s:R()*9});
 }
 
+// Suara: semua disintesis dengan Web Audio
+let ac,out,rev,noise,on=false,nk=0,nm=0,ns=6,note=5,lastSplash=0;
+const SC=[146.83,155.56,196,220,233.08,293.66,311.13,392,440,466.16,587.33],ks={};
+const G=(v,to=out)=>{const g=ac.createGain();g.gain.value=v;g.connect(to);return g};
+function env(g,t,peak,att,len){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+len)}
+function osc(freq,t,len,to,type='sine'){const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(freq,t);o.connect(to);o.start(t);o.stop(t+len);return o}
+function hiss(t,len,type,freq,q,to){const s=ac.createBufferSource(),f=ac.createBiquadFilter();s.buffer=noise;s.loop=true;f.type=type;f.frequency.value=freq;f.Q.value=q;s.connect(f).connect(to);s.start(t,R());if(len)s.stop(t+len);return f}
+function initAudio(){
+  ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=.9;out.connect(ac.createDynamicsCompressor()).connect(ac.destination);
+  const sr=ac.sampleRate;noise=ac.createBuffer(1,sr*2,sr);noise.getChannelData(0).forEach((_,i,d)=>d[i]=R()*2-1);
+  const ir=ac.createBuffer(2,sr*3,sr);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(R()*2-1)*Math.pow(1-i/d.length,3)}
+  rev=ac.createConvolver();rev.buffer=ir;rev.connect(G(.35));
+  const wg=G(.035);hiss(0,0,'lowpass',520,.5,wg);const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=.11;lg.gain.value=.014;l.connect(lg).connect(wg.gain);l.start();
+  setInterval(music,200);
+}
+function koto(freq,t,vol){
+  let b=ks[freq];if(!b){const sr=ac.sampleRate,N=Math.round(sr/freq);b=ks[freq]=ac.createBuffer(1,sr*3,sr);const d=b.getChannelData(0);
+    for(let i=0;i<d.length;i++)d[i]=i<N?(R()*2-1)*.6:(d[i-N]+d[i-N+1])*.498}
+  const s=ac.createBufferSource(),g=G(vol);s.buffer=b;s.connect(g);g.connect(rev);s.start(t)}
+function flute(freq,t){const g=G(0),len=5;env(g,t,.05,1.4,len);g.connect(rev);
+  const o=osc(freq,t,len,g,'triangle'),v=ac.createGain();v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(freq*.012,t+2.5);v.connect(o.frequency);osc(5,t,len,v);
+  o.frequency.setValueAtTime(freq*.95,t);o.frequency.exponentialRampToValueAtTime(freq,t+.5);
+  const b=ac.createGain();b.gain.value=.5;b.connect(g);hiss(t,len,'bandpass',freq*2,8,b)}
+function music(){
+  if(!on||ac.state!=='running')return;const t=ac.currentTime+.05;
+  if(t>nk){note=Math.max(0,Math.min(10,note+[-2,-1,-1,1,1,2][R()*6|0]));koto(SC[note],t,.22);if(R()<.25)koto(SC[(note+3)%11],t+.18,.13);nk=t+[.8,1.2,1.6,2.8][R()*4|0]}
+  if(t>ns){flute(SC[[2,3,5,7,8][R()*5|0]],t);ns=t+rnd(9,16)}
+  if(t>nm){if(nm)for(const k of[1,2.76]){const g=G(0);env(g,t,.018/k,.005,3);g.connect(rev);osc(1760*k,t,3,g)}nm=t+rnd(14,28)}
+}
+// cipratan: desis air + gelembung bernada naik
+function splash(x,vol){
+  if(!on||ac.state!=='running')return;const t=ac.currentTime;if(t-lastSplash<.09)return;lastSplash=t;
+  const p=ac.createStereoPanner();p.pan.value=Math.max(-.8,Math.min(.8,x/W));p.connect(out);p.connect(rev);
+  const g=G(0,p);env(g,t,.3*vol,.008,.3);const f=hiss(t,.3,'bandpass',rnd(1400,2600),.9,g);f.frequency.exponentialRampToValueAtTime(600,t+.28);
+  for(let i=0;i<4;i++){const s=t+.02+i*rnd(.03,.09),q=rnd(350,900),bg=G(0,p);env(bg,s,.22*vol/(1+i*.5),.006,.11);
+    osc(q,s,.12,bg).frequency.exponentialRampToValueAtTime(q*2.1,s+.09)}
+}
+const sb=document.getElementById('snd');
+function setSound(v){on=v;if(v){if(!ac)initAudio();ac.resume();nk=nm=ns=0}else if(ac)ac.suspend();
+  sb.textContent=v?'Matikan suara':'Nyalakan suara';sb.setAttribute('aria-pressed',v)}
+let asked=false;
+sb.onclick=e=>{e.stopPropagation();asked=true;setSound(!on)};
+addEventListener('click',()=>{if(!asked){asked=true;setSound(true)}});
+document.addEventListener('visibilitychange',()=>{if(ac&&on)document.hidden?ac.suspend():ac.resume()});
+
 // Pakan
 const food=[],pg=new T.SphereGeometry(.07,8,6),pm=new T.MeshLambertMaterial({color:0xc88a3a,emissive:0x3a2000});
 let eaten=0,W=5,D=5;
-function drop(x,z){for(let i=0;i<6&&food.length<60;i++){const m=new T.Mesh(pg,pm);m.position.set(x+rnd(-.4,.4),.08,z+rnd(-.4,.4));scene.add(m);food.push({m,age:0})}ripple(x,z)}
+function drop(x,z){for(let i=0;i<6&&food.length<60;i++){const m=new T.Mesh(pg,pm);m.position.set(x+rnd(-.4,.4),.08,z+rnd(-.4,.4));scene.add(m);food.push({m,age:0})}ripple(x,z);splash(x,.5)}
 const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0),hit=new T.Vector3();
 renderer.domElement.addEventListener('pointerdown',e=>{ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);if(ray.ray.intersectPlane(plane,hit))drop(hit.x,hit.z)});
 document.getElementById('feed').onclick=()=>drop(rnd(-W,W)*.5,rnd(-D,D)*.5);
@@ -144,8 +209,8 @@ addEventListener('resize',resize);resize();
 
 let last=performance.now(),drip=0;
 renderer.setAnimationLoop(now=>{
-  const dt=Math.min((now-last)/1000,.05);last=now;const t=U.t.value+=dt;
-  if((drip-=dt)<0){drip=rnd(1.5,4);const f=fish[R()*fish.length|0];ripple(f.x,f.z)}
+  if(now-last<15)return;const dt=Math.min((now-last)/1000,.05);last=now;const t=U.t.value+=dt;
+  if((drip-=dt)<0){drip=rnd(2,4.5);const f=fish[R()*fish.length|0];if(Math.abs(f.x)<W*.85&&Math.abs(f.z)<D*.75)f.up=2.4}
   for(let i=food.length-1;i>=0;i--){const p=food[i];p.age+=dt;p.m.position.y=.08+Math.sin(t*3+i)*.02;if(p.age>18){scene.remove(p.m);food.splice(i,1)}}
   for(const f of fish){
     let best=null,bd=1e9;for(const p of food){const d=(p.m.position.x-f.x)**2+(p.m.position.z-f.z)**2;if(d<bd){bd=d;best=p}}
@@ -155,11 +220,14 @@ renderer.setAnimationLoop(now=>{
     else want=f.h+Math.sin(t*.5+f.seed)*.8;
     const diff=Math.atan2(Math.sin(want-f.h),Math.cos(want-f.h));
     f.h+=Math.max(-1,Math.min(1,diff))*dt*(best?3.2:1);
-    f.v+=(speed-f.v)*dt*2;f.x+=Math.cos(f.h)*f.v*dt;f.z+=Math.sin(f.h)*f.v*dt;f.y+=(depth-f.y)*dt*1.5;
+    f.v+=(speed-f.v)*dt*2;f.x+=Math.cos(f.h)*f.v*dt;f.z+=Math.sin(f.h)*f.v*dt;const was=f.up;if(f.up>0){f.up-=dt;depth=-.02}
+    f.y+=(depth-f.y)*dt*(f.up>0?3:1.5);
+    f.m.rotation.z+=((f.up>.5?.2:0)-f.m.rotation.z)*dt*4;
+    for(const[at,vol]of[[1.3,1],[.5,.45]])if(was>at&&f.up<=at){const nx=f.x+Math.cos(f.h)*f.m.scale.x,nz=f.z+Math.sin(f.h)*f.m.scale.x;ripple(nx,nz);splash(nx,vol)}
     f.m.position.set(f.x,f.y,f.z);f.m.rotation.y=-f.h;f.m.material.uniforms.ph.value+=dt*(3+f.v*5);
     f.sh.position.set(f.x+.35,-1.3,f.z+.35);f.sh.rotation.y=-f.h;
     if(best){const nx=f.x+Math.cos(f.h)*f.m.scale.x,nz=f.z+Math.sin(f.h)*f.m.scale.x;
-      if(Math.hypot(best.m.position.x-nx,best.m.position.z-nz)<.25){scene.remove(best.m);food.splice(food.indexOf(best),1);ripple(nx,nz);
+      if(Math.hypot(best.m.position.x-nx,best.m.position.z-nz)<.25){scene.remove(best.m);food.splice(food.indexOf(best),1);ripple(nx,nz);splash(nx,.8);
         document.getElementById('msg').textContent=++eaten+' butir pakan telah dinikmati'}}
   }
   for(const p of pads){p.g.position.set(p.u*W+Math.sin(t*.15+p.s)*.25,.09+Math.sin(t+p.s)*.02,p.w*D+Math.cos(t*.12+p.s)*.25);p.g.rotation.y+=dt*.02*Math.sin(p.s)}
