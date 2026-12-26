@@ -77,123 +77,125 @@ function tick(dt){
   $('count').textContent=Math.ceil(left)+' detik, siklus ke-'+(cycles+1);
 }
 
-const WGSL=`
-struct U{a:vec4f,b:vec4f}
-@group(0)@binding(0) var<uniform> u:U;
-@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{
-  var p=array<vec2f,3>(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3));return vec4f(p[i],0,1);}
-fn hash(p:vec2f)->f32{return fract(sin(dot(p,vec2f(12.9898,78.233)))*43758.5453);}
-fn noise(p:vec2f)->f32{let i=floor(p);let f=fract(p);let s=f*f*(3.0-2.0*f);
-  return mix(mix(hash(i),hash(i+vec2f(1,0)),s.x),mix(hash(i+vec2f(0,1)),hash(i+vec2f(1,1)),s.x),s.y);}
-fn jelly(q:vec3f,t:f32,b:f32)->vec4f{
-  var p=q; p.y-=0.35+0.1*b+0.04*sin(t*0.5);
-  let R=mix(0.62,1.02,b); let H=mix(0.95,0.68,b);
-  let ang=atan2(p.z,p.x); let rad=length(p.xz);
-  var col=vec3f(0.0); var dens=0.0;
-  let rim=-0.08+0.035*sin(ang*16.0)+0.015*sin(ang*48.0+t);
+const FS=`#version 300 es
+precision highp float;
+precision highp int;
+uniform vec4 ua,ub;
+out vec4 outColor;
+float sq(float x){return x*x;}
+float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p);vec2 f=fract(p);vec2 s=f*f*(3.0-2.0*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),s.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),s.x),s.y);}
+vec4 jelly(vec3 q,float t,float b){
+  vec3 p=q; p.y-=0.35+0.1*b+0.04*sin(t*0.5);
+  float R=mix(0.62,1.02,b); float H=mix(0.95,0.68,b);
+  float ang=atan(p.z,p.x); float rad=length(p.xz);
+  vec3 col=vec3(0.0); float dens=0.0;
+  float rim=-0.08+0.035*sin(ang*16.0)+0.015*sin(ang*48.0+t);
   if(p.y>rim-0.08){
-    let flare=1.0+0.035*sin(ang*16.0)*(1.0-smoothstep(0.0,0.35,p.y));
-    let e=vec3f(p.x/(R*flare),p.y/H,p.z/(R*flare));
-    let d=(length(e)-1.0)*min(R,H);
-    let cut=smoothstep(rim-0.03,rim+0.03,p.y);
-    let shell=exp(-d*d*1500.0)*cut;
-    let inner=exp(-pow((d+0.11)*30.0,2.0))*cut;
-    let canal=pow(abs(cos(ang*8.0+0.15*sin(p.y*14.0))),60.0);
-    let mott=noise(vec2f(ang*14.0,p.y*18.0));
-    col+=shell*(vec3f(0.12,0.42,0.75)*(0.5+0.8*mott)+vec3f(0.5,0.85,1.0)*canal*0.9);
-    col+=inner*vec3f(0.22,0.12,0.5)*0.8;
-    col+=exp(-d*d*700.0)*exp(-pow((p.y-rim)*28.0,2.0))*vec3f(0.55,0.95,1.0)*2.2;
+    float flare=1.0+0.035*sin(ang*16.0)*(1.0-smoothstep(0.0,0.35,p.y));
+    vec3 e=vec3(p.x/(R*flare),p.y/H,p.z/(R*flare));
+    float d=(length(e)-1.0)*min(R,H);
+    float cut=smoothstep(rim-0.03,rim+0.03,p.y);
+    float shell=exp(-d*d*1500.0)*cut;
+    float inner=exp(-sq((d+0.11)*30.0))*cut;
+    float canal=pow(abs(cos(ang*8.0+0.15*sin(p.y*14.0))),60.0);
+    float mott=noise(vec2(ang*14.0,p.y*18.0));
+    col+=shell*(vec3(0.12,0.42,0.75)*(0.5+0.8*mott)+vec3(0.5,0.85,1.0)*canal*0.9);
+    col+=inner*vec3(0.22,0.12,0.5)*0.8;
+    col+=exp(-d*d*700.0)*exp(-sq((p.y-rim)*28.0))*vec3(0.55,0.95,1.0)*2.2;
     dens+=shell*5.0+inner*1.5;
-    let g=vec2f(abs(p.x),abs(p.z))-vec2f(R*0.23);
-    let ring=length(vec2f(length(g)-R*0.14,p.y-H*0.55));
-    let gon=exp(-ring*ring*900.0);
-    col+=gon*vec3f(1.0,0.38,0.7)*2.4; dens+=gon*6.0;
+    vec2 g=vec2(abs(p.x),abs(p.z))-vec2(R*0.23);
+    float ring=length(vec2(length(g)-R*0.14,p.y-H*0.55));
+    float gon=exp(-ring*ring*900.0);
+    col+=gon*vec3(1.0,0.38,0.7)*2.4; dens+=gon*6.0;
   }
-  let depth=rim-p.y;
+  float depth=rim-p.y;
   if(depth>0.0){
-    let n=28.0; let st=6.2831853/n; let id=round(ang/st); let h=hash(vec2f((id+n)%n,3.0));
-    let len=1.0+1.1*h+0.3*(1.0-b);
-    let tr=R*0.97*(1.0-(0.35-0.3*b)*smoothstep(0.0,0.9,depth))+0.07*sin(depth*5.0-t*1.6+h*6.0)*depth;
-    let ta=id*st+0.09*sin(depth*3.5-t*1.2+h*9.0)*min(depth,1.0);
-    let dd=length(p.xz-tr*vec2f(cos(ta),sin(ta)));
-    let w=exp(-dd*dd*5000.0)*(1.0-smoothstep(len*0.5,len,depth));
-    col+=w*vec3f(0.3,0.7,1.0)*(1.3+1.4*pow(0.5+0.5*sin(depth*40.0-t*3.0+h*20.0),8.0));
+    float n=28.0; float st=6.2831853/n; float id=round(ang/st); float h=hash(vec2(mod(id+n,n),3.0));
+    float len=1.0+1.1*h+0.3*(1.0-b);
+    float tr=R*0.97*(1.0-(0.35-0.3*b)*smoothstep(0.0,0.9,depth))+0.07*sin(depth*5.0-t*1.6+h*6.0)*depth;
+    float ta=id*st+0.09*sin(depth*3.5-t*1.2+h*9.0)*min(depth,1.0);
+    float dd=length(p.xz-tr*vec2(cos(ta),sin(ta)));
+    float w=exp(-dd*dd*5000.0)*(1.0-smoothstep(len*0.5,len,depth));
+    col+=w*vec3(0.3,0.7,1.0)*(1.3+1.4*pow(0.5+0.5*sin(depth*40.0-t*3.0+h*20.0),8.0));
     dens+=w*3.0;
   }
   if(p.y<H*0.45 && p.y>-1.9){
-    let d2=H*0.45-p.y;
-    for(var k=0;k<4;k++){
-      let a=f32(k)*1.5708+0.785+0.5*sin(d2*2.2-t*0.8+f32(k));
-      let o=vec2f(cos(a),sin(a))*(0.06+0.12*sin(d2*1.7)+0.05*sin(d2*6.0-t*1.8+f32(k)*2.0));
-      let v=p.xz-o; let dir=vec2f(cos(a+d2*2.5),sin(a+d2*2.5));
-      let along=dot(v,dir); let across=dot(v,vec2f(-dir.y,dir.x))+0.025*sin(d2*28.0+along*40.0-t*2.0);
-      let wid=0.11*(1.0-smoothstep(0.4,1.9,d2))+0.01;
-      let m=exp(-across*across*2600.0)*(1.0-smoothstep(wid*0.6,wid,abs(along)));
-      col+=m*mix(vec3f(0.75,0.35,0.85),vec3f(0.2,0.5,0.9),clamp(d2*0.7,0.0,1.0))*0.8;
+    float d2=H*0.45-p.y;
+    for(int k=0;k<4;k++){
+      float a=float(k)*1.5708+0.785+0.5*sin(d2*2.2-t*0.8+float(k));
+      vec2 o=vec2(cos(a),sin(a))*(0.06+0.12*sin(d2*1.7)+0.05*sin(d2*6.0-t*1.8+float(k)*2.0));
+      vec2 v=p.xz-o; vec2 dir=vec2(cos(a+d2*2.5),sin(a+d2*2.5));
+      float along=dot(v,dir); float across=dot(v,vec2(-dir.y,dir.x))+0.025*sin(d2*28.0+along*40.0-t*2.0);
+      float wid=0.11*(1.0-smoothstep(0.4,1.9,d2))+0.01;
+      float m=exp(-across*across*2600.0)*(1.0-smoothstep(wid*0.6,wid,abs(along)));
+      col+=m*mix(vec3(0.75,0.35,0.85),vec3(0.2,0.5,0.9),clamp(d2*0.7,0.0,1.0))*0.8;
       dens+=m*3.0;
     }
   }
-  return vec4f(col,dens);
+  return vec4(col,dens);
 }
-@fragment fn fs(@builtin(position) f:vec4f)->@location(0) vec4f{
-  let res=u.a.xy; let t=u.a.z; let b=u.a.w;
-  var uv=(f.xy*2.0-res)/min(res.x,res.y); uv.y=-uv.y;
-  var bg=mix(vec3f(0.001,0.006,0.018),vec3f(0.008,0.07,0.13),smoothstep(-1.4,1.6,uv.y));
-  let ray=noise(vec2f(uv.x*4.0+uv.y*1.1+t*0.09,t*0.05))*noise(vec2f(uv.x*11.0+uv.y*3.0-t*0.13,2.0));
-  bg+=vec3f(0.03,0.13,0.18)*ray*smoothstep(-0.6,1.7,uv.y);
-  for(var i=1;i<4;i++){
-    let s=f32(i)*9.0; let g=uv*s+vec2f(sin(t*0.1+f32(i))*0.5,t*0.12*f32(i));
-    let c=floor(g); let o=vec2f(hash(c),hash(c+7.3))*0.6+0.2;
-    bg+=vec3f(0.25,0.5,0.6)*(1.0-smoothstep(0.0,0.09,length(fract(g)-o)))*step(0.82,hash(c+3.1))*0.35;
+void main(){
+  vec4 f=gl_FragCoord;
+  vec2 res=ua.xy; float t=ua.z; float b=ua.w;
+  vec2 uv=(f.xy*2.0-res)/min(res.x,res.y); 
+  vec3 bg=mix(vec3(0.001,0.006,0.018),vec3(0.008,0.07,0.13),smoothstep(-1.4,1.6,uv.y));
+  float ray=noise(vec2(uv.x*4.0+uv.y*1.1+t*0.09,t*0.05))*noise(vec2(uv.x*11.0+uv.y*3.0-t*0.13,2.0));
+  bg+=vec3(0.03,0.13,0.18)*ray*smoothstep(-0.6,1.7,uv.y);
+  for(int i=1;i<4;i++){
+    float s=float(i)*9.0; vec2 g=uv*s+vec2(sin(t*0.1+float(i))*0.5,t*0.12*float(i));
+    vec2 c=floor(g); vec2 o=vec2(hash(c),hash(c+7.3))*0.6+0.2;
+    bg+=vec3(0.25,0.5,0.6)*(1.0-smoothstep(0.0,0.09,length(fract(g)-o)))*step(0.82,hash(c+3.1))*0.35;
   }
-  let cy=cos(u.b.x); let sy=sin(u.b.x); let tilt=0.22;
-  let ro0=vec3f(0.0,-0.15,4.2); let rd0=normalize(vec3f(uv*0.42,-1.0));
-  let ct=cos(tilt); let st=sin(tilt);
-  var ro=vec3f(ro0.x,ro0.y*ct-ro0.z*st,ro0.y*st+ro0.z*ct);
-  var rd=vec3f(rd0.x,rd0.y*ct-rd0.z*st,rd0.y*st+rd0.z*ct);
-  ro=vec3f(cy*ro.x-sy*ro.z,ro.y,sy*ro.x+cy*ro.z);
-  rd=vec3f(cy*rd.x-sy*rd.z,rd.y,sy*rd.x+cy*rd.z);
-  let A=dot(rd.xz,rd.xz); let B=dot(ro.xz,rd.xz); let C=dot(ro.xz,ro.xz)-1.44;
-  let h=B*B-A*C;
-  var acc=vec3f(0.0); var tr=1.0;
+  float cy=cos(ub.x); float sy=sin(ub.x); float tilt=0.22;
+  vec3 ro0=vec3(0.0,-0.15,4.2); vec3 rd0=normalize(vec3(uv*0.42,-1.0));
+  float ct=cos(tilt); float st=sin(tilt);
+  vec3 ro=vec3(ro0.x,ro0.y*ct-ro0.z*st,ro0.y*st+ro0.z*ct);
+  vec3 rd=vec3(rd0.x,rd0.y*ct-rd0.z*st,rd0.y*st+rd0.z*ct);
+  ro=vec3(cy*ro.x-sy*ro.z,ro.y,sy*ro.x+cy*ro.z);
+  rd=vec3(cy*rd.x-sy*rd.z,rd.y,sy*rd.x+cy*rd.z);
+  float A=dot(rd.xz,rd.xz); float B=dot(ro.xz,rd.xz); float C=dot(ro.xz,ro.xz)-1.44;
+  float h=B*B-A*C;
+  vec3 acc=vec3(0.0); float tr=1.0;
   if(h>0.0){
-    var s=(-B-sqrt(h))/A; let far=(-B+sqrt(h))/A; let dt=(far-s)/150.0;
+    float s=(-B-sqrt(h))/A; float fr=(-B+sqrt(h))/A; float dt=(fr-s)/STEPS.0;
     s+=dt*hash(f.xy);
-    for(var i=0;i<150;i++){
-      let j=jelly(ro+rd*s,t,b);
+    for(int i=0;i<STEPS;i++){
+      vec4 j=jelly(ro+rd*s,t,b);
       acc+=j.rgb*tr*dt*9.0; tr*=exp(-j.a*dt*2.0); s+=dt;
       if(tr<0.04){break;}
     }
   }
-  let halo=exp(-length((uv-vec2f(0.0,0.2))*vec2f(1.0,1.3))*2.2);
-  var col=bg*(0.35+0.65*tr)+acc+vec3f(0.02,0.09,0.17)*halo*(0.5+b);
+  float halo=exp(-length((uv-vec2(0.0,0.2))*vec2(1.0,1.3))*2.2);
+  vec3 col=bg*(0.35+0.65*tr)+acc+vec3(0.02,0.09,0.17)*halo*(0.5+b);
   col=1.0-exp(-col*1.35);
-  return vec4f(pow(col,vec3f(0.9)),1.0);
+  outColor=vec4(pow(col,vec3(0.9)),1.0);
 }`;
 
-async function gpu(){
-  const ad=await navigator.gpu?.requestAdapter();if(!ad)throw 0;
-  const dev=await ad.requestDevice();
-  const format=navigator.gpu.getPreferredCanvasFormat();
-  const module=dev.createShaderModule({code:WGSL});
-  const pipe=await dev.createRenderPipelineAsync({layout:'auto',vertex:{module,entryPoint:'vs'},fragment:{module,entryPoint:'fs',targets:[{format}]}});
-  const ctx=cv.getContext('webgpu');if(!ctx)throw 0;
-  ctx.configure({device:dev,format,alphaMode:'opaque'});
-  const ub=dev.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
-  const bg=dev.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:ub}}]});
-  dev.lost.then(()=>fallback());
+function gpu(){
+  const gl=cv.getContext('webgl2',{antialias:false});if(!gl)throw 0;
+  const pr=gl.createProgram();
+  const add=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(s);gl.attachShader(pr,s)};
+  add(gl.VERTEX_SHADER,`#version 300 es
+void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}`);
+  add(gl.FRAGMENT_SHADER,FS.replace(/STEPS/g,matchMedia('(pointer:coarse)').matches?'90':'150'));
+  gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw gl.getProgramInfoLog(pr);
+  gl.useProgram(pr);
+  const a=gl.getUniformLocation(pr,'ua'),b=gl.getUniformLocation(pr,'ub');
+  cv.addEventListener('webglcontextlost',()=>fallback());
   return ()=>{
-    dev.queue.writeBuffer(ub,0,new Float32Array([cv.width,cv.height,clock,breath,yaw+clock*.05,0,0,0]));
-    const enc=dev.createCommandEncoder();
-    const pass=enc.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'}]});
-    pass.setPipeline(pipe);pass.setBindGroup(0,bg);pass.draw(3);pass.end();
-    dev.queue.submit([enc.finish()]);
+    gl.viewport(0,0,cv.width,cv.height);
+    gl.uniform4f(a,cv.width,cv.height,clock,breath);
+    gl.uniform4f(b,yaw+clock*.05,0,0,0);
+    gl.drawArrays(gl.TRIANGLES,0,3);
   };
 }
 function fallback(){
   const n=cv.cloneNode();cv.replaceWith(n);cv=n;
   const x=cv.getContext('2d');
-  $('note').textContent='WebGPU tidak tersedia di peramban ini, jadi tampil versi sederhana. Berhenti jika pusing.';
+  $('note').textContent='Grafis 3D tidak tersedia di peramban ini, jadi tampil versi sederhana. Berhenti jika pusing.';
   draw=()=>{
     const w=cv.width,h=cv.height,R=Math.min(w,h)*(.18+.13*breath),cx=w/2,cy=h*.38;
     x.fillStyle='#020b18';x.fillRect(0,0,w,h);
@@ -213,7 +215,8 @@ function loop(now){
   if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}
   draw();requestAnimationFrame(loop);
 }
-gpu().then(f=>draw=f).catch(e=>{console.warn(e);fallback()}).then(()=>requestAnimationFrame(loop));
+try{draw=gpu()}catch(e){console.warn(e);fallback()}
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>
