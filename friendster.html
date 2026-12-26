@@ -487,6 +487,23 @@
       margin-top: 9px;
       background: #000;
     }
+    .post-media img {
+      cursor: zoom-in;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .post-media img:hover {
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+    }
+    .composer-thumb-preview {
+      margin-top: 6px;
+      max-width: 180px;
+      max-height: 140px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      display: block;
+      cursor: zoom-in;
+      object-fit: cover;
+    }
 
     /* Rich Link Preview Card */
     .link-card {
@@ -665,7 +682,7 @@
     /* Avatar Zoom Lightbox */
     .lightbox-card {
       width: 100%;
-      max-width: 420px;
+      max-width: 560px;
       background: #0f172a;
       color: #f8fafc;
       border-radius: 14px;
@@ -684,29 +701,36 @@
     }
     .lightbox-stage {
       width: 100%;
-      height: 360px;
-      overflow: auto;
+      height: 62vh;
+      max-height: 520px;
+      overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
       background: #020617;
-      padding: 12px;
-      -webkit-overflow-scrolling: touch;
+      padding: 8px;
+      position: relative;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
     }
     .lightbox-stage img {
       max-width: 100%;
       max-height: 100%;
-      border-radius: 10px;
+      border-radius: 8px;
       object-fit: contain;
       cursor: zoom-in;
-      transition: transform 0.22s ease;
       transform-origin: center center;
+      will-change: transform;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-drag: none;
     }
     .lightbox-stage img.zoomed {
-      max-width: none;
-      max-height: none;
-      width: 165%;
-      cursor: zoom-out;
+      cursor: grab;
+    }
+    .lightbox-stage img.zoomed:active {
+      cursor: grabbing;
     }
     .lightbox-emoji {
       font-size: 96px;
@@ -965,7 +989,27 @@
     </div>
   </div>
 
-  <!-- Avatar Zoom Lightbox Modal -->
+  <!-- Confirm Delete Modal -->
+  <div class="modal-backdrop" id="confirmDeleteModal" onclick="if(event.target===this) closeDeleteModal()">
+    <div class="modal-card" style="max-width:360px;">
+      <div class="box-header orange">
+        <span>Konfirmasi Hapus</span>
+        <button class="btn ghost small" onclick="closeDeleteModal()">×</button>
+      </div>
+      <div class="box-body">
+        <p style="margin:0 0 12px;line-height:1.5;">
+          Yakin ingin menghapus postingan ini?<br />
+          <span class="helper">Postingan dan komentarnya akan dihapus permanen dan tidak bisa di-undo.</span>
+        </p>
+        <div class="row-flex" style="justify-content:flex-end;gap:8px;">
+          <button class="btn ghost small" onclick="closeDeleteModal()">Batal</button>
+          <button class="btn danger small" id="btnConfirmDelete" onclick="confirmDeletePost()">Ya, Hapus</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Avatar / Media Zoom Lightbox Modal -->
   <div class="modal-backdrop" id="avatarZoomModal" onclick="if(event.target===this) closeAvatarZoom()">
     <div class="lightbox-card">
       <div class="lightbox-head">
@@ -1011,7 +1055,10 @@
     let currentLocationFilter = '';
     let pendingMediaFile = null;
     let pendingMediaType = '';
+    let pendingMediaPreviewUrl = '';
+    let pendingDeletePostId = null;
     let isAvatarZoomed = false;
+    let zoomState = { scale: 1, x: 0, y: 0, startDist: 0, startScale: 1, startX: 0, startY: 0, dragging: false, lastTap: 0 };
     let supportsLinkMetaColumn = true; // otomatis fallback jika kolom link_meta belum dibuat
 
     let state = {
@@ -1099,25 +1146,30 @@
     // =========================================================================
     function compressImageToBlob(file, maxW = 1080, quality = 0.82) {
       return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
+        const objUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          try {
             const scale = Math.min(1, maxW / img.width);
             const canvas = document.createElement('canvas');
             canvas.width = Math.round(img.width * scale);
             canvas.height = Math.round(img.height * scale);
             canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
             canvas.toBlob(blob => {
-              if (!blob) return reject(new Error('Gagal kompres foto'));
+              URL.revokeObjectURL(objUrl);
+              if (!blob) return reject(new Error('Gagal kompres foto (canvas.toBlob kosong)'));
               resolve({ blob, dataUrl: canvas.toDataURL('image/jpeg', quality) });
             }, 'image/jpeg', quality);
-          };
-          img.onerror = reject;
-          img.src = reader.result;
+          } catch (err) {
+            URL.revokeObjectURL(objUrl);
+            reject(new Error('Gagal memproses gambar: ' + (err.message || err)));
+          }
         };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
+        img.onerror = () => {
+          URL.revokeObjectURL(objUrl);
+          reject(new Error('File gambar tidak bisa dibaca browser (coba pilih ulang dari Galeri)'));
+        };
+        img.src = objUrl;
       });
     }
 
@@ -1179,48 +1231,179 @@
       renderFeed();
     }
 
-    function openAvatarZoom(userId) {
-      const p = state.profiles[userId] || {};
-      const name = p.display_name || (userId === 'irfan' ? 'Irfan' : 'Desy');
+    function applyZoomTransform() {
+      const img = document.getElementById('zoomImg');
+      const btn = document.getElementById('btnToggleZoom');
+      if (!img) return;
+      const s = zoomState.scale;
+      img.style.transform = `translate(${zoomState.x}px, ${zoomState.y}px) scale(${s})`;
+      isAvatarZoomed = s > 1.05;
+      img.classList.toggle('zoomed', isAvatarZoomed);
+      if (btn) btn.textContent = isAvatarZoomed ? `🔎 Reset (${s.toFixed(1)}x)` : '🔍 Zoom In';
+    }
+
+    function resetZoomState() {
+      zoomState.scale = 1;
+      zoomState.x = 0;
+      zoomState.y = 0;
+      zoomState.dragging = false;
+      zoomState.startDist = 0;
+      isAvatarZoomed = false;
+      applyZoomTransform();
+    }
+
+    function setupPinchZoomHandlers() {
+      const stage = document.getElementById('zoomStage');
+      const img = document.getElementById('zoomImg');
+      if (!stage || !img) return;
+
+      const getDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+      stage.ontouchstart = (e) => {
+        if (e.touches.length === 2) {
+          e.preventDefault();
+          zoomState.startDist = getDist(e.touches[0], e.touches[1]);
+          zoomState.startScale = zoomState.scale;
+          zoomState.dragging = false;
+        } else if (e.touches.length === 1) {
+          const now = Date.now();
+          if (now - zoomState.lastTap < 280) {
+            e.preventDefault();
+            if (zoomState.scale > 1.05) {
+              resetZoomState();
+            } else {
+              zoomState.scale = 2.2;
+              zoomState.x = 0;
+              zoomState.y = 0;
+              applyZoomTransform();
+            }
+            zoomState.lastTap = 0;
+            return;
+          }
+          zoomState.lastTap = now;
+          if (zoomState.scale > 1.05) {
+            zoomState.dragging = true;
+            zoomState.startX = e.touches[0].clientX - zoomState.x;
+            zoomState.startY = e.touches[0].clientY - zoomState.y;
+          }
+        }
+      };
+
+      stage.ontouchmove = (e) => {
+        if (e.touches.length === 2 && zoomState.startDist > 0) {
+          e.preventDefault();
+          const dist = getDist(e.touches[0], e.touches[1]);
+          const nextScale = Math.min(5, Math.max(1, zoomState.startScale * (dist / zoomState.startDist)));
+          zoomState.scale = nextScale;
+          if (nextScale <= 1.02) {
+            zoomState.x = 0;
+            zoomState.y = 0;
+          }
+          applyZoomTransform();
+        } else if (e.touches.length === 1 && zoomState.dragging && zoomState.scale > 1.05) {
+          e.preventDefault();
+          zoomState.x = e.touches[0].clientX - zoomState.startX;
+          zoomState.y = e.touches[0].clientY - zoomState.startY;
+          applyZoomTransform();
+        }
+      };
+
+      stage.ontouchend = (e) => {
+        if (e.touches.length < 2) zoomState.startDist = 0;
+        if (e.touches.length === 0) zoomState.dragging = false;
+      };
+
+      // Mouse wheel zoom & drag for desktop
+      stage.onwheel = (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.25 : -0.25;
+        zoomState.scale = Math.min(5, Math.max(1, zoomState.scale + delta));
+        if (zoomState.scale <= 1.02) {
+          zoomState.x = 0;
+          zoomState.y = 0;
+        }
+        applyZoomTransform();
+      };
+
+      img.onmousedown = (e) => {
+        if (zoomState.scale <= 1.05) return;
+        e.preventDefault();
+        zoomState.dragging = true;
+        zoomState.startX = e.clientX - zoomState.x;
+        zoomState.startY = e.clientY - zoomState.y;
+      };
+      window.onmousemove = (e) => {
+        if (!zoomState.dragging) return;
+        zoomState.x = e.clientX - zoomState.startX;
+        zoomState.y = e.clientY - zoomState.startY;
+        applyZoomTransform();
+      };
+      window.onmouseup = () => { zoomState.dragging = false; };
+    }
+
+    function openImageZoom(imageUrl, title = 'Foto', subtitle = '', caption = 'Cubit dengan 2 jari untuk zoom') {
       const stage = document.getElementById('zoomStage');
       const zoomBtn = document.getElementById('btnToggleZoom');
-      isAvatarZoomed = false;
+      document.getElementById('zoomUserName').textContent = title;
+      document.getElementById('zoomUserMood').textContent = subtitle;
+      document.getElementById('zoomShoutout').textContent = caption;
 
-      document.getElementById('zoomUserName').textContent = name;
-      document.getElementById('zoomUserMood').textContent = p.mood || '';
-      document.getElementById('zoomShoutout').textContent = p.shoutout ? `"${p.shoutout}"` : 'Foto profil';
-
-      if (p.avatar_url) {
-        stage.innerHTML = `<img id="zoomImg" src="${escapeHtml(p.avatar_url)}" alt="${escapeHtml(name)}" onclick="toggleAvatarZoom()" />`;
-        zoomBtn.style.display = 'inline-flex';
-        zoomBtn.textContent = '🔍 Zoom In';
-      } else {
-        stage.innerHTML = `<div class="lightbox-emoji">${userId === 'desy' ? '🌸' : '🧢'}</div>`;
-        zoomBtn.style.display = 'none';
-      }
+      stage.innerHTML = `<img id="zoomImg" src="${escapeHtml(imageUrl)}" alt="${escapeHtml(title)}" ondblclick="toggleAvatarZoom()" />`;
+      zoomBtn.style.display = 'inline-flex';
+      resetZoomState();
+      setupPinchZoomHandlers();
 
       document.getElementById('avatarZoomModal').classList.add('open');
       playChime(620, 0.05);
     }
 
+    function openAvatarZoom(userId) {
+      const p = state.profiles[userId] || {};
+      const name = p.display_name || (userId === 'irfan' ? 'Irfan' : 'Desy');
+      if (p.avatar_url) {
+        openImageZoom(p.avatar_url, name, p.mood || '', p.shoutout ? `"${p.shoutout}"` : 'Foto profil');
+      } else {
+        const stage = document.getElementById('zoomStage');
+        const zoomBtn = document.getElementById('btnToggleZoom');
+        document.getElementById('zoomUserName').textContent = name;
+        document.getElementById('zoomUserMood').textContent = p.mood || '';
+        document.getElementById('zoomShoutout').textContent = p.shoutout ? `"${p.shoutout}"` : 'Foto profil';
+        stage.innerHTML = `<div class="lightbox-emoji">${userId === 'desy' ? '🌸' : '🧢'}</div>`;
+        zoomBtn.style.display = 'none';
+        document.getElementById('avatarZoomModal').classList.add('open');
+        playChime(620, 0.05);
+      }
+    }
+
     function toggleAvatarZoom() {
-      const img = document.getElementById('zoomImg');
-      const btn = document.getElementById('btnToggleZoom');
-      if (!img) return;
-      isAvatarZoomed = !isAvatarZoomed;
-      img.classList.toggle('zoomed', isAvatarZoomed);
-      btn.textContent = isAvatarZoomed ? '🔎 Normal' : '🔍 Zoom In';
+      if (!document.getElementById('zoomImg')) return;
+      if (zoomState.scale > 1.05) {
+        resetZoomState();
+      } else {
+        zoomState.scale = 2.2;
+        zoomState.x = 0;
+        zoomState.y = 0;
+        applyZoomTransform();
+      }
     }
 
     function closeAvatarZoom() {
       document.getElementById('avatarZoomModal').classList.remove('open');
-      isAvatarZoomed = false;
+      const stage = document.getElementById('zoomStage');
+      if (stage) {
+        stage.ontouchstart = null;
+        stage.ontouchmove = null;
+        stage.ontouchend = null;
+        stage.onwheel = null;
+      }
+      resetZoomState();
     }
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeAvatarZoom();
         closeEditModal();
+        closeDeleteModal();
       }
     });
 
@@ -1343,15 +1526,24 @@
         ev.target.value = '';
         return;
       }
+      if (pendingMediaPreviewUrl) URL.revokeObjectURL(pendingMediaPreviewUrl);
       pendingMediaFile = file;
       pendingMediaType = file.type.startsWith('video/') ? 'video' : 'image';
+      pendingMediaPreviewUrl = URL.createObjectURL(file);
       const wrap = document.getElementById('mediaPreviewWrap');
       wrap.style.display = 'block';
       const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-      wrap.innerHTML = `${pendingMediaType === 'video' ? '🎬 Video' : '📷 Foto'} dipilih: <b>${escapeHtml(file.name)}</b> (${sizeMb} MB) <button class="btn danger small" onclick="clearPendingMedia()">Hapus</button>`;
+      const previewEl = pendingMediaType === 'image'
+        ? `<img class="composer-thumb-preview" src="${pendingMediaPreviewUrl}" alt="preview" title="Ketuk untuk zoom (pinch 2 jari)" onclick="openImageZoom(pendingMediaPreviewUrl, 'Preview Foto', '${sizeMb} MB', 'Cubit 2 jari untuk zoom sebelum posting')" />`
+        : '';
+      wrap.innerHTML = `${pendingMediaType === 'video' ? '🎬 Video' : '📷 Foto'} dipilih: <b>${escapeHtml(file.name)}</b> (${sizeMb} MB) <button type="button" class="btn danger small" onclick="clearPendingMedia()">Hapus</button>${previewEl}${pendingMediaType === 'image' ? '<div class="helper">Ketuk foto di atas untuk zoom (cubit 2 jari).</div>' : ''}`;
     }
 
     function clearPendingMedia() {
+      if (pendingMediaPreviewUrl) {
+        URL.revokeObjectURL(pendingMediaPreviewUrl);
+        pendingMediaPreviewUrl = '';
+      }
       pendingMediaFile = null;
       pendingMediaType = '';
       document.getElementById('mediaFileInput').value = '';
@@ -1553,8 +1745,18 @@
         if (pendingMediaFile) {
           btn.textContent = 'Mengunggah media...';
           if (pendingMediaType === 'image') {
-            const { blob, dataUrl } = await compressImageToBlob(pendingMediaFile);
-            media_url = useSupabase ? await uploadToSupabaseStorage(blob, 'posts', 'jpg') : dataUrl;
+            let uploadTarget = pendingMediaFile;
+            let uploadExt = (pendingMediaFile.name.split('.').pop() || 'jpg').toLowerCase();
+            let fallbackDataUrl = '';
+            try {
+              const compressed = await compressImageToBlob(pendingMediaFile);
+              uploadTarget = compressed.blob;
+              uploadExt = 'jpg';
+              fallbackDataUrl = compressed.dataUrl;
+            } catch (compErr) {
+              console.warn('Kompresi dilewati, upload file asli:', compErr);
+            }
+            media_url = useSupabase ? await uploadToSupabaseStorage(uploadTarget, 'posts', uploadExt) : fallbackDataUrl;
             media_type = 'image';
           } else {
             if (!useSupabase) {
@@ -1615,7 +1817,8 @@
         renderFeed();
       } catch (e) {
         console.error('Submit post error:', e);
-        showToast('Gagal mengunggah: ' + (e.message || 'Cek koneksi / bucket fs-media.'));
+        const detail = (e && (e.message || e.error_description || e.statusCode)) || String(e || 'Error tidak diketahui');
+        showToast('Gagal mengunggah: ' + detail);
       } finally {
         btn.disabled = false;
         btn.textContent = 'Posting Sekarang';
@@ -1696,7 +1899,21 @@
       }
     }
 
-    async function deletePost(postId) {
+    function deletePost(postId) {
+      pendingDeletePostId = postId;
+      document.getElementById('confirmDeleteModal').classList.add('open');
+      playChime(440, 0.06);
+    }
+
+    function closeDeleteModal() {
+      pendingDeletePostId = null;
+      document.getElementById('confirmDeleteModal').classList.remove('open');
+    }
+
+    async function confirmDeletePost() {
+      const postId = pendingDeletePostId;
+      if (!postId) return closeDeleteModal();
+      closeDeleteModal();
       state.posts = state.posts.filter(p => p.id !== postId);
       state.comments = state.comments.filter(c => c.post_id !== postId);
       if (useSupabase) {
@@ -1838,9 +2055,11 @@
 
         let mediaHtml = '';
         if (p.media_url) {
+          const safeMediaUrl = escapeHtml(p.media_url);
+          const authorLabel = isDesy ? 'Desy' : 'Irfan';
           mediaHtml = p.media_type === 'video'
-            ? `<div class="post-media"><video src="${escapeHtml(p.media_url)}" controls playsinline></video></div>`
-            : `<div class="post-media"><img src="${escapeHtml(p.media_url)}" loading="lazy" alt="media" onerror="this.style.display='none'" /></div>`;
+            ? `<div class="post-media"><video src="${safeMediaUrl}" controls playsinline></video></div>`
+            : `<div class="post-media"><img src="${safeMediaUrl}" loading="lazy" alt="media" title="Ketuk untuk zoom (cubit 2 jari)" onclick="openImageZoom(this.src, '${authorLabel}', '${escapeHtml(timeAgo(p.created_at))}', '${escapeHtml(p.location_name ? '📍 ' + p.location_name : 'Cubit 2 jari untuk zoom')}')" onerror="this.style.display='none'" /></div>`;
         }
 
         const comHtml = comments.map(c => `
