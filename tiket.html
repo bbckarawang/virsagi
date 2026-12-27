@@ -6,16 +6,19 @@
   <title>VirSagi Cinema Binder</title>
   <style>
     :root {
-      --bg-desk: #dce9e7;
       --binder-cover: #b8dbd8;
-      --binder-inner: #a2cac7;
+      --binder-inner: #98c3bf;
       --sleeve-bg: rgba(255, 255, 255, 0.28);
-      --sleeve-border: rgba(255, 255, 255, 0.65);
+      --sleeve-border: rgba(255, 255, 255, 0.72);
       --ink: #1e293b;
       --muted: #64748b;
       --accent: #0f766e;
+      --accent-dark: #115e59;
+      --gold: #f59e0b;
+      --theater-bg: #0b0f17;
+      --seat-red: #dc2626;
+      --seat-green: #22c55e;
       --xxi-gold: #c9a227;
-      --xxi-dark: #2f2a1f;
       --cgv-red: #d9232e;
       --cine-navy: #0a2558;
       --cine-yellow: #facc15;
@@ -26,11 +29,76 @@
       margin: 0;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       background:
-        radial-gradient(circle at 20% 10%, rgba(255,255,255,0.6), transparent 45%),
-        linear-gradient(160deg, #e7f2f0 0%, #c8ddda 100%);
+        radial-gradient(circle at 20% 8%, rgba(255,255,255,0.65), transparent 45%),
+        linear-gradient(160deg, #e7f2f0 0%, #c6dcda 100%);
       color: var(--ink);
       min-height: 100vh;
       padding-bottom: 84px;
+      overflow-x: hidden;
+    }
+
+    /* Cinema Curtain Loading Overlay */
+    .cinema-loader {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    .cinema-loader.show {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .curtain {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 52%;
+      background:
+        repeating-linear-gradient(90deg, #3b0811 0px, #6e1021 16px, #2b050b 32px);
+      box-shadow: inset 0 0 40px rgba(0,0,0,0.6);
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .curtain-left { left: 0; transform: translateX(-100%); }
+    .curtain-right { right: 0; transform: translateX(100%); }
+    .cinema-loader.show .curtain-left { transform: translateX(0); }
+    .cinema-loader.show .curtain-right { transform: translateX(0); }
+    .projector-box {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      color: #fef3c7;
+      padding: 20px 26px;
+      border-radius: 18px;
+      background: rgba(11, 15, 23, 0.8);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      box-shadow: 0 0 50px rgba(250, 204, 21, 0.2);
+    }
+    .projector-reel {
+      font-size: 38px;
+      display: inline-block;
+      animation: spinReel 1.4s linear infinite;
+    }
+    @keyframes spinReel {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .projector-text {
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .projector-sub {
+      margin-top: 4px;
+      font-size: 11px;
+      color: #fde68a;
+      opacity: 0.85;
     }
 
     /* Header */
@@ -38,22 +106,14 @@
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(255, 255, 255, 0.85);
+      background: rgba(255, 255, 255, 0.88);
       backdrop-filter: blur(10px);
-      border-bottom: 1px solid rgba(15, 118, 110, 0.12);
+      border-bottom: 1px solid rgba(15, 118, 110, 0.14);
       padding: 10px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 700;
-      font-size: 15px;
-      color: var(--accent);
     }
     .home-btn {
       text-decoration: none;
@@ -62,43 +122,47 @@
       padding: 6px 10px;
       border-radius: 10px;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
     }
-    .top-actions { display: flex; gap: 6px; }
-    .icon-btn {
-      border: none;
-      background: #eef6f5;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      font-size: 14px;
       color: var(--accent);
-      padding: 6px 10px;
-      border-radius: 10px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
+    }
+    .sync-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #e6f4f1;
+      color: var(--accent-dark);
     }
 
-    /* Container mobile portrait */
     .app-wrap {
       max-width: 480px;
       margin: 0 auto;
       padding: 12px 10px 24px;
     }
 
-    /* Stats / Wrapped */
+    /* Bioskop Wrapped */
     .stats-card {
-      background: rgba(255, 255, 255, 0.82);
-      border: 1px solid rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(255,255,255,0.95);
       border-radius: 16px;
-      padding: 12px;
+      padding: 11px 12px;
       box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .stats-title {
-      font-size: 11px;
+      font-size: 10px;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.09em;
       color: var(--accent);
-      font-weight: 700;
-      margin-bottom: 8px;
+      font-weight: 800;
+      margin-bottom: 7px;
       display: flex;
       justify-content: space-between;
     }
@@ -110,13 +174,13 @@
     .stat-box {
       background: #f8fafc;
       border-radius: 10px;
-      padding: 8px 4px;
+      padding: 7px 4px;
       text-align: center;
     }
-    .stat-val { font-size: 15px; font-weight: 800; color: var(--ink); }
-    .stat-lbl { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .stat-val { font-size: 14px; font-weight: 800; color: var(--ink); }
+    .stat-lbl { font-size: 10px; color: var(--muted); margin-top: 1px; }
 
-    /* Filter Bar */
+    /* Search & Filters */
     .controls {
       display: flex;
       flex-direction: column;
@@ -127,8 +191,8 @@
       width: 100%;
       padding: 10px 12px;
       border-radius: 12px;
-      border: 1px solid rgba(15, 118, 110, 0.2);
-      background: rgba(255,255,255,0.9);
+      border: 1px solid rgba(15, 118, 110, 0.22);
+      background: rgba(255,255,255,0.94);
       font-size: 13px;
       outline: none;
     }
@@ -139,16 +203,15 @@
       padding-bottom: 2px;
     }
     .chip {
-      border: none;
-      background: rgba(255,255,255,0.75);
+      border: 1px solid rgba(0,0,0,0.06);
+      background: rgba(255,255,255,0.8);
       color: var(--ink);
       padding: 6px 12px;
       border-radius: 999px;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
-      border: 1px solid rgba(0,0,0,0.06);
     }
     .chip.active {
       background: var(--accent);
@@ -156,16 +219,17 @@
       border-color: var(--accent);
     }
 
-    /* Binder Page */
+    /* Binder Container (1 Page = 1 Photo of 2 Tickets) */
     .binder {
       position: relative;
       background: linear-gradient(90deg, var(--binder-inner) 0%, var(--binder-cover) 12%, #cde5e3 100%);
-      border-radius: 18px;
+      border-radius: 20px;
       padding: 16px 12px 16px 38px;
       box-shadow:
-        0 14px 30px rgba(15, 23, 42, 0.14),
-        inset 0 2px 0 rgba(255,255,255,0.65);
-      min-height: 460px;
+        0 14px 32px rgba(15, 23, 42, 0.14),
+        inset 0 2px 0 rgba(255,255,255,0.7);
+      touch-action: pan-y;
+      user-select: none;
     }
     .binder-spine {
       position: absolute;
@@ -173,14 +237,14 @@
       top: 0;
       bottom: 0;
       width: 30px;
-      background: linear-gradient(90deg, #95beb9 0%, #b5d8d5 100%);
-      border-radius: 18px 0 0 18px;
+      background: linear-gradient(90deg, #8fbab6 0%, #b5d8d5 100%);
+      border-radius: 20px 0 0 20px;
       border-right: 1px solid rgba(255,255,255,0.45);
       display: flex;
       flex-direction: column;
       justify-content: space-around;
       align-items: center;
-      padding: 28px 0;
+      padding: 36px 0;
     }
     .ring {
       width: 24px;
@@ -191,32 +255,28 @@
       transform: translateX(4px);
     }
 
-    /* Plastic Sleeve */
     .sleeve {
       background: var(--sleeve-bg);
       border: 1.5px solid var(--sleeve-border);
-      border-radius: 12px;
+      border-radius: 14px;
       padding: 10px;
-      margin-bottom: 14px;
       position: relative;
-      box-shadow: inset 0 1px 12px rgba(255,255,255,0.45), 0 4px 10px rgba(15,23,42,0.06);
-      overflow: visible;
+      box-shadow: inset 0 1px 14px rgba(255,255,255,0.48), 0 4px 12px rgba(15,23,42,0.08);
     }
     .sleeve::after {
       content: '';
       position: absolute;
       inset: 0;
-      border-radius: 12px;
-      background: linear-gradient(125deg, rgba(255,255,255,0.42) 0%, transparent 32%, transparent 70%, rgba(255,255,255,0.2) 100%);
+      border-radius: 14px;
+      background: linear-gradient(125deg, rgba(255,255,255,0.36) 0%, transparent 28%, transparent 72%, rgba(255,255,255,0.18) 100%);
       pointer-events: none;
     }
-    .sleeve:last-child { margin-bottom: 0; }
 
-    /* Flip Card */
+    /* 3D Flip Card */
     .flip-scene {
-      perspective: 1000px;
+      perspective: 1200px;
       width: 100%;
-      height: 225px;
+      height: 460px;
       cursor: pointer;
     }
     .flip-card {
@@ -224,172 +284,265 @@
       height: 100%;
       position: relative;
       transform-style: preserve-3d;
-      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .flip-card.flipped { transform: rotateY(180deg); }
     .face {
       position: absolute;
       inset: 0;
       backface-visibility: hidden;
-      border-radius: 10px;
+      border-radius: 12px;
       overflow: hidden;
-      box-shadow: 0 5px 14px rgba(15, 23, 42, 0.14);
-    }
-    .face-back {
-      transform: rotateY(180deg);
-      background: #fffdf8;
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      border: 1px solid #e2e8f0;
-    }
-
-    /* Ticket Themes */
-    .ticket {
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 12px;
-      position: relative;
-    }
-    .ticket.XXI {
-      background: linear-gradient(135deg, #d7d7d7 0%, #b7bcc0 55%, #cfd3d6 100%);
-      color: #1e242b;
-      border-left: 8px solid var(--xxi-gold);
-    }
-    .ticket.CGV {
-      background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-      color: #1f2937;
-      border-left: 8px solid var(--cgv-red);
-    }
-    .ticket.Cinepolis {
-      background: linear-gradient(135deg, #0b2c6b 0%, #071b42 100%);
-      color: #f8fafc;
-      border-left: 8px solid var(--cine-yellow);
-    }
-
-    .tkt-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      font-size: 13px;
-    }
-    .tkt-badge {
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-size: 10px;
-      font-weight: 700;
-    }
-    .XXI .tkt-badge { background: #1e242b; color: #f5d76e; }
-    .CGV .tkt-badge { background: var(--cgv-red); color: #fff; }
-    .Cinepolis .tkt-badge { background: var(--cine-yellow); color: #0b2c6b; }
-
-    .tkt-title {
-      font-size: 16px;
-      font-weight: 800;
-      margin: 4px 0;
-      line-height: 1.2;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    .tkt-meta {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 4px 8px;
-      font-size: 11px;
-      opacity: 0.92;
-      border-top: 1px dashed rgba(0,0,0,0.2);
-      border-bottom: 1px dashed rgba(0,0,0,0.2);
-      padding: 6px 0;
-    }
-    .Cinepolis .tkt-meta { border-color: rgba(255,255,255,0.25); }
-    .tkt-foot {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 10px;
-    }
-    .tkt-photo-wrap {
-      width: 100%;
-      height: 100%;
-      position: relative;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
       background: #0f172a;
     }
-    .tkt-photo-wrap img {
+
+    /* Front Face: Actual Ticket Photo */
+    .photo-front {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #111827;
+    }
+    .photo-front img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .front-top-badges {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .cinema-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+    .cinema-pill.XXI { background: var(--xxi-gold); color: #1e1b18; }
+    .cinema-pill.CGV { background: var(--cgv-red); color: #fff; }
+    .cinema-pill.Cinepolis { background: var(--cine-navy); color: var(--cine-yellow); border: 1px solid var(--cine-yellow); }
+
+    .zoom-pill {
+      border: none;
+      background: rgba(15,23,42,0.72);
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+    .front-bottom-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 28px 12px 12px;
+      background: linear-gradient(to top, rgba(9,13,22,0.92) 0%, rgba(9,13,22,0.58) 60%, transparent 100%);
+      color: #fff;
+    }
+    .front-title {
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 4px;
+    }
+    .front-meta {
+      font-size: 11px;
+      color: #e2e8f0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      align-items: center;
+    }
+    .flip-hint {
+      margin-top: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: #fde68a;
+      font-weight: 700;
+    }
+
+    /* Fallback Digital Ticket (if no photo uploaded yet) */
+    .ticket-fallback {
+      width: 100%;
+      height: 100%;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #f8fafc;
+      background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+      text-align: center;
+    }
+
+    /* Back Face: Poster + Aesthetic Rating 1-10 + Reviews */
+    .face-back {
+      transform: rotateY(180deg);
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+    }
+    .back-hero {
+      position: relative;
+      height: 46%;
+      background: #1e293b;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .back-hero img {
       width: 100%;
       height: 100%;
       object-fit: cover;
     }
-    .photo-overlay-tag {
+    .poster-empty {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      font-size: 12px;
+      gap: 6px;
+      padding: 12px;
+      text-align: center;
+    }
+    .back-hero-overlay {
       position: absolute;
-      bottom: 8px;
-      left: 8px;
-      right: 8px;
-      background: rgba(15,23,42,0.7);
-      color: #fff;
-      padding: 5px 8px;
-      border-radius: 8px;
-      font-size: 11px;
+      inset: 0;
+      background: linear-gradient(to top, #0f172a 6%, rgba(15,23,42,0.18) 65%, rgba(15,23,42,0.45) 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 10px 12px;
+    }
+    .back-top-row {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .avg-score-badge {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      border-radius: 12px;
+      padding: 5px 10px;
+      text-align: center;
+      backdrop-filter: blur(4px);
+    }
+    .avg-num {
+      font-size: 18px;
+      font-weight: 900;
+      color: #facc15;
+      line-height: 1;
+    }
+    .avg-sub {
+      font-size: 9px;
+      color: #cbd5e1;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .back-movie-title {
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: #fff;
+    }
+    .back-movie-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-top: 2px;
     }
 
-    /* Back face */
-    .back-top {
+    .back-body {
+      flex: 1;
+      padding: 10px 12px;
       display: flex;
+      flex-direction: column;
       justify-content: space-between;
-      align-items: center;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--accent);
-      border-bottom: 1px solid #e2e8f0;
-      padding-bottom: 4px;
-    }
-    .reviews {
-      display: grid;
-      gap: 6px;
-      margin: 6px 0;
+      gap: 8px;
       overflow-y: auto;
-      max-height: 120px;
     }
-    .rev-box {
-      background: #f8fafc;
-      border-radius: 8px;
-      padding: 6px 8px;
-      font-size: 11px;
-      line-height: 1.35;
+    .reviews-stack {
+      display: grid;
+      gap: 7px;
+    }
+    .rev-card {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      padding: 8px 10px;
     }
     .rev-head {
       display: flex;
       justify-content: space-between;
-      font-weight: 700;
-      margin-bottom: 2px;
-      font-size: 10px;
-    }
-    .back-actions {
-      display: flex;
-      justify-content: space-between;
       align-items: center;
-      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 4px;
     }
-    .mini-btn {
-      border: none;
-      background: #e2e8f0;
-      color: #1e293b;
-      padding: 5px 8px;
-      border-radius: 8px;
+    .score-chip {
+      background: rgba(250, 204, 21, 0.16);
+      color: #fde047;
+      padding: 1px 7px;
+      border-radius: 999px;
       font-size: 10px;
+      font-weight: 800;
+    }
+    .score-bar {
+      height: 4px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 5px;
+    }
+    .score-bar > i {
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, #f59e0b, #facc15);
+      border-radius: 999px;
+    }
+    .rev-text {
+      font-size: 11px;
+      line-height: 1.38;
+      color: #e2e8f0;
+    }
+
+    .back-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 6px;
+      padding-top: 2px;
+    }
+    .act-btn {
+      border: none;
+      border-radius: 9px;
+      padding: 7px 8px;
+      font-size: 11px;
       font-weight: 700;
       cursor: pointer;
     }
-    .mini-btn.danger { background: #fee2e2; color: #b91c1c; }
+    .act-seat { background: #16a34a; color: #fff; }
+    .act-edit { background: #0f766e; color: #fff; }
+    .act-del { background: rgba(220, 38, 38, 0.22); color: #fca5a5; padding: 7px 10px; }
 
     /* Pagination */
     .pager {
@@ -397,7 +550,7 @@
       justify-content: space-between;
       align-items: center;
       margin-top: 12px;
-      background: rgba(255,255,255,0.8);
+      background: rgba(255,255,255,0.86);
       padding: 8px 12px;
       border-radius: 12px;
       font-size: 12px;
@@ -407,13 +560,20 @@
       border: none;
       background: var(--accent);
       color: #fff;
-      padding: 6px 12px;
-      border-radius: 8px;
+      padding: 7px 12px;
+      border-radius: 9px;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
     }
     .pager button:disabled { opacity: 0.35; cursor: not-allowed; }
+    .swipe-tip {
+      text-align: center;
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 6px;
+      font-weight: 600;
+    }
 
     /* FAB */
     .fab {
@@ -427,34 +587,72 @@
       padding: 13px 18px;
       border-radius: 999px;
       font-size: 14px;
-      font-weight: 700;
-      box-shadow: 0 8px 20px rgba(15, 118, 110, 0.35);
+      font-weight: 800;
+      box-shadow: 0 8px 22px rgba(15, 118, 110, 0.38);
       cursor: pointer;
     }
 
-    /* Modal */
+    /* Modals */
     .modal-bg {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.55);
+      background: rgba(15, 23, 42, 0.6);
       z-index: 60;
       display: none;
       align-items: flex-end;
       justify-content: center;
     }
     .modal-bg.open { display: flex; }
+    .modal-bg.center { align-items: center; padding: 14px; }
     .modal {
       width: 100%;
       max-width: 480px;
-      max-height: 90vh;
+      max-height: 92vh;
       overflow-y: auto;
       background: #fff;
       border-radius: 20px 20px 0 0;
       padding: 16px;
     }
-    .modal h3 { margin: 0 0 12px; font-size: 16px; }
-    .field { margin-bottom: 10px; }
-    .field label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .modal-bg.center .modal {
+      border-radius: 18px;
+      max-height: 88vh;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .modal-head h3 { margin: 0; font-size: 15px; }
+    .close-btn {
+      border: none;
+      background: #f1f5f9;
+      color: var(--ink);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .section-lbl {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin: 12px 0 6px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd5e1;
+    }
+    .field { margin-bottom: 9px; }
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
     .field input, .field select, .field textarea {
       width: 100%;
       padding: 9px 10px;
@@ -462,8 +660,37 @@
       border: 1px solid #cbd5e1;
       font-size: 13px;
       font-family: inherit;
+      background: #fff;
     }
     .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .seat-picker-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 8px;
+      margin-bottom: 8px;
+    }
+    .seat-picker-title {
+      font-size: 11px;
+      font-weight: 800;
+      margin-bottom: 5px;
+      color: var(--ink);
+    }
+    .custom-seat-input { margin-top: 6px; display: none; }
+    .custom-seat-input.show { display: block; }
+
+    .avg-preview {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #fefce8;
+      border: 1px solid #fde047;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      margin: 8px 0;
+    }
     .btn-primary {
       width: 100%;
       border: none;
@@ -472,23 +699,120 @@
       padding: 12px;
       border-radius: 12px;
       font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+    .btn-danger {
+      border: none;
+      background: #dc2626;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
       font-weight: 700;
       cursor: pointer;
     }
 
-    /* Zoom overlay */
+    /* Seat Map Modal (LAYAR A-J x 1-16) */
+    .seat-map-modal {
+      background: var(--theater-bg) !important;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .screen-bar {
+      width: 72%;
+      height: 8px;
+      margin: 6px auto 4px;
+      background: linear-gradient(90deg, #785d37, #f5deb3, #785d37);
+      border-radius: 6px;
+      box-shadow: 0 4px 20px rgba(245, 222, 179, 0.45);
+    }
+    .screen-label {
+      text-align: center;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      margin-bottom: 12px;
+    }
+    .seat-grid-scroll {
+      overflow-x: auto;
+      padding-bottom: 6px;
+    }
+    .seat-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      margin-bottom: 5px;
+      min-width: 340px;
+    }
+    .row-lbl {
+      width: 16px;
+      font-size: 9px;
+      font-weight: 800;
+      color: #94a3b8;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .seat-cell {
+      width: 17px;
+      height: 15px;
+      border-radius: 3px 3px 2px 2px;
+      background: var(--seat-red);
+      border-bottom: 2px solid #d6c3a3;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 6.5px;
+      font-weight: 800;
+      color: rgba(255,255,255,0.85);
+      flex-shrink: 0;
+    }
+    .seat-cell.active {
+      background: var(--seat-green);
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.9);
+      color: #052e16;
+      transform: scale(1.1);
+      z-index: 2;
+    }
+    .seat-legend {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-top: 10px;
+    }
+    .leg-dot {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+    .seat-summary-text {
+      text-align: center;
+      font-size: 12px;
+      color: #fde68a;
+      margin-top: 8px;
+      font-weight: 700;
+    }
+
+    /* Zoom Overlay */
     .zoom-bg {
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.92);
-      z-index: 80;
+      background: rgba(0,0,0,0.94);
+      z-index: 95;
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 14px;
     }
     .zoom-bg.open { display: flex; }
-    .zoom-bg img { max-width: 100%; max-height: 90vh; border-radius: 10px; }
+    .zoom-bg img { max-width: 100%; max-height: 92vh; border-radius: 10px; }
 
     /* Toast */
     .toast {
@@ -498,26 +822,40 @@
       transform: translateX(-50%) translateY(-16px);
       background: #0f172a;
       color: #fff;
-      padding: 8px 16px;
+      padding: 9px 16px;
       border-radius: 999px;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
       opacity: 0;
       pointer-events: none;
       transition: all 0.25s ease;
-      z-index: 90;
+      z-index: 130;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-    .empty { text-align: center; padding: 60px 16px; color: var(--muted); font-size: 13px; }
+    .empty {
+      text-align: center;
+      padding: 110px 16px;
+      color: var(--ink);
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
+  <!-- Cinema Curtain Loading -->
+  <div class="cinema-loader" id="cinemaLoader">
+    <div class="curtain curtain-left"></div>
+    <div class="curtain curtain-right"></div>
+    <div class="projector-box">
+      <div class="projector-reel">🎞️</div>
+      <div class="projector-text" id="loaderText">Memasuki Teater...</div>
+      <div class="projector-sub" id="loaderSub">Menyiapkan binder tiket kalian</div>
+    </div>
+  </div>
+
   <header class="topbar">
     <a class="home-btn" href="https://bbckarawang.github.io/virsagi/index.html">← VirSagi</a>
     <div class="brand">🎟️ Cinema Binder</div>
-    <div class="top-actions">
-      <button class="icon-btn" id="toggleViewBtn" onclick="toggleFrontMode()">Mode: Tiket</button>
-    </div>
+    <span class="sync-badge" id="syncStatus">Online</span>
   </header>
 
   <main class="app-wrap">
@@ -525,19 +863,19 @@
     <section class="stats-card">
       <div class="stats-title">
         <span>Bioskop Wrapped</span>
-        <span id="syncStatus">Mode Demo</span>
+        <span id="statAvgScore">Avg -/10</span>
       </div>
       <div class="stats-grid">
         <div class="stat-box"><div class="stat-val" id="statCount">0</div><div class="stat-lbl">Film</div></div>
         <div class="stat-box"><div class="stat-val" id="statTopCinema">-</div><div class="stat-lbl">Favorit</div></div>
         <div class="stat-box"><div class="stat-val" id="statHours">0j</div><div class="stat-lbl">Durasi</div></div>
-        <div class="stat-box"><div class="stat-val" id="statTopSeat">-</div><div class="stat-lbl">Kursi</div></div>
+        <div class="stat-box"><div class="stat-val" id="statTopRow">-</div><div class="stat-lbl">Row</div></div>
       </div>
     </section>
 
     <!-- Search & Filter -->
     <section class="controls">
-      <input class="search-input" id="searchInput" placeholder="Cari judul film, mall, atau tahun..." oninput="applyFilters()" />
+      <input class="search-input" id="searchInput" placeholder="Cari judul film, mall, atau tahun..." oninput="applyFilters(true)" />
       <div class="filter-row">
         <button class="chip active" onclick="setCinemaFilter('ALL', this)">Semua</button>
         <button class="chip" onclick="setCinemaFilter('XXI', this)">XXI</button>
@@ -546,42 +884,45 @@
       </div>
     </section>
 
-    <!-- Binder -->
-    <section class="binder">
+    <!-- Binder Page (1 Photo of 2 Tickets) -->
+    <section class="binder" id="binderSwipe">
       <div class="binder-spine">
         <div class="ring"></div>
         <div class="ring"></div>
         <div class="ring"></div>
         <div class="ring"></div>
       </div>
-      <div id="binderList"></div>
+      <div class="sleeve" id="binderContainer"></div>
     </section>
 
     <div class="pager">
-      <button id="prevPage" onclick="changePage(-1)">← Hal Prev</button>
+      <button id="prevPage" onclick="changePage(-1)">← Prev</button>
       <span id="pageInfo">Hal 1 / 1</span>
-      <button id="nextPage" onclick="changePage(1)">Hal Next →</button>
+      <button id="nextPage" onclick="changePage(1)">Next →</button>
     </div>
+    <div class="swipe-tip">Geser kiri/kanan pada binder untuk pindah halaman · Tap tiket untuk membalik</div>
   </main>
 
-  <button class="fab" onclick="openAddModal()">+ Tiket</button>
+  <button class="fab" onclick="openFormModal(null)">+ Tiket</button>
 
-  <!-- Modal Tambah Tiket -->
-  <div class="modal-bg" id="addModal" onclick="if(event.target===this) closeAddModal()">
+  <!-- Modal Tambah / Edit & Review -->
+  <div class="modal-bg" id="formModal" onclick="if(event.target===this) closeModal('formModal')">
     <div class="modal">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <h3>Abadikan Tiket Baru</h3>
-        <button class="mini-btn" onclick="closeAddModal()">Tutup</button>
+      <div class="modal-head">
+        <h3 id="formModalTitle">Abadikan Tiket Baru</h3>
+        <button class="close-btn" onclick="closeModal('formModal')">Tutup</button>
       </div>
       <form id="ticketForm" onsubmit="submitTicket(event)">
+        <input type="hidden" id="editId" />
+
         <div class="field">
           <label>Judul Film</label>
-          <input required name="title" placeholder="Contoh: The Creator" />
+          <input required id="fTitle" placeholder="Contoh: Avengers: Doomsday" />
         </div>
         <div class="row2">
           <div class="field">
             <label>Bioskop</label>
-            <select name="cinema">
+            <select id="fCinema">
               <option value="XXI">XXI</option>
               <option value="CGV">CGV</option>
               <option value="Cinepolis">Cinépolis</option>
@@ -589,72 +930,181 @@
           </div>
           <div class="field">
             <label>Cabang / Mall</label>
-            <input name="branch" placeholder="Galaxy XXI / KCP" />
+            <input id="fBranch" placeholder="Resinda Park Mall" />
           </div>
         </div>
         <div class="row2">
-          <div class="field"><label>Tanggal</label><input type="date" required name="date" /></div>
-          <div class="field"><label>Jam</label><input type="time" name="time" /></div>
+          <div class="field"><label>Tanggal</label><input type="date" required id="fDate" /></div>
+          <div class="field"><label>Jam</label><input type="time" id="fTime" /></div>
         </div>
         <div class="row2">
-          <div class="field"><label>Studio</label><input name="studio" placeholder="1 / Premiere" /></div>
-          <div class="field"><label>Kursi</label><input name="seat" placeholder="A - 4" /></div>
+          <div class="field"><label>Studio</label><input id="fStudio" placeholder="1 Deluxe" /></div>
+          <div class="field"><label>Durasi (menit)</label><input type="number" id="fDuration" value="120" /></div>
         </div>
-        <div class="row2">
-          <div class="field"><label>Harga (Rp)</label><input type="number" name="price" placeholder="50000" /></div>
-          <div class="field"><label>Durasi (menit)</label><input type="number" name="duration" value="120" /></div>
+        <div class="field">
+          <label>Genre</label>
+          <input id="fGenre" placeholder="Action / Sci-Fi / Drama" />
         </div>
-        <div class="row2">
-          <div class="field"><label>Rating Irfan (1-5)</label><input type="number" min="1" max="5" name="rating_irfan" value="5" /></div>
-          <div class="field"><label>Rating Desy (1-5)</label><input type="number" min="1" max="5" name="rating_desy" value="5" /></div>
+
+        <div class="section-lbl">Tempat Duduk (2 Kursi)</div>
+        <div class="seat-picker-box">
+          <div class="seat-picker-title">Kursi 1</div>
+          <div class="row2">
+            <select id="s1Row" onchange="toggleCustomSeat(1)"></select>
+            <select id="s1Num" onchange="toggleCustomSeat(1)"></select>
+          </div>
+          <input class="custom-seat-input" id="s1Custom" placeholder="Contoh: K-12 atau VIP-2" />
         </div>
-        <div class="field"><label>Review / Kesan Irfan</label><textarea name="review_irfan" rows="2"></textarea></div>
-        <div class="field"><label>Review / Kesan Desy</label><textarea name="review_desy" rows="2"></textarea></div>
-        <div class="field"><label>Foto Tiket Asli (otomatis dikompres WebP)</label><input type="file" accept="image/*" id="ticketFile" /></div>
-        <div class="field"><label>Foto Selfie di Lobi (opsional)</label><input type="file" accept="image/*" id="selfieFile" /></div>
+        <div class="seat-picker-box">
+          <div class="seat-picker-title">Kursi 2</div>
+          <div class="row2">
+            <select id="s2Row" onchange="toggleCustomSeat(2)"></select>
+            <select id="s2Num" onchange="toggleCustomSeat(2)"></select>
+          </div>
+          <input class="custom-seat-input" id="s2Custom" placeholder="Contoh: K-13 atau VIP-3" />
+        </div>
+
+        <div class="section-lbl">Foto Tiket & Poster Film</div>
+        <div class="field">
+          <label id="ticketFileLabel">Foto Tiket (1 foto berisi 2 tiket)</label>
+          <input type="file" accept="image/*" id="ticketFile" />
+        </div>
+        <div class="field">
+          <label>Poster Film (ditampilkan di sisi belakang)</label>
+          <input type="file" accept="image/*" id="posterFile" />
+        </div>
+
+        <div id="reviewSection">
+          <div class="section-lbl">Rating (1–10) & Kesan Kalian</div>
+          <div class="row2">
+            <div class="field">
+              <label>Rating Irfan (1–10)</label>
+              <input type="number" min="0" max="10" step="0.5" id="fRateIrfan" placeholder="0 - 10" oninput="updateAvgPreview()" />
+            </div>
+            <div class="field">
+              <label>Rating Desy (1–10)</label>
+              <input type="number" min="0" max="10" step="0.5" id="fRateDesy" placeholder="0 - 10" oninput="updateAvgPreview()" />
+            </div>
+          </div>
+          <div class="avg-preview">
+            <span>Rata-rata Kalian</span>
+            <span id="avgPreviewVal">- / 10</span>
+          </div>
+          <div class="field">
+            <label>Review / Kesan Irfan</label>
+            <textarea id="fRevIrfan" rows="2" placeholder="Kesan setelah nonton..."></textarea>
+          </div>
+          <div class="field">
+            <label>Review / Kesan Desy</label>
+            <textarea id="fRevDesy" rows="2" placeholder="Kesan Desy..."></textarea>
+          </div>
+        </div>
+
         <button class="btn-primary" id="saveBtn" type="submit">Simpan ke Binder</button>
       </form>
     </div>
   </div>
 
-  <div class="zoom-bg" id="zoomBg" onclick="this.classList.remove('open')">
-    <img id="zoomImg" src="" alt="Preview" />
+  <!-- Modal Denah Kursi -->
+  <div class="modal-bg center" id="seatModal" onclick="if(event.target===this) closeModal('seatModal')">
+    <div class="modal seat-map-modal">
+      <div class="modal-head">
+        <h3 id="seatModalTitle">Posisi Tempat Duduk</h3>
+        <button class="close-btn" onclick="closeModal('seatModal')">Tutup</button>
+      </div>
+      <div class="screen-bar"></div>
+      <div class="screen-label">LAYAR</div>
+      <div class="seat-grid-scroll" id="seatGridWrap"></div>
+      <div class="seat-legend">
+        <span><i class="leg-dot" style="background:var(--seat-green)"></i>Kursi Kalian</span>
+        <span><i class="leg-dot" style="background:var(--seat-red)"></i>Kursi Lain</span>
+      </div>
+      <div class="seat-summary-text" id="seatSummaryText"></div>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Hapus -->
+  <div class="modal-bg center" id="deleteModal" onclick="if(event.target===this) closeModal('deleteModal')">
+    <div class="modal" style="max-width:340px;text-align:center;">
+      <h3 style="margin-top:0;">Hapus Tiket Ini?</h3>
+      <p style="font-size:13px;color:var(--muted);margin:8px 0 16px;" id="deleteMsg">Tiket beserta foto di Google Drive akan dihapus permanen.</p>
+      <div style="display:flex;gap:8px;justify-content:center;">
+        <button class="close-btn" style="padding:10px 16px;" onclick="closeModal('deleteModal')">Batal</button>
+        <button class="btn-danger" id="confirmDeleteBtn">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="zoom-bg" id="zoomBg" onclick="closeModal('zoomBg')">
+    <img id="zoomImg" src="" alt="Preview Tiket" />
   </div>
   <div class="toast" id="toast"></div>
 
   <script>
-    // TEMPEL URL WEB APP APPS SCRIPT (.../exec) DI SINI
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbxwkwFFnpHJKLna2CCAB0A64vXTwfU3GPoia_Pouze_K9oYF3i3Qy7_09SWqa7aZiMw/exec';
-
-    const SAMPLE_DATA = [
-      {
-        id: 'demo1', title: 'THE CREATOR', cinema: 'XXI', branch: 'Galaxy XXI',
-        studio: '1 · The Premiere', date: '2023-10-03', time: '13:00', seat: 'A - 4',
-        price: 75000, genre: 'Sci-Fi', duration: 133,
-        rating_irfan: 5, rating_desy: 4,
-        review_irfan: 'Visual sci-fi-nya keren banget, audio di studio berasa banget!',
-        review_desy: 'Ceritanya menyentuh, popcorn habis duluan.',
-        image_url: '', selfie_url: ''
-      },
-      {
-        id: 'demo2', title: 'KILLERS OF THE FLOWER MOON', cinema: 'XXI', branch: 'Ciputra World XXI',
-        studio: '1 · The Premiere', date: '2023-10-19', time: '12:50', seat: 'B - 3',
-        price: 75000, genre: 'Drama', duration: 206,
-        rating_irfan: 4, rating_desy: 4,
-        review_irfan: 'Lumayan panjang tapi aktingnya mantap.',
-        review_desy: 'Habis nonton langsung cari makan.',
-        image_url: '', selfie_url: ''
-      }
-    ];
+    const ROWS = ['A','B','C','D','E','F','G','H','I','J'];
 
     let allTickets = [];
     let filtered = [];
     let cinemaFilter = 'ALL';
-    let frontMode = 'ticket'; // 'ticket' | 'photo'
     let currentPage = 1;
-    const perPage = 2;
+    let pendingDeleteId = null;
+    let touchStartX = 0;
 
-    // Web Audio API click/flip sound
+    // Populate Seat Dropdowns (Row A-J + Custom, Number 1-16 + Custom)
+    function initSeatDropdowns() {
+      [1, 2].forEach(idx => {
+        const rSel = document.getElementById(`s${idx}Row`);
+        const nSel = document.getElementById(`s${idx}Num`);
+        rSel.innerHTML = `<option value="">Row</option>` +
+          ROWS.map(r => `<option value="${r}">Row ${r}</option>`).join('') +
+          `<option value="CUSTOM">Custom...</option>`;
+        nSel.innerHTML = `<option value="">No</option>` +
+          Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}">No ${i + 1}</option>`).join('') +
+          `<option value="CUSTOM">Custom...</option>`;
+      });
+    }
+
+    function toggleCustomSeat(idx) {
+      const r = document.getElementById(`s${idx}Row`).value;
+      const n = document.getElementById(`s${idx}Num`).value;
+      const customEl = document.getElementById(`s${idx}Custom`);
+      customEl.classList.toggle('show', r === 'CUSTOM' || n === 'CUSTOM');
+    }
+
+    function getSeatValue(idx) {
+      const r = document.getElementById(`s${idx}Row`).value;
+      const n = document.getElementById(`s${idx}Num`).value;
+      const c = document.getElementById(`s${idx}Custom`).value.trim();
+      if (r === 'CUSTOM' || n === 'CUSTOM') return c;
+      if (!r && !n) return '';
+      if (r && n) return `${r}-${n}`;
+      return `${r}${n}`;
+    }
+
+    function setSeatValue(idx, val) {
+      const rSel = document.getElementById(`s${idx}Row`);
+      const nSel = document.getElementById(`s${idx}Num`);
+      const cEl = document.getElementById(`s${idx}Custom`);
+      if (!val) {
+        rSel.value = ''; nSel.value = ''; cEl.value = '';
+        toggleCustomSeat(idx);
+        return;
+      }
+      const m = String(val).toUpperCase().trim().match(/^([A-J])\s*-?\s*(\d{1,2})$/);
+      if (m && Number(m[2]) >= 1 && Number(m[2]) <= 16) {
+        rSel.value = m[1];
+        nSel.value = String(Number(m[2]));
+        cEl.value = '';
+      } else {
+        rSel.value = 'CUSTOM';
+        nSel.value = 'CUSTOM';
+        cEl.value = val;
+      }
+      toggleCustomSeat(idx);
+    }
+
+    // Audio & UI Feedback
     function playTone(freq = 520, dur = 0.06) {
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -662,7 +1112,7 @@
         const gain = ctx.createGain();
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(freq, ctx.currentTime);
-        gain.gain.setValueAtTime(0.06, ctx.currentTime);
+        gain.gain.setValueAtTime(0.055, ctx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
         osc.connect(gain); gain.connect(ctx.destination);
         osc.start(); osc.stop(ctx.currentTime + dur);
@@ -673,10 +1123,36 @@
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.classList.add('show');
-      setTimeout(() => el.classList.remove('show'), 2200);
+      setTimeout(() => el.classList.remove('show'), 2300);
     }
 
-    function compressToWebP(file, maxW = 1100, quality = 0.78) {
+    function setLoader(show, text = 'Memasuki Teater...', sub = 'Menyiapkan binder tiket kalian') {
+      document.getElementById('loaderText').textContent = text;
+      document.getElementById('loaderSub').textContent = sub;
+      document.getElementById('cinemaLoader').classList.toggle('show', show);
+    }
+
+    // Hardware Back Button Support
+    function openOverlay(id) {
+      document.getElementById(id).classList.add('open');
+      history.pushState({ overlay: id }, '');
+    }
+    function closeModal(id, fromPop = false) {
+      const el = document.getElementById(id);
+      if (!el.classList.contains('open')) return;
+      el.classList.remove('open');
+      if (!fromPop && history.state && history.state.overlay === id) {
+        history.back();
+      }
+    }
+    window.addEventListener('popstate', () => {
+      ['zoomBg', 'seatModal', 'deleteModal', 'formModal'].forEach(id => {
+        document.getElementById(id).classList.remove('open');
+      });
+    });
+
+    // Silent Image Compression to WebP
+    function compressToWebP(file, maxW = 1280, quality = 0.8) {
       return new Promise((resolve) => {
         if (!file) return resolve('');
         const reader = new FileReader();
@@ -685,8 +1161,8 @@
           img.onload = () => {
             const scale = Math.min(1, maxW / img.width);
             const canvas = document.createElement('canvas');
-            canvas.width = img.width * scale;
-            canvas.height = img.height * scale;
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
             canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
             resolve(canvas.toDataURL('image/webp', quality));
           };
@@ -696,241 +1172,426 @@
       });
     }
 
+    function calcAvg(a, b) {
+      const vals = [];
+      if (Number(a) > 0) vals.push(Number(a));
+      if (Number(b) > 0) vals.push(Number(b));
+      if (!vals.length) return 0;
+      return Math.round((vals.reduce((s, v) => s + v, 0) / vals.length) * 10) / 10;
+    }
+
+    function updateAvgPreview() {
+      const avg = calcAvg(
+        document.getElementById('fRateIrfan').value,
+        document.getElementById('fRateDesy').value
+      );
+      document.getElementById('avgPreviewVal').textContent = avg > 0 ? `${avg} / 10` : '- / 10';
+    }
+
     async function loadTickets() {
-      if (!GAS_URL) {
-        const saved = localStorage.getItem('virsagi_cinema_demo');
-        allTickets = saved ? JSON.parse(saved) : SAMPLE_DATA;
-        document.getElementById('syncStatus').textContent = 'Mode Demo (Lokal)';
-        applyFilters();
-        return;
-      }
-      document.getElementById('syncStatus').textContent = 'Menyinkronkan...';
+      setLoader(true, 'Memasuki Teater...', 'Membuka arsip tiket kalian');
+      document.getElementById('syncStatus').textContent = 'Memuat...';
       try {
         const res = await fetch(GAS_URL);
         const json = await res.json();
         if (json.ok) {
-          allTickets = json.data.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-          document.getElementById('syncStatus').textContent = 'Tersinkron ✓';
+          allTickets = (json.data || []).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+          document.getElementById('syncStatus').textContent = 'Tersinkron';
+        } else {
+          document.getElementById('syncStatus').textContent = 'Gagal';
+          showToast('Gagal memuat data');
         }
       } catch (e) {
-        showToast('Gagal memuat dari Spreadsheet');
+        document.getElementById('syncStatus').textContent = 'Offline';
+        showToast('Tidak bisa terhubung ke server');
       }
-      applyFilters();
+      applyFilters(true);
+      setTimeout(() => setLoader(false), 380);
     }
 
     function updateStats() {
       document.getElementById('statCount').textContent = allTickets.length;
       const cinemaCounts = {};
-      const seatCounts = {};
+      const rowCounts = {};
       let mins = 0;
+      const avgs = [];
+
       allTickets.forEach(t => {
         cinemaCounts[t.cinema] = (cinemaCounts[t.cinema] || 0) + 1;
-        if (t.seat) seatCounts[t.seat] = (seatCounts[t.seat] || 0) + 1;
         mins += Number(t.duration || 120);
+        const avg = Number(t.rating_avg || calcAvg(t.rating_irfan, t.rating_desy));
+        if (avg > 0) avgs.push(avg);
+        [t.seat_1, t.seat_2].forEach(s => {
+          const m = String(s || '').toUpperCase().match(/^([A-J])/);
+          if (m) rowCounts[m[1]] = (rowCounts[m[1]] || 0) + 1;
+        });
       });
+
       const topCinema = Object.entries(cinemaCounts).sort((a,b) => b[1]-a[1])[0];
-      const topSeat = Object.entries(seatCounts).sort((a,b) => b[1]-a[1])[0];
+      const topRow = Object.entries(rowCounts).sort((a,b) => b[1]-a[1])[0];
       document.getElementById('statTopCinema').textContent = topCinema ? topCinema[0] : '-';
-      document.getElementById('statTopSeat').textContent = topSeat ? topSeat[0] : '-';
+      document.getElementById('statTopRow').textContent = topRow ? `Row ${topRow[0]}` : '-';
       document.getElementById('statHours').textContent = Math.round(mins / 60) + 'j';
+      document.getElementById('statAvgScore').textContent = avgs.length
+        ? `Avg ${(avgs.reduce((a,b) => a+b, 0) / avgs.length).toFixed(1)}/10`
+        : 'Avg -/10';
     }
 
     function setCinemaFilter(c, btn) {
       cinemaFilter = c;
       document.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
       btn.classList.add('active');
-      currentPage = 1;
       playTone(620, 0.04);
-      applyFilters();
+      applyFilters(true);
     }
 
-    function toggleFrontMode() {
-      frontMode = frontMode === 'ticket' ? 'photo' : 'ticket';
-      document.getElementById('toggleViewBtn').textContent = frontMode === 'ticket' ? 'Mode: Tiket' : 'Mode: Foto';
-      playTone(480, 0.05);
-      render();
-    }
-
-    function applyFilters() {
+    function applyFilters(resetPage = false) {
       const q = document.getElementById('searchInput').value.toLowerCase().trim();
       filtered = allTickets.filter(t => {
         const matchCinema = cinemaFilter === 'ALL' || t.cinema === cinemaFilter;
-        const hay = `${t.title} ${t.branch} ${t.date} ${t.cinema}`.toLowerCase();
+        const hay = `${t.title} ${t.branch} ${t.date} ${t.cinema} ${t.genre}`.toLowerCase();
         return matchCinema && (!q || hay.includes(q));
       });
+      if (resetPage) currentPage = 1;
       updateStats();
       render();
     }
 
     function changePage(dir) {
-      const maxP = Math.max(1, Math.ceil(filtered.length / perPage));
-      currentPage = Math.min(maxP, Math.max(1, currentPage + dir));
-      playTone(390, 0.06);
-      render();
+      const maxP = Math.max(1, filtered.length);
+      const next = Math.min(maxP, Math.max(1, currentPage + dir));
+      if (next !== currentPage) {
+        currentPage = next;
+        playTone(400, 0.06);
+        render();
+      }
+    }
+
+    function formatDate(d) {
+      if (!d) return '-';
+      const p = String(d).split('-');
+      return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : d;
+    }
+
+    function seatLabel(t) {
+      return [t.seat_1, t.seat_2].filter(Boolean).join(', ') || '-';
     }
 
     function zoomImage(url) {
       if (!url) return;
       document.getElementById('zoomImg').src = url;
-      document.getElementById('zoomBg').classList.add('open');
+      openOverlay('zoomBg');
     }
-
-    function formatDate(d) {
-      if (!d) return '-';
-      const parts = d.split('-');
-      if (parts.length !== 3) return d;
-      return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    }
-
-    function stars(n) { return '★'.repeat(n || 0) + '☆'.repeat(Math.max(0, 5 - (n || 0))); }
 
     function render() {
-      const list = document.getElementById('binderList');
-      const maxP = Math.max(1, Math.ceil(filtered.length / perPage));
-      if (currentPage > maxP) currentPage = maxP;
+      const box = document.getElementById('binderContainer');
+      const total = Math.max(1, filtered.length);
+      if (currentPage > total) currentPage = total;
 
-      document.getElementById('pageInfo').textContent = `Hal ${currentPage} / ${maxP}`;
+      document.getElementById('pageInfo').textContent = `Hal ${currentPage} / ${total}`;
       document.getElementById('prevPage').disabled = currentPage <= 1;
-      document.getElementById('nextPage').disabled = currentPage >= maxP;
+      document.getElementById('nextPage').disabled = currentPage >= total;
 
       if (!filtered.length) {
-        list.innerHTML = `<div class="empty">Belum ada tiket di filter ini.<br/>Tap <b>+ Tiket</b> untuk menambahkan kenangan baru.</div>`;
+        box.innerHTML = `<div class="empty">Belum ada tiket di halaman ini.<br/>Tap <b>+ Tiket</b> untuk menyimpan foto tiket pertama kalian.</div>`;
         return;
       }
 
-      const start = (currentPage - 1) * perPage;
-      const pageItems = filtered.slice(start, start + perPage);
+      const t = filtered[currentPage - 1];
+      const avg = Number(t.rating_avg || calcAvg(t.rating_irfan, t.rating_desy));
+      const rI = Number(t.rating_irfan || 0);
+      const rD = Number(t.rating_desy || 0);
 
-      list.innerHTML = pageItems.map(t => {
-        const frontHtml = (frontMode === 'photo' && t.image_url)
-          ? `<div class="tkt-photo-wrap">
-               <img src="${t.image_url}" alt="${t.title}" />
-               <div class="photo-overlay-tag">
-                 <span><b>${t.title}</b></span>
-                 <span onclick="event.stopPropagation(); zoomImage('${t.image_url}')">🔍 Zoom</span>
+      const frontHtml = t.ticket_url
+        ? `<div class="photo-front">
+             <img src="${t.ticket_url}" alt="${t.title}" />
+             <div class="front-top-badges">
+               <span class="cinema-pill ${t.cinema}">${t.cinema.toUpperCase()}</span>
+               <button class="zoom-pill" onclick="event.stopPropagation(); zoomImage('${t.ticket_url}')">🔍 Zoom</button>
+             </div>
+             <div class="front-bottom-bar">
+               <div class="front-title">${t.title}</div>
+               <div class="front-meta">
+                 <span>📍 ${t.branch || t.cinema}</span>
+                 <span>📅 ${formatDate(t.date)}</span>
+                 <span>💺 ${seatLabel(t)}</span>
                </div>
-             </div>`
-          : `<div class="ticket ${t.cinema}">
-               <div class="tkt-head">
-                 <span>${t.branch || t.cinema}</span>
-                 <span class="tkt-badge">${t.cinema.toUpperCase()}</span>
+               <div class="flip-hint">
+                 <span>Studio ${t.studio || '-'} · ${t.time || '-'}</span>
+                 <span>Tap balik: Poster & Rating ↻</span>
                </div>
-               <div class="tkt-title">${t.title}</div>
-               <div class="tkt-meta">
-                 <div><b>Tgl:</b> ${formatDate(t.date)}</div>
-                 <div><b>Jam:</b> ${t.time || '-'}</div>
-                 <div><b>Kursi:</b> ${t.seat || '-'}</div>
-                 <div><b>Rp</b> ${Number(t.price || 0).toLocaleString('id-ID')}</div>
-               </div>
-               <div class="tkt-foot">
-                 <span>${t.studio || 'Regular'}</span>
-                 <span>Tap balik ↻</span>
-               </div>
-             </div>`;
+             </div>
+           </div>`
+        : `<div class="ticket-fallback">
+             <div style="display:flex;justify-content:space-between;align-items:center;">
+               <span class="cinema-pill ${t.cinema}">${t.cinema.toUpperCase()}</span>
+               <span style="font-size:11px;color:#94a3b8;">${formatDate(t.date)}</span>
+             </div>
+             <div>
+               <div style="font-size:20px;font-weight:900;margin-bottom:6px;">${t.title}</div>
+               <div style="font-size:12px;color:#cbd5e1;">${t.branch || t.cinema} · Studio ${t.studio || '-'}</div>
+               <div style="font-size:12px;color:#fde68a;margin-top:6px;">Kursi: ${seatLabel(t)}</div>
+               <div style="font-size:11px;color:#94a3b8;margin-top:10px;">Belum ada foto tiket. Tap balik lalu pilih Edit.</div>
+             </div>
+             <div style="font-size:11px;color:#fde68a;font-weight:700;">Tap balik: Poster & Rating ↻</div>
+           </div>`;
 
-        return `
-          <div class="sleeve">
-            <div class="flip-scene" onclick="this.querySelector('.flip-card').classList.toggle('flipped'); playTone(560,0.05);">
-              <div class="flip-card">
-                <div class="face">${frontHtml}</div>
-                <div class="face face-back">
-                  <div class="back-top">
-                    <span>${t.title}</span>
-                    <span>${formatDate(t.date)}</span>
+      const posterHtml = t.poster_url
+        ? `<img src="${t.poster_url}" alt="Poster ${t.title}" />`
+        : `<div class="poster-empty">
+             <span style="font-size:28px;">🎬</span>
+             <span>Poster belum di-upload</span>
+           </div>`;
+
+      box.innerHTML = `
+        <div class="flip-scene" onclick="this.querySelector('.flip-card').classList.toggle('flipped'); playTone(560, 0.05);">
+          <div class="flip-card">
+            <div class="face">${frontHtml}</div>
+            <div class="face face-back">
+              <div class="back-hero">
+                ${posterHtml}
+                <div class="back-hero-overlay">
+                  <div class="back-top-row">
+                    <span class="cinema-pill ${t.cinema}">${t.cinema.toUpperCase()}</span>
+                    <div class="avg-score-badge">
+                      <div class="avg-num">${avg > 0 ? avg : '-'}<span style="font-size:10px;color:#cbd5e1;">/10</span></div>
+                      <div class="avg-sub">Rata-rata</div>
+                    </div>
                   </div>
-                  <div class="reviews">
-                    <div class="rev-box">
-                      <div class="rev-head"><span>Irfan</span><span>${stars(t.rating_irfan)}</span></div>
-                      <div>${t.review_irfan || 'Belum ada catatan.'}</div>
-                    </div>
-                    <div class="rev-box">
-                      <div class="rev-head"><span>Desy</span><span>${stars(t.rating_desy)}</span></div>
-                      <div>${t.review_desy || 'Belum ada catatan.'}</div>
-                    </div>
-                  </div>
-                  <div class="back-actions">
-                    <div>
-                      ${t.image_url ? `<button class="mini-btn" onclick="event.stopPropagation(); zoomImage('${t.image_url}')">🎟️ Foto</button>` : ''}
-                      ${t.selfie_url ? `<button class="mini-btn" onclick="event.stopPropagation(); zoomImage('${t.selfie_url}')">🤳 Selfie</button>` : ''}
-                    </div>
-                    <button class="mini-btn danger" onclick="event.stopPropagation(); deleteTicket('${t.id}')">Hapus</button>
+                  <div>
+                    <div class="back-movie-title">${t.title}</div>
+                    <div class="back-movie-sub">${formatDate(t.date)} · ${t.branch || t.cinema} · 💺 ${seatLabel(t)}</div>
                   </div>
                 </div>
               </div>
+
+              <div class="back-body">
+                <div class="reviews-stack">
+                  <div class="rev-card">
+                    <div class="rev-head">
+                      <span>Irfan</span>
+                      <span class="score-chip">${rI > 0 ? rI + '/10' : 'Belum'}</span>
+                    </div>
+                    <div class="score-bar"><i style="width:${Math.min(100, rI * 10)}%"></i></div>
+                    <div class="rev-text">${t.review_irfan || 'Belum ada kesan.'}</div>
+                  </div>
+                  <div class="rev-card">
+                    <div class="rev-head">
+                      <span>Desy</span>
+                      <span class="score-chip">${rD > 0 ? rD + '/10' : 'Belum'}</span>
+                    </div>
+                    <div class="score-bar"><i style="width:${Math.min(100, rD * 10)}%"></i></div>
+                    <div class="rev-text">${t.review_desy || 'Belum ada kesan.'}</div>
+                  </div>
+                </div>
+
+                <div class="back-actions">
+                  <button class="act-btn act-seat" onclick="event.stopPropagation(); openSeatMap('${t.id}')">💺 Denah Kursi</button>
+                  <button class="act-btn act-edit" onclick="event.stopPropagation(); openFormModal('${t.id}')">✏️ Review / Edit</button>
+                  <button class="act-btn act-del" onclick="event.stopPropagation(); askDelete('${t.id}')">🗑️</button>
+                </div>
+              </div>
             </div>
-          </div>`;
-      }).join('');
+          </div>
+        </div>
+      `;
     }
 
-    function openAddModal() { document.getElementById('addModal').classList.add('open'); }
-    function closeAddModal() { document.getElementById('addModal').classList.remove('open'); }
+    // Open Add or Edit/Review Modal
+    function openFormModal(id) {
+      const form = document.getElementById('ticketForm');
+      form.reset();
+      document.getElementById('editId').value = id || '';
+      document.getElementById('ticketFile').value = '';
+      document.getElementById('posterFile').value = '';
+
+      if (id) {
+        const t = allTickets.find(x => String(x.id) === String(id));
+        if (!t) return;
+        document.getElementById('formModalTitle').textContent = 'Review & Edit Tiket';
+        document.getElementById('ticketFileLabel').textContent = 'Ganti Foto Tiket (opsional)';
+        document.getElementById('fTitle').value = t.title || '';
+        document.getElementById('fCinema').value = t.cinema || 'XXI';
+        document.getElementById('fBranch').value = t.branch || '';
+        document.getElementById('fDate').value = t.date || '';
+        document.getElementById('fTime').value = t.time || '';
+        document.getElementById('fStudio').value = t.studio || '';
+        document.getElementById('fDuration').value = t.duration || 120;
+        document.getElementById('fGenre').value = t.genre || '';
+        setSeatValue(1, t.seat_1);
+        setSeatValue(2, t.seat_2);
+        document.getElementById('fRateIrfan').value = t.rating_irfan || '';
+        document.getElementById('fRateDesy').value = t.rating_desy || '';
+        document.getElementById('fRevIrfan').value = t.review_irfan || '';
+        document.getElementById('fRevDesy').value = t.review_desy || '';
+        document.getElementById('saveBtn').textContent = 'Simpan Perubahan';
+      } else {
+        document.getElementById('formModalTitle').textContent = 'Abadikan Tiket Baru';
+        document.getElementById('ticketFileLabel').textContent = 'Foto Tiket (1 foto berisi 2 tiket)';
+        setSeatValue(1, '');
+        setSeatValue(2, '');
+        document.getElementById('saveBtn').textContent = 'Upload & Lanjut Review';
+      }
+      updateAvgPreview();
+      openOverlay('formModal');
+    }
 
     async function submitTicket(e) {
       e.preventDefault();
+      const editId = document.getElementById('editId').value;
       const btn = document.getElementById('saveBtn');
       btn.disabled = true;
-      btn.textContent = 'Mengompres & menyimpan...';
 
-      const fd = new FormData(e.target);
-      const tktFile = document.getElementById('ticketFile').files[0];
-      const slfFile = document.getElementById('selfieFile').files[0];
+      setLoader(
+        true,
+        editId ? 'Memperbarui Catatan...' : 'Menyimpan ke Studio...',
+        'Mohon tunggu sebentar'
+      );
 
-      const payload = Object.fromEntries(fd.entries());
-      payload.action = 'add';
-      payload.image_base64 = await compressToWebP(tktFile);
-      payload.selfie_base64 = await compressToWebP(slfFile);
+      const ticketFile = document.getElementById('ticketFile').files[0];
+      const posterFile = document.getElementById('posterFile').files[0];
+      const ticket_base64 = await compressToWebP(ticketFile);
+      const poster_base64 = await compressToWebP(posterFile);
 
-      if (!GAS_URL) {
-        const localRec = {
-          ...payload,
-          id: 'demo_' + Date.now(),
-          image_url: payload.image_base64,
-          selfie_url: payload.selfie_base64
-        };
-        allTickets.unshift(localRec);
-        localStorage.setItem('virsagi_cinema_demo', JSON.stringify(allTickets));
-        showToast('Tersimpan di mode demo!');
-      } else {
-        try {
-          const res = await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify(payload)
-          });
-          const json = await res.json();
-          if (json.ok) {
-            allTickets.unshift(json.data);
-            showToast('Tiket tersimpan ke Spreadsheet!');
-          } else {
-            showToast('Error: ' + json.error);
-          }
-        } catch (err) {
-          showToast('Gagal menyimpan ke server');
-        }
-      }
+      const payload = {
+        action: editId ? 'update' : 'add',
+        id: editId || undefined,
+        title: document.getElementById('fTitle').value.trim(),
+        cinema: document.getElementById('fCinema').value,
+        branch: document.getElementById('fBranch').value.trim(),
+        date: document.getElementById('fDate').value,
+        time: document.getElementById('fTime').value,
+        studio: document.getElementById('fStudio').value.trim(),
+        duration: Number(document.getElementById('fDuration').value || 120),
+        genre: document.getElementById('fGenre').value.trim(),
+        seat_1: getSeatValue(1),
+        seat_2: getSeatValue(2),
+        rating_irfan: Number(document.getElementById('fRateIrfan').value || 0),
+        rating_desy: Number(document.getElementById('fRateDesy').value || 0),
+        review_irfan: document.getElementById('fRevIrfan').value.trim(),
+        review_desy: document.getElementById('fRevDesy').value.trim(),
+        ticket_base64,
+        poster_base64
+      };
 
-      e.target.reset();
-      btn.disabled = false;
-      btn.textContent = 'Simpan ke Binder';
-      closeAddModal();
-      applyFilters();
-    }
-
-    async function deleteTicket(id) {
-      if (!confirm('Hapus tiket ini dari binder?')) return;
-      if (!GAS_URL) {
-        allTickets = allTickets.filter(t => t.id !== id);
-        localStorage.setItem('virsagi_cinema_demo', JSON.stringify(allTickets));
-      } else {
-        await fetch(GAS_URL, {
+      try {
+        const res = await fetch(GAS_URL, {
           method: 'POST',
-          body: JSON.stringify({ action: 'delete', id })
+          body: JSON.stringify(payload)
         });
-        allTickets = allTickets.filter(t => t.id !== id);
+        const json = await res.json();
+        if (json.ok) {
+          if (editId) {
+            const idx = allTickets.findIndex(x => String(x.id) === String(editId));
+            if (idx > -1) allTickets[idx] = json.data;
+            showToast('Review & tiket diperbarui!');
+            closeModal('formModal');
+            applyFilters(false);
+          } else {
+            allTickets.unshift(json.data);
+            showToast('Foto tiket tersimpan! Silakan isi rating & kesan.');
+            closeModal('formModal');
+            applyFilters(true);
+            // Alur otomatis: jika review belum diisi saat upload, tawarkan langsung buka form review
+            if (!payload.rating_irfan && !payload.rating_desy) {
+              setTimeout(() => openFormModal(json.data.id), 450);
+            }
+          }
+          playTone(720, 0.08);
+        } else {
+          showToast('Error: ' + json.error);
+        }
+      } catch (err) {
+        showToast('Gagal menyimpan ke server');
+      } finally {
+        btn.disabled = false;
+        setLoader(false);
       }
-      showToast('Tiket dihapus');
-      applyFilters();
     }
 
+    // Seat Map Visualizer (A-J x 1-16)
+    function openSeatMap(id) {
+      const t = allTickets.find(x => String(x.id) === String(id));
+      if (!t) return;
+      const activeSet = new Set();
+      const customList = [];
+      [t.seat_1, t.seat_2].forEach(s => {
+        if (!s) return;
+        const m = String(s).toUpperCase().trim().match(/^([A-J])\s*-?\s*(\d{1,2})$/);
+        if (m && Number(m[2]) >= 1 && Number(m[2]) <= 16) {
+          activeSet.add(`${m[1]}-${Number(m[2])}`);
+        } else {
+          customList.push(s);
+        }
+      });
+
+      document.getElementById('seatModalTitle').textContent = `${t.title}`;
+      const wrap = document.getElementById('seatGridWrap');
+      wrap.innerHTML = ROWS.map(row => {
+        const cells = Array.from({ length: 16 }, (_, i) => {
+          const num = i + 1;
+          const key = `${row}-${num}`;
+          const isActive = activeSet.has(key);
+          return `<div class="seat-cell ${isActive ? 'active' : ''}" title="${key}">${isActive ? num : ''}</div>`;
+        }).join('');
+        return `<div class="seat-row"><div class="row-lbl">${row}</div>${cells}<div class="row-lbl">${row}</div></div>`;
+      }).join('');
+
+      let summary = `Kursi: ${seatLabel(t)} · Studio ${t.studio || '-'}`;
+      if (customList.length) summary += ` (Custom: ${customList.join(', ')})`;
+      document.getElementById('seatSummaryText').textContent = summary;
+
+      openOverlay('seatModal');
+    }
+
+    // Custom Delete Modal
+    function askDelete(id) {
+      pendingDeleteId = id;
+      const t = allTickets.find(x => String(x.id) === String(id));
+      document.getElementById('deleteMsg').textContent = t
+        ? `Hapus "${t.title}" beserta fotonya di Google Drive?`
+        : 'Hapus tiket ini beserta fotonya?';
+      openOverlay('deleteModal');
+    }
+
+    document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+      if (!pendingDeleteId) return;
+      closeModal('deleteModal');
+      setLoader(true, 'Menghapus Tiket...', 'Membersihkan arsip studio');
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'delete', id: pendingDeleteId })
+        });
+        const json = await res.json();
+        if (json.ok) {
+          allTickets = allTickets.filter(x => String(x.id) !== String(pendingDeleteId));
+          showToast('Tiket dihapus');
+          applyFilters(false);
+        } else {
+          showToast('Gagal menghapus: ' + json.error);
+        }
+      } catch (e) {
+        showToast('Gagal terhubung ke server');
+      } finally {
+        pendingDeleteId = null;
+        setLoader(false);
+      }
+    });
+
+    // Swipe Left / Right on Binder
+    const swipeArea = document.getElementById('binderSwipe');
+    swipeArea.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+    swipeArea.addEventListener('touchend', (e) => {
+      const diff = e.changedTouches[0].screenX - touchStartX;
+      if (Math.abs(diff) > 55) {
+        changePage(diff < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+
+    initSeatDropdowns();
     loadTickets();
   </script>
 </body>
