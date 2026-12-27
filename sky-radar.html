@@ -652,12 +652,25 @@
       border-radius: 22px;
       overflow: hidden;
     }
+    .lightbox-img-stage {
+      width: 100%;
+      background: #070a14;
+      overflow: hidden;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
     .lightbox-card img {
       width: 100%;
       max-height: 62vh;
       object-fit: contain;
       background: #070a14;
       display: block;
+      transform-origin: center center;
+      will-change: transform;
+      user-select: none;
+      -webkit-user-drag: none;
     }
     .lightbox-info { padding: 16px; }
     .lightbox-footer {
@@ -835,7 +848,9 @@
   <!-- Photo Detail Lightbox (Tanpa Timestamp Sistem) -->
   <div class="lightbox-backdrop" id="lightboxModal">
     <div class="lightbox-card">
-      <img id="lbImage" src="" alt="Detail Langit" />
+      <div class="lightbox-img-stage" id="lbImageStage">
+        <img id="lbImage" src="" alt="Detail Langit" />
+      </div>
       <div class="lightbox-info">
         <div class="sky-meta-row">
           <span class="sky-location" id="lbLocation">📍 Lokasi</span>
@@ -1137,8 +1152,107 @@
       }[m]));
     }
 
+    // Pinch-to-Zoom & Pan pada Lightbox
+    let lbScale = 1;
+    let lbPanX = 0;
+    let lbPanY = 0;
+    let lbStartDist = 0;
+    let lbStartScale = 1;
+    let lbStartX = 0;
+    let lbStartY = 0;
+    let lbIsPanning = false;
+
+    const lbImageEl = document.getElementById('lbImage');
+    const lbStageEl = document.getElementById('lbImageStage');
+
+    function applyLightboxTransform() {
+      lbImageEl.style.transform = `translate3d(${lbPanX}px, ${lbPanY}px, 0) scale(${lbScale})`;
+    }
+
+    function resetLightboxZoom() {
+      lbScale = 1;
+      lbPanX = 0;
+      lbPanY = 0;
+      lbStartDist = 0;
+      lbIsPanning = false;
+      lbImageEl.style.transition = 'none';
+      applyLightboxTransform();
+    }
+
+    function getTouchDistance(t1, t2) {
+      const dx = t1.clientX - t2.clientX;
+      const dy = t1.clientY - t2.clientY;
+      return Math.hypot(dx, dy);
+    }
+
+    lbStageEl.addEventListener('touchstart', e => {
+      lbImageEl.style.transition = 'none';
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        lbIsPanning = false;
+        lbStartDist = getTouchDistance(e.touches[0], e.touches[1]);
+        lbStartScale = lbScale;
+      } else if (e.touches.length === 1 && lbScale > 1) {
+        e.preventDefault();
+        lbIsPanning = true;
+        lbStartX = e.touches[0].clientX - lbPanX;
+        lbStartY = e.touches[0].clientY - lbPanY;
+      }
+    }, { passive: false });
+
+    lbStageEl.addEventListener('touchmove', e => {
+      if (e.touches.length === 2 && lbStartDist > 0) {
+        e.preventDefault();
+        const currentDist = getTouchDistance(e.touches[0], e.touches[1]);
+        const nextScale = Math.min(4, Math.max(1, lbStartScale * (currentDist / lbStartDist)));
+        lbScale = nextScale;
+        if (lbScale === 1) {
+          lbPanX = 0;
+          lbPanY = 0;
+        }
+        applyLightboxTransform();
+      } else if (e.touches.length === 1 && lbIsPanning && lbScale > 1) {
+        e.preventDefault();
+        lbPanX = e.touches[0].clientX - lbStartX;
+        lbPanY = e.touches[0].clientY - lbStartY;
+        const maxX = (lbStageEl.clientWidth * (lbScale - 1)) / 2;
+        const maxY = (lbImageEl.clientHeight * (lbScale - 1)) / 2;
+        lbPanX = Math.max(-maxX, Math.min(maxX, lbPanX));
+        lbPanY = Math.max(-maxY, Math.min(maxY, lbPanY));
+        applyLightboxTransform();
+      }
+    }, { passive: false });
+
+    lbStageEl.addEventListener('touchend', e => {
+      if (e.touches.length < 2) {
+        lbStartDist = 0;
+      }
+      if (e.touches.length === 1 && lbScale > 1) {
+        lbIsPanning = true;
+        lbStartX = e.touches[0].clientX - lbPanX;
+        lbStartY = e.touches[0].clientY - lbPanY;
+      } else if (e.touches.length === 0) {
+        lbIsPanning = false;
+        if (lbScale <= 1.02) {
+          lbImageEl.style.transition = 'transform 0.2s ease';
+          lbScale = 1;
+          lbPanX = 0;
+          lbPanY = 0;
+          applyLightboxTransform();
+        }
+      }
+    });
+
+    let lightboxHistoryPushed = false;
+
+    function closeLightboxUI() {
+      resetLightboxZoom();
+      document.getElementById('lightboxModal').classList.remove('open');
+    }
+
     function openLightbox(item) {
       playChime('soft');
+      resetLightboxZoom();
       const swatches = (item.PaletteSwatches || item.DominantColor || '#87CEEB').split(',');
       const badgeIcon = item.Uploader === 'Desy' ? '♐' : '♍';
       document.getElementById('lbImage').src = item.imageUrl;
@@ -1148,7 +1262,18 @@
       document.getElementById('lbSwatches').innerHTML = swatches
         .map(c => `<span class="swatch-circle" style="background:${c.trim()}"></span>`).join('');
       document.getElementById('lightboxModal').classList.add('open');
+      if (!lightboxHistoryPushed) {
+        history.pushState({ lightboxOpen: true }, '');
+        lightboxHistoryPushed = true;
+      }
     }
+
+    window.addEventListener('popstate', () => {
+      if (document.getElementById('lightboxModal').classList.contains('open')) {
+        lightboxHistoryPushed = false;
+        closeLightboxUI();
+      }
+    });
 
     function processSkyPhoto(file) {
       return new Promise((resolve, reject) => {
@@ -1283,7 +1408,11 @@
       uploadModal.classList.remove('open');
     });
     document.getElementById('closeLightboxBtn').addEventListener('click', () => {
-      document.getElementById('lightboxModal').classList.remove('open');
+      if (lightboxHistoryPushed) {
+        history.back();
+      } else {
+        closeLightboxUI();
+      }
     });
 
     document.getElementById('pickGalleryBtn').addEventListener('click', () => {
