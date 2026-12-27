@@ -34,12 +34,12 @@
     <script src="https://unpkg.com/@ruffle-rs/ruffle" id="ruffle-script" onerror="window.ruffleLoadFailed = true;"></script>
 
     <style>
-        /* Styling Kustom bertema Dark Arcade & Optimalisasi Layar Sentuh */
         :root {
             --bg-dark: #09090b;
             --surface: #18181b;
             --accent: #6366f1;
             --accent-glow: rgba(99, 102, 241, 0.45);
+            --reflash-green: #a3c87b;
         }
 
         html, body {
@@ -60,22 +60,78 @@
             font-family: 'Space Grotesk', sans-serif;
         }
 
-        /* Mencegah zoom/scroll/seleksi teks saat bermain di HP */
         .game-touch-area {
-            touch-action: manipulation;
             user-select: none;
             -webkit-user-select: none;
             -webkit-touch-callout: none;
         }
 
-        /* Pastikan player Ruffle mengisi penuh container */
+        /* Perbaikan sentuhan agar Ruffle merespons klik langsung lebih baik */
         #ruffle-container ruffle-player,
         #ruffle-container object,
         #ruffle-container embed {
             width: 100% !important;
             height: 100% !important;
             display: block;
-            touch-action: manipulation;
+            touch-action: none;
+        }
+
+        /* Bilah Kontrol Samping ala Reflash */
+        .reflash-rail {
+            background: rgba(20, 22, 18, 0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+        }
+
+        .rail-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #e4e4e7;
+            background: transparent;
+            transition: all 0.15s ease;
+        }
+
+        .rail-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .rail-btn:active {
+            transform: scale(0.9);
+        }
+
+        .rail-btn.rail-active {
+            background: #98b971;
+            color: #12170d;
+            box-shadow: 0 2px 10px rgba(152, 185, 113, 0.35);
+        }
+
+        /* Overlay Trackpad & Kursor Virtual untuk Diner Dash / game mouse-only */
+        #cursor-touch-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 18;
+            touch-action: none;
+        }
+
+        #virtual-cursor {
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            pointer-events: none;
+            z-index: 19;
+            transform: translate(-3px, -2px);
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+            transition: transform 0.05s ease;
+        }
+
+        #virtual-cursor.clicking {
+            transform: translate(-3px, -2px) scale(0.82);
         }
 
         /* Tombol Gamepad Virtual bergaya Arcade */
@@ -99,26 +155,16 @@
             box-shadow: 0 0 16px var(--accent-glow);
         }
 
-        /* Scrollbar halus untuk daftar game */
-        .custom-scroll::-webkit-scrollbar {
-            width: 5px;
-        }
-        .custom-scroll::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        .custom-scroll::-webkit-scrollbar-thumb {
-            background: #3f3f46;
-            border-radius: 999px;
-        }
+        .custom-scroll::-webkit-scrollbar { width: 5px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 999px; }
 
-        /* Animasi Drag & Drop */
         .drag-active {
             border-color: #818cf8 !important;
             background-color: rgba(99, 102, 241, 0.12) !important;
             box-shadow: inset 0 0 30px rgba(99, 102, 241, 0.25);
         }
 
-        /* Glow neon halus */
         .neon-border {
             box-shadow: 0 0 25px -5px rgba(99, 102, 241, 0.3);
         }
@@ -126,12 +172,10 @@
 </head>
 <body class="flex flex-col game-touch-area">
 
-    <!-- Input File Tersembunyi (Mendukung Multiple SWF) -->
     <input type="file" id="swf-file-input" accept=".swf,application/x-shockwave-flash" multiple class="hidden">
 
-    <!-- HEADER / TOOLBAR ATAS RINGKAS -->
-    <header class="shrink-0 h-14 px-3 bg-zinc-900/95 border-b border-zinc-800/80 flex items-center justify-between gap-2 z-30">
-        <!-- Logo & Judul Game Aktif -->
+    <!-- HEADER / TOOLBAR ATAS RINGKAS (Otomatis sembunyi saat bermain agar layar penuh) -->
+    <header id="top-header" class="shrink-0 h-14 px-3 bg-zinc-900/95 border-b border-zinc-800/80 flex items-center justify-between gap-2 z-30">
         <div class="flex items-center gap-2.5 min-w-0">
             <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shrink-0 shadow-lg shadow-indigo-500/20">
                 <i data-lucide="zap" class="w-4 h-4 text-white fill-white"></i>
@@ -142,37 +186,22 @@
             </div>
         </div>
 
-        <!-- Tombol Aksi Cepat -->
         <div class="flex items-center gap-1.5 shrink-0">
-            <!-- Tambah File SWF -->
             <button id="btn-upload-top" title="Tambah File .SWF" class="h-9 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs font-semibold flex items-center gap-1.5 transition">
                 <i data-lucide="plus" class="w-4 h-4"></i>
                 <span class="hidden sm:inline">Tambah</span>
             </button>
 
-            <!-- Daftar Game (Playlist) -->
             <button id="btn-playlist" title="Daftar Game" class="h-9 px-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 border border-zinc-700/70 text-xs font-medium flex items-center gap-1.5 transition relative">
                 <i data-lucide="list-video" class="w-4 h-4"></i>
                 <span class="hidden md:inline">Daftar</span>
                 <span id="playlist-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-indigo-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
             </button>
 
-            <!-- Toggle Gamepad Virtual -->
-            <button id="btn-gamepad" title="Tampilkan/Sembunyikan Gamepad" class="h-9 w-9 rounded-lg bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-300 border border-zinc-700/70 flex items-center justify-center transition">
-                <i data-lucide="gamepad-2" class="w-4 h-4"></i>
+            <button id="btn-settings-top" title="Pengaturan Cloud Save" class="h-9 w-9 rounded-lg bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-300 border border-zinc-700/70 flex items-center justify-center transition">
+                <i data-lucide="settings" class="w-4 h-4"></i>
             </button>
 
-            <!-- Ulangi / Reload Game -->
-            <button id="btn-reload" title="Ulangi Game" class="h-9 w-9 rounded-lg bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-300 border border-zinc-700/70 flex items-center justify-center transition disabled:opacity-40" disabled>
-                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-            </button>
-
-            <!-- Mute / Unmute Audio -->
-            <button id="btn-mute" title="Mute / Unmute Suara" class="h-9 w-9 rounded-lg bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-300 border border-zinc-700/70 flex items-center justify-center transition disabled:opacity-40" disabled>
-                <i data-lucide="volume-2" class="w-4 h-4" id="icon-volume"></i>
-            </button>
-
-            <!-- Layar Penuh (Fullscreen) -->
             <button id="btn-fullscreen" title="Layar Penuh" class="h-9 w-9 rounded-lg bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-300 border border-zinc-700/70 flex items-center justify-center transition">
                 <i data-lucide="maximize" class="w-4 h-4" id="icon-fullscreen"></i>
             </button>
@@ -185,11 +214,54 @@
         <!-- 1. Wadah Ruffle Player -->
         <div id="ruffle-container" class="w-full h-full hidden items-center justify-center bg-zinc-950"></div>
 
-        <!-- 2. Tampilan Awal (Sebelum File Dipilih) & Drop Zone -->
+        <!-- 2. Layer Trackpad & Kursor Virtual (Aktif saat Mode Mouse Virtual dinyalakan) -->
+        <div id="cursor-touch-layer" class="hidden"></div>
+        <div id="virtual-cursor" class="hidden">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+                <path d="M5 3L19 12L12 14L9 21L5 3Z" fill="#ffffff" stroke="#111827" stroke-width="1.8" stroke-linejoin="round"/>
+            </svg>
+        </div>
+
+        <!-- 3. BILAH KONTROL SAMPING MINIMALIS ALA REFLASH (Muncul saat game berjalan) -->
+        <div id="side-rail" class="hidden fixed left-2.5 top-1/2 -translate-y-1/2 z-30 reflash-rail rounded-full p-1.5 flex flex-col items-center gap-1.5">
+            <button id="rail-exit" class="rail-btn" title="Keluar Game">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <button id="rail-pause" class="rail-btn" title="Pause / Resume">
+                <i data-lucide="pause" class="w-4 h-4" id="rail-pause-icon"></i>
+            </button>
+            <div id="rail-extra-controls" class="flex flex-col items-center gap-1.5">
+                <button id="rail-reload" class="rail-btn" title="Ulangi Game">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                </button>
+                <button id="rail-mouse" class="rail-btn" title="Mode Kursor Virtual (Diner Dash)">
+                    <i data-lucide="mouse-pointer-click" class="w-4 h-4"></i>
+                </button>
+                <button id="rail-gamepad" class="rail-btn" title="Gamepad Virtual">
+                    <i data-lucide="gamepad-2" class="w-4 h-4"></i>
+                </button>
+                <button id="rail-save" class="rail-btn" title="Simpan Save ke Cloud">
+                    <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                </button>
+                <button id="rail-mute" class="rail-btn" title="Mute / Unmute">
+                    <i data-lucide="volume-2" class="w-4 h-4" id="rail-mute-icon"></i>
+                </button>
+                <button id="rail-settings" class="rail-btn" title="Pengaturan Save">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                </button>
+                <button id="rail-fullscreen" class="rail-btn" title="Layar Penuh">
+                    <i data-lucide="maximize" class="w-4 h-4" id="rail-fs-icon"></i>
+                </button>
+            </div>
+            <button id="rail-collapse" class="rail-btn !w-7 !h-7 opacity-75 hover:opacity-100" title="Sembunyikan/Tampilkan Menu">
+                <i data-lucide="chevron-up" class="w-3.5 h-3.5" id="rail-collapse-icon"></i>
+            </button>
+        </div>
+
+        <!-- 4. Tampilan Awal & Drop Zone -->
         <div id="welcome-screen" class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6 overflow-y-auto custom-scroll">
             <div id="drop-zone" class="w-full max-w-lg rounded-3xl bg-zinc-900/90 border-2 border-dashed border-zinc-700/80 p-6 sm:p-8 text-center neon-border transition-all duration-200">
                 
-                <!-- Ikon Utama -->
                 <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-indigo-500/30 flex items-center justify-center">
                     <i data-lucide="flame" class="w-8 h-8 text-indigo-400"></i>
                 </div>
@@ -199,7 +271,13 @@
                     Pilih dari katalog online GitHub, koleksi pribadi, atau muat file <span class="text-indigo-400 font-semibold">.swf</span> langsung dari memori HP.
                 </p>
 
-                <!-- Tombol Aksi Utama -->
+                <!-- Pilihan Profil Aktif untuk Cloud Save -->
+                <div class="mb-4 inline-flex items-center gap-1 p-1 rounded-xl bg-zinc-950/80 border border-zinc-800">
+                    <span class="text-[11px] text-zinc-400 px-2">Profil Save:</span>
+                    <button type="button" data-profile="Desy" class="profile-pill px-3 py-1 rounded-lg text-xs font-semibold transition">Desy</button>
+                    <button type="button" data-profile="Irfan" class="profile-pill px-3 py-1 rounded-lg text-xs font-semibold transition">Irfan</button>
+                </div>
+
                 <div class="space-y-2.5 mb-6">
                     <button id="btn-browse-online" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.98] text-white font-bold text-sm sm:text-base shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2.5 transition">
                         <i data-lucide="globe" class="w-5 h-5"></i>
@@ -217,25 +295,87 @@
                     </button>
                 </div>
 
-                <!-- Panduan Singkat -->
                 <div class="text-left bg-zinc-950/60 rounded-2xl p-4 border border-zinc-800/80 space-y-2.5 text-xs sm:text-sm text-zinc-300">
                     <div class="flex items-start gap-2.5">
                         <span class="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">1</span>
-                        <p>Ketuk <strong>Buka Katalog Online</strong> atau <strong>Koleksi Pribadi</strong> untuk memainkan game langsung dari GitHub tanpa memenuhi memori HP.</p>
+                        <p><strong>Fix Diner Dash:</strong> Jika tombol <em>Story Mode</em> tidak bisa diklik, aktifkan ikon <strong>Kursor Virtual</strong> <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5 inline text-[#98b971]"></i> di bilah kiri layar (geser untuk arahkan, ketuk untuk klik).</p>
                     </div>
                     <div class="flex items-start gap-2.5">
                         <span class="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">2</span>
-                        <p>Game bertipe <em>point-and-click</em> (seperti <strong>Trollface Quest</strong>, <strong>The Impossible Quiz</strong>, atau <strong>Animator vs Animation</strong>) bisa langsung dimainkan dengan sentuhan layar.</p>
-                    </div>
-                    <div class="flex items-start gap-2.5">
-                        <span class="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">3</span>
-                        <p>Untuk game aksi/arcade, aktifkan tombol <strong>Gamepad</strong> <i data-lucide="gamepad-2" class="w-3.5 h-3.5 inline text-indigo-400"></i> di kanan atas dan putar HP ke mode <em>landscape</em>.</p>
+                        <p><strong>Pause &amp; Cloud Save:</strong> Tekan ikon <strong>Pause / Kembali</strong> di bilah kiri untuk menjeda game dan menyinkronkan save data ke Google Sheets (Apps Script).</p>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- 3. Overlay Peringatan Error (Ruffle Gagal / Repo Dihapus / File Bermasalah) -->
+        <!-- 5. MODAL PAUSE / EXIT GAME ALA REFLASH -->
+        <div id="pause-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
+            <div class="w-full max-w-md rounded-3xl bg-[#181a15] border border-white/10 p-6 shadow-2xl">
+                <h3 class="font-display text-2xl font-bold text-[#f2f4ee]">Exit game?</h3>
+                <p class="text-xs text-zinc-400 mt-1">Now playing: <span id="pause-game-name" class="text-zinc-200 font-medium">-</span></p>
+                <p class="text-sm text-zinc-300 mt-4">Your game is paused. Are you sure you want to leave?</p>
+
+                <div id="pause-sync-badge" class="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#8fb169]/60 bg-[#202619] text-[#c7e0a8] text-xs font-medium">
+                    <i data-lucide="shield-check" class="w-4 h-4 text-[#98b971]"></i>
+                    <span id="pause-sync-text">Save data will sync before exit.</span>
+                </div>
+
+                <div class="mt-6 flex items-center justify-end gap-3">
+                    <button id="btn-pause-cancel" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-[#c7e0a8] hover:bg-white/5 transition">
+                        Cancel
+                    </button>
+                    <button id="btn-pause-leave" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-[#f59c87] hover:bg-[#f59c87]/10 transition">
+                        Leave game
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. MODAL PENGATURAN GOOGLE APPS SCRIPT CLOUD SAVE -->
+        <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
+            <div class="w-full max-w-md rounded-3xl bg-zinc-900 border border-zinc-700/80 p-5 shadow-2xl">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="cloud" class="w-5 h-5 text-indigo-400"></i>
+                        <h3 class="font-display text-base font-bold text-white">Pengaturan Cloud Save (Apps Script)</h3>
+                    </div>
+                    <button id="btn-close-settings" class="w-8 h-8 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-400 hover:text-white">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="space-y-3.5 text-xs">
+                    <div>
+                        <label class="block text-zinc-400 mb-1.5 font-medium">Profil Pemain</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" data-profile="Desy" class="profile-pill py-2 rounded-xl border text-xs font-semibold transition">Desy</button>
+                            <button type="button" data-profile="Irfan" class="profile-pill py-2 rounded-xl border text-xs font-semibold transition">Irfan</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="input-gas-url" class="block text-zinc-400 mb-1.5 font-medium">URL Web App Google Apps Script</label>
+                        <input type="url" id="input-gas-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 focus:border-indigo-500 focus:outline-none text-zinc-100 placeholder-zinc-600 text-xs">
+                        <p class="text-[11px] text-zinc-500 mt-1.5">
+                            Tempel URL hasil Deploy <strong>code.gs</strong> agar progres game tersimpan otomatis ke Google Sheets saat Pause / Keluar.
+                        </p>
+                    </div>
+
+                    <div id="settings-status" class="hidden px-3 py-2 rounded-xl text-[11px] font-medium"></div>
+                </div>
+
+                <div class="mt-5 flex items-center justify-end gap-2">
+                    <button id="btn-test-gas" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition">
+                        Tes Koneksi
+                    </button>
+                    <button id="btn-save-settings" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">
+                        Simpan
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 7. Overlay Peringatan Error -->
         <div id="error-banner" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md rounded-2xl bg-red-950/95 border border-red-500/50 backdrop-blur-md p-4 shadow-2xl">
             <div class="flex items-start gap-3">
                 <i data-lucide="alert-triangle" class="w-5 h-5 text-red-400 shrink-0 mt-0.5"></i>
@@ -249,16 +389,15 @@
             </div>
         </div>
 
-        <!-- 4. Overlay Loading Saat Membaca File SWF -->
+        <!-- 8. Overlay Loading -->
         <div id="loading-overlay" class="hidden absolute inset-0 bg-zinc-950/80 backdrop-blur-sm z-40 flex flex-col items-center justify-center gap-3">
             <div class="w-10 h-10 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
             <p class="text-sm font-medium text-zinc-200" id="loading-text">Memuat game SWF...</p>
         </div>
 
-        <!-- 5. KONTROL VIRTUAL SENTUH (GAMEPAD ON-SCREEN) - Default Tersembunyi -->
+        <!-- 9. KONTROL VIRTUAL SENTUH (GAMEPAD ON-SCREEN) -->
         <div id="virtual-gamepad" class="hidden pointer-events-none absolute inset-x-0 bottom-0 p-4 sm:p-6 flex items-end justify-between z-20">
-            <!-- D-Pad Kiri Bawah -->
-            <div class="pointer-events-auto grid grid-cols-3 grid-rows-3 gap-1.5 w-36 h-36 sm:w-44 sm:h-44 opacity-85">
+            <div class="pointer-events-auto grid grid-cols-3 grid-rows-3 gap-1.5 w-36 h-36 sm:w-44 sm:h-44 opacity-85 ml-12">
                 <div></div>
                 <button class="vpad-btn rounded-xl flex items-center justify-center text-white" data-key="ArrowUp" data-code="ArrowUp" data-keycode="38" aria-label="Atas">
                     <i data-lucide="chevron-up" class="w-7 h-7"></i>
@@ -282,15 +421,12 @@
                 <div></div>
             </div>
 
-            <!-- Tombol Aksi Kanan Bawah -->
             <div class="pointer-events-auto flex flex-col items-end gap-2.5 opacity-85">
-                <!-- Baris Atas: Esc, Z, X -->
                 <div class="flex items-center gap-2">
                     <button class="vpad-btn h-10 px-3 rounded-xl text-xs font-bold text-zinc-200" data-key="Escape" data-code="Escape" data-keycode="27">ESC</button>
                     <button class="vpad-btn w-12 h-12 rounded-full text-sm font-bold text-white" data-key="z" data-code="KeyZ" data-keycode="90">Z</button>
                     <button class="vpad-btn w-12 h-12 rounded-full text-sm font-bold text-white" data-key="x" data-code="KeyX" data-keycode="88">X</button>
                 </div>
-                <!-- Baris Bawah: Enter & Space -->
                 <div class="flex items-center gap-2">
                     <button class="vpad-btn h-12 px-4 rounded-xl text-xs font-bold text-white" data-key="Enter" data-code="Enter" data-keycode="13">ENTER</button>
                     <button class="vpad-btn h-12 px-5 rounded-xl text-xs font-bold text-indigo-200 border-indigo-400/50" data-key=" " data-code="Space" data-keycode="32">SPACE</button>
@@ -298,7 +434,7 @@
             </div>
         </div>
 
-        <!-- 6. PANEL / DRAWER DAFTAR GAME (PLAYLIST) -->
+        <!-- 10. PANEL / DRAWER DAFTAR GAME (PLAYLIST) -->
         <div id="playlist-backdrop" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-40"></div>
         <aside id="playlist-drawer" class="fixed top-0 right-0 h-full w-80 max-w-[85vw] bg-zinc-900 border-l border-zinc-800 z-50 transform translate-x-full transition-transform duration-250 ease-out flex flex-col shadow-2xl">
             <div class="h-14 px-4 border-b border-zinc-800 flex items-center justify-between shrink-0">
@@ -316,7 +452,6 @@
                 </div>
             </div>
 
-            <!-- Filter Sumber Game -->
             <div class="px-3 pt-3 pb-1 flex items-center gap-1.5 shrink-0">
                 <button data-filter="all" class="source-filter-btn flex-1 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white border border-indigo-500 transition">Semua</button>
                 <button data-filter="github" class="source-filter-btn flex-1 py-1.5 rounded-lg text-[11px] font-semibold bg-zinc-800 text-zinc-400 border border-zinc-700/70 hover:text-zinc-200 transition">Online</button>
@@ -324,7 +459,6 @@
                 <button data-filter="local" class="source-filter-btn flex-1 py-1.5 rounded-lg text-[11px] font-semibold bg-zinc-800 text-zinc-400 border border-zinc-700/70 hover:text-zinc-200 transition">Lokal</button>
             </div>
 
-            <!-- Kolom Pencarian Game -->
             <div class="p-3 pb-2 border-b border-zinc-800/70 shrink-0">
                 <div class="relative">
                     <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
@@ -332,7 +466,6 @@
                 </div>
             </div>
 
-            <!-- Daftar Item SWF -->
             <div id="playlist-items" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2">
                 <div id="playlist-empty" class="py-12 text-center text-zinc-500 text-xs px-4">
                     <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
@@ -340,7 +473,6 @@
                 </div>
             </div>
 
-            <!-- Footer Drawer -->
             <div class="p-3 border-t border-zinc-800 shrink-0 space-y-2">
                 <button id="btn-upload-drawer" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center gap-2 transition">
                     <i data-lucide="plus-circle" class="w-4 h-4"></i>
@@ -357,32 +489,39 @@
     </main>
 
     <script>
-        // Inisialisasi ikon Lucide
         lucide.createIcons();
 
-        // Konfigurasi Repository GitHub Publik
+        // Konfigurasi Repository GitHub
         const GITHUB_REPO_API = "https://api.github.com/repos/AmmarSAA/Flash-Games-Directory/contents/";
         const GITHUB_RAW_BASE = "https://raw.githubusercontent.com/AmmarSAA/Flash-Games-Directory/main/";
-
-        // Konfigurasi Koleksi Pribadi (bbckarawang/swf-collection)
         const PERSONAL_REPO_API = "https://api.github.com/repos/bbckarawang/swf-collection/contents/";
         const PERSONAL_PAGES_BASE = "https://bbckarawang.github.io/swf-collection/";
 
-        // State Aplikasi
+        // Key pengaturan internal emulator (agar tidak tercampur dengan save data Ruffle)
+        const EMU_KEY_GAS_URL = "virsagi_swf_gas_url";
+        const EMU_KEY_PROFILE = "virsagi_swf_profile";
+
         const state = {
-            playlist: [],       // Array of { id, name, rawName, size, source: 'github' | 'personal' | 'local', file, url }
-            activeIndex: -1,    // Indeks game yang sedang dimainkan
-            searchQuery: '',    // Filter pencarian playlist
-            sourceFilter: 'all', // Filter sumber: 'all' | 'github' | 'personal' | 'local'
-            player: null,       // Instance ruffle-player
-            isMuted: false,     // Status audio
+            playlist: [],
+            activeIndex: -1,
+            searchQuery: '',
+            sourceFilter: 'all',
+            player: null,
+            isMuted: false,
+            isPaused: false,
             isGamepadVisible: false,
+            isMouseMode: false,
+            isRailCollapsed: false,
             isLoadingRepo: false,
-            isLoadingPersonal: false
+            isLoadingPersonal: false,
+            gasUrl: localStorage.getItem(EMU_KEY_GAS_URL) || '',
+            profile: localStorage.getItem(EMU_KEY_PROFILE) || 'Desy',
+            cursorX: 160,
+            cursorY: 160
         };
 
-        // Elemen DOM
         const el = {
+            topHeader: document.getElementById('top-header'),
             fileInput: document.getElementById('swf-file-input'),
             ruffleContainer: document.getElementById('ruffle-container'),
             welcomeScreen: document.getElementById('welcome-screen'),
@@ -400,6 +539,7 @@
             btnPlaylist: document.getElementById('btn-playlist'),
             btnClosePlaylist: document.getElementById('btn-close-playlist'),
             btnRefreshRepo: document.getElementById('btn-refresh-repo'),
+            btnSettingsTop: document.getElementById('btn-settings-top'),
             playlistDrawer: document.getElementById('playlist-drawer'),
             playlistBackdrop: document.getElementById('playlist-backdrop'),
             playlistSearch: document.getElementById('playlist-search'),
@@ -407,11 +547,7 @@
             playlistEmpty: document.getElementById('playlist-empty'),
             playlistBadge: document.getElementById('playlist-badge'),
             playlistCountText: document.getElementById('playlist-count-text'),
-            btnGamepad: document.getElementById('btn-gamepad'),
             virtualGamepad: document.getElementById('virtual-gamepad'),
-            btnReload: document.getElementById('btn-reload'),
-            btnMute: document.getElementById('btn-mute'),
-            iconVolume: document.getElementById('icon-volume'),
             btnFullscreen: document.getElementById('btn-fullscreen'),
             iconFullscreen: document.getElementById('icon-fullscreen'),
             errorBanner: document.getElementById('error-banner'),
@@ -420,10 +556,43 @@
             btnCloseError: document.getElementById('btn-close-error'),
             loadingOverlay: document.getElementById('loading-overlay'),
             loadingText: document.getElementById('loading-text'),
-            toast: document.getElementById('toast')
+            toast: document.getElementById('toast'),
+            // Reflash-style side rail
+            sideRail: document.getElementById('side-rail'),
+            railExit: document.getElementById('rail-exit'),
+            railPause: document.getElementById('rail-pause'),
+            railPauseIcon: document.getElementById('rail-pause-icon'),
+            railExtraControls: document.getElementById('rail-extra-controls'),
+            railReload: document.getElementById('rail-reload'),
+            railMouse: document.getElementById('rail-mouse'),
+            railGamepad: document.getElementById('rail-gamepad'),
+            railSave: document.getElementById('rail-save'),
+            railMute: document.getElementById('rail-mute'),
+            railMuteIcon: document.getElementById('rail-mute-icon'),
+            railSettings: document.getElementById('rail-settings'),
+            railFullscreen: document.getElementById('rail-fullscreen'),
+            railFsIcon: document.getElementById('rail-fs-icon'),
+            railCollapse: document.getElementById('rail-collapse'),
+            railCollapseIcon: document.getElementById('rail-collapse-icon'),
+            // Virtual mouse cursor
+            cursorTouchLayer: document.getElementById('cursor-touch-layer'),
+            virtualCursor: document.getElementById('virtual-cursor'),
+            // Pause modal
+            pauseModal: document.getElementById('pause-modal'),
+            pauseGameName: document.getElementById('pause-game-name'),
+            pauseSyncText: document.getElementById('pause-sync-text'),
+            btnPauseCancel: document.getElementById('btn-pause-cancel'),
+            btnPauseLeave: document.getElementById('btn-pause-leave'),
+            // Settings modal
+            settingsModal: document.getElementById('settings-modal'),
+            btnCloseSettings: document.getElementById('btn-close-settings'),
+            inputGasUrl: document.getElementById('input-gas-url'),
+            btnTestGas: document.getElementById('btn-test-gas'),
+            btnSaveSettings: document.getElementById('btn-save-settings'),
+            settingsStatus: document.getElementById('settings-status')
         };
 
-        // Fungsi Helper Notifikasi Toast
+        // Toast Helper
         let toastTimer = null;
         function showToast(msg) {
             el.toast.textContent = msg;
@@ -434,7 +603,6 @@
             }, 2800);
         }
 
-        // Fungsi Helper Error Banner
         function showError(title, message) {
             el.errorTitle.textContent = title;
             el.errorMessage.textContent = message;
@@ -447,7 +615,6 @@
 
         el.btnCloseError.addEventListener('click', hideError);
 
-        // Format Ukuran File
         function formatBytes(bytes) {
             if (!bytes || bytes === 0) return 'Online';
             const k = 1024;
@@ -456,7 +623,6 @@
             return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
         }
 
-        // Format Nama Game agar lebih rapi dibaca
         function prettyGameName(filename) {
             return filename
                 .replace(/\.swf$/i, '')
@@ -465,7 +631,6 @@
                 .trim();
         }
 
-        // Cek ketersediaan Ruffle
         function checkRuffleAvailable() {
             if (window.ruffleLoadFailed || !window.RufflePlayer || typeof window.RufflePlayer.newest !== 'function') {
                 showError(
@@ -477,21 +642,169 @@
             return true;
         }
 
-        // Helper untuk menggabungkan ulang playlist tanpa menghilangkan sumber lain
+        // --- CLOUD SAVE (GOOGLE APPS SCRIPT) ---
+
+        function collectRuffleSaveData() {
+            const saves = {};
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (!key) continue;
+                // Abaikan key konfigurasi internal emulator sendiri
+                if (key === EMU_KEY_GAS_URL || key === EMU_KEY_PROFILE) continue;
+                saves[key] = localStorage.getItem(key);
+            }
+            return saves;
+        }
+
+        function restoreRuffleSaveData(dataObj) {
+            if (!dataObj || typeof dataObj !== 'object') return 0;
+            let count = 0;
+            Object.entries(dataObj).forEach(([k, v]) => {
+                if (k === EMU_KEY_GAS_URL || k === EMU_KEY_PROFILE) return;
+                if (typeof v === 'string') {
+                    localStorage.setItem(k, v);
+                    count++;
+                }
+            });
+            return count;
+        }
+
+        async function loadCloudSaveForGame(gameKey) {
+            if (!state.gasUrl) return false;
+            try {
+                const url = `${state.gasUrl}?action=load&user=${encodeURIComponent(state.profile)}&game=${encodeURIComponent(gameKey)}`;
+                const res = await fetch(url);
+                const json = await res.json();
+                if (json && json.ok && json.found && json.data) {
+                    const count = restoreRuffleSaveData(json.data);
+                    if (count > 0) {
+                        showToast(`Save cloud (${state.profile}) dimuat`);
+                    }
+                    return true;
+                }
+            } catch (err) {
+                console.warn('Gagal memuat cloud save:', err);
+            }
+            return false;
+        }
+
+        async function syncCloudSaveForGame(gameKey, showFeedback = true) {
+            if (!state.gasUrl) {
+                if (showFeedback) {
+                    showToast('URL Apps Script belum diatur di Settings');
+                }
+                return false;
+            }
+            const data = collectRuffleSaveData();
+            try {
+                const res = await fetch(state.gasUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'save',
+                        user: state.profile,
+                        game: gameKey || 'global',
+                        data: data
+                    })
+                });
+                const json = await res.json();
+                if (json && json.ok) {
+                    if (showFeedback) {
+                        showToast(`Save tersinkron ke Sheets (${state.profile})`);
+                    }
+                    return true;
+                }
+            } catch (err) {
+                console.warn('Gagal sync cloud save:', err);
+                if (showFeedback) {
+                    showToast('Gagal sync save ke Apps Script');
+                }
+            }
+            return false;
+        }
+
+        // --- PROFIL & SETTINGS MODAL ---
+
+        function updateProfilePills() {
+            document.querySelectorAll('.profile-pill').forEach(btn => {
+                const active = btn.dataset.profile === state.profile;
+                btn.className = `profile-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition border ${
+                    active
+                        ? 'bg-indigo-600 text-white border-indigo-400'
+                        : 'bg-zinc-800/80 text-zinc-400 border-zinc-700 hover:text-zinc-200'
+                }`;
+            });
+        }
+
+        document.querySelectorAll('.profile-pill').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.profile = btn.dataset.profile;
+                localStorage.setItem(EMU_KEY_PROFILE, state.profile);
+                updateProfilePills();
+                showToast(`Profil save aktif: ${state.profile}`);
+            });
+        });
+
+        function openSettingsModal() {
+            el.inputGasUrl.value = state.gasUrl;
+            el.settingsStatus.classList.add('hidden');
+            updateProfilePills();
+            el.settingsModal.classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            el.settingsModal.classList.add('hidden');
+        }
+
+        el.btnSettingsTop.addEventListener('click', openSettingsModal);
+        el.railSettings.addEventListener('click', openSettingsModal);
+        el.btnCloseSettings.addEventListener('click', closeSettingsModal);
+
+        el.btnSaveSettings.addEventListener('click', () => {
+            state.gasUrl = el.inputGasUrl.value.trim();
+            localStorage.setItem(EMU_KEY_GAS_URL, state.gasUrl);
+            closeSettingsModal();
+            showToast(state.gasUrl ? 'Cloud Save Apps Script disimpan' : 'URL Apps Script dikosongkan');
+        });
+
+        el.btnTestGas.addEventListener('click', async () => {
+            const url = el.inputGasUrl.value.trim();
+            if (!url) {
+                el.settingsStatus.className = 'px-3 py-2 rounded-xl text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
+                el.settingsStatus.textContent = 'Masukkan URL Web App terlebih dahulu.';
+                el.settingsStatus.classList.remove('hidden');
+                return;
+            }
+            el.settingsStatus.className = 'px-3 py-2 rounded-xl text-[11px] font-medium bg-zinc-800 text-zinc-300 border border-zinc-700';
+            el.settingsStatus.textContent = 'Mengecek koneksi...';
+            el.settingsStatus.classList.remove('hidden');
+            try {
+                const res = await fetch(`${url}?action=ping`);
+                const json = await res.json();
+                if (json && json.ok) {
+                    el.settingsStatus.className = 'px-3 py-2 rounded-xl text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                    el.settingsStatus.textContent = 'Terhubung: ' + (json.message || 'Server aktif');
+                } else {
+                    throw new Error(json.error || 'Respons tidak sesuai');
+                }
+            } catch (err) {
+                el.settingsStatus.className = 'px-3 py-2 rounded-xl text-[11px] font-medium bg-red-500/15 text-red-300 border border-red-500/30';
+                el.settingsStatus.textContent = 'Gagal terhubung. Pastikan Deploy "Anyone" & URL benar.';
+            }
+        });
+
+        // --- AMBIL DAFTAR GAME DARI GITHUB ---
+
         function updatePlaylistSource(sourceType, newItems) {
             const activeItem = state.activeIndex >= 0 ? state.playlist[state.activeIndex] : null;
             const localGames = sourceType === 'local' ? newItems : state.playlist.filter(item => item.source === 'local');
             const personalGames = sourceType === 'personal' ? newItems : state.playlist.filter(item => item.source === 'personal');
             const githubGames = sourceType === 'github' ? newItems : state.playlist.filter(item => item.source === 'github');
-
             state.playlist = [...localGames, ...personalGames, ...githubGames];
-
             if (activeItem) {
                 state.activeIndex = state.playlist.findIndex(item => item.id === activeItem.id);
             }
         }
-
-        // --- AMBIL DAFTAR GAME DARI GITHUB REPOSITORY PUBLIK ---
 
         async function loadGamesFromGitHub(isManualRefresh = false) {
             if (state.isLoadingRepo) return;
@@ -500,34 +813,21 @@
 
             try {
                 const res = await fetch(GITHUB_REPO_API);
-
                 if (res.status === 404) {
                     el.onlineBtnLabel.textContent = 'Repository Tidak Tersedia';
-                    showError(
-                        'Repository Tidak Ditemukan',
-                        'Repository public sudah dihapus atau berubah menjadi private.'
-                    );
+                    showError('Repository Tidak Ditemukan', 'Repository public sudah dihapus atau berubah menjadi private.');
                     showToast('Repository public sudah dihapus atau berubah private.');
                     return;
                 }
-
                 if (res.status === 403) {
                     el.onlineBtnLabel.textContent = 'Batas Akses GitHub Tercapai';
-                    showError(
-                        'Rate Limit GitHub API',
-                        'Terlalu banyak permintaan ke GitHub API. Coba lagi beberapa menit lagi atau pilih file .swf lokal.'
-                    );
+                    showError('Rate Limit GitHub API', 'Terlalu banyak permintaan ke GitHub API. Coba lagi beberapa menit lagi.');
                     return;
                 }
-
-                if (!res.ok) {
-                    throw new Error(`HTTP ${res.status}`);
-                }
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
                 const files = await res.json();
-                if (!Array.isArray(files)) {
-                    throw new Error('Format respons GitHub tidak sesuai');
-                }
+                if (!Array.isArray(files)) throw new Error('Format respons GitHub tidak sesuai');
 
                 const githubGames = files
                     .filter(file => file.type === 'file' && file.name.toLowerCase().endsWith('.swf'))
@@ -544,31 +844,21 @@
 
                 if (githubGames.length === 0) {
                     el.onlineBtnLabel.textContent = 'Tidak Ada File SWF';
-                    showToast('Tidak ditemukan file .swf di repository.');
                     return;
                 }
 
                 updatePlaylistSource('github', githubGames);
-
                 el.onlineBtnLabel.textContent = `Buka Katalog Online (${githubGames.length} Game)`;
                 renderPlaylist();
-
-                if (isManualRefresh) {
-                    showToast(`${githubGames.length} game online dimuat ulang`);
-                }
+                if (isManualRefresh) showToast(`${githubGames.length} game online dimuat ulang`);
             } catch (err) {
                 console.error('Gagal memuat daftar dari GitHub:', err);
                 el.onlineBtnLabel.textContent = 'Coba Muat Ulang Katalog';
-                showError(
-                    'Gagal Menghubungkan ke GitHub',
-                    'Repository tidak dapat diakses atau koneksi internet sedang bermasalah.'
-                );
+                showError('Gagal Menghubungkan ke GitHub', 'Repository tidak dapat diakses atau koneksi internet sedang bermasalah.');
             } finally {
                 state.isLoadingRepo = false;
             }
         }
-
-        // --- AMBIL DAFTAR GAME DARI KOLEKSI PRIBADI (bbckarawang/swf-collection) ---
 
         async function loadGamesFromPersonal(isManualRefresh = false) {
             if (state.isLoadingPersonal) return;
@@ -577,37 +867,21 @@
 
             try {
                 const res = await fetch(PERSONAL_REPO_API);
-
                 if (res.status === 404) {
                     el.personalBtnLabel.textContent = 'Koleksi Pribadi Belum Tersedia';
                     if (isManualRefresh) {
-                        showError(
-                            'Koleksi Pribadi Tidak Ditemukan',
-                            'Repo bbckarawang/swf-collection belum dibuat, kosong, atau masih private.'
-                        );
+                        showError('Koleksi Pribadi Tidak Ditemukan', 'Repo bbckarawang/swf-collection belum dibuat, kosong, atau masih private.');
                     }
                     return;
                 }
-
                 if (res.status === 403) {
                     el.personalBtnLabel.textContent = 'Batas Akses GitHub Tercapai';
-                    if (isManualRefresh) {
-                        showError(
-                            'Rate Limit GitHub API',
-                            'Terlalu banyak permintaan ke GitHub API. Coba lagi beberapa menit lagi.'
-                        );
-                    }
                     return;
                 }
-
-                if (!res.ok) {
-                    throw new Error(`HTTP ${res.status}`);
-                }
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
                 const files = await res.json();
-                if (!Array.isArray(files)) {
-                    throw new Error('Format respons GitHub tidak sesuai');
-                }
+                if (!Array.isArray(files)) throw new Error('Format respons GitHub tidak sesuai');
 
                 const personalGames = files
                     .filter(file => file.type === 'file' && file.name.toLowerCase().endsWith('.swf'))
@@ -624,38 +898,24 @@
 
                 if (personalGames.length === 0) {
                     el.personalBtnLabel.textContent = 'Koleksi Pribadi (0 Game)';
-                    if (isManualRefresh) {
-                        showToast('Belum ada file .swf di repo swf-collection.');
-                    }
                     return;
                 }
 
                 updatePlaylistSource('personal', personalGames);
-
                 el.personalBtnLabel.textContent = `Koleksi Pribadi (${personalGames.length} Game)`;
                 renderPlaylist();
-
-                if (isManualRefresh) {
-                    showToast(`${personalGames.length} game pribadi dimuat ulang`);
-                }
+                if (isManualRefresh) showToast(`${personalGames.length} game pribadi dimuat ulang`);
             } catch (err) {
                 console.error('Gagal memuat koleksi pribadi:', err);
                 el.personalBtnLabel.textContent = 'Coba Muat Koleksi Pribadi';
-                if (isManualRefresh) {
-                    showError(
-                        'Gagal Memuat Koleksi Pribadi',
-                        'Repo bbckarawang/swf-collection tidak dapat diakses atau koneksi bermasalah.'
-                    );
-                }
             } finally {
                 state.isLoadingPersonal = false;
             }
         }
 
         window.addEventListener('load', () => {
-            if (window.ruffleLoadFailed) {
-                checkRuffleAvailable();
-            }
+            updateProfilePills();
+            if (window.ruffleLoadFailed) checkRuffleAvailable();
             loadGamesFromGitHub(false);
             loadGamesFromPersonal(false);
         });
@@ -679,20 +939,14 @@
 
         el.btnBrowseOnline.addEventListener('click', () => {
             setSourceFilter('github');
-            if (state.playlist.some(item => item.source === 'github')) {
-                openPlaylist();
-            } else {
-                loadGamesFromGitHub(true).then(() => openPlaylist());
-            }
+            if (state.playlist.some(item => item.source === 'github')) openPlaylist();
+            else loadGamesFromGitHub(true).then(() => openPlaylist());
         });
 
         el.btnBrowsePersonal.addEventListener('click', () => {
             setSourceFilter('personal');
-            if (state.playlist.some(item => item.source === 'personal')) {
-                openPlaylist();
-            } else {
-                loadGamesFromPersonal(true).then(() => openPlaylist());
-            }
+            if (state.playlist.some(item => item.source === 'personal')) openPlaylist();
+            else loadGamesFromPersonal(true).then(() => openPlaylist());
         });
 
         el.btnRefreshRepo.addEventListener('click', () => {
@@ -712,12 +966,9 @@
         el.btnUploadDrawer.addEventListener('click', triggerFileSelect);
 
         el.fileInput.addEventListener('change', (e) => {
-            if (e.target.files && e.target.files.length > 0) {
-                handleFilesAdded(e.target.files);
-            }
+            if (e.target.files && e.target.files.length > 0) handleFilesAdded(e.target.files);
         });
 
-        // Drag & Drop pada seluruh area player
         ['dragenter', 'dragover'].forEach(evtName => {
             el.playerStage.addEventListener(evtName, (e) => {
                 e.preventDefault();
@@ -736,16 +987,13 @@
 
         el.playerStage.addEventListener('drop', (e) => {
             const files = e.dataTransfer && e.dataTransfer.files;
-            if (files && files.length > 0) {
-                handleFilesAdded(files);
-            }
+            if (files && files.length > 0) handleFilesAdded(files);
         });
 
         function handleFilesAdded(fileList) {
             const swfFiles = Array.from(fileList).filter(file => 
                 file.name.toLowerCase().endsWith('.swf') || file.type === 'application/x-shockwave-flash'
             );
-
             if (swfFiles.length === 0) {
                 showError('Format Tidak Didukung', 'Silakan pilih file berekstensi .swf (Flash game).');
                 return;
@@ -761,23 +1009,15 @@
                 url: null
             }));
 
-            // Taruh file lokal di paling atas daftar agar mudah ditemukan
             state.playlist = [...firstNewItems, ...state.playlist];
-            if (state.activeIndex !== -1) {
-                state.activeIndex += firstNewItems.length;
-            }
+            if (state.activeIndex !== -1) state.activeIndex += firstNewItems.length;
 
             setSourceFilter('all');
             showToast(`${swfFiles.length} game SWF lokal ditambahkan`);
-
-            if (state.activeIndex === -1) {
-                loadGameAtIndex(0);
-            } else {
-                openPlaylist();
-            }
+            if (state.activeIndex === -1) loadGameAtIndex(0);
+            else openPlaylist();
         }
 
-        // Filter pencarian playlist
         el.playlistSearch.addEventListener('input', (e) => {
             state.searchQuery = e.target.value.trim().toLowerCase();
             renderPlaylist();
@@ -786,7 +1026,6 @@
         function renderPlaylist() {
             const totalCount = state.playlist.length;
             el.playlistCountText.textContent = totalCount;
-            
             if (totalCount > 0) {
                 el.playlistBadge.textContent = totalCount;
                 el.playlistBadge.classList.remove('hidden');
@@ -802,13 +1041,7 @@
                     return matchSource && matchSearch;
                 });
 
-            if (filtered.length === 0) {
-                el.playlistEmpty.classList.remove('hidden');
-            } else {
-                el.playlistEmpty.classList.add('hidden');
-            }
-
-            // Hapus item lama (kecuali placeholder empty)
+            el.playlistEmpty.classList.toggle('hidden', filtered.length > 0);
             Array.from(el.playlistItems.querySelectorAll('.playlist-item')).forEach(node => node.remove());
 
             filtered.forEach(({ item, originalIndex }) => {
@@ -864,13 +1097,16 @@
             hideError();
             const item = state.playlist[index];
             state.activeIndex = index;
+            state.isPaused = false;
 
-            // Update UI
-            el.loadingText.textContent = `Memuat ${item.name}...`;
+            el.loadingText.textContent = `Menyiapkan ${item.name}...`;
             el.loadingOverlay.classList.remove('hidden');
             el.welcomeScreen.classList.add('hidden');
+            el.topHeader.classList.add('hidden');
             el.ruffleContainer.classList.remove('hidden');
             el.ruffleContainer.classList.add('flex');
+            el.sideRail.classList.remove('hidden');
+            updatePauseIcon();
 
             let sourceLabel = 'GitHub Online';
             if (item.source === 'personal') sourceLabel = 'Koleksi Pribadi';
@@ -878,29 +1114,34 @@
 
             el.activeTitle.textContent = item.name;
             el.activeSubtitle.textContent = `${formatBytes(item.size)} • ${sourceLabel}`;
-            el.btnReload.disabled = false;
-            el.btnMute.disabled = false;
+
+            // Push state agar tombol Back HP Android memicu modal Exit game
+            history.pushState({ playing: true }, '');
 
             renderPlaylist();
 
+            // Muat save data dari Google Apps Script SEBELUM Ruffle start
+            if (state.gasUrl) {
+                el.loadingText.textContent = `Mengunduh save (${state.profile})...`;
+                await loadCloudSaveForGame(item.rawName);
+            }
+
+            el.loadingText.textContent = `Memuat ${item.name}...`;
+
             try {
-                // Bersihkan player sebelumnya agar tidak menumpuk memori
                 el.ruffleContainer.innerHTML = '';
                 const ruffle = window.RufflePlayer.newest();
                 const player = ruffle.createPlayer();
-                
                 player.style.width = '100%';
                 player.style.height = '100%';
                 el.ruffleContainer.appendChild(player);
                 state.player = player;
 
-                // Terapkan status mute jika sebelumnya di-mute
                 if (typeof player.volume !== 'undefined') {
                     player.volume = state.isMuted ? 0 : 1;
                 }
 
                 if (item.source === 'github' || item.source === 'personal') {
-                    // Muat langsung dari URL raw GitHub atau GitHub Pages pribadi
                     await player.load({
                         url: item.url,
                         autoplay: "on",
@@ -911,7 +1152,6 @@
                         warnOnUnsupportedContent: false
                     });
                 } else {
-                    // Baca file lokal sebagai ArrayBuffer lalu muat ke Ruffle
                     const arrayBuffer = await readFileAsArrayBuffer(item.file);
                     try {
                         await player.load({
@@ -924,13 +1164,16 @@
                             warnOnUnsupportedContent: false
                         });
                     } catch (dataErr) {
-                        console.warn('Fallback ke URL.createObjectURL:', dataErr);
-                        if (!item.url) {
-                            item.url = URL.createObjectURL(item.file);
-                        }
+                        if (!item.url) item.url = URL.createObjectURL(item.file);
                         await player.load(item.url);
                     }
                 }
+
+                // Posisikan kursor virtual di tengah layar
+                const rect = el.playerStage.getBoundingClientRect();
+                state.cursorX = rect.width / 2;
+                state.cursorY = rect.height / 2;
+                updateVirtualCursorPosition();
 
                 el.loadingOverlay.classList.add('hidden');
                 showToast(`Memainkan: ${item.name}`);
@@ -941,7 +1184,7 @@
                 if (item.source === 'github') {
                     errDetail = `File "${item.rawName}" gagal diunduh. Kemungkinan repository public sudah dihapus atau koneksi terputus.`;
                 } else if (item.source === 'personal') {
-                    errDetail = `File "${item.rawName}" gagal dimuat dari bbckarawang.github.io/swf-collection/. Pastikan GitHub Pages aktif.`;
+                    errDetail = `File "${item.rawName}" gagal dimuat dari bbckarawang.github.io/swf-collection/.`;
                 }
                 showError('Gagal Memuat Game SWF', errDetail);
             }
@@ -956,7 +1199,239 @@
             });
         }
 
-        // --- KONTROL TOOLBAR ---
+        // --- PAUSE, RESUME & EXIT GAME ALA REFLASH ---
+
+        function updatePauseIcon() {
+            el.railPauseIcon.setAttribute('data-lucide', state.isPaused ? 'play' : 'pause');
+            el.railPause.classList.toggle('rail-active', state.isPaused);
+            lucide.createIcons();
+        }
+
+        function setGamePaused(paused) {
+            state.isPaused = paused;
+            if (state.player) {
+                try {
+                    if (paused && typeof state.player.pause === 'function') state.player.pause();
+                    else if (!paused && typeof state.player.play === 'function') state.player.play();
+                } catch (e) {}
+            }
+            updatePauseIcon();
+        }
+
+        function openPauseExitModal() {
+            if (state.activeIndex < 0) return;
+            setGamePaused(true);
+            const item = state.playlist[state.activeIndex];
+            el.pauseGameName.textContent = item ? item.name : '-';
+            el.pauseSyncText.textContent = state.gasUrl
+                ? `Save data (${state.profile}) will sync before exit.`
+                : 'Cloud save URL belum diatur (tersimpan lokal di HP).';
+            el.pauseModal.classList.remove('hidden');
+        }
+
+        function closePauseExitModalAndResume() {
+            el.pauseModal.classList.add('hidden');
+            setGamePaused(false);
+        }
+
+        async function leaveCurrentGame() {
+            const item = state.playlist[state.activeIndex];
+            if (item && state.gasUrl) {
+                el.pauseSyncText.textContent = 'Menyinkronkan save data...';
+                await syncCloudSaveForGame(item.rawName, true);
+            }
+            el.pauseModal.classList.add('hidden');
+            setGamePaused(false);
+            disableMouseMode();
+
+            // Hancurkan player
+            el.ruffleContainer.innerHTML = '';
+            state.player = null;
+            state.activeIndex = -1;
+
+            el.ruffleContainer.classList.add('hidden');
+            el.ruffleContainer.classList.remove('flex');
+            el.sideRail.classList.add('hidden');
+            el.virtualGamepad.classList.add('hidden');
+            state.isGamepadVisible = false;
+            el.railGamepad.classList.remove('rail-active');
+
+            el.topHeader.classList.remove('hidden');
+            el.welcomeScreen.classList.remove('hidden');
+            renderPlaylist();
+        }
+
+        el.railExit.addEventListener('click', openPauseExitModal);
+        el.btnPauseCancel.addEventListener('click', closePauseExitModalAndResume);
+        el.btnPauseLeave.addEventListener('click', leaveCurrentGame);
+
+        el.railPause.addEventListener('click', () => {
+            if (state.isPaused) {
+                setGamePaused(false);
+                showToast('Game dilanjutkan');
+            } else {
+                setGamePaused(true);
+                showToast('Game dijeda');
+            }
+        });
+
+        el.railSave.addEventListener('click', async () => {
+            const item = state.playlist[state.activeIndex];
+            if (!item) return;
+            await syncCloudSaveForGame(item.rawName, true);
+        });
+
+        // Tangani tombol Back HP Android
+        window.addEventListener('popstate', () => {
+            if (state.activeIndex >= 0 && el.pauseModal.classList.contains('hidden')) {
+                history.pushState({ playing: true }, '');
+                openPauseExitModal();
+            }
+        });
+
+        // --- MODE KURSOR / MOUSE VIRTUAL (FIX DINER DASH & POINT-AND-CLICK) ---
+
+        function getRuffleEventTarget() {
+            if (!state.player) return null;
+            // Coba akses canvas di dalam shadowRoot Ruffle agar event klik langsung masuk ke WebGL/Canvas
+            try {
+                if (state.player.shadowRoot) {
+                    const canvas = state.player.shadowRoot.querySelector('canvas');
+                    if (canvas) return canvas;
+                }
+            } catch (e) {}
+            return state.player;
+        }
+
+        function updateVirtualCursorPosition() {
+            el.virtualCursor.style.left = `${state.cursorX}px`;
+            el.virtualCursor.style.top = `${state.cursorY}px`;
+        }
+
+        function dispatchMouseToRuffle(type, buttons = 0) {
+            const target = getRuffleEventTarget();
+            if (!target) return;
+            const stageRect = el.playerStage.getBoundingClientRect();
+            const clientX = stageRect.left + state.cursorX;
+            const clientY = stageRect.top + state.cursorY;
+
+            const mouseInit = {
+                bubbles: true,
+                cancelable: true,
+                composed: true,
+                view: window,
+                clientX,
+                clientY,
+                screenX: clientX,
+                screenY: clientY,
+                button: 0,
+                buttons: buttons
+            };
+
+            // Kirim PointerEvent + MouseEvent untuk kompatibilitas penuh dengan Ruffle
+            try {
+                const ptrType = type === 'mousemove' ? 'pointermove'
+                    : type === 'mousedown' ? 'pointerdown'
+                    : type === 'mouseup' ? 'pointerup' : null;
+                if (ptrType) {
+                    target.dispatchEvent(new PointerEvent(ptrType, {
+                        ...mouseInit,
+                        pointerId: 1,
+                        pointerType: 'mouse',
+                        isPrimary: true
+                    }));
+                }
+            } catch (e) {}
+
+            target.dispatchEvent(new MouseEvent(type, mouseInit));
+        }
+
+        function disableMouseMode() {
+            state.isMouseMode = false;
+            el.cursorTouchLayer.classList.add('hidden');
+            el.virtualCursor.classList.add('hidden');
+            el.railMouse.classList.remove('rail-active');
+        }
+
+        el.railMouse.addEventListener('click', () => {
+            state.isMouseMode = !state.isMouseMode;
+            el.cursorTouchLayer.classList.toggle('hidden', !state.isMouseMode);
+            el.virtualCursor.classList.toggle('hidden', !state.isMouseMode);
+            el.railMouse.classList.toggle('rail-active', state.isMouseMode);
+            if (state.isMouseMode) {
+                updateVirtualCursorPosition();
+                showToast('Kursor Virtual ON: Geser & ketuk untuk klik');
+            } else {
+                showToast('Kursor Virtual OFF');
+            }
+        });
+
+        let touchState = { active: false, startX: 0, startY: 0, lastX: 0, lastY: 0, moved: false, startTime: 0 };
+
+        el.cursorTouchLayer.addEventListener('touchstart', (e) => {
+            if (!state.isMouseMode || e.touches.length === 0) return;
+            e.preventDefault();
+            const t = e.touches[0];
+            touchState = {
+                active: true,
+                startX: t.clientX,
+                startY: t.clientY,
+                lastX: t.clientX,
+                lastY: t.clientY,
+                moved: false,
+                startTime: Date.now()
+            };
+        }, { passive: false });
+
+        el.cursorTouchLayer.addEventListener('touchmove', (e) => {
+            if (!touchState.active || e.touches.length === 0) return;
+            e.preventDefault();
+            const t = e.touches[0];
+            const dx = t.clientX - touchState.lastX;
+            const dy = t.clientY - touchState.lastY;
+            touchState.lastX = t.clientX;
+            touchState.lastY = t.clientY;
+
+            if (Math.hypot(t.clientX - touchState.startX, t.clientY - touchState.startY) > 6) {
+                touchState.moved = true;
+            }
+
+            const rect = el.playerStage.getBoundingClientRect();
+            const speed = 1.25; // Sensitivitas kursor trackpad
+            state.cursorX = Math.max(0, Math.min(rect.width, state.cursorX + dx * speed));
+            state.cursorY = Math.max(0, Math.min(rect.height, state.cursorY + dy * speed));
+            updateVirtualCursorPosition();
+            dispatchMouseToRuffle('mousemove', 0);
+        }, { passive: false });
+
+        el.cursorTouchLayer.addEventListener('touchend', (e) => {
+            if (!touchState.active) return;
+            e.preventDefault();
+            const isTap = !touchState.moved && (Date.now() - touchState.startTime) < 350;
+            touchState.active = false;
+
+            if (isTap) {
+                // Simulasi klik mouse lengkap agar tombol Story Mode Diner Dash merespons
+                el.virtualCursor.classList.add('clicking');
+                dispatchMouseToRuffle('mousemove', 0);
+                dispatchMouseToRuffle('mousedown', 1);
+                setTimeout(() => {
+                    dispatchMouseToRuffle('mouseup', 0);
+                    dispatchMouseToRuffle('click', 0);
+                    el.virtualCursor.classList.remove('clicking');
+                }, 45);
+                if (navigator.vibrate) navigator.vibrate(10);
+            }
+        }, { passive: false });
+
+        // --- KONTROL LAIN DI SIDE RAIL & TOOLBAR ---
+
+        el.railCollapse.addEventListener('click', () => {
+            state.isRailCollapsed = !state.isRailCollapsed;
+            el.railExtraControls.classList.toggle('hidden', state.isRailCollapsed);
+            el.railCollapseIcon.setAttribute('data-lucide', state.isRailCollapsed ? 'chevron-down' : 'chevron-up');
+            lucide.createIcons();
+        });
 
         function openPlaylist() {
             el.playlistBackdrop.classList.remove('hidden');
@@ -972,85 +1447,63 @@
         el.btnClosePlaylist.addEventListener('click', closePlaylist);
         el.playlistBackdrop.addEventListener('click', closePlaylist);
 
-        // Toggle Gamepad Virtual
-        el.btnGamepad.addEventListener('click', () => {
+        el.railGamepad.addEventListener('click', () => {
             state.isGamepadVisible = !state.isGamepadVisible;
-            if (state.isGamepadVisible) {
-                el.virtualGamepad.classList.remove('hidden');
-                el.btnGamepad.classList.add('bg-indigo-600', 'text-white', 'border-indigo-400');
-                el.btnGamepad.classList.remove('bg-zinc-800', 'text-zinc-300');
-                showToast('Gamepad virtual diaktifkan');
-            } else {
-                el.virtualGamepad.classList.add('hidden');
-                el.btnGamepad.classList.remove('bg-indigo-600', 'text-white', 'border-indigo-400');
-                el.btnGamepad.classList.add('bg-zinc-800', 'text-zinc-300');
-                showToast('Gamepad virtual disembunyikan');
-            }
+            el.virtualGamepad.classList.toggle('hidden', !state.isGamepadVisible);
+            el.railGamepad.classList.toggle('rail-active', state.isGamepadVisible);
+            showToast(state.isGamepadVisible ? 'Gamepad virtual diaktifkan' : 'Gamepad virtual disembunyikan');
         });
 
-        // Ulangi / Reload Game
-        el.btnReload.addEventListener('click', () => {
-            if (state.activeIndex !== -1) {
-                loadGameAtIndex(state.activeIndex);
-            }
+        el.railReload.addEventListener('click', () => {
+            if (state.activeIndex !== -1) loadGameAtIndex(state.activeIndex);
         });
 
-        // Mute / Unmute Audio
-        el.btnMute.addEventListener('click', () => {
+        el.railMute.addEventListener('click', () => {
             state.isMuted = !state.isMuted;
             if (state.player && typeof state.player.volume !== 'undefined') {
                 state.player.volume = state.isMuted ? 0 : 1;
             }
-            el.iconVolume.setAttribute('data-lucide', state.isMuted ? 'volume-x' : 'volume-2');
-            if (state.isMuted) {
-                el.btnMute.classList.add('text-red-400');
-                showToast('Suara dimatikan');
-            } else {
-                el.btnMute.classList.remove('text-red-400');
-                showToast('Suara diaktifkan');
-            }
+            el.railMuteIcon.setAttribute('data-lucide', state.isMuted ? 'volume-x' : 'volume-2');
+            el.railMute.classList.toggle('text-red-400', state.isMuted);
+            showToast(state.isMuted ? 'Suara dimatikan' : 'Suara diaktifkan');
             lucide.createIcons();
         });
 
-        // Layar Penuh (Fullscreen)
-        el.btnFullscreen.addEventListener('click', () => {
-            const target = el.playerStage;
+        function toggleFullscreen() {
+            const target = document.documentElement;
             if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-                if (target.requestFullscreen) {
-                    target.requestFullscreen().catch(() => {});
-                } else if (target.webkitRequestFullscreen) {
-                    target.webkitRequestFullscreen();
-                }
+                if (target.requestFullscreen) target.requestFullscreen().catch(() => {});
+                else if (target.webkitRequestFullscreen) target.webkitRequestFullscreen();
             } else {
-                if (document.exitFullscreen) {
-                    document.exitFullscreen().catch(() => {});
-                } else if (document.webkitExitFullscreen) {
-                    document.webkitExitFullscreen();
-                }
+                if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
             }
-        });
+        }
+
+        el.btnFullscreen.addEventListener('click', toggleFullscreen);
+        el.railFullscreen.addEventListener('click', toggleFullscreen);
 
         function updateFullscreenIcon() {
             const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
             el.iconFullscreen.setAttribute('data-lucide', isFs ? 'minimize' : 'maximize');
+            el.railFsIcon.setAttribute('data-lucide', isFs ? 'minimize' : 'maximize');
             lucide.createIcons();
         }
         document.addEventListener('fullscreenchange', updateFullscreenIcon);
         document.addEventListener('webkitfullscreenchange', updateFullscreenIcon);
 
-        // --- KONTROL VIRTUAL SENTUH (DISPATCH KEYBOARD EVENT) ---
+        // --- KONTROL VIRTUAL GAMEPAD (KEYBOARD EVENT) ---
 
         function dispatchVirtualKey(type, key, code, keyCode) {
             const eventInit = {
-                key: key,
-                code: code,
-                keyCode: keyCode,
+                key,
+                code,
+                keyCode,
                 which: keyCode,
                 bubbles: true,
                 cancelable: true,
                 composed: true
             };
-
             const event = new KeyboardEvent(type, eventInit);
             try {
                 Object.defineProperty(event, 'keyCode', { get: () => keyCode });
@@ -1059,9 +1512,7 @@
 
             window.dispatchEvent(event);
             document.dispatchEvent(event);
-            if (state.player) {
-                state.player.dispatchEvent(event);
-            }
+            if (state.player) state.player.dispatchEvent(event);
         }
 
         document.querySelectorAll('.vpad-btn').forEach(btn => {
@@ -1074,9 +1525,7 @@
                 if (!btn.classList.contains('active')) {
                     btn.classList.add('active');
                     dispatchVirtualKey('keydown', key, code, keyCode);
-                    if (navigator.vibrate) {
-                        navigator.vibrate(12);
-                    }
+                    if (navigator.vibrate) navigator.vibrate(12);
                 }
             };
 
