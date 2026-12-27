@@ -1188,7 +1188,7 @@
             }
         });
 
-        // --- MODE KURSOR / MOUSE VIRTUAL (FIX DINER DASH & POINT-AND-CLICK) ---
+        // --- MODE KURSOR / MOUSE VIRTUAL (V5: FIX DINER DASH & AS2 MOBILE) ---
 
         function getRuffleEventTarget() {
             if (!state.player) return null;
@@ -1208,26 +1208,23 @@
             el.virtualCursor.style.top = `${state.cursorY}px`;
         }
 
-        function attachOffsets(evt, ox, oy) {
-            try {
-                Object.defineProperty(evt, 'offsetX', { get: () => ox });
-                Object.defineProperty(evt, 'offsetY', { get: () => oy });
-            } catch (e) {}
-            return evt;
+        function getCursorClientCoords() {
+            const stageRect = el.playerStage.getBoundingClientRect();
+            return {
+                clientX: stageRect.left + state.cursorX,
+                clientY: stageRect.top + state.cursorY
+            };
         }
 
-        function dispatchMouseToRuffle(type, buttons = 0) {
+        function dispatchToRuffle(type, buttons = 0) {
             const target = getRuffleEventTarget();
-            if (!target) return;
+            if (!target) return null;
 
-            const stageRect = el.playerStage.getBoundingClientRect();
+            const { clientX, clientY } = getCursorClientCoords();
             const targetRect = target.getBoundingClientRect();
-            const clientX = stageRect.left + state.cursorX;
-            const clientY = stageRect.top + state.cursorY;
-            const offsetX = clientX - targetRect.left;
-            const offsetY = clientY - targetRect.top;
+            const isMove = (type === 'pointermove' || type === 'mousemove');
 
-            const baseInit = {
+            const init = {
                 bubbles: true,
                 cancelable: true,
                 composed: true,
@@ -1236,59 +1233,58 @@
                 clientY,
                 screenX: clientX,
                 screenY: clientY,
-                button: type === 'mousemove' ? -1 : 0,
-                buttons: buttons
+                button: isMove ? -1 : 0,
+                buttons: buttons,
+                pointerId: 1,
+                pointerType: 'mouse',
+                isPrimary: true,
+                width: 1,
+                height: 1,
+                pressure: buttons > 0 ? 0.5 : 0
             };
 
-            // Pastikan kanvas fokus saat mulai klik agar Flash membaca input
-            if (type === 'mousedown') {
+            if (type === 'pointerdown' || type === 'mousedown') {
                 try {
                     if (typeof state.player.focus === 'function') state.player.focus();
                     if (typeof target.focus === 'function') target.focus();
                 } catch (e) {}
             }
 
-            // Kirim PointerEvent yang sesuai ke target kanvas Ruffle
-            const ptrMap = {
-                mousemove: 'pointermove',
-                mousedown: 'pointerdown',
-                mouseup: 'pointerup'
-            };
-
             const origSetCapture = target.setPointerCapture;
             const origReleaseCapture = target.releasePointerCapture;
             try {
-                // Cegah error NotFoundError dari Ruffle saat setPointerCapture dipanggil oleh event sintetis
-                if (typeof origSetCapture === 'function') {
-                    target.setPointerCapture = function() {};
-                }
-                if (typeof origReleaseCapture === 'function') {
-                    target.releasePointerCapture = function() {};
-                }
+                if (typeof origSetCapture === 'function') target.setPointerCapture = function() {};
+                if (typeof origReleaseCapture === 'function') target.releasePointerCapture = function() {};
 
-                if (ptrMap[type]) {
-                    const pEvt = new PointerEvent(ptrMap[type], {
-                        ...baseInit,
-                        pointerId: 1,
-                        pointerType: 'mouse',
-                        isPrimary: true,
-                        width: 1,
-                        height: 1,
-                        pressure: buttons ? 0.5 : 0
+                let evt;
+                if (type.startsWith('pointer')) {
+                    evt = new PointerEvent(type, init);
+                } else {
+                    evt = new MouseEvent(type, {
+                        bubbles: true,
+                        cancelable: true,
+                        composed: true,
+                        view: window,
+                        clientX,
+                        clientY,
+                        screenX: clientX,
+                        screenY: clientY,
+                        button: 0,
+                        buttons: buttons
                     });
-                    attachOffsets(pEvt, offsetX, offsetY);
-                    target.dispatchEvent(pEvt);
                 }
+                const ox = clientX - targetRect.left;
+                const oy = clientY - targetRect.top;
+                try {
+                    Object.defineProperty(evt, 'offsetX', { get: () => ox });
+                    Object.defineProperty(evt, 'offsetY', { get: () => oy });
+                } catch (e) {}
 
-                // Kirim MouseEvent standar untuk game Flash lawas (AS2) seperti Diner Dash
-                const mEvt = new MouseEvent(type, {
-                    ...baseInit,
-                    button: 0
-                });
-                attachOffsets(mEvt, offsetX, offsetY);
-                target.dispatchEvent(mEvt);
+                target.dispatchEvent(evt);
+                return target.tagName;
             } catch (e) {
-                console.warn('Dispatch mouse error:', e);
+                console.warn('Dispatch error:', e);
+                return null;
             } finally {
                 if (typeof origSetCapture === 'function') target.setPointerCapture = origSetCapture;
                 if (typeof origReleaseCapture === 'function') target.releasePointerCapture = origReleaseCapture;
@@ -1297,16 +1293,21 @@
 
         function performVirtualClick() {
             el.virtualCursor.classList.add('clicking');
-            dispatchMouseToRuffle('mousemove', 0);
+            // 1) Hover dulu agar tombol AS2 (Diner Dash) masuk state rollOver
+            dispatchToRuffle('pointermove', 0);
+            dispatchToRuffle('mousemove', 0);
+
             setTimeout(() => {
-                dispatchMouseToRuffle('mousedown', 1);
+                // 2) Tekan tombol mouse (pointerdown saja dulu agar tidak bentrok ganda)
+                dispatchToRuffle('pointerdown', 1);
                 setTimeout(() => {
-                    dispatchMouseToRuffle('mouseup', 0);
-                    dispatchMouseToRuffle('click', 0);
+                    // 3) Lepas tombol mouse
+                    dispatchToRuffle('pointerup', 0);
                     el.virtualCursor.classList.remove('clicking');
-                }, 65);
-            }, 25);
-            if (navigator.vibrate) navigator.vibrate(12);
+                }, 110);
+            }, 80);
+
+            if (navigator.vibrate) navigator.vibrate(14);
         }
 
         function disableMouseMode() {
@@ -1325,8 +1326,8 @@
             el.railMouse.classList.toggle('rail-active', state.isMouseMode);
             if (state.isMouseMode) {
                 updateVirtualCursorPosition();
-                dispatchMouseToRuffle('mousemove', 0);
-                showToast('Kursor ON: Geser layar lalu ketuk / tekan KLIK');
+                dispatchToRuffle('pointermove', 0);
+                showToast('Kursor ON: Geser lalu tekan KLIK');
             } else {
                 showToast('Kursor Virtual OFF');
             }
@@ -1370,7 +1371,6 @@
             touchState.lastX = t.clientX;
             touchState.lastY = t.clientY;
 
-            // Toleransi sedikit lebih longgar (16px) agar ketukan tidak batal saat jari bergeser sedikit
             if (Math.hypot(t.clientX - touchState.startX, t.clientY - touchState.startY) > 16) {
                 touchState.moved = true;
             }
@@ -1380,7 +1380,7 @@
             state.cursorX = Math.max(0, Math.min(rect.width, state.cursorX + dx * speed));
             state.cursorY = Math.max(0, Math.min(rect.height, state.cursorY + dy * speed));
             updateVirtualCursorPosition();
-            dispatchMouseToRuffle('mousemove', 0);
+            dispatchToRuffle('pointermove', 0);
         }, { passive: false });
 
         el.cursorTouchLayer.addEventListener('touchend', (e) => {
