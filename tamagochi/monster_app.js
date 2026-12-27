@@ -30,6 +30,13 @@
     moodTimer: 0,
     particles: [],
 
+    petMode: false,
+    isRubbing: false,
+    lastRubX: 0,
+    lastRubY: 0,
+    rubDistance: 0,
+    lastPetSoundTs: 0,
+
     saveTimer: null,
     syncing: false,
     online: true,
@@ -110,7 +117,7 @@
         const act = btn.dataset.action;
         if (act === 'feed') toggleTray('feed');
         else if (act === 'play') toggleTray('play');
-        else if (act === 'pet') doPet();
+        else if (act === 'pet') togglePetMode();
         else if (act === 'pod') confirmStoreInPod();
       });
     });
@@ -144,19 +151,56 @@
     // Tambah telur baru
     document.getElementById('btnNewEgg').addEventListener('click', openNewEggModal);
 
-    // Sentuh langsung monster di kanvas
+    // Sentuh & gosok (wipe) monster di kanvas
+    const isNearMonster = (x, y) => {
+      const cx = app.w * 0.5;
+      const cy = app.h * 0.48;
+      return Math.hypot(x - cx, y - cy) <= Math.min(app.w, app.h) * 0.30;
+    };
+
     app.canvas.addEventListener('pointerdown', e => {
       if (app.layer !== 'habitat') return;
       const m = getActiveMonster();
+      if (!m || !isNearMonster(e.clientX, e.clientY)) return;
+      window.MonsterAudio.init();
+      app.isRubbing = true;
+      app.lastRubX = e.clientX;
+      app.lastRubY = e.clientY;
+      app.rubDistance = 0;
+    });
+
+    app.canvas.addEventListener('pointermove', e => {
+      if (!app.isRubbing || app.layer !== 'habitat') return;
+      const m = getActiveMonster();
       if (!m) return;
-      const cx = app.w * 0.5;
-      const cy = app.h * 0.48;
-      const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
-      if (dist <= Math.min(app.w, app.h) * 0.28) {
-        doPet(e.clientX, e.clientY);
+
+      const step = Math.hypot(e.clientX - app.lastRubX, e.clientY - app.lastRubY);
+      app.lastRubX = e.clientX;
+      app.lastRubY = e.clientY;
+
+      if (!isNearMonster(e.clientX, e.clientY)) return;
+
+      app.rubDistance += step;
+      if (step > 4) {
+        spawnParticles(e.clientX, e.clientY, 'heart', '#FF9EC7', 2);
+        setMood('happy', 1.4);
+      }
+
+      // Setiap gosokan cukup panjang (~90px), tambah stat & bunyi lembut
+      if (app.rubDistance >= 90) {
+        app.rubDistance = 0;
+        const now = Date.now();
+        if (now - app.lastPetSoundTs > 500) {
+          app.lastPetSoundTs = now;
+          doPet(e.clientX, e.clientY);
+        }
       }
     });
 
+    const stopRubbing = () => { app.isRubbing = false; app.rubDistance = 0; };
+    app.canvas.addEventListener('pointerup', stopRubbing);
+    app.canvas.addEventListener('pointercancel', stopRubbing);
+    app.canvas.addEventListener('pointerleave', stopRubbing);
     // Modal buttons
     document.getElementById('modalCancel').addEventListener('click', () => closeModal(null));
     document.getElementById('modalConfirm').addEventListener('click', () => {
@@ -174,6 +218,8 @@
   function setLayer(layerName) {
     app.layer = layerName;
     app.activeTray = null;
+    app.petMode = false;
+    updatePetHint();
     renderTray();
 
     document.querySelectorAll('.dial-btn').forEach(b => {
@@ -190,10 +236,36 @@
 
   function toggleTray(type) {
     window.MonsterAudio.tap();
+    app.petMode = false;
     app.activeTray = (app.activeTray === type) ? null : type;
+    updatePetHint();
     renderTray();
   }
 
+  function togglePetMode() {
+    window.MonsterAudio.tap();
+    app.activeTray = null;
+    app.petMode = !app.petMode;
+    renderTray();
+    updatePetHint();
+    if (app.petMode) {
+      toast('Gosok kiri–kanan atau atas–bawah pada monster 🤍');
+    }
+  }
+
+  function updatePetHint() {
+    const hint = document.getElementById('tapHint');
+    if (hint) {
+      hint.textContent = app.petMode
+        ? 'Usap / gosok tubuh monster sekarang 🤍'
+        : 'Usap monster untuk mengelus';
+    }
+    document.querySelectorAll('.dock-btn').forEach(b => {
+      if (b.dataset.action === 'pet') {
+        b.classList.toggle('active', app.petMode);
+      }
+    });
+  }
   function renderTray() {
     const tray = document.getElementById('itemTray');
     document.querySelectorAll('.dock-btn').forEach(b => {
