@@ -1,5 +1,5 @@
 /**
- * VirSagi Hub — Locate & Status Module (Tahap 2)
+ * VirSagi Hub — Locate & Status Module (with Radar Loading)
  */
 const WEATHER_CODES = {
   0: 'Cerah', 1: 'Cerah berawan', 2: 'Berawan sebagian', 3: 'Mendung',
@@ -12,11 +12,44 @@ const Tracker = {
   selectedStatus: 'Aman di tempat',
 
   init() {
+    this.ensureRadarOverlay();
     this.bindUI();
     this.updateNetworkBadge();
     if (navigator.connection) {
       navigator.connection.addEventListener('change', () => this.updateNetworkBadge());
     }
+  },
+
+  ensureRadarOverlay() {
+    if (document.getElementById('radarOverlay')) return;
+    const ov = document.createElement('div');
+    ov.id = 'radarOverlay';
+    ov.className = 'radar-overlay';
+    ov.innerHTML = `
+      <div class="radar-scope">
+        <div class="radar-ring r1"></div>
+        <div class="radar-ring r2"></div>
+        <div class="radar-ring r3"></div>
+        <div class="radar-sweep"></div>
+        <div class="radar-pin">📍</div>
+      </div>
+      <div id="radarStepText" class="radar-step">Mengunci sinyal GPS...</div>
+      <div id="radarSubText" class="radar-sub">VirSagi Locate</div>
+    `;
+    document.body.appendChild(ov);
+  },
+
+  showRadar(stepText, subText = 'VirSagi Locate') {
+    const ov = document.getElementById('radarOverlay');
+    const step = document.getElementById('radarStepText');
+    const sub = document.getElementById('radarSubText');
+    if (step) step.textContent = stepText;
+    if (sub) sub.textContent = subText;
+    if (ov) ov.classList.add('show');
+  },
+
+  hideRadar() {
+    document.getElementById('radarOverlay')?.classList.remove('show');
   },
 
   bindUI() {
@@ -106,8 +139,10 @@ const Tracker = {
     const btn = document.getElementById('btnLocateSend');
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'Mengambil GPS & cuaca...';
+      btn.textContent = 'Memindai lokasi...';
     }
+
+    this.showRadar('Mengunci sinyal GPS...', 'Membaca koordinat & baterai');
 
     try {
       const custom = (document.getElementById('customStatusInput')?.value || '').trim();
@@ -118,10 +153,13 @@ const Tracker = {
         this.getBatteryInfo()
       ]);
       const net = this.getNetworkInfo();
+
+      this.showRadar('Mengecek cuaca sekitar...', `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`);
       const weather = await this.getWeather(coords.lat, coords.lng);
 
       window.AppState.lastCoords = { lat: coords.lat, lng: coords.lng };
 
+      this.showRadar(`Mengirim laporan ${window.AppState.activeUser}...`, weather.temp ? `${weather.temp} • ${weather.desc}` : 'Menyimpan ke VirSagi');
       const payload = {
         action: 'updateStatus',
         user: window.AppState.activeUser,
@@ -147,6 +185,7 @@ const Tracker = {
     } catch (err) {
       window.App.toast('Gagal lapor: ' + err.message, 3200);
     } finally {
+      this.hideRadar();
       if (btn) {
         btn.disabled = false;
         btn.textContent = 'Locate & Lapor Sekarang';
