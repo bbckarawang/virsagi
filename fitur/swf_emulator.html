@@ -223,6 +223,22 @@
             <span>KLIK</span>
         </button>
 
+        <!-- Overlay Debugger Koordinat Sentuh (Aktif via ikon Crosshair di bilah kiri) -->
+        <div id="debug-panel" class="hidden fixed top-2 right-2 z-50 w-[260px] max-w-[78vw] rounded-2xl bg-black/85 border border-emerald-500/50 backdrop-blur-md p-2.5 text-[10px] font-mono text-emerald-200 shadow-2xl pointer-events-auto">
+            <div class="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-emerald-500/30">
+                <span class="font-bold text-emerald-400">TOUCH DEBUG v6</span>
+                <div class="flex items-center gap-1">
+                    <button id="dbg-copy" type="button" class="px-1.5 py-0.5 rounded bg-emerald-600/40 hover:bg-emerald-600/70 text-emerald-100 text-[9px] font-sans font-semibold">Salin</button>
+                    <button id="dbg-close" type="button" class="px-1.5 py-0.5 rounded bg-zinc-700/70 hover:bg-zinc-600 text-zinc-200 text-[9px] font-sans font-semibold">Tutup</button>
+                </div>
+            </div>
+            <div id="dbg-info" class="space-y-0.5 leading-tight text-[9.5px] break-all">
+                <div>Ketuk layar atau tekan KLIK untuk melihat koordinat.</div>
+            </div>
+            <div id="dbg-log" class="mt-1.5 pt-1.5 border-t border-white/10 max-h-20 overflow-y-auto space-y-0.5 text-[9px] text-zinc-300"></div>
+        </div>
+        <div id="debug-dot" class="hidden fixed w-4 h-4 -ml-2 -mt-2 rounded-full border-2 border-red-400 bg-red-500/30 pointer-events-none z-50"></div>
+
         <!-- 3. BILAH KONTROL SAMPING MINIMALIS ALA REFLASH (Muncul saat game berjalan) -->
         <div id="side-rail" class="hidden fixed left-2 top-1/2 -translate-y-1/2 z-30 reflash-rail rounded-full p-1 flex flex-col items-center gap-1 max-h-[96dvh] overflow-y-auto custom-scroll">
             <button id="rail-exit" class="rail-btn" title="Keluar Game">
@@ -249,6 +265,9 @@
                 </button>
                 <button id="rail-fullscreen" class="rail-btn" title="Layar Penuh">
                     <i data-lucide="maximize" class="w-4 h-4" id="rail-fs-icon"></i>
+                </button>
+                <button id="rail-debug" class="rail-btn" title="Debugger Koordinat Sentuh">
+                    <i data-lucide="crosshair" class="w-4 h-4"></i>
                 </button>
             </div>
             <button id="rail-collapse" class="rail-btn !w-7 !h-7 opacity-75 hover:opacity-100" title="Sembunyikan/Tampilkan Menu">
@@ -531,6 +550,13 @@
             cursorTouchLayer: document.getElementById('cursor-touch-layer'),
             virtualCursor: document.getElementById('virtual-cursor'),
             btnVirtualClick: document.getElementById('btn-virtual-click'),
+            railDebug: document.getElementById('rail-debug'),
+            debugPanel: document.getElementById('debug-panel'),
+            dbgInfo: document.getElementById('dbg-info'),
+            dbgLog: document.getElementById('dbg-log'),
+            dbgCopy: document.getElementById('dbg-copy'),
+            dbgClose: document.getElementById('dbg-close'),
+            debugDot: document.getElementById('debug-dot'),
             // Pause modal
             pauseModal: document.getElementById('pause-modal'),
             pauseGameName: document.getElementById('pause-game-name'),
@@ -1188,7 +1214,85 @@
             }
         });
 
-        // --- MODE KURSOR / MOUSE VIRTUAL (V5: FIX DINER DASH & AS2 MOBILE) ---
+        // --- DEBUGGER KOORDINAT SENTUH (V6) ---
+        let debugEnabled = false;
+        let lastDebugReport = '';
+        const dbgLines = [];
+
+        function addDebugLog(msg) {
+            const ts = new Date().toTimeString().slice(0, 8);
+            dbgLines.unshift(`[${ts}] ${msg}`);
+            if (dbgLines.length > 8) dbgLines.pop();
+            if (el.dbgLog) {
+                el.dbgLog.innerHTML = dbgLines.map(l => `<div>${l}</div>`).join('');
+            }
+        }
+
+        function showDebugDot(x, y) {
+            if (!debugEnabled || !el.debugDot) return;
+            el.debugDot.style.left = `${x}px`;
+            el.debugDot.style.top = `${y}px`;
+            el.debugDot.classList.remove('hidden');
+        }
+
+        function updateDebugInfo(sourceLabel, clientX, clientY, target, extra = '') {
+            if (!debugEnabled || !el.dbgInfo) return;
+            const rect = target ? target.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+            const ox = (clientX - rect.left).toFixed(1);
+            const oy = (clientY - rect.top).toFixed(1);
+            const hit = document.elementFromPoint(clientX, clientY);
+            const hitDesc = hit ? `${hit.tagName.toLowerCase()}${hit.id ? '#' + hit.id : ''}` : 'null';
+            const targetDesc = target ? `${target.tagName.toLowerCase()}${target.id ? '#' + target.id : ''}` : 'null';
+            const sr = (state.player && state.player.shadowRoot) ? 'YES' : 'NO';
+            const report = [
+                `src: ${sourceLabel} | sr: ${sr}`,
+                `client: (${clientX.toFixed(0)}, ${clientY.toFixed(0)})`,
+                `offset: (${ox}, ${oy})`,
+                `canvas: ${rect.width.toFixed(0)}x${rect.height.toFixed(0)} @(${rect.left.toFixed(0)},${rect.top.toFixed(0)})`,
+                `target: ${targetDesc} | hit: ${hitDesc}`,
+                extra ? `extra: ${extra}` : ''
+            ].filter(Boolean).join('\n');
+            lastDebugReport = report;
+            el.dbgInfo.innerHTML = report.split('\n').map(l => `<div>${l}</div>`).join('');
+            showDebugDot(clientX, clientY);
+        }
+
+        function toggleDebugPanel(forceState) {
+            debugEnabled = typeof forceState === 'boolean' ? forceState : !debugEnabled;
+            el.debugPanel.classList.toggle('hidden', !debugEnabled);
+            el.railDebug.classList.toggle('rail-active', debugEnabled);
+            if (!debugEnabled) el.debugDot.classList.add('hidden');
+            showToast(debugEnabled ? 'Debugger Koordinat ON' : 'Debugger Koordinat OFF');
+        }
+
+        el.railDebug.addEventListener('click', () => toggleDebugPanel());
+        el.dbgClose.addEventListener('click', () => toggleDebugPanel(false));
+        el.dbgCopy.addEventListener('click', () => {
+            const text = lastDebugReport + '\n' + dbgLines.join('\n');
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => showToast('Log koordinat disalin')).catch(() => showToast('Gagal menyalin'));
+            } else {
+                showToast('Clipboard tidak didukung');
+            }
+        });
+
+        // Pantau ketukan langsung di stage saat mode kursor OFF
+        ['pointerdown', 'pointerup', 'mousedown', 'touchstart'].forEach(evName => {
+            el.playerStage.addEventListener(evName, (e) => {
+                if (!debugEnabled) return;
+                const pt = (e.touches && e.touches[0]) ? e.touches[0] : e;
+                const target = getRuffleEventTarget();
+                const cx = pt.clientX || 0;
+                const cy = pt.clientY || 0;
+                const isT = e.isTrusted ? 'T' : 'F';
+                if (evName === 'touchstart' || evName === 'pointerdown') {
+                    updateDebugInfo(`direct:${evName}(isTrusted=${isT})`, cx, cy, target);
+                }
+                addDebugLog(`${evName} trusted=${isT} (${cx.toFixed(0)},${cy.toFixed(0)})`);
+            }, { capture: true, passive: true });
+        });
+
+                // --- MODE KURSOR / MOUSE VIRTUAL (V5: FIX DINER DASH & AS2 MOBILE) ---
 
         function getRuffleEventTarget() {
             if (!state.player) return null;
@@ -1280,7 +1384,11 @@
                     Object.defineProperty(evt, 'offsetY', { get: () => oy });
                 } catch (e) {}
 
-                target.dispatchEvent(evt);
+                const ok = target.dispatchEvent(evt);
+                if (debugEnabled && type !== 'pointermove' && type !== 'mousemove') {
+                    updateDebugInfo(`virt:${type}`, clientX, clientY, target, `cancel=${!ok} b=${buttons}`);
+                    addDebugLog(`virt ${type} -> ${target.tagName} (${ox.toFixed(0)},${oy.toFixed(0)})`);
+                }
                 return target.tagName;
             } catch (e) {
                 console.warn('Dispatch error:', e);
