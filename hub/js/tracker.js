@@ -1,5 +1,5 @@
 /**
- * VirSagi Hub — Locate & Status Module (with Radar Loading)
+ * VirSagi Hub — Locate & Status Module (with Radar Loading & Toggle Duo Map)
  */
 const WEATHER_CODES = {
   0: 'Cerah', 1: 'Cerah berawan', 2: 'Berawan sebagian', 3: 'Mendung',
@@ -8,16 +8,74 @@ const WEATHER_CODES = {
   80: 'Hujan lokal', 81: 'Hujan deras', 95: 'Badai petir'
 };
 
+const AVATARS = {
+  Irfan: 'https://bbckarawang.github.io/virsagi/hub/ava_virgo.png',
+  Desy: 'https://bbckarawang.github.io/virsagi/hub/ava_sagi.png'
+};
+
 const Tracker = {
   selectedStatus: 'Aman di tempat',
+  map: null,
+  layerGroup: null,
+  lastBounds: null,
 
   init() {
     this.ensureRadarOverlay();
     this.bindUI();
+    this.initDuoMap();
     this.updateNetworkBadge();
     if (navigator.connection) {
       navigator.connection.addEventListener('change', () => this.updateNetworkBadge());
     }
+  },
+
+  initDuoMap() {
+    const btnToggle = document.getElementById('btnToggleDuoMap');
+    const card = document.getElementById('duoMapCard');
+
+    if (btnToggle && card && !btnToggle.dataset.bound) {
+      btnToggle.dataset.bound = '1';
+      btnToggle.addEventListener('click', () => {
+        const sedangTutup = card.style.display === 'none';
+
+        if (sedangTutup) {
+          card.style.display = 'flex';
+          btnToggle.textContent = '✕ Tutup Peta Jarak';
+
+          if (!this.map && typeof L !== 'undefined') {
+            const el = document.getElementById('duoMap');
+            if (el) {
+              this.map = L.map(el, {
+                zoomControl: true,
+                attributionControl: false
+              }).setView([VIRSAGI_CONFIG.DEFAULT_LAT, VIRSAGI_CONFIG.DEFAULT_LNG], 12);
+
+              L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19
+              }).addTo(this.map);
+
+              this.layerGroup = L.layerGroup().addTo(this.map);
+            }
+          }
+
+          setTimeout(() => {
+            if (this.map) {
+              this.map.invalidateSize();
+              this.renderDuoMap();
+            }
+          }, 150);
+        } else {
+          card.style.display = 'none';
+          btnToggle.textContent = '🗺️ Buka Peta Jarak (Leaflet)';
+        }
+      });
+    }
+
+    document.getElementById('btnFitDuoMap')?.addEventListener('click', () => {
+      if (this.map && this.lastBounds) {
+        this.map.fitBounds(this.lastBounds, { padding: [46, 46], maxZoom: 16 });
+      }
+    });
   },
 
   ensureRadarOverlay() {
@@ -193,9 +251,96 @@ const Tracker = {
     }
   },
 
+  calcDistanceKm(lat1, lng1, lat2, lng2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  },
+
+  formatDistance(km) {
+    return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
+  },
+
   renderDuoCards() {
     this.fillCard('cardIrfan', 'Irfan');
     this.fillCard('cardDesy', 'Desy');
+    if (this.map) {
+      this.renderDuoMap();
+    }
+  },
+
+  renderDuoMap() {
+    if (!this.map || !this.layerGroup) return;
+
+    this.layerGroup.clearLayers();
+    const distEl = document.getElementById('duoDistanceLabel');
+
+    const getUser = (name) => (window.AppState.status || []).find(
+      r => String(r.user).toLowerCase() === name.toLowerCase()
+    );
+    const irfan = getUser('Irfan');
+    const desy = getUser('Desy');
+
+    const points = [];
+    const addAvatarMarker = (person, name) => {
+      if (!person || !person.lat || !person.lng) return;
+      const lat = Number(person.lat);
+      const lng = Number(person.lng);
+      if (isNaN(lat) || isNaN(lng)) return;
+
+      const cls = name.toLowerCase();
+      const icon = L.divIcon({
+        className: '',
+        html: `<div class="ava-marker-wrap ${cls}"><img src="${AVATARS[name]}" alt="${name}" /></div>`,
+        iconSize: [48, 48],
+        iconAnchor: [24, 24]
+      });
+
+      const waktu = window.App.formatRelativeTime(person.updated_at);
+      const popup = `<strong>${name}</strong><br>${person.status_text || '—'}<br><small>${waktu}${person.battery_pct !== '' ? ' • 🔋 ' + person.battery_pct + '%' : ''}</small>`;
+      L.marker([lat, lng], { icon }).bindPopup(popup).addTo(this.layerGroup);
+      points.push([lat, lng]);
+    };
+
+    addAvatarMarker(irfan, 'Irfan');
+    addAvatarMarker(desy, 'Desy');
+
+    if (points.length === 2) {
+      const [p1, p2] = points;
+      const km = this.calcDistanceKm(p1[0], p1[1], p2[0], p2[1]);
+      const distText = this.formatDistance(km);
+      if (distEl) distEl.textContent = distText;
+
+      L.polyline([p1, p2], {
+        color: '#fb7185',
+        weight: 3,
+        dashArray: '7 7',
+        opacity: 0.9
+      }).addTo(this.layerGroup);
+
+      const midLat = (p1[0] + p2[0]) / 2;
+      const midLng = (p1[1] + p2[1]) / 2;
+      const pillIcon = L.divIcon({
+        className: '',
+        html: `<div class="dist-pill-marker">♥ ${distText}</div>`,
+        iconSize: [86, 26],
+        iconAnchor: [43, 13]
+      });
+      L.marker([midLat, midLng], { icon: pillIcon, interactive: false }).addTo(this.layerGroup);
+
+      this.lastBounds = L.latLngBounds(points);
+      this.map.fitBounds(this.lastBounds, { padding: [46, 46], maxZoom: 16 });
+    } else if (points.length === 1) {
+      if (distEl) distEl.textContent = 'Menunggu lokasi pasangan';
+      this.lastBounds = L.latLngBounds(points);
+      this.map.setView(points[0], 15);
+    } else {
+      if (distEl) distEl.textContent = 'Belum ada lokasi';
+    }
   },
 
   fillCard(cardId, name) {
