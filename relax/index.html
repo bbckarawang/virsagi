@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Serenity - Cappadocia Sky Menu</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      color: #fff8f0;
+      background: #161b3a;
+    }
+
+    body {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Sky layers for smooth crossfade between Alam & Festival */
+    .sky {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      transition: opacity 0.8s ease;
+    }
+
+    .sky-alam {
+      background: linear-gradient(180deg, #161b3a 0%, #3b2d5c 28%, #8f4d68 55%, #e68a65 78%, #f7c38a 100%);
+      opacity: 1;
+    }
+
+    .sky-festival {
+      background: linear-gradient(180deg, #070a1c 0%, #14193b 32%, #2b1d4e 62%, #592e54 84%, #8c4a55 100%);
+      opacity: 0;
+    }
+
+    body.theme-festival .sky-alam { opacity: 0; }
+    body.theme-festival .sky-festival { opacity: 1; }
+
+    /* Twinkling stars (visible mostly on Festival tab) */
+    #stars {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.18;
+      transition: opacity 0.8s ease;
+    }
+
+    body.theme-festival #stars {
+      opacity: 0.95;
+    }
+
+    .star {
+      position: absolute;
+      border-radius: 50%;
+      background: #fff7dc;
+      animation: twinkle ease-in-out infinite alternate;
+    }
+
+    @keyframes twinkle {
+      0% { opacity: 0.25; transform: scale(0.8); }
+      100% { opacity: 1; transform: scale(1.25); }
+    }
+
+    /* Sun / Moon glow */
+    .sun {
+      position: fixed;
+      bottom: 24%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 260px;
+      height: 260px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 240, 195, 0.95) 0%, rgba(255, 190, 120, 0.45) 45%, rgba(255, 150, 100, 0) 75%);
+      filter: blur(4px);
+      z-index: 1;
+      pointer-events: none;
+      animation: pulseSun 8s ease-in-out infinite alternate;
+      transition: opacity 0.8s ease, transform 0.8s ease;
+    }
+
+    body.theme-festival .sun {
+      opacity: 0.25;
+      transform: translateX(-50%) scale(0.85);
+    }
+
+    @keyframes pulseSun {
+      0% { transform: translateX(-50%) scale(1); opacity: 0.9; }
+      100% { transform: translateX(-50%) scale(1.08); opacity: 1; }
+    }
+
+    /* Soft clouds */
+    .cloud {
+      position: fixed;
+      background: rgba(255, 228, 205, 0.22);
+      border-radius: 999px;
+      filter: blur(18px);
+      z-index: 2;
+      pointer-events: none;
+      animation: driftCloud linear infinite;
+      transition: opacity 0.8s ease;
+    }
+
+    body.theme-festival .cloud {
+      opacity: 0.35;
+    }
+
+    .c1 { width: 280px; height: 70px; top: 18%; left: -300px; animation-duration: 55s; }
+    .c2 { width: 220px; height: 55px; top: 32%; left: -240px; animation-duration: 42s; animation-delay: -18s; }
+    .c3 { width: 340px; height: 80px; top: 12%; left: -360px; animation-duration: 70s; animation-delay: -32s; }
+
+    @keyframes driftCloud {
+      from { transform: translateX(0); }
+      to { transform: translateX(calc(100vw + 680px)); }
+    }
+
+    /* Container for background decorative balloons */
+    #bg-balloons {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .bg-balloon {
+      position: absolute;
+      bottom: -140px;
+      animation: floatUp linear infinite;
+      opacity: 0.85;
+    }
+
+    @keyframes floatUp {
+      0% { transform: translateY(0) translateX(0); }
+      50% { transform: translateY(-60vh) translateX(var(--sway, 30px)); }
+      100% { transform: translateY(-125vh) translateX(calc(var(--sway, 30px) * -0.6)); }
+    }
+
+    /* Cappadocia Cliffs Silhouette */
+    .landscape {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 34vh;
+      min-height: 180px;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    /* Back button */
+    .back-btn {
+      position: fixed;
+      top: 18px;
+      left: 16px;
+      z-index: 30;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 228, 196, 0.3);
+      background: rgba(20, 22, 46, 0.48);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #fff8f0;
+      font-size: 18px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .back-btn:hover { background: rgba(20, 22, 46, 0.72); }
+    .back-btn:active { transform: scale(0.92); }
+
+    /* Top Fixed Header + Category Tabs */
+    .top-panel {
+      position: relative;
+      z-index: 20;
+      flex-shrink: 0;
+      text-align: center;
+      padding: 20px 16px 14px;
+    }
+
+    .top-panel .badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(20, 22, 46, 0.42);
+      border: 1px solid rgba(255, 228, 196, 0.3);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #ffe3c2;
+      margin-bottom: 8px;
+    }
+
+    .top-panel h1 {
+      font-size: clamp(1.45rem, 4.5vw, 2.3rem);
+      font-weight: 700;
+      text-shadow: 0 4px 24px rgba(20, 12, 35, 0.5);
+      letter-spacing: -0.02em;
+      padding: 0 36px;
+    }
+
+    .top-panel p {
+      font-size: clamp(0.8rem, 2.8vw, 0.92rem);
+      color: rgba(255, 244, 232, 0.85);
+      margin-top: 4px;
+      text-shadow: 0 2px 10px rgba(20, 12, 35, 0.45);
+    }
+
+    /* Segmented Category Tabs */
+    .tabs-wrap {
+      display: inline-flex;
+      gap: 6px;
+      margin-top: 14px;
+      padding: 5px;
+      border-radius: 999px;
+      background: rgba(16, 18, 40, 0.52);
+      border: 1px solid rgba(255, 228, 196, 0.28);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: rgba(255, 244, 232, 0.78);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.25s ease, color 0.25s ease, transform 0.15s ease;
+    }
+
+    .tab-btn:active { transform: scale(0.95); }
+
+    .tab-btn.active {
+      background: rgba(255, 240, 218, 0.95);
+      color: #1c1936;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+    }
+
+    .tab-count {
+      font-size: 0.68rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .tab-btn.active .tab-count {
+      background: rgba(28, 25, 54, 0.12);
+    }
+
+    /* Scrollable Balloon Stage */
+    .stage-scroll {
+      position: relative;
+      z-index: 10;
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 18px 18px 110px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    .stage-scroll::-webkit-scrollbar { display: none; }
+
+    /* Responsive Grid: 2 columns zig-zag on mobile, wider on desktop */
+    .menu-grid {
+      max-width: 920px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 16px;
+      row-gap: 32px;
+      align-items: start;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    .menu-grid.is-switching {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+
+    /* Zig-zag offset for mobile 2-column layout */
+    .menu-grid .menu-balloon:nth-child(even) {
+      margin-top: 28px;
+    }
+
+    /* Last odd item centered nicely */
+    .menu-grid .menu-balloon:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+      justify-self: center;
+      margin-top: 0;
+    }
+
+    @media (min-width: 700px) {
+      .menu-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        column-gap: 28px;
+        row-gap: 40px;
+        padding-top: 12px;
+      }
+
+      .menu-grid .menu-balloon:nth-child(even),
+      .menu-grid .menu-balloon:last-child:nth-child(odd) {
+        margin-top: 0;
+        grid-column: auto;
+        justify-self: auto;
+      }
+
+      /* Gentle wave stagger for 3 columns */
+      .menu-grid .menu-balloon:nth-child(3n + 2) {
+        margin-top: 32px;
+      }
+
+      /* Single centered item if total is 3n + 1 on desktop */
+      .menu-grid .menu-balloon:last-child:nth-child(3n + 1) {
+        grid-column: 2;
+      }
+    }
+
+    @media (min-width: 980px) {
+      .menu-grid {
+        max-width: 1020px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .menu-grid .menu-balloon:nth-child(3n + 2),
+      .menu-grid .menu-balloon:last-child:nth-child(3n + 1) {
+        margin-top: 0;
+        grid-column: auto;
+      }
+
+      .menu-grid .menu-balloon:nth-child(even) {
+        margin-top: 34px;
+      }
+    }
+
+    /* Interactive Menu Balloon Card */
+    .menu-balloon {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-decoration: none;
+      color: #fff;
+      cursor: pointer;
+      filter: drop-shadow(0 14px 22px rgba(18, 12, 36, 0.44));
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
+    }
+
+    .balloon-float {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      animation: bobbing ease-in-out infinite alternate;
+      animation-duration: var(--dur, 5.4s);
+      animation-delay: var(--del, 0s);
+    }
+
+    .menu-balloon:hover .balloon-float {
+      animation-play-state: paused;
+    }
+
+    .menu-balloon:hover {
+      transform: scale(1.08) translateY(-8px);
+      z-index: 15;
+      filter: drop-shadow(0 20px 32px rgba(255, 220, 160, 0.52));
+    }
+
+    .menu-balloon:active {
+      transform: scale(0.96);
+    }
+
+    @keyframes bobbing {
+      0% { transform: translateY(0px) rotate(-1.5deg); }
+      100% { transform: translateY(-12px) rotate(1.5deg); }
+    }
+
+    .balloon-visual {
+      position: relative;
+      width: 108px;
+      height: 140px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @media (min-width: 700px) {
+      .balloon-visual {
+        width: 122px;
+        height: 158px;
+      }
+    }
+
+    .balloon-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Monoline SVG icon emblem centered inside balloon body */
+    .balloon-icon-badge {
+      position: absolute;
+      top: 38%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(16, 18, 40, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.42);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      box-shadow: inset 0 1px 6px rgba(255, 255, 255, 0.16);
+    }
+
+    @media (min-width: 700px) {
+      .balloon-icon-badge {
+        width: 50px;
+        height: 50px;
+      }
+    }
+
+    .balloon-icon-badge svg {
+      width: 24px;
+      height: 24px;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.35));
+    }
+
+    @media (min-width: 700px) {
+      .balloon-icon-badge svg {
+        width: 27px;
+        height: 27px;
+      }
+    }
+
+    .balloon-label {
+      margin-top: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(18, 20, 42, 0.68);
+      border: 1px solid rgba(255, 232, 205, 0.32);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-align: center;
+      line-height: 1.25;
+      max-width: 152px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+      transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+    }
+
+    @media (min-width: 700px) {
+      .balloon-label {
+        font-size: 0.84rem;
+        padding: 6px 14px;
+        max-width: 170px;
+      }
+    }
+
+    .menu-balloon:hover .balloon-label {
+      background: rgba(255, 240, 218, 0.95);
+      color: #1c1936;
+      border-color: #fff;
+    }
+
+    /* Fallback message if menus.js fails to load */
+    .empty-notice {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 28px 18px;
+      border-radius: 18px;
+      background: rgba(18, 20, 42, 0.6);
+      border: 1px solid rgba(255, 228, 196, 0.28);
+      font-size: 0.88rem;
+      color: #ffe3c2;
+    }
+  </style>
+</head>
+<body>
+  <div class="sky sky-alam" aria-hidden="true"></div>
+  <div class="sky sky-festival" aria-hidden="true"></div>
+  <div id="stars" aria-hidden="true"></div>
+  <div class="sun" aria-hidden="true"></div>
+  <div class="cloud c1" aria-hidden="true"></div>
+  <div class="cloud c2" aria-hidden="true"></div>
+  <div class="cloud c3" aria-hidden="true"></div>
+  <div id="bg-balloons" aria-hidden="true"></div>
+
+  <a class="back-btn" href="https://bbckarawang.github.io/virsagi/relax/aurora_menu.html" aria-label="Kembali">←</a>
+
+  <header class="top-panel">
+    <span class="badge">Serenity &bull; Cappadocia</span>
+    <h1>Pilih Destinasi Tenangmu</h1>
+    <p>Ketuk salah satu balon udara untuk memulai sesi relaksasi</p>
+    <div class="tabs-wrap" id="category-tabs" role="tablist" aria-label="Kategori Serenity"></div>
+  </header>
+
+  <main class="stage-scroll">
+    <nav class="menu-grid" id="menu-grid" aria-label="Daftar Menu Serenity"></nav>
+  </main>
+
+  <!-- Cappadocia Cliffs & Fairy Chimneys SVG -->
+  <svg class="landscape" viewBox="0 0 1440 320" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 200 L120 140 L260 185 L420 120 L610 175 L790 110 L960 168 L1140 125 L1310 170 L1440 135 L1440 320 L0 320 Z" fill="#6d3a55" opacity="0.65"/>
+    <path d="M0 235 L95 190 L180 215 L290 165 L400 220 L540 180 L690 230 L850 170 L1020 225 L1180 185 L1350 220 L1440 195 L1440 320 L0 320 Z" fill="#4f2a42" opacity="0.88"/>
+    <path d="M0 270 L65 255 L82 195 L98 188 L114 196 L128 258 L210 245 L228 205 L240 198 L254 205 L268 255 L390 265 L470 245 L510 258 L640 272 L760 248 L820 264 L960 252 L982 185 L1000 176 L1018 185 L1035 250 L1120 260 L1210 240 L1228 192 L1244 184 L1260 192 L1278 248 L1380 258 L1440 245 L1440 320 L0 320 Z" fill="#2a192e"/>
+  </svg>
+
+  <!-- Data menu terpisah -->
+  <script src="./menus.js"></script>
+
+  <script>
+    // 1. Render twinkling stars
+    const starsEl = document.getElementById("stars");
+    for (let i = 0; i < 48; i++) {
+      const s = document.createElement("div");
+      const sz = 1.5 + Math.random() * 2.5;
+      s.className = "star";
+      s.style.width = sz + "px";
+      s.style.height = sz + "px";
+      s.style.left = Math.random() * 100 + "%";
+      s.style.top = Math.random() * 68 + "%";
+      s.style.animationDuration = (2.2 + Math.random() * 3.5).toFixed(2) + "s";
+      s.style.animationDelay = (-Math.random() * 4).toFixed(2) + "s";
+      starsEl.appendChild(s);
+    }
+
+    // 2. Render decorative background balloons
+    const bgContainer = document.getElementById("bg-balloons");
+    const palettes = [
+      ["#f97316", "#fde047"],
+      ["#ec4899", "#fbcfe8"],
+      ["#38bdf8", "#e0f2fe"],
+      ["#a855f7", "#e9d5ff"],
+      ["#fb7185", "#fed7aa"],
+      ["#2dd4bf", "#ccfbf1"]
+    ];
+
+    for (let i = 0; i < 16; i++) {
+      const [c1, c2] = palettes[i % palettes.length];
+      const size = 20 + Math.random() * 34;
+      const left = Math.random() * 96;
+      const duration = 22 + Math.random() * 28;
+      const delay = -Math.random() * duration;
+      const sway = (Math.random() - 0.5) * 90;
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "bg-balloon";
+      wrapper.style.left = left + "vw";
+      wrapper.style.animationDuration = duration + "s";
+      wrapper.style.animationDelay = delay + "s";
+      wrapper.style.setProperty("--sway", sway + "px");
+      wrapper.style.opacity = (0.36 + Math.random() * 0.4).toFixed(2);
+
+      wrapper.innerHTML = `
+        <svg width="${size}" viewBox="0 0 60 80" fill="none">
+          <path d="M30 4C14 4 5 17 5 30C5 44 19 54 23 61H37C41 54 55 44 55 30C55 17 46 4 30 4Z" fill="${c1}"/>
+          <path d="M30 4C21 14 21 43 26 61H34C39 43 39 14 30 4Z" fill="${c2}" opacity="0.65"/>
+          <rect x="25" y="68" width="10" height="7" rx="1.5" fill="#451a03"/>
+        </svg>
+      `;
+      bgContainer.appendChild(wrapper);
+    }
+
+    // 3. Render Category Tabs & Menu Balloons from menus.js
+    const tabsContainer = document.getElementById("category-tabs");
+    const menuGrid = document.getElementById("menu-grid");
+
+    const categories = Array.isArray(window.SERENITY_CATEGORIES) ? window.SERENITY_CATEGORIES : [];
+    const menus = Array.isArray(window.SERENITY_MENUS) ? window.SERENITY_MENUS : [];
+
+    // Ingat tab terakhir yang dibuka di sesi ini
+    let activeCategory = sessionStorage.getItem("serenity_active_tab") || (categories[0]?.id ?? "alam");
+    if (!categories.some(c => c.id === activeCategory) && categories.length) {
+      activeCategory = categories[0].id;
+    }
+
+    function applySkyTheme(catId) {
+      document.body.classList.toggle("theme-festival", catId === "festival");
+    }
+
+    function buildBalloonHTML(item, idx) {
+      const [c1, c2, c3] = item.colors || ["#38bdf8", "#0284c7", "#1e3a8a"];
+      const gradId = `bg-${item.id || idx}`;
+      const iconColor = item.iconColor || "#ffffff";
+      const dur = (4.8 + (idx % 4) * 0.55).toFixed(2) + "s";
+      const del = (-idx * 0.85).toFixed(2) + "s";
+
+      return `
+        <a class="menu-balloon" href="${item.url}" style="--dur:${dur};--del:${del};">
+          <div class="balloon-float">
+            <div class="balloon-visual">
+              <svg class="balloon-svg" viewBox="0 0 120 155" fill="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="${gradId}" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="${c1}"/>
+                    <stop offset="0.52" stop-color="${c2}"/>
+                    <stop offset="1" stop-color="${c3}"/>
+                  </linearGradient>
+                </defs>
+                <path d="M60 8C28 8 10 34 10 60C10 88 38 108 46 122H74C82 108 110 88 110 60C110 34 92 8 60 8Z" fill="url(#${gradId})"/>
+                <path d="M60 8C40 28 40 86 52 122H68C80 86 80 28 60 8Z" fill="rgba(255,255,255,0.16)"/>
+                <path d="M16 50C38 40 82 40 104 50" stroke="rgba(255,255,255,0.22)" stroke-width="2" fill="none"/>
+                <path d="M22 86C42 78 78 78 98 86" stroke="rgba(255,255,255,0.22)" stroke-width="2" fill="none"/>
+                <line x1="49" y1="122" x2="51" y2="136" stroke="#fde68a" stroke-width="1.8"/>
+                <line x1="71" y1="122" x2="69" y2="136" stroke="#fde68a" stroke-width="1.8"/>
+                <rect x="49" y="136" width="22" height="14" rx="3" fill="#78350f"/>
+                <rect x="49" y="136" width="22" height="4" rx="1" fill="#92400e"/>
+              </svg>
+              <div class="balloon-icon-badge" style="color:${iconColor};">
+                <svg viewBox="0 0 24 24" stroke="${iconColor}" aria-hidden="true">
+                  ${item.iconSvg || ""}
+                </svg>
+              </div>
+            </div>
+            <span class="balloon-label">${item.title}</span>
+          </div>
+        </a>
+      `;
+    }
+
+    function renderMenus(catId, animate = true) {
+      const filtered = menus.filter(m => m.category === catId);
+
+      const paint = () => {
+        if (!filtered.length) {
+          menuGrid.innerHTML = `<div class="empty-notice">Menu belum tersedia atau file <b>menus.js</b> belum ditempatkan di folder yang sama.</div>`;
+        } else {
+          menuGrid.innerHTML = filtered.map((item, idx) => buildBalloonHTML(item, idx)).join("");
+        }
+        menuGrid.classList.remove("is-switching");
+      };
+
+      if (animate) {
+        menuGrid.classList.add("is-switching");
+        setTimeout(paint, 180);
+      } else {
+        paint();
+      }
+    }
+
+    function renderTabs() {
+      tabsContainer.innerHTML = categories.map(cat => {
+        const count = menus.filter(m => m.category === cat.id).length;
+        const activeClass = cat.id === activeCategory ? "active" : "";
+        return `
+          <button type="button" class="tab-btn ${activeClass}" data-cat="${cat.id}" role="tab" aria-selected="${cat.id === activeCategory}">
+            <span>${cat.label}</span>
+            <span class="tab-count">${count}</span>
+          </button>
+        `;
+      }).join("");
+
+      tabsContainer.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const nextCat = btn.dataset.cat;
+          if (nextCat === activeCategory) return;
+
+          activeCategory = nextCat;
+          sessionStorage.setItem("serenity_active_tab", activeCategory);
+
+          tabsContainer.querySelectorAll(".tab-btn").forEach(b => {
+            const isAct = b.dataset.cat === activeCategory;
+            b.classList.toggle("active", isAct);
+            b.setAttribute("aria-selected", String(isAct));
+          });
+
+          applySkyTheme(activeCategory);
+          renderMenus(activeCategory, true);
+        });
+      });
+    }
+
+    applySkyTheme(activeCategory);
+    renderTabs();
+    renderMenus(activeCategory, false);
+  </script>
+</body>
+</html>
