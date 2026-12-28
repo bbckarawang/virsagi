@@ -207,6 +207,19 @@ const VirSagiTools = {
     const [y, m, d] = dateKey.slice(0, 10).split('-').map(Number);
     return `${d} ${MONTH_NAMES_ID[(m || 1) - 1]} ${y}`;
   },
+  normalizeDateKey(val) {
+    if (!val) return '';
+    const str = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) {
+      const y = parsed.getFullYear();
+      const m = String(parsed.getMonth() + 1).padStart(2, '0');
+      const d = String(parsed.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    return str.slice(0, 10);
+  },
 
   // ========== KALENDER INDONESIA + AVATAR BERDUA ==========
   renderCalendar() {
@@ -225,7 +238,7 @@ const VirSagiTools = {
     const calNotesByDate = {};
     (window.AppState.notes || []).forEach(n => {
       if (n.category === 'calendar' && n.date_ref) {
-        const key = String(n.date_ref).slice(0, 10);
+        const key = this.normalizeDateKey(n.date_ref);
         if (!calNotesByDate[key]) calNotesByDate[key] = [];
         calNotesByDate[key].push(n);
       }
@@ -364,7 +377,7 @@ const VirSagiTools = {
     list.innerHTML = items.map(item => {
       const done = String(item.is_done) === '1';
       const author = String(item.author || 'Irfan').toLowerCase() === 'desy' ? 'Desy' : 'Irfan';
-      const dateTag = item.date_ref ? `<span class="badge" style="margin-right:6px">${this.escapeHtml(String(item.date_ref).slice(0, 10))}</span>` : '';
+      const dateTag = item.date_ref ? `<span class="badge" style="margin-right:6px">${this.escapeHtml(this.normalizeDateKey(item.date_ref))}</span>` : '';
       const toggleBtn = this.activeNoteCat === 'todo'
         ? `<button type="button" class="btn ghost sm" data-toggle="${item.id}">${done ? '☑' : '☐'}</button>`
         : '';
