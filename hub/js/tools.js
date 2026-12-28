@@ -213,7 +213,8 @@ const VirSagiTools = {
     if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
     const parsed = new Date(str);
     if (!isNaN(parsed.getTime())) {
-      const y = parsed.getFullYear();
+      const hasYear = /\b\d{4}\b/.test(str);
+      const y = hasYear ? parsed.getFullYear() : this.calYear;
       const m = String(parsed.getMonth() + 1).padStart(2, '0');
       const d = String(parsed.getDate()).padStart(2, '0');
       return `${y}-${m}-${d}`;
