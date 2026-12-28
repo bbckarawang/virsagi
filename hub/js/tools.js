@@ -1,5 +1,5 @@
 /**
- * VirSagi Hub — Kalender, Catatan, Utilitas & Tabungan
+ * VirSagi Hub — Kalender (Avatar), Catatan, Utilitas (Waktu & Tanggal) & Tabungan Target
  */
 const ID_HOLIDAYS = {
   // === 2026 (Libur Nasional) ===
@@ -64,14 +64,26 @@ const MONTH_NAMES_ID = [
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
 ];
 
+const HUB_AVATARS = {
+  Irfan: 'https://bbckarawang.github.io/virsagi/hub/ava_virgo.png',
+  Desy: 'https://bbckarawang.github.io/virsagi/hub/ava_sagi.png'
+};
+
 const VirSagiTools = {
   calYear: new Date().getFullYear(),
   calMonth: new Date().getMonth(),
-  activeNoteCat: 'todo',
+  selectedDateKey: null,
+  activeNoteCat: 'calendar', // default paling kiri: Catatan Tgl
 
   init() {
+    const today = new Date();
+    this.selectedDateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     this.ensureModal();
+    this.ensureTargetModal();
     this.bindUI();
+    this.calcTimeDiff();
+    this.calcDatePast();
+    this.calcDateFuture();
     this.renderAll();
   },
 
@@ -91,13 +103,17 @@ const VirSagiTools = {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#noteFilter .seg-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        this.activeNoteCat = btn.dataset.cat || 'todo';
+        this.activeNoteCat = btn.dataset.cat || 'calendar';
         this.renderNotes();
       });
     });
 
     document.getElementById('btnAddNote')?.addEventListener('click', () => {
-      this.openNoteModal(this.activeNoteCat);
+      if (this.activeNoteCat === 'calendar') {
+        this.openNoteModal('calendar', { date_ref: this.selectedDateKey });
+      } else {
+        this.openNoteModal(this.activeNoteCat);
+      }
     });
     document.getElementById('btnEditEmergency')?.addEventListener('click', () => {
       const existing = (window.AppState.notes || []).find(n => n.category === 'emergency');
@@ -119,12 +135,40 @@ const VirSagiTools = {
       document.getElementById(id)?.addEventListener('input', () => this.calcDiscount());
     });
 
-    ['convType', 'convValue'].forEach(id => {
+    ['convType', 'convValue', 'convTimeUnit'].forEach(id => {
       document.getElementById(id)?.addEventListener('input', () => this.calcConvert());
-      document.getElementById(id)?.addEventListener('change', () => this.calcConvert());
+      document.getElementById(id)?.addEventListener('change', () => {
+        this.updateConvUnitVisibility();
+        this.calcConvert();
+      });
+    });
+    this.updateConvUnitVisibility();
+
+    // Selisih Jam
+    ['timeStart', 'timeEnd'].forEach(id => {
+      document.getElementById(id)?.addEventListener('input', () => this.calcTimeDiff());
+      document.getElementById(id)?.addEventListener('change', () => this.calcTimeDiff());
     });
 
+    // Hitung Tanggal ke Belakang & ke Depan
+    document.getElementById('datePastInput')?.addEventListener('input', () => this.calcDatePast());
+    document.getElementById('datePastInput')?.addEventListener('change', () => this.calcDatePast());
+    ['dateFutureInput', 'timeFutureInput'].forEach(id => {
+      document.getElementById(id)?.addEventListener('input', () => this.calcDateFuture());
+      document.getElementById(id)?.addEventListener('change', () => this.calcDateFuture());
+    });
+
+    // Tabungan
     document.getElementById('btnAddTabungan')?.addEventListener('click', () => this.addTabungan());
+    document.getElementById('btnEditTarget')?.addEventListener('click', () => this.openTargetModal());
+  },
+
+  updateConvUnitVisibility() {
+    const type = document.getElementById('convType')?.value || 'weight';
+    const unitSel = document.getElementById('convTimeUnit');
+    if (unitSel) {
+      unitSel.style.display = type === 'time' ? 'block' : 'none';
+    }
   },
 
   parseNum(raw) {
@@ -158,10 +202,17 @@ const VirSagiTools = {
     }[ch]));
   },
 
-  // ========== KALENDER INDONESIA ==========
+  formatDateLabel(dateKey) {
+    if (!dateKey || dateKey.length < 10) return dateKey || '';
+    const [y, m, d] = dateKey.slice(0, 10).split('-').map(Number);
+    return `${d} ${MONTH_NAMES_ID[(m || 1) - 1]} ${y}`;
+  },
+
+  // ========== KALENDER INDONESIA + AVATAR BERDUA ==========
   renderCalendar() {
     const label = document.getElementById('calMonthLabel');
     const grid = document.getElementById('calendarGrid');
+    const detailEl = document.getElementById('selectedDateDetail');
     const hList = document.getElementById('holidayList');
     if (!grid || !label) return;
 
@@ -183,10 +234,10 @@ const VirSagiTools = {
     const dayHeaders = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
     let html = dayHeaders.map(d => `<div class="cal-day head">${d}</div>`).join('');
     for (let i = 0; i < firstDay; i++) {
-      html += `<div class="cal-day" style="opacity:0"></div>`;
+      html += `<div class="cal-day empty"></div>`;
     }
 
-    const monthEvents = [];
+    const monthHolidays = [];
     for (let day = 1; day <= daysInMonth; day++) {
       const mStr = String(this.calMonth + 1).padStart(2, '0');
       const dStr = String(day).padStart(2, '0');
@@ -196,29 +247,88 @@ const VirSagiTools = {
       const dayNotes = calNotesByDate[key] || [];
       const isToday = today.getFullYear() === this.calYear &&
         today.getMonth() === this.calMonth && today.getDate() === day;
+      const isSelected = this.selectedDateKey === key;
 
-      const cls = ['cal-day'];
+      const cls = ['cal-day', 'cell'];
       if (holiday || dow === 0) cls.push('holiday');
       if (isToday) cls.push('today');
+      if (dayNotes.length > 0) cls.push('has-note');
+      if (isSelected) cls.push('selected');
 
-      const dot = dayNotes.length > 0 ? `<div style="font-size:8px;color:var(--accent-2);line-height:1">●</div>` : '';
-      html += `<div class="${cls.join(' ')}" data-date="${key}" style="cursor:pointer">${day}${dot}</div>`;
+      // Avatar unik per penulis pada tanggal tersebut
+      const authors = new Set(dayNotes.map(n => String(n.author || 'Irfan').toLowerCase() === 'desy' ? 'Desy' : 'Irfan'));
+      let avaHtml = '';
+      if (authors.size > 0) {
+        const imgs = [...authors].map(a =>
+          `<img class="cal-mini-ava ${a.toLowerCase()}" src="${HUB_AVATARS[a]}" alt="${a}" />`
+        ).join('');
+        avaHtml = `<div class="cal-ava-row">${imgs}</div>`;
+      }
 
-      if (holiday) monthEvents.push({ day, title: holiday, type: 'holiday' });
-      dayNotes.forEach(n => monthEvents.push({ day, title: n.title || n.content, type: 'note' }));
+      html += `
+        <div class="${cls.join(' ')}" data-date="${key}">
+          <span class="cal-num">${day}</span>
+          ${avaHtml}
+        </div>
+      `;
+
+      if (holiday) monthHolidays.push({ day, title: holiday });
     }
 
     grid.innerHTML = html;
     grid.querySelectorAll('[data-date]').forEach(el => {
-      el.addEventListener('click', () => this.openNoteModal('calendar', { date_ref: el.dataset.date }));
+      el.addEventListener('click', () => {
+        this.selectedDateKey = el.dataset.date;
+        this.renderCalendar();
+      });
     });
 
+    // Panel detail untuk tanggal yang dipilih
+    if (detailEl && this.selectedDateKey) {
+      const selHoliday = dynamicHolidays[this.selectedDateKey] || ID_HOLIDAYS[this.selectedDateKey];
+      const selNotes = calNotesByDate[this.selectedDateKey] || [];
+      let dHtml = `
+        <div class="cal-detail-head">
+          <strong>📅 ${this.formatDateLabel(this.selectedDateKey)}</strong>
+          <button type="button" class="btn primary sm" id="btnAddSelectedDateNote">+ Catatan</button>
+        </div>
+      `;
+      if (selHoliday) {
+        dHtml += `<div class="cal-detail-holiday">🔴 ${this.escapeHtml(selHoliday)}</div>`;
+      }
+      if (selNotes.length === 0) {
+        dHtml += `<p class="muted">Belum ada catatan di tanggal ini.</p>`;
+      } else {
+        dHtml += selNotes.map(n => {
+          const author = String(n.author || 'Irfan').toLowerCase() === 'desy' ? 'Desy' : 'Irfan';
+          return `
+            <div class="cal-detail-note">
+              <img class="cal-detail-ava ${author.toLowerCase()}" src="${HUB_AVATARS[author]}" alt="${author}" />
+              <div style="flex:1;min-width:0">
+                <div class="cal-detail-note-title">${this.escapeHtml(n.title || 'Tanpa judul')}</div>
+                ${n.content ? `<div class="muted" style="white-space:pre-line;word-break:break-word">${this.escapeHtml(n.content)}</div>` : ''}
+                <small class="cal-detail-author">oleh ${author}</small>
+              </div>
+              <button type="button" class="btn ghost sm" data-del-cal-note="${n.id}" style="color:var(--danger)">✕</button>
+            </div>
+          `;
+        }).join('');
+      }
+      detailEl.innerHTML = dHtml;
+      document.getElementById('btnAddSelectedDateNote')?.addEventListener('click', () => {
+        this.openNoteModal('calendar', { date_ref: this.selectedDateKey });
+      });
+      detailEl.querySelectorAll('[data-del-cal-note]').forEach(btn => {
+        btn.addEventListener('click', () => this.deleteNote(btn.dataset.delCalNote));
+      });
+    }
+
     if (hList) {
-      hList.innerHTML = monthEvents.length === 0
-        ? `<p class="muted">Tidak ada tanggal merah atau catatan di bulan ini. Ketuk tanggal untuk menambah catatan.</p>`
-        : monthEvents.map(ev => `
+      hList.innerHTML = monthHolidays.length === 0
+        ? `<p class="muted">Tidak ada tanggal merah di bulan ${MONTH_NAMES_ID[this.calMonth]}.</p>`
+        : monthHolidays.map(ev => `
           <div class="result-box" style="padding:8px 10px">
-            <span style="color:${ev.type === 'holiday' ? 'var(--danger)' : 'var(--accent-2)'};font-weight:600">
+            <span style="color:var(--danger);font-weight:600">
               ${ev.day} ${MONTH_NAMES_ID[this.calMonth]} — ${this.escapeHtml(ev.title)}
             </span>
           </div>
@@ -240,7 +350,7 @@ const VirSagiTools = {
     el.innerHTML = `<div style="white-space:pre-line;font-size:13px;line-height:1.5">${this.escapeHtml(item.content)}</div>`;
   },
 
-  // ========== QUICK NOTES & TO-DO ==========
+  // ========== QUICK NOTES, TO-DO & CATATAN TGL ==========
   renderNotes() {
     const list = document.getElementById('notesList');
     if (!list) return;
@@ -253,12 +363,14 @@ const VirSagiTools = {
 
     list.innerHTML = items.map(item => {
       const done = String(item.is_done) === '1';
+      const author = String(item.author || 'Irfan').toLowerCase() === 'desy' ? 'Desy' : 'Irfan';
       const dateTag = item.date_ref ? `<span class="badge" style="margin-right:6px">${this.escapeHtml(String(item.date_ref).slice(0, 10))}</span>` : '';
       const toggleBtn = this.activeNoteCat === 'todo'
         ? `<button type="button" class="btn ghost sm" data-toggle="${item.id}">${done ? '☑' : '☐'}</button>`
         : '';
       return `
         <div class="result-box" style="flex-direction:row;align-items:center;justify-content:space-between;gap:8px">
+          ${this.activeNoteCat === 'calendar' ? `<img class="cal-detail-ava ${author.toLowerCase()}" src="${HUB_AVATARS[author]}" alt="${author}" />` : ''}
           <div style="flex:1;min-width:0;${done ? 'opacity:0.55;text-decoration:line-through' : ''}">
             <div style="font-weight:600;word-break:break-word">${dateTag}${this.escapeHtml(item.title || 'Tanpa judul')}</div>
             ${item.content ? `<div class="muted" style="white-space:pre-line;word-break:break-word">${this.escapeHtml(item.content)}</div>` : ''}
@@ -307,7 +419,7 @@ const VirSagiTools = {
     }
   },
 
-  // ========== CUSTOM MODAL (TANPA ALERT/PROMPT) ==========
+  // ========== CUSTOM MODAL CATATAN ==========
   ensureModal() {
     if (document.getElementById('vsModal')) return;
     const modal = document.createElement('div');
@@ -349,7 +461,7 @@ const VirSagiTools = {
     titleEl.textContent = titles[category] || 'Catatan';
 
     dateInput.style.display = category === 'calendar' ? 'block' : 'none';
-    dateInput.value = existing?.date_ref ? String(existing.date_ref).slice(0, 10) : new Date().toISOString().slice(0, 10);
+    dateInput.value = existing?.date_ref ? String(existing.date_ref).slice(0, 10) : (this.selectedDateKey || new Date().toISOString().slice(0, 10));
     titleInput.style.display = category === 'emergency' ? 'none' : 'block';
     titleInput.value = existing?.title || '';
     contentInput.value = existing?.content || '';
@@ -375,6 +487,9 @@ const VirSagiTools = {
           is_done: existing?.is_done === '1'
         });
         if (!res.ok) throw new Error(res.error);
+        if (category === 'calendar' && dateInput.value) {
+          this.selectedDateKey = dateInput.value;
+        }
         modal.style.display = 'none';
         window.App.toast('Catatan tersimpan');
         await window.App.syncAll(false, false);
@@ -410,7 +525,7 @@ const VirSagiTools = {
     }
   },
 
-  // ========== KONVERSI CEPAT (DITAMBAH INCI) ==========
+  // ========== KONVERSI CEPAT (BERAT, VOLUME, PANJANG, WAKTU) ==========
   calcConvert() {
     const type = document.getElementById('convType')?.value || 'weight';
     const raw = document.getElementById('convValue')?.value;
@@ -430,16 +545,214 @@ const VirSagiTools = {
       box.innerHTML = `
         <span>${val} L = <strong>${(val * 1000).toLocaleString('id-ID')} mL</strong></span>
         <span class="muted">${val} mL = ${(val / 1000).toLocaleString('id-ID')} L</span>`;
-    } else {
+    } else if (type === 'length') {
       const inFromCm = (val / 2.54).toFixed(2);
       const cmFromIn = (val * 2.54).toFixed(2);
       box.innerHTML = `
         <span>${val} km = <strong>${(val * 1000).toLocaleString('id-ID')} m</strong> • ${val} m = <strong>${(val * 100).toLocaleString('id-ID')} cm</strong></span>
         <span class="muted">${val} cm = ${inFromCm} in • ${val} in = ${cmFromIn} cm</span>`;
+    } else {
+      // Konversi Waktu (basis: jam)
+      const unit = document.getElementById('convTimeUnit')?.value || 'tahun';
+      const toHours = {
+        jam: 1,
+        hari: 24,
+        bulan: 30 * 24,
+        tahun: 365 * 24,
+        windu: 8 * 365 * 24,
+        dasawarsa: 10 * 365 * 24,
+        abad: 100 * 365 * 24
+      };
+      const totalHours = val * (toHours[unit] || 1);
+      const fmt = (n) => Number(n).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+      box.innerHTML = `
+        <div class="conv-time-grid">
+          <span><b>${fmt(totalHours)}</b> Jam</span>
+          <span><b>${fmt(totalHours / 24)}</b> Hari</span>
+          <span><b>${fmt(totalHours / (30 * 24))}</b> Bulan</span>
+          <span><b>${fmt(totalHours / (365 * 24))}</b> Tahun</span>
+          <span><b>${fmt(totalHours / (8 * 365 * 24))}</b> Windu</span>
+          <span><b>${fmt(totalHours / (10 * 365 * 24))}</b> Dasawarsa</span>
+          <span><b>${fmt(totalHours / (100 * 365 * 24))}</b> Abad</span>
+        </div>`;
     }
   },
 
-  // ========== BUKU TABUNGAN BERSAMA ==========
+  // ========== SELISIH JAM (MIS. 18:00 -> 21:50) ==========
+  calcTimeDiff() {
+    const startVal = document.getElementById('timeStart')?.value;
+    const endVal = document.getElementById('timeEnd')?.value;
+    const box = document.getElementById('timeDiffResult');
+    if (!box) return;
+    if (!startVal || !endVal) {
+      box.innerHTML = `<span class="muted">Pilih jam awal dan jam akhir.</span>`;
+      return;
+    }
+
+    const [sh, sm] = startVal.split(':').map(Number);
+    const [eh, em] = endVal.split(':').map(Number);
+    let diffMin = (eh * 60 + em) - (sh * 60 + sm);
+    let nextDay = false;
+    if (diffMin < 0) {
+      diffMin += 24 * 60;
+      nextDay = true;
+    }
+    const hrs = Math.floor(diffMin / 60);
+    const mins = diffMin % 60;
+    const decHrs = (diffMin / 60).toFixed(2);
+
+    box.innerHTML = `
+      <span>Durasi: <strong>${hrs} jam ${mins} menit</strong>${nextDay ? ' <small class="badge">Lewat hari</small>' : ''}</span>
+      <span class="muted">Total: ${diffMin.toLocaleString('id-ID')} menit (${decHrs} jam)</span>
+    `;
+  },
+
+  // ========== HITUNG TANGGAL (KE BELAKANG & KE DEPAN) ==========
+  diffYMD(fromDate, toDate) {
+    let start = new Date(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate());
+    let end = new Date(toDate.getFullYear(), toDate.getMonth(), toDate.getDate());
+    const isFuture = end >= start;
+    if (!isFuture) {
+      const tmp = start;
+      start = end;
+      end = tmp;
+    }
+
+    let years = end.getFullYear() - start.getFullYear();
+    let months = end.getMonth() - start.getMonth();
+    let days = end.getDate() - start.getDate();
+
+    if (days < 0) {
+      months -= 1;
+      const prevMonthDays = new Date(end.getFullYear(), end.getMonth(), 0).getDate();
+      days += prevMonthDays;
+    }
+    if (months < 0) {
+      years -= 1;
+      months += 12;
+    }
+    const totalDays = Math.round((end - start) / 86400000);
+    return { years, months, days, totalDays, isFuture };
+  },
+
+  calcDatePast() {
+    const val = document.getElementById('datePastInput')?.value;
+    const box = document.getElementById('datePastResult');
+    if (!box) return;
+    if (!val) {
+      box.innerHTML = `<span class="muted">Pilih tanggal lampau.</span>`;
+      return;
+    }
+    const [y, m, d] = val.split('-').map(Number);
+    const inputDate = new Date(y, m - 1, d);
+    const today = new Date();
+    const res = this.diffYMD(inputDate, today);
+
+    if (res.totalDays === 0) {
+      box.innerHTML = `<span><strong>Hari ini!</strong></span>`;
+      return;
+    }
+    const label = res.isFuture ? 'sudah lewat' : 'lagi';
+    box.innerHTML = `
+      <span><strong>${res.years} thn, ${res.months} bln, ${res.days} hr</strong> ${label}</span>
+      <span class="muted">Total ${res.totalDays.toLocaleString('id-ID')} hari</span>
+    `;
+  },
+
+  calcDateFuture() {
+    const dVal = document.getElementById('dateFutureInput')?.value;
+    const tVal = document.getElementById('timeFutureInput')?.value || '00:00';
+    const box = document.getElementById('dateFutureResult');
+    if (!box) return;
+    if (!dVal) {
+      box.innerHTML = `<span class="muted">Pilih tanggal tujuan.</span>`;
+      return;
+    }
+    const [y, m, d] = dVal.split('-').map(Number);
+    const [hh, mm] = tVal.split(':').map(Number);
+    const targetDt = new Date(y, m - 1, d, hh || 0, mm || 0, 0);
+    const now = new Date();
+    const ymd = this.diffYMD(now, targetDt);
+
+    const diffMs = targetDt.getTime() - now.getTime();
+    const totalHours = Math.round(Math.abs(diffMs) / 3600000);
+    const prefix = diffMs >= 0 ? 'H−' : 'H+';
+
+    box.innerHTML = `
+      <span><strong>${prefix}${ymd.years} thn, ${ymd.months} bln, ${ymd.days} hr</strong></span>
+      <span class="muted">${prefix}${totalHours.toLocaleString('id-ID')} jam dari sekarang</span>
+    `;
+  },
+
+  // ========== BUKU TABUNGAN BERSAMA + TARGET (SINKRON SHEETS) ==========
+  ensureTargetModal() {
+    if (document.getElementById('vsTargetModal')) return;
+    const modal = document.createElement('div');
+    modal.id = 'vsTargetModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(4,7,18,0.75);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:85;padding:16px;';
+    modal.innerHTML = `
+      <div class="card" style="width:100%;max-width:400px;background:#111936">
+        <div class="card-head">
+          <h2>Atur Target Tabungan</h2>
+          <button type="button" id="vsTargetClose" class="icon-btn sm">✕</button>
+        </div>
+        <div class="form-grid">
+          <label>Nama Target
+            <input id="vsTargetNameInput" type="text" class="input" placeholder="Mis. Liburan Bareng, Menikah, Beli Barang..." />
+          </label>
+          <label>Nominal Target (Rp)
+            <input id="vsTargetAmountInput" type="text" inputmode="numeric" class="input" placeholder="Mis. 5,000,000" />
+          </label>
+          <button type="button" id="vsTargetSave" class="btn primary full">Simpan Target</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    document.getElementById('vsTargetClose').addEventListener('click', () => { modal.style.display = 'none'; });
+    modal.addEventListener('click', e => { if (e.target === modal) modal.style.display = 'none'; });
+
+    const amtInput = document.getElementById('vsTargetAmountInput');
+    amtInput.addEventListener('input', () => {
+      const digits = amtInput.value.replace(/[^\d]/g, '');
+      amtInput.value = digits ? Number(digits).toLocaleString('en-US') : '';
+    });
+  },
+
+  openTargetModal() {
+    const modal = document.getElementById('vsTargetModal');
+    const nameInput = document.getElementById('vsTargetNameInput');
+    const amtInput = document.getElementById('vsTargetAmountInput');
+    const saveBtn = document.getElementById('vsTargetSave');
+    const cur = window.AppState.tabunganTarget || { name: 'Target Bersama', amount: 0 };
+
+    nameInput.value = cur.name || '';
+    amtInput.value = cur.amount > 0 ? Number(cur.amount).toLocaleString('en-US') : '';
+
+    saveBtn.onclick = async () => {
+      const name = nameInput.value.trim() || 'Target Bersama';
+      const amount = this.parseNum(amtInput.value);
+      window.App.showLoading('Menyimpan target...');
+      try {
+        const res = await window.App.apiPost({
+          action: 'saveTabunganTarget',
+          name,
+          amount
+        });
+        if (!res.ok) throw new Error(res.error);
+        window.AppState.tabunganTarget = { name, amount };
+        modal.style.display = 'none';
+        window.App.toast('Target tabungan tersimpan!');
+        this.renderTabungan();
+      } catch (err) {
+        window.App.toast('Gagal simpan target: ' + err.message);
+      } finally {
+        window.App.hideLoading();
+      }
+    };
+
+    modal.style.display = 'flex';
+  },
+
   async addTabungan() {
     const type = document.getElementById('tabType')?.value || 'masuk';
     const amount = this.parseNum(document.getElementById('tabAmount')?.value);
@@ -488,11 +801,34 @@ const VirSagiTools = {
   },
 
   renderTabungan() {
-    const saldoEl = document.getElementById('tabunganSaldo');
-    const listEl = document.getElementById('tabunganList');
-    if (saldoEl) saldoEl.textContent = this.formatRupiah(window.AppState.saldo);
-    if (!listEl) return;
+    const saldo = Number(window.AppState.saldo) || 0;
+    const target = window.AppState.tabunganTarget || { name: 'Target Bersama', amount: 0 };
+    const targetAmt = Math.max(0, Number(target.amount) || 0);
+    const pct = targetAmt > 0 ? Math.min(100, Math.max(0, Math.round((saldo / targetAmt) * 100))) : 0;
+    const remaining = targetAmt > 0 ? Math.max(0, targetAmt - saldo) : 0;
 
+    const nameEl = document.getElementById('tabTargetName');
+    const amountEl = document.getElementById('tabTargetAmount');
+    const collectedEl = document.getElementById('tabCollected');
+    const remainingEl = document.getElementById('tabRemaining');
+    const pctTextEl = document.getElementById('tabRingPct');
+    const ringCircle = document.getElementById('tabRingProgress');
+    const listEl = document.getElementById('tabunganList');
+
+    if (nameEl) nameEl.textContent = target.name || 'Target Bersama';
+    if (amountEl) amountEl.textContent = targetAmt > 0 ? this.formatRupiah(targetAmt) : 'Belum diatur';
+    if (collectedEl) collectedEl.textContent = this.formatRupiah(saldo);
+    if (remainingEl) remainingEl.textContent = targetAmt > 0 ? this.formatRupiah(remaining) : '—';
+    if (pctTextEl) pctTextEl.textContent = targetAmt > 0 ? `${pct}%` : '—';
+
+    if (ringCircle) {
+      const r = 28;
+      const circ = 2 * Math.PI * r;
+      ringCircle.style.strokeDasharray = `${circ}`;
+      ringCircle.style.strokeDashoffset = `${circ * (1 - pct / 100)}`;
+    }
+
+    if (!listEl) return;
     const rows = [...(window.AppState.tabungan || [])].reverse();
     if (rows.length === 0) {
       listEl.innerHTML = `<p class="muted">Belum ada catatan tabungan bersama.</p>`;
