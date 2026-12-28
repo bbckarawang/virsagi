@@ -13,6 +13,7 @@ window.AppState = {
   notes: [],
   tabungan: [],
   saldo: 0,
+  tabunganTarget: { name: 'Target Bersama', amount: 0 },
   holidays: {},
   lastCoords: null
 };
@@ -131,6 +132,12 @@ const App = {
       window.AppState.notes = Array.isArray(data.notes) ? data.notes : [];
       window.AppState.tabungan = Array.isArray(data.tabungan) ? data.tabungan : [];
       window.AppState.saldo = Number(data.saldo) || 0;
+      if (data.tabunganTarget && typeof data.tabunganTarget === 'object') {
+        window.AppState.tabunganTarget = {
+          name: String(data.tabunganTarget.name || 'Target Bersama'),
+          amount: Math.max(0, Number(data.tabunganTarget.amount) || 0)
+        };
+      }
 
       const holidayMap = {};
       (Array.isArray(data.holidays) ? data.holidays : []).forEach(h => {
