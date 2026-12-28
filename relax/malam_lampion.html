@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#070b1f">
+<title>Malam Lampion</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--malam:#070b1f;--api:#ffb04a;--kertas:#f3e4c0;--tinta:#2b2117;--hand:'Caveat','Dancing Script',cursive}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:linear-gradient(#060a1c,#1c2350 75%,#0a1510);font-family:system-ui,sans-serif;color:#fdf1d6;user-select:none}
+canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.utama{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:15px 28px;border-radius:40px;background:#b8431f;box-shadow:0 0 28px #ff8a3399;font-weight:600;white-space:nowrap;overflow:hidden}
+.utama i{position:absolute;left:0;top:0;bottom:0;width:0;background:#ffb04a88}
+.utama span{position:relative}
+#suara{position:fixed;right:14px;top:calc(14px + env(safe-area-inset-top));background:#ffffff1c;border-radius:20px;padding:9px 14px;font-size:14px}
+#petunjuk{position:fixed;left:20px;right:20px;top:calc(68px + env(safe-area-inset-top));text-align:center;font:500 26px var(--hand);text-shadow:0 2px 8px #000;pointer-events:none;transition:opacity 1s}
+#layar{position:fixed;inset:0;display:flex;padding:16px;overflow:auto;background:#03051099;opacity:0;visibility:hidden;transition:.4s}
+#layar.buka{opacity:1;visibility:visible}
+#kertas{position:relative;margin:auto;width:min(100%,380px);padding:22px 20px 18px;color:var(--tinta);border-radius:3px 14px 4px 12px;background:radial-gradient(circle at 30% 20%,#fff6da,transparent 60%),var(--kertas);box-shadow:inset 0 0 40px #a8773755,0 20px 50px #000a;transform:rotate(-1deg);transition:transform .9s cubic-bezier(.6,0,.3,1),opacity .9s}
+#kertas.lipat{transform:translateY(30vh) rotate(14deg) scale(.08);opacity:0}
+h1{font:700 30px var(--hand);text-align:center}
+#area{position:relative;margin:8px 0 12px}
+textarea,#cermin{width:100%;font:500 25px/34px var(--hand);padding:0 6px;border:0;letter-spacing:0;white-space:pre-wrap;overflow-wrap:break-word}
+textarea{display:block;height:204px;resize:none;outline:0;user-select:text;color:var(--tinta);caret-color:#b8431f;background:repeating-linear-gradient(transparent 0 33px,#8a5a2b55 33px 34px);background-attachment:local}
+#cermin{position:absolute;top:0;left:0;visibility:hidden;pointer-events:none}
+#pena{position:absolute;left:0;top:0;width:58px;height:58px;pointer-events:none;transition:transform .12s;filter:drop-shadow(3px 5px 3px #0005)}
+.baris{display:flex;justify-content:space-between;gap:10px}
+.baris button{padding:12px 18px;border-radius:30px;font-weight:600;background:#0000000f;color:var(--tinta)}
+.baris #masuk{background:#b8431f;color:#fff6e0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="langit"></canvas>
+<canvas id="dunia"></canvas>
+<button id="suara" aria-pressed="false">🔇 Suara</button>
+<div id="petunjuk">Sentuh langit untuk melepas lampion kecil</div>
+<button class="utama" id="tulis"><span>✒️ Tulis harapan</span></button>
+<button class="utama" id="terbang" hidden><i></i><span>🔥 Tahan untuk menyalakan</span></button>
+<div id="layar" role="dialog" aria-label="Kertas harapan">
+ <div id="kertas">
+  <h1>Harapanku malam ini</h1>
+  <div id="area">
+   <textarea id="teks" maxlength="140" placeholder="Tulis di sini..." aria-label="Harapanmu"></textarea>
+   <div id="cermin"></div>
+   <svg id="pena" viewBox="0 0 60 60" aria-hidden="true"><path d="M2 58L9 42L18 51Z" fill="#d9b45a"/><path d="M2 58L11 49" stroke="#2b2117" stroke-width="1.5"/><path d="M9 42L44 6Q52 1 57 7Q60 13 54 18L18 51Z" fill="#23314f"/><path d="M37 13L47 24" stroke="#d9b45a" stroke-width="4"/></svg>
+  </div>
+  <div class="baris"><button id="batal">Batal</button><button id="masuk">Masukkan ke lampion</button></div>
+ </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const cL=$('langit'),cD=$('dunia'),x=cD.getContext('2d'),gl=cL.getContext('webgl');
+let W,H,waktu=0,angin=0,dorong=0;
+
+/* ---------- Langit: shader WebGL ---------- */
+let uRes,uT;
+function siapkanGL(){
+ if(!gl)return;
+ const fs=`precision highp float;uniform vec2 r;uniform float t;
+ float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+ float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+ float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p*=2.03;a*=.5;}return v;}
+ void main(){
+  vec2 u=gl_FragCoord.xy/r;vec2 p=vec2(u.x*r.x/r.y,u.y);
+  vec3 c=mix(vec3(.17,.17,.36),vec3(.015,.025,.09),smoothstep(.15,.95,u.y));
+  c+=vec3(.22,.09,.08)*exp(-pow((u.y-.2)*7.,2.));
+  float g=exp(-pow((p.y-.72-p.x*.45+.1)*5.,2.));
+  c+=g*fbm(p*7.)*vec3(.13,.13,.24);
+  for(int i=0;i<2;i++){
+   float s=i==0?70.:130.;vec2 q=p*s,id=floor(q),f=fract(q)-.5;float k=h(id+float(i)*17.);
+   if(k>.93){vec2 o=vec2(h(id+3.),h(id+7.))-.5;float d=length(f-o*.6);
+    c+=smoothstep(.13,0.,d)*(.6+.4*sin(t*(1.+k*3.)+k*90.))*vec3(.9,.92,1.);}
+  }
+  vec2 m=vec2(.78*r.x/r.y,.84);float d=length(p-m);
+  c+=vec3(.5,.55,.7)*exp(-d*14.)*.55;
+  c=mix(c,vec3(.98,.95,.84)-fbm(p*60.)*.22,smoothstep(.042,.039,d));
+  float a=fbm(vec2(p.x*2.+t*.008,p.y*7.));
+  c=mix(c,vec3(.12,.12,.25),smoothstep(.55,.8,a)*.55*smoothstep(.3,.6,u.y));
+  float b1=.21+fbm(vec2(p.x*3.,1.))*.11,b2=.17+fbm(vec2(p.x*5.,9.))*.08;
+  if(u.y<b1)c=vec3(.07,.08,.17);
+  if(u.y<b2)c=vec3(.035,.06,.1);
+  gl_FragColor=vec4(c,1.);
+ }`;
+ const prog=gl.createProgram();
+ [[gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'],[gl.FRAGMENT_SHADER,fs]].forEach(([jenis,src])=>{const s=gl.createShader(jenis);gl.shaderSource(s,src);gl.compileShader(s);gl.attachShader(prog,s)});
+ gl.linkProgram(prog);gl.useProgram(prog);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+ const a=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+ uRes=gl.getUniformLocation(prog,'r');uT=gl.getUniformLocation(prog,'t');
+}
+
+/* ---------- Gambar lampion ---------- */
+function kanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function buatLampion(pesan){
+ const c=kanvas(320,440),g=c.getContext('2d');g.scale(2,2);
+ const bentuk=()=>{g.beginPath();g.moveTo(42,192);g.bezierCurveTo(30,150,4,100,18,62);g.bezierCurveTo(34,8,126,8,142,62);g.bezierCurveTo(156,100,130,150,118,192);g.closePath()};
+ let gr=g.createRadialGradient(80,178,5,80,130,130);
+ gr.addColorStop(0,'#fff6c8');gr.addColorStop(.3,'#ffc056');gr.addColorStop(.7,'#ee6a25');gr.addColorStop(1,'#962c16');
+ bentuk();g.fillStyle=gr;g.fill();
+ g.save();bentuk();g.clip();g.strokeStyle='#6d1d0c44';g.lineWidth=1.2;
+ for(const k of[-55,-25,0,25,55]){g.beginPath();g.moveTo(80+k*.6,192);g.quadraticCurveTo(80+k*1.6,90,80+k*.2,20);g.stroke()}
+ if(pesan){
+  g.fillStyle='#4a1505';g.textAlign='center';g.font="700 17px Caveat,cursive";
+  const baris=[];let b='';
+  for(let kata of pesan.split(/\s+/)){
+   while(g.measureText(kata).width>100){let i=kata.length;while(g.measureText(kata.slice(0,i)).width>100)i--;if(b)baris.push(b);b='';baris.push(kata.slice(0,i));kata=kata.slice(i)}
+   const coba=b?b+' '+kata:kata;
+   if(g.measureText(coba).width>104){baris.push(b);b=kata}else b=coba;
+  }
+  baris.push(b);
+  const tampil=baris.slice(0,6);if(baris.length>6)tampil[5]+='…';
+  tampil.forEach((s,i)=>g.fillText(s,80,100-tampil.length*8+i*17));
+ }
+ g.restore();
+ g.strokeStyle='#4b1a0c';g.lineWidth=3;g.beginPath();g.moveTo(42,192);g.quadraticCurveTo(80,200,118,192);g.stroke();
+ g.fillStyle='#fffbe0';g.shadowColor='#ffd060';g.shadowBlur=24;g.beginPath();g.ellipse(80,188,9,14,0,0,7);g.fill();
+ return c;
+}
+const polos=buatLampion('');
+const cahaya=kanvas(128,128);
+{const g=cahaya.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'#ffa03c88');r.addColorStop(1,'#ff702000');g.fillStyle=r;g.fillRect(0,0,128,128)}
+
+function gambar(img,px,py,l,miring,alfa,nyala){
+ const t=l*1.375;
+ x.save();x.translate(px,py);x.rotate(miring);
+ x.globalCompositeOperation='lighter';x.globalAlpha=alfa*nyala*(.9+.1*Math.sin(waktu*9+px));
+ x.drawImage(cahaya,-l*1.5,-l*1.4,l*3,l*3);
+ x.globalCompositeOperation='source-over';x.globalAlpha=alfa;
+ x.filter=nyala<1?`brightness(${.4+.6*nyala})`:'none';
+ x.drawImage(img,-l/2,-t/2,l,t);x.restore();
+}
+
+/* ---------- Lampion latar, rumput, kunang-kunang ---------- */
+const acak=(a,b)=>a+Math.random()*(b-a);
+function baru(awal){const d=Math.random()**1.8;return{d,x:acak(0,W),y:awal?acak(0,H*.78):H*.8+acak(0,60),l:10+d*42,v:6+d*16,f:acak(0,9),muncul:0}}
+let lampion=[],rumput=[],kunang=[],jatuh=null,khusus=[];
+function ukur(){
+ const lamaW=W;W=innerWidth;H=innerHeight;
+ const dpr=Math.min(devicePixelRatio||1,2);
+ cD.width=W*dpr;cD.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);
+ cL.width=W*Math.min(dpr,1.5);cL.height=H*Math.min(dpr,1.5);
+ if(gl)gl.viewport(0,0,cL.width,cL.height);
+ if(lamaW===W)return; /* keyboard hanya mengubah tinggi */
+ lampion=Array.from({length:28},()=>baru(true)).sort((a,b)=>a.d-b.d);
+ rumput=[0,1,2].map(i=>Array.from({length:Math.round(W*(.7-i*.12))},()=>({x:acak(-20,W+20),t:acak(14,30)+i*16,b:acak(2,4)+i,c:acak(-9,9),y:acak(0,1)})));
+ kunang=Array.from({length:26},()=>({x:acak(0,W),y:acak(.72,.98),f:acak(0,99)}));
+}
+function padang(){
+ const warna=['#13291f','#0c1f16','#06130d'],dasar=[.79,.86,.95];
+ rumput.forEach((lapis,i)=>{
+  const y0=H*dasar[i];x.fillStyle=warna[i];
+  x.fillRect(0,y0+6,W,H-y0);
+  x.beginPath();
+  for(const r of lapis){
+   const y=y0+r.y*14,g=Math.sin(waktu*1.4+r.x*.018+i)*6+angin*14+r.c;
+   x.moveTo(r.x-r.b,y);x.quadraticCurveTo(r.x,y-r.t*.6,r.x+g,y-r.t);x.quadraticCurveTo(r.x+r.b,y-r.t*.5,r.x+r.b,y);
+  }
+  x.fill();
+ });
+ for(const k of kunang){
+  const a=Math.max(0,Math.sin(waktu*1.7+k.f));
+  const px=k.x+Math.sin(waktu*.4+k.f)*30,py=k.y*H+Math.cos(waktu*.6+k.f)*14;
+  x.globalAlpha=a;x.fillStyle='#e6ff8a';x.beginPath();x.arc(px,py,1.6,0,7);x.fill();
+  x.globalAlpha=a*.2;x.beginPath();x.arc(px,py,6,0,7);x.fill();
+ }
+ x.globalAlpha=1;
+}
+
+/* ---------- Harapan ---------- */
+let siap=null,tahan=false,panas=0;
+const teks=$('teks'),layar=$('layar'),kertas=$('kertas'),petunjuk=$('petunjuk');
+const petun=s=>{petunjuk.textContent=s;petunjuk.style.opacity=s?1:0};
+setTimeout(()=>{if(!siap)petun('')},6000);
+function pena(){
+ const m=$('cermin');m.textContent=teks.value.slice(0,teks.selectionStart);
+ const s=document.createElement('span');s.textContent='\u200b';m.appendChild(s);
+ const px=Math.min(s.offsetLeft,teks.clientWidth-20),py=Math.max(0,Math.min(s.offsetTop-teks.scrollTop,170));
+ $('pena').style.transform=`translate(${px-2}px,${py-32}px) rotate(${teks.value.length%2?7:0}deg)`;
+}
+['input','keyup','click','scroll'].forEach(e=>teks.addEventListener(e,pena));
+$('tulis').onclick=()=>{kertas.classList.remove('lipat');teks.value='';layar.classList.add('buka');petun('');teks.focus();pena()};
+$('batal').onclick=()=>{teks.blur();layar.classList.remove('buka')};
+$('masuk').onclick=()=>{
+ const p=teks.value.trim();
+ if(!p){teks.placeholder='Tulis dulu harapanmu...';teks.focus();return}
+ if(layar.dataset.sibuk)return;
+ layar.dataset.sibuk=1;teks.blur();kertas.classList.add('lipat');$('tulis').hidden=true;
+ setTimeout(()=>{
+  layar.classList.remove('buka');delete layar.dataset.sibuk;
+  siap=buatLampion(p);panas=0;$('terbang').hidden=false;petun('Tahan tombol sampai apinya cukup panas');
+ },900);
+};
+const tb=$('terbang');
+tb.onpointerdown=e=>{e.preventDefault();tb.setPointerCapture(e.pointerId);tahan=true};
+tb.onpointerup=tb.onpointercancel=()=>tahan=false;
+tb.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();tahan=true}};
+tb.onkeyup=()=>tahan=false;
+tb.oncontextmenu=e=>e.preventDefault();
+function lepas(){
+ khusus.push({img:siap,t:0});siap=null;tahan=false;panas=0;
+ tb.hidden=true;$('tulis').hidden=false;lonceng();
+ if(navigator.vibrate)navigator.vibrate(40);
+ petun('Harapanmu sedang terbang…');setTimeout(()=>{if(!siap)petun('')},7000);
+}
+
+/* Sentuh = lampion kecil, geser = angin */
+let mx=null,geser=0;
+cD.onpointerdown=e=>{mx=e.clientX;geser=0};
+cD.onpointermove=e=>{if(mx===null)return;const d=e.clientX-mx;mx=e.clientX;geser+=Math.abs(d);dorong=Math.max(-2,Math.min(2,dorong+d*.012))};
+cD.onpointerup=e=>{
+ if(mx!==null&&geser<10){const b=baru(false);b.x=e.clientX;b.y=e.clientY;lampion.push(b);if(lampion.length>45)lampion.shift();lampion.sort((a,c)=>a.d-c.d)}
+ mx=null;
+};
+cD.onpointercancel=()=>mx=null;
+
+/* ---------- Suara (dibuat langsung oleh browser) ---------- */
+let ac,induk,hidup=false;
+function nada(f,mulai,lama,keras){
+ const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+mulai;
+ o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(keras,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+lama);
+ o.connect(g).connect(induk);o.start(t);o.stop(t+lama);
+}
+function lonceng(){if(hidup)[523,659,784,988,1175].forEach((f,i)=>nada(f,i*.45,3,.09))}
+setInterval(()=>{if(hidup&&!document.hidden)for(let i=0;i<4;i++)nada(4300,i*.07,.05,.018)},1100);
+$('suara').onclick=e=>{
+ if(!ac){
+  ac=new AudioContext();induk=ac.createGain();induk.connect(ac.destination);
+  const buf=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate),d=buf.getChannelData(0);let l=0;
+  for(let i=0;i<d.length;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*.6}
+  const s=ac.createBufferSource();s.buffer=buf;s.loop=true;s.connect(induk);s.start();
+ }
+ hidup=!hidup;ac.resume();induk.gain.value=hidup?1:0;
+ e.currentTarget.textContent=hidup?'🔊 Suara':'🔇 Suara';e.currentTarget.setAttribute('aria-pressed',hidup);
+};
+
+/* ---------- Animasi ---------- */
+let lalu=0;
+function putar(ms){
+ const dt=Math.min((ms-lalu)/1000,.05);lalu=ms;waktu+=dt;
+ dorong*=1-dt*.7;angin=Math.sin(waktu*.23)*.35+dorong;
+ if(gl){gl.uniform2f(uRes,cL.width,cL.height);gl.uniform1f(uT,waktu);gl.drawArrays(gl.TRIANGLES,0,3)}
+ x.clearRect(0,0,W,H);
+ if(!jatuh&&Math.random()<dt/7)jatuh={x:acak(0,W),y:acak(0,H*.3),u:0};
+ if(jatuh){
+  jatuh.u+=dt;const jx=jatuh.x+jatuh.u*420,jy=jatuh.y+jatuh.u*170,g=x.createLinearGradient(jx-90,jy-36,jx,jy);
+  g.addColorStop(0,'#fff0');g.addColorStop(1,'#fff');x.strokeStyle=g;x.lineWidth=1.6;x.globalAlpha=Math.max(0,1-jatuh.u);
+  x.beginPath();x.moveTo(jx-90,jy-36);x.lineTo(jx,jy);x.stroke();x.globalAlpha=1;if(jatuh.u>1)jatuh=null;
+ }
+ lampion.forEach((o,i)=>{
+  o.y-=o.v*dt;o.x+=(angin*(8+o.d*18)+Math.sin(waktu*.6+o.f)*6)*dt;o.muncul=Math.min(1,o.muncul+dt*.7);
+  if(o.y<-o.l*2){Object.assign(o,baru(false),{d:o.d,l:o.l,v:o.v})}
+  if(o.x<-50)o.x=W+40;if(o.x>W+50)o.x=-40;
+  gambar(polos,o.x,o.y,o.l,Math.sin(waktu*.8+o.f)*.07+angin*.05,o.muncul*(.5+o.d*.5)*Math.min(1,Math.max(0,o.y/(H*.25)+.15)),1);
+ });
+ padang();
+ /* lampion harapan: terbang 38 detik, mengecil lalu menghilang */
+ khusus=khusus.filter(o=>{
+  o.t+=dt;const p=o.t/38;if(p>=1)return false;
+  const naik=Math.pow(p,1.35),l=150*(1-.9*Math.pow(p,.6));
+  gambar(o.img,W/2+Math.sin(o.t*.35)*W*.12*p+angin*30*p,H*.64-naik*H*.62,l,Math.sin(o.t*.7)*.06+angin*.04,p<.6?1:(1-p)/.4,1);
+  return true;
+ });
+ if(siap){
+  panas=Math.max(0,Math.min(1,panas+dt*(tahan?.45:-.3)));
+  gambar(siap,W/2,H*.64-panas*14+Math.sin(waktu*2)*3*panas,150,Math.sin(waktu)*.02,1,.15+.85*panas);
+  tb.firstElementChild.style.width=panas*100+'%';
+  if(panas>=1)lepas();
+ }
+ requestAnimationFrame(putar);
+}
+cL.addEventListener('webglcontextlost',e=>e.preventDefault());
+cL.addEventListener('webglcontextrestored',siapkanGL);
+addEventListener('resize',ukur);
+siapkanGL();ukur();requestAnimationFrame(putar);
+</script>
+</body>
+</html>
