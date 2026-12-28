@@ -46,7 +46,7 @@
             <h2>Lapor Lokasi & Status</h2>
             <span class="badge" id="myNetBadge">—</span>
           </div>
-          <p class="muted">Lokasi & baterai hanya dikirim saat kamu klik tombol di bawah.</p>
+          <p class="muted">Lokasi & baterai hanya dikirim saat kamu klik tombol di bawah atau saat Live Tracking aktif.</p>
           <div class="status-chips" id="statusChips">
             <button type="button" class="chip active" data-status="Aman di tempat">Aman</button>
             <button type="button" class="chip" data-status="Lagi di jalan">Di jalan</button>
@@ -58,6 +58,17 @@
           <button id="btnLocateSend" class="btn primary full" type="button">
             Locate & Lapor Sekarang
           </button>
+
+          <!-- Toggle Live Tracking (Real-time saat tab dibuka) -->
+          <div class="live-track-row">
+            <button id="btnLiveToggle" class="btn ghost full sm live-toggle-btn" type="button">
+              <span class="live-dot" id="liveDot"></span>
+              <span id="liveToggleText">Live Tracking: OFF</span>
+            </button>
+            <p class="muted live-status-note" id="liveStatusNote">
+              Berjalan saat tab terbuka & layar menyala (jeda 20 detik / pindah ≥20 m).
+            </p>
+          </div>
         </div>
 
         <!-- Tombol untuk membuka peta Leaflet -->
@@ -90,7 +101,10 @@
               <span>🌤️ <b data-field="weather">—</b></span>
               <span>📍 <b data-field="coords">—</b></span>
             </div>
-            <a class="btn ghost full sm disabled" data-field="mapLink" target="_blank" rel="noopener">Buka di Maps</a>
+            <div class="card-btn-row">
+              <button type="button" class="btn ghost sm disabled" data-field="forecastBtn">🌤️ Prakiraan</button>
+              <a class="btn ghost sm disabled" data-field="mapLink" target="_blank" rel="noopener">Buka di Maps</a>
+            </div>
           </article>
 
           <article class="card person-card" id="cardDesy">
@@ -105,7 +119,10 @@
               <span>🌤️ <b data-field="weather">—</b></span>
               <span>📍 <b data-field="coords">—</b></span>
             </div>
-            <a class="btn ghost full sm disabled" data-field="mapLink" target="_blank" rel="noopener">Buka di Maps</a>
+            <div class="card-btn-row">
+              <button type="button" class="btn ghost sm disabled" data-field="forecastBtn">🌤️ Prakiraan</button>
+              <a class="btn ghost sm disabled" data-field="mapLink" target="_blank" rel="noopener">Buka di Maps</a>
+            </div>
           </article>
         </div>
       </section>
@@ -152,26 +169,19 @@
             <p class="muted" style="text-align:center">Sejajarkan ikon <b>Ka'bah</b> dan garis merah ke bagian atas HP.</p>
             <div class="compass-wrap">
               <svg id="qiblaSvg" class="qibla-svg" viewBox="0 0 260 260" aria-label="Kompas Kiblat">
-                <!-- Cincin luar -->
                 <circle cx="130" cy="130" r="122" fill="#0f7a44" />
                 <circle cx="130" cy="130" r="112" fill="#f8fafc" />
-                <!-- Dial berputar mengikuti sensor HP -->
                 <g id="qiblaDial" transform="rotate(0 130 130)">
                   <circle cx="130" cy="130" r="76" fill="#d1fae5" opacity="0.7" />
                   <g id="qiblaTicks"></g>
-                  <!-- Huruf Arah Mata Angin -->
                   <text x="130" y="54" text-anchor="middle" font-size="18" font-weight="800" fill="#0f172a">N</text>
                   <text x="208" y="136" text-anchor="middle" font-size="18" font-weight="800" fill="#0f172a">E</text>
                   <text x="130" y="218" text-anchor="middle" font-size="18" font-weight="800" fill="#0f172a">S</text>
                   <text x="52" y="136" text-anchor="middle" font-size="18" font-weight="800" fill="#0f172a">W</text>
-                  <!-- Grup Kiblat (diputar ke derajat kiblat lokal) -->
                   <g id="qiblaPointerGroup" transform="rotate(295 130 130)">
-                    <!-- Garis putus-putus merah ke Ka'bah -->
                     <line x1="130" y1="112" x2="130" y2="42" stroke="#ef4444" stroke-width="3" stroke-dasharray="6 5" />
-                    <!-- Jarum dua warna -->
                     <polygon points="130,96 116,144 130,136" fill="#ef4444" />
                     <polygon points="130,96 144,144 130,136" fill="#b91c1c" />
-                    <!-- Ikon Ka'bah -->
                     <g transform="translate(110, 4)">
                       <rect x="2" y="6" width="36" height="32" rx="4" fill="#111827" stroke="#ffffff" stroke-width="2" />
                       <rect x="2" y="14" width="36" height="5" fill="#facc15" />
@@ -203,7 +213,7 @@
           </div>
         </div>
 
-        <!-- Sub-tab: Tasbih Digital (gaya ring manik-manik) -->
+        <!-- Sub-tab: Tasbih Digital -->
         <div id="ibadah-tasbih" class="subtab-panel">
           <div class="card tasbih-card">
             <div class="card-head" style="width:100%">
@@ -330,7 +340,7 @@
         </div>
       </section>
 
-      <!-- TAB 5: BUKU TABUNGAN BERSAMA (TERPISAH) -->
+      <!-- TAB 5: BUKU TABUNGAN BERSAMA -->
       <section id="tab-tabungan" class="tab-panel">
         <div class="card">
           <div class="card-head">
@@ -372,6 +382,29 @@
         <span>💰</span><small>Tabungan</small>
       </button>
     </nav>
+  </div>
+
+  <!-- Modal Prakiraan Cuaca -->
+  <div id="forecastModal" class="forecast-modal">
+    <div class="forecast-sheet">
+      <div class="card-head">
+        <div>
+          <h2 id="forecastTitle">Prakiraan Cuaca</h2>
+          <p class="muted" id="forecastSubtitle">—</p>
+        </div>
+        <button id="btnCloseForecast" class="icon-btn sm" type="button" aria-label="Tutup">✕</button>
+      </div>
+
+      <div class="forecast-section">
+        <div class="forecast-sec-title">6 Jam ke Depan</div>
+        <div id="forecastHourly" class="forecast-hourly-row"></div>
+      </div>
+
+      <div class="forecast-section">
+        <div class="forecast-sec-title">7 Hari ke Depan</div>
+        <div id="forecastDaily" class="forecast-daily-list"></div>
+      </div>
+    </div>
   </div>
 
   <!-- Custom Toast Container -->
