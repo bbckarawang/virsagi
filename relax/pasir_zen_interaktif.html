@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#e9e5dc">
+<title>Pasir Zen: Terapi Fokus</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#e9e5dc;color:#45423b;font-family:system-ui,sans-serif;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+nav{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:99px;background:rgba(250,248,243,.92);box-shadow:0 4px 18px rgba(60,50,30,.18);white-space:nowrap;transition:opacity .4s}
+nav.redup{opacity:.15;pointer-events:none}
+button{border:0;background:none;color:inherit;font:14px system-ui,sans-serif;min-width:40px;height:40px;padding:0 10px;border-radius:99px;cursor:pointer}
+button[aria-pressed=true]{background:#45423b;color:#faf8f3}
+button:focus-visible{outline:2px solid #45423b}
+#awal{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:32px;text-align:center;background:rgba(233,229,220,.88)}
+#awal[hidden]{display:none}
+h1{font:400 34px Georgia,serif}
+p{max-width:30ch;line-height:1.6}
+#mulai{background:#45423b;color:#faf8f3;padding:0 32px;height:48px;font-size:16px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Kanvas pasir"></canvas>
+<nav id="bar">
+  <button data-n="1" aria-label="Satu jari">│</button>
+  <button data-n="3" aria-pressed="true" aria-label="Garu tiga gigi">│││</button>
+  <button data-n="5" aria-label="Garu lima gigi">│││││</button>
+  <button id="rata">Ratakan</button>
+  <button id="suara" aria-pressed="true">Suara</button>
+  <button id="penuh" aria-label="Layar penuh">⛶</button>
+</nav>
+<div id="awal">
+  <h1>Pasir Zen</h1>
+  <p>Geser perlahan untuk menggaru pasir. Ketuk sekali untuk membuat riak. Bernapaslah mengikuti gerakan tangan.</p>
+  <button id="mulai">Mulai</button>
+</div>
+<script>
+const $=id=>document.getElementById(id), cv=$('c'), bar=$('bar');
+const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
+if(!gl||!gl.getExtension('EXT_color_buffer_float')){
+  document.querySelector('#awal p').textContent='Perangkat ini belum mendukung WebGL2. Buka file ini dengan Chrome atau Samsung Internet versi terbaru.';
+  $('mulai').hidden=true; throw new Error('WebGL2');
+}
+
+const VS=`#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
+
+// Garu: mengubah peta ketinggian pasir
+const BRUSH=`#version 300 es
+precision highp float;
+uniform sampler2D h;uniform vec2 a,b;uniform float W,S,mode,first;
+out vec4 o;
+void main(){
+  float v=texelFetch(h,ivec2(gl_FragCoord.xy),0).r;
+  if(mode>.5){o=vec4(v*.86);return;}
+  vec2 p=gl_FragCoord.xy,d=b-a;float L=length(d);
+  float t=L>0.?dot(p-a,d)/(L*L):0.;
+  if(t<0.&&first<.5){o=vec4(v);return;}
+  float r=length(p-a-d*clamp(t,0.,1.));
+  float m=1.-smoothstep(W-S*.35,W,r);
+  float target=-cos(6.28318*r/S)*.8;
+  target+=exp(-pow((r-W+S*.2)/(S*.22),2.))*.5;
+  o=vec4(mix(v,target,m));
+}`;
+
+// Tampilan: cahaya rendah, bayangan alur, butiran pasir
+const VIEW=`#version 300 es
+precision highp float;
+uniform sampler2D h;uniform vec2 res;uniform float px,S;
+out vec4 o;
+float H(vec2 p){return texture(h,p/res).r;}
+float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){
+  vec2 p=gl_FragCoord.xy;float e=1.5*px,k=S*.2;
+  float v=H(p);
+  vec2 g=vec2(H(p+vec2(e,0))-H(p-vec2(e,0)),H(p+vec2(0,e))-H(p-vec2(0,e)))/(2.*e)*k;
+  vec2 grain=floor(p/(px*.9));
+  vec3 n=normalize(vec3(-g+(vec2(rnd(grain),rnd(grain+7.))-.5)*.22,1));
+  vec3 l=normalize(vec3(-.6,.65,.55));
+  float diff=max(dot(n,l),0.);
+  float shade=0.;
+  for(int i=1;i<=4;i++){float s=float(i)*S*.13;shade=max(shade,(H(p+l.xy*s)-v)*.35-float(i)*.04);}
+  vec3 col=mix(vec3(.66,.65,.66),vec3(1.,.98,.94),diff*1.12);
+  col*=1.-clamp(shade,0.,.3);
+  col*=.97+.03*clamp(v,-1.,1.);
+  col+=(rnd(grain+3.)-.5)*.07+step(.996,rnd(grain+11.))*.12*diff;
+  col*=1.-.12*pow(length(p/res-.5),2.);
+  o=vec4(col,1);
+}`;
+
+function program(fs){
+  const pr=gl.createProgram();
+  for(const [type,src] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,fs]]){
+    const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);gl.attachShader(pr,s);
+  }
+  gl.linkProgram(pr);
+  const u={};
+  for(const n of ['a','b','W','S','mode','first','res','px'])u[n]=gl.getUniformLocation(pr,n);
+  return {pr,u};
+}
+const brush=program(BRUSH), view=program(VIEW);
+let W=0,H=0,dpr=1,A,B,gigi=3,ratakan=0,dirty=true;
+
+function target(){
+  const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texStorage2D(gl.TEXTURE_2D,1,gl.R16F,W,H);
+  for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+  return {tex,fb};
+}
+const spacing=()=>17*dpr;
+const radius=()=>gigi===1?spacing()*.9:spacing()*gigi/2;
+
+function stroke(a,b,first,flat){
+  const R=radius()+2;
+  const x0=flat?0:Math.max(0,Math.floor(Math.min(a[0],b[0])-R));
+  const y0=flat?0:Math.max(0,Math.floor(Math.min(a[1],b[1])-R));
+  const x1=flat?W:Math.min(W,Math.ceil(Math.max(a[0],b[0])+R));
+  const y1=flat?H:Math.min(H,Math.ceil(Math.max(a[1],b[1])+R));
+  if(x1<=x0||y1<=y0)return;
+  gl.useProgram(brush.pr);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,B.fb);gl.viewport(0,0,W,H);
+  gl.bindTexture(gl.TEXTURE_2D,A.tex);
+  gl.enable(gl.SCISSOR_TEST);gl.scissor(x0,y0,x1-x0,y1-y0);
+  const u=brush.u;
+  gl.uniform2fv(u.a,a);gl.uniform2fv(u.b,b);gl.uniform1f(u.W,radius());gl.uniform1f(u.S,spacing());
+  gl.uniform1f(u.mode,flat?1:0);gl.uniform1f(u.first,first?1:0);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,B.fb);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,A.fb);
+  gl.blitFramebuffer(x0,y0,x1,y1,x0,y0,x1,y1,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+  gl.disable(gl.SCISSOR_TEST);dirty=true;
+}
+
+function contoh(){
+  const g=gigi;gigi=5;
+  let prev;
+  for(let i=0;i<=60;i++){
+    const t=i/60,q=[W*(-.1+1.2*t),H*(.62+.09*Math.sin(t*6))];
+    if(prev)stroke(prev,q,i===1);
+    prev=q;
+  }
+  const c=[W*.6,H*.3];stroke(c,c,true);
+  gigi=g;
+}
+
+function resize(){
+  dpr=Math.min(devicePixelRatio||1,2);
+  const w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);
+  if(!w||!h||(w===W&&h===H))return;
+  const old=A,ow=W,oh=H;
+  if(B){gl.deleteTexture(B.tex);gl.deleteFramebuffer(B.fb);}
+  W=cv.width=w;H=cv.height=h;A=target();B=target();
+  if(old){
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,old.fb);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,A.fb);
+    gl.blitFramebuffer(0,0,ow,oh,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+    gl.deleteTexture(old.tex);gl.deleteFramebuffer(old.fb);
+  }else contoh();
+  dirty=true;
+}
+
+// Suara gesekan, disintesis langsung (tanpa file audio)
+let ac,desir,butir,filter,bunyi=true,energi=0;
+function audio(){
+  if(ac){if(ac.state!=='running')ac.resume();return;}
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  ac=new AC();
+  const loop=(fill,type,freq,q)=>{
+    const buf=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate),d=buf.getChannelData(0);
+    fill(d);
+    const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
+    src.buffer=buf;src.loop=true;f.type=type;f.frequency.value=freq;f.Q.value=q;g.gain.value=0;
+    src.connect(f).connect(g).connect(ac.destination);src.start();
+    return {g,f};
+  };
+  const s=loop(d=>{let l=0;for(let i=0;i<d.length;i++){l=.6*l+.4*(Math.random()*2-1);d[i]=l;}},'bandpass',2200,.6);
+  desir=s.g;filter=s.f;
+  butir=loop(d=>{let e=0;for(let i=0;i<d.length;i++){if(Math.random()<.004)e=Math.random();d[i]=(Math.random()*2-1)*e;e*=.96;}},'highpass',3500,.5).g;
+}
+
+const jari=new Map();
+const pos=e=>[e.clientX*dpr,H-e.clientY*dpr];
+cv.addEventListener('pointerdown',e=>{
+  if(e.button>0)return;
+  audio();cv.setPointerCapture(e.pointerId);
+  const p=pos(e);jari.set(e.pointerId,{p,t:e.timeStamp,awal:p,first:true});
+  bar.classList.add('redup');
+});
+cv.addEventListener('pointermove',e=>{
+  const s=jari.get(e.pointerId);if(!s)return;
+  const list=e.getCoalescedEvents?e.getCoalescedEvents():[];
+  for(const ev of list.length?list:[e]){
+    const q=pos(ev),dist=Math.hypot(q[0]-s.p[0],q[1]-s.p[1]);
+    if(dist<3*dpr)continue;
+    stroke(s.p,q,s.first);
+    const speed=dist/dpr/Math.max(8,ev.timeStamp-s.t);
+    energi=Math.max(energi,Math.min(1,.2+speed*.7));
+    s.p=q;s.t=ev.timeStamp;s.first=false;
+  }
+});
+function lepas(e){
+  const s=jari.get(e.pointerId);if(!s)return;
+  if(s.first&&e.type==='pointerup'){stroke(s.p,s.p,true);energi=.5;}
+  jari.delete(e.pointerId);audio();
+  if(!jari.size)bar.classList.remove('redup');
+}
+cv.addEventListener('pointerup',lepas);
+cv.addEventListener('pointercancel',lepas);
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{
+  gigi=+b.dataset.n;
+  document.querySelectorAll('[data-n]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+});
+$('rata').onclick=()=>{audio();ratakan=40;};
+$('suara').onclick=e=>{audio();bunyi=!bunyi;e.currentTarget.setAttribute('aria-pressed',bunyi);};
+$('penuh').onclick=()=>{
+  if(document.fullscreenElement)document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.().catch(()=>{});
+};
+$('mulai').onclick=()=>{audio();$('awal').hidden=true;};
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume();});
+cv.addEventListener('webglcontextlost',e=>e.preventDefault());
+cv.addEventListener('webglcontextrestored',()=>location.reload());
+addEventListener('resize',resize);
+
+function frame(){
+  if(ratakan){
+    stroke([0,0],[0,0],false,true);ratakan--;
+    energi=Math.max(energi,.45*ratakan/40);
+  }
+  if(ac){
+    const t=ac.currentTime,v=bunyi?energi:0;
+    desir.gain.setTargetAtTime(v*.22,t,.05);
+    butir.gain.setTargetAtTime(v*.3,t,.03);
+    filter.frequency.setTargetAtTime(1400+v*2200,t,.08);
+  }
+  energi*=.88;
+  if(dirty){
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);
+    gl.useProgram(view.pr);gl.bindTexture(gl.TEXTURE_2D,A.tex);
+    gl.uniform2f(view.u.res,W,H);gl.uniform1f(view.u.px,dpr);gl.uniform1f(view.u.S,spacing());
+    gl.drawArrays(gl.TRIANGLES,0,3);dirty=false;
+  }
+  requestAnimationFrame(frame);
+}
+resize();frame();
+</script>
+</body>
+</html>
