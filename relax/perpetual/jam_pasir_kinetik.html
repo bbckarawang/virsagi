@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c120b">
+<title>Jam Pasir Kinetik</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#1c120b;color:#f4e6cc;font-family:system-ui,sans-serif;user-select:none}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+#stage{flex:1;min-height:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));width:100%;max-width:520px;margin:0 auto}
+button{min-height:50px;border:1px solid #f4e6cc40;border-radius:25px;background:#ffffff0d;color:inherit;font:500 12px system-ui,sans-serif}
+button:active{background:#ffffff26}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<nav>
+<button id="dur">1 menit</button>
+<button id="flip">Balik</button>
+<button id="sound">Suara: mati</button>
+<button id="full">Layar penuh</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),stage=$('stage');
+if(!window.THREE){stage.innerHTML='<p style="padding:24px">Perlu internet untuk memuat grafis 3D. Sambungkan lalu muat ulang.</p>';throw 0}
+const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),rand=(a,z)=>a+Math.random()*(z-a),ease=u=>u*u*(3-2*u),PI=Math.PI;
+const ren=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+ren.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
+ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.1;
+stage.appendChild(ren.domElement);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,100);
+function tex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t}
+
+// latar: ruang baca dengan cahaya jendela, di luar fokus
+scene.background=tex(512,1024,(g,w,h)=>{
+  let s=g.createRadialGradient(40,190,20,200,380,800);s.addColorStop(0,'#8d6d45');s.addColorStop(.4,'#38251a');s.addColorStop(1,'#0e0806');g.fillStyle=s;g.fillRect(0,0,w,h);
+  g.filter='blur(9px)';g.fillStyle='#e8c98a66';for(let i=0;i<2;i++)for(let j=0;j<3;j++)g.fillRect(14+i*48,90+j*78,40,68);
+  for(let i=0;i<26;i++){g.fillStyle=['#4b2115','#21382c','#513b1c','#2a1b2c'][i%4];g.fillRect(300+(i%13)*18,i<13?190:330,15,rand(70,105))}
+});
+const env=new T.Scene();env.background=new T.Color(0x3a2a1c);
+[[0xffdfae,-8,5,5,7],[0xffffff,6,7,6,3],[0x8fa4c8,9,1,-4,4],[0x2a170c,0,-10,0,16]].forEach(([c,x,y,z,s])=>{
+  const m=new T.Mesh(new T.SphereGeometry(s/2,16,12),new T.MeshBasicMaterial({color:c}));m.position.set(x,y,z);env.add(m)});
+scene.environment=new T.PMREMGenerator(ren).fromScene(env,.03).texture;
+
+const M=o=>new T.MeshStandardMaterial(o),brass=M({color:0xc8a055,metalness:1,roughness:.3});
+function add(geo,mat,x=0,y=0,z=0,p=scene){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+const cyl=(a,b,h)=>new T.CylinderGeometry(a,b,h,64);
+const wood=tex(512,512,(g,w,h)=>{g.fillStyle='#6b3a1d';g.fillRect(0,0,w,h);for(let i=0;i<220;i++){g.strokeStyle=Math.random()<.6?'#2a110666':'#b8774133';g.lineWidth=rand(1,4);const y=rand(0,h);g.beginPath();g.moveTo(0,y);g.bezierCurveTo(170,y+rand(-14,14),340,y+rand(-14,14),w,y);g.stroke()}});
+add(new T.BoxGeometry(30,.5,9),M({map:wood,roughness:.38}),0,-3,0);
+[[0x4a2016,-2.9,-2.56,3,.38,0.15],[0x243a2c,-2.85,-2.19,2.7,.36,-.1]].forEach(([c,x,y,w,t,r])=>{
+  const g=new T.Group();g.position.set(x,y,-2.2);g.rotation.y=r;scene.add(g);
+  add(new T.BoxGeometry(w,t,1.8),M({color:c,roughness:.6}),0,0,0,g);add(new T.BoxGeometry(w-.1,t*.7,1.82),M({color:0xcdbb92,roughness:.9}),.12,0,0,g)});
+add(cyl(.28,.32,1.1),M({color:0xe8d8b0,roughness:.6}),2.5,-2.2,-1.6);
+const flame=add(new T.SphereGeometry(.1,16,12),new T.MeshBasicMaterial({color:0xffc45a}),2.5,-1.45,-1.6);
+const candle=new T.PointLight(0xff9a3c,.9,9);candle.position.set(2.5,-1.3,-1.2);scene.add(candle);
+scene.add(new T.HemisphereLight(0xffe9c8,0x241408,.55));
+const sun=new T.DirectionalLight(0xffdca8,1.5);sun.position.set(-6,7,5);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.001;
+Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6});scene.add(sun);
+
+// jam: rangka kuningan dan kaca
+const glassG=new T.Group();scene.add(glassG);
+for(const s of [-1,1]){
+  add(cyl(1.95,1.95,.16),brass,0,s*2.67,0,glassG);add(cyl(1.08,1.08,.18),brass,0,s*2.5,0,glassG);
+  const t=add(new T.TorusGeometry(1.95,.055,10,96),brass,0,s*2.67,0,glassG);t.rotation.x=PI/2;
+}
+for(const a of [-PI/2,PI/6,PI*5/6]){
+  const X=1.72*Math.cos(a),Z=1.72*Math.sin(a);
+  add(cyl(.075,.075,5.3),brass,X,0,Z,glassG);
+  for(const y of [-2.5,-1.6,1.6,2.5]){const k=add(new T.SphereGeometry(.14,24,16),brass,X,y,Z,glassG);k.scale.y=.6}
+}
+add(new T.TorusGeometry(.11,.045,12,40),brass,0,0,0,glassG).rotation.x=PI/2;
+function half(d){
+  if(d<1.45)return .075+1.375*ease(d/1.45);
+  if(d<1.8)return 1.45;
+  return 1.45*Math.sqrt(Math.max(0,1-((d-1.8)/.75)**2));
+}
+const prof=[];for(let i=-48;i<=48;i++){const d=Math.abs(i)/20;prof.push(new T.Vector2(half(d)+.015,i/20))}
+const glass=new T.Mesh(new T.LatheGeometry(prof,96),new T.ShaderMaterial({transparent:true,depthWrite:false,
+vertexShader:'varying vec3 n,v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=-p.xyz;gl_Position=projectionMatrix*p;}',
+fragmentShader:`varying vec3 n,v;void main(){
+  vec3 N=normalize(n),E=normalize(v);if(dot(N,E)<0.)N=-N;
+  float f=pow(1.-dot(N,E),3.);vec3 R=reflect(-E,N);
+  float s=pow(max(dot(R,normalize(vec3(-.6,.45,.65))),0.),60.)+.6*pow(max(dot(R,normalize(vec3(.75,.2,.6))),0.),130.);
+  float strip=smoothstep(.1,.02,abs(R.x+.62))*smoothstep(.8,.3,abs(R.y));
+  float a=clamp(.025+.55*f+s+.22*strip,0.,.9);
+  gl_FragColor=vec4(mix(vec3(.85,.9,.9),vec3(1.,.96,.88),s),a);}`}));
+glass.renderOrder=2;glassG.add(glass);
+
+// butiran: tekstur warna dan kekasaran pasir
+const speck=tex(256,256,(g,w,h)=>{const im=g.createImageData(w,h);for(let i=0;i<w*h*4;i+=4){const v=Math.random()<.04?255:150+Math.random()*90;im.data.set([v,v,v,255],i)}g.putImageData(im,0,0)});
+speck.wrapS=speck.wrapT=T.RepeatWrapping;
+const sandMat=M({map:speck,bumpMap:speck,bumpScale:.012,vertexColors:true,roughness:.95,metalness:0,side:T.DoubleSide,envMapIntensity:.35});
+const N=6,A=96,TAN=.65;
+let pal=Array.from({length:6},()=>new T.Color('#c49a5c').convertSRGBToLinear());
+let layers;
+function mountains(){
+  let sum=Array(A+1).fill(.02);layers=[];
+  for(let k=0;k<N;k++){
+    const peaks=Array.from({length:k<3?4:3},()=>[rand(0,2*PI),rand(.35,.8),rand(.08,k>1?.34:.2)]),ph=rand(0,7);
+    sum=sum.map((v,i)=>{
+      const a=i/A*2*PI;let m=0;
+      peaks.forEach(([c,w,t])=>{const d=Math.abs(Math.atan2(Math.sin(a-c),Math.cos(a-c)));m=Math.max(m,t*Math.max(0,1-d/w)**1.2)});
+      return v+.06+m*.7+.012*Math.sin(a*13+ph)+.007*Math.sin(a*29+ph);
+    });
+    layers.push(sum);
+  }
+}
+function sheet(rows){
+  const n=(A+1)*(rows+1),g=new T.BufferGeometry(),idx=[];
+  for(const [k,s] of [['position',3],['color',3],['uv',2]])g.setAttribute(k,new T.BufferAttribute(new Float32Array(n*s),s));
+  for(let j=0;j<rows;j++)for(let i=0;i<A;i++){const a=j*(A+1)+i,b=a+A+1;idx.push(a,b,a+1,a+1,b,b+1)}
+  g.setIndex(idx);
+  const m=add(g,sandMat,0,0,0,glassG);m.frustumCulled=false;m.rows=rows;return m;
+}
+function fill(m,fn){
+  const g=m.geometry,P=g.attributes.position,C=g.attributes.color,U=g.attributes.uv;
+  for(let j=0;j<=m.rows;j++)for(let i=0;i<=A;i++){
+    const n=j*(A+1)+i,a=i/A*2*PI,[r,y,col,u,v]=fn(i,j/m.rows,a);
+    P.setXYZ(n,r*Math.cos(a),y,r*Math.sin(a));C.setXYZ(n,col.r,col.g,col.b);U.setXY(n,u,v);
+  }
+  P.needsUpdate=C.needsUpdate=U.needsUpdate=true;g.computeVertexNormals();
+}
+const botTop=sheet(24),botSide=sheet(70),upTop=sheet(24),upSide=sheet(60),upUnder=sheet(10);
+let p=0;
+const fr=()=>Math.max(0,Math.min(1,p*N-Math.min(N-1,p*N|0)));
+const cur=()=>Math.min(N-1,p*N|0);
+function edge(i){const k=cur(),a=k?layers[k-1][i]:.01;return a+(layers[k][i]-a)*fr()}
+const cone=()=>Math.min(.5,p*4);
+const inner=(u)=>half(2.4-u)-.02;
+// tinggi permukaan timbunan bawah pada jarak r dari pusat
+function pile(r,i){const e=edge(i),R=inner(e);const t=Math.min(1,r/R);return -2.4+mean+(e-mean)*t*t+cone()*(1-t)**1.15}
+let mean=.01;
+function lowerSand(){
+  const k=cur();
+  mean=0;for(let i=0;i<A;i++)mean+=edge(i)/A;
+  fill(botTop,(i,v,a)=>{const e=edge(i),r=inner(e)*v;
+    return [r,pile(r,i)+.008*Math.sin(r*23+a*7)*v*(1-v),pal[k],r*Math.cos(a)*.9,r*Math.sin(a)*.9]});
+  fill(botSide,(i,v,a)=>{const u=edge(i)*v;let n=0;while(n<k&&u>layers[n][i])n++;
+    return [inner(u),-2.4+u,pal[n],i/A*8,u*.9]});
+}
+// pasir atas: lo..hi diukur dari leher, dengan kawah di tengah
+function upperSand(lo,hi){
+  const colAt=d=>pal[Math.min(N-1,(p+Math.max(0,d/1.75)**1.4)*N|0)];
+  // permukaan datar dengan corong di tengah, tempat pasir tersedot ke leher
+  const dip=lo>.01?0:Math.min(.45,hi*.5,p*6),e=hi;
+  const H=r=>hi-dip*Math.max(0,1-r/(dip/TAN||1));
+  fill(upTop,(i,v,a)=>{const r=Math.max(0,half(e)-.02)*v;return [r,H(r),colAt(H(r)),r*Math.cos(a)*.9,r*Math.sin(a)*.9]});
+  fill(upSide,(i,v)=>{const d=lo+(e-lo)*v;return [Math.max(.02,half(d)-.02),d,colAt(d+.04*Math.sin(i/A*2*PI*3)),i/A*8,d*.9]});
+  fill(upUnder,(i,v,a)=>{const r=(half(lo)-.02)*v;return [r,lo,colAt(lo),r*Math.cos(a)*.9,r*Math.sin(a)*.9]});
+}
+
+// butiran jatuh: gravitasi, pantulan, lalu meluncur di lereng
+const G=2600,pos=new Float32Array(G*3),col=new Float32Array(G*3),grains=Array.from({length:G},()=>({on:false}));
+const gg=new T.BufferGeometry();gg.setAttribute('position',new T.BufferAttribute(pos,3));gg.setAttribute('color',new T.BufferAttribute(col,3));
+const pts=new T.Points(gg,new T.PointsMaterial({size:.027,vertexColors:true}));pts.frustumCulled=false;glassG.add(pts);
+let acc=0;
+function fall(dt,flow){
+  acc+=flow?dt*1900:0;
+  grains.forEach((q,n)=>{
+    if(!q.on&&acc>=1){acc--;const a=rand(0,7),r=Math.sqrt(Math.random())*.028,c=pal[cur()],s=rand(.75,1.3);
+      Object.assign(q,{on:true,x:r*Math.cos(a),y:-rand(0,.08),z:r*Math.sin(a),vx:rand(-.025,.025),vy:-rand(.5,.8),vz:rand(-.025,.025),hit:0,life:0});
+      col.set([c.r*s,c.g*s,c.b*s],n*3)}
+    if(q.on){
+      q.vy-=6.5*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;
+      const r=Math.hypot(q.x,q.z),i=Math.round((Math.atan2(q.z,q.x)/(2*PI)+1)%1*A),floor=pile(r,i);
+      if(q.y<=floor){
+        q.y=floor+.008;
+        if(!q.hit){q.hit=1;const a=rand(0,7),s=rand(.08,.55);q.vx=Math.cos(a)*s;q.vz=Math.sin(a)*s;q.vy=rand(.1,.75)}
+        else{q.vy=0;const k=1-dt*2.5;q.vx*=k;q.vz*=k;if(r>.001){q.vx+=q.x/r*dt*.5;q.vz+=q.z/r*dt*.5}}
+      }
+      if(q.hit&&((q.life+=dt)>rand(.5,1.4)||r>inner(edge(i))-.02))q.on=false;
+    }
+    pos.set(q.on?[q.x,q.y,q.z]:[0,-9,0],n*3);
+  });
+  acc=Math.min(acc,40);
+  gg.attributes.position.needsUpdate=gg.attributes.color.needsUpdate=true;
+}
+
+const durs=[['1 menit',60],['3 menit',180],['5 menit',300],['30 detik',30]];
+let di=0,mode='run',mt=0,last=0,time=0,audio=null,gain,on=false,lock=null,yaw=0,drag=null,dist=20;
+function resize(){
+  const w=stage.clientWidth,h=stage.clientHeight,k=Math.tan(16*PI/180);
+  ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+  dist=Math.max(2.3/(k*cam.aspect),3.5/k)+1;
+}
+new ResizeObserver(resize).observe(stage);
+function chime(){
+  if(!on)return;const n=audio.currentTime;
+  [523,784,1046].forEach((f,i)=>{const o=audio.createOscillator(),a=audio.createGain(),s=n+i*.18;o.frequency.value=f;
+    a.gain.setValueAtTime(0,s);a.gain.linearRampToValueAtTime(.08,s+.02);a.gain.exponentialRampToValueAtTime(.001,s+1.4);
+    o.connect(a).connect(audio.destination);o.start(s);o.stop(s+1.5)});
+}
+function draw(now){
+  const dt=last?Math.min((now-last)/1000,.033):0;last=now;time+=dt;mt+=dt;
+  let turn=0,lift=0;
+  if(mode==='run'){p=Math.min(1,p+dt/durs[di][1]);if(p>=1){mode='hold';mt=0}}
+  if(mode==='hold'&&mt>4){mode='turn';mt=0;chime()}
+  if(mode==='turn'){
+    const u=Math.min(1,mt/3);turn=ease(u)*PI;lift=Math.sin(u*PI)*.9;
+    if(u===1){mode='settle';mt=0;turn=lift=0;pal=[...pal].reverse();p=0;mountains()}
+  }
+  const settling=mode==='settle';
+  if(settling){
+    const e=Math.min(1,(mt/1.6)**2);upperSand(1.35*(1-e),2.35-.6*e);
+    if(e===1){mode='run';mt=0}
+  }else if(mode!=='turn'){
+    if(p<1)upperSand(0,1.75*(1-p)**.7+.02);
+    lowerSand();
+  }
+  upTop.visible=upSide.visible=upUnder.visible=p<.995&&mode!=='turn'&&mode!=='hold';
+  botTop.visible=botSide.visible=!settling&&p>.001;
+  fall(dt,mode==='run'&&p<.99);pts.visible=mode==='run'||mode==='hold';
+  glassG.rotation.z=turn;glassG.position.y=lift;
+  const f=.85+.15*Math.sin(time*13)*Math.sin(time*7.3);candle.intensity=f;flame.scale.set(1,1.8*f,1);
+  cam.position.set(dist*Math.sin(yaw)*.987,-.1+dist*.16,dist*Math.cos(yaw)*.987);cam.lookAt(0,-.1,0);
+  if(gain)gain.gain.setTargetAtTime(on&&mode==='run'?.05:0,audio.currentTime,.3);
+  ren.render(scene,cam);requestAnimationFrame(draw);
+}
+const cv=ren.domElement;
+cv.onpointerdown=e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(drag===null)return;yaw=Math.max(-.9,Math.min(.9,yaw-(e.clientX-drag)*.006));drag=e.clientX};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+$('dur').onclick=e=>{di=(di+1)%durs.length;e.target.textContent=durs[di][0]};
+// tombol Balik hanya bekerja saat pasir sedang mengalir
+$('flip').onclick=()=>{if(mode==='run'){p=1;mode='hold';mt=3.5}};
+$('sound').onclick=e=>{
+  on=!on;
+  if(!audio){
+    audio=new AudioContext();gain=audio.createGain();gain.gain.value=0;
+    const n=audio.createBufferSource(),f=audio.createBiquadFilter(),buf=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    n.buffer=buf;n.loop=true;f.type='bandpass';f.frequency.value=3800;f.Q.value=.7;
+    n.connect(f).connect(gain).connect(audio.destination);n.start();
+  }
+  audio.resume();e.target.textContent='Suara: '+(on?'hidup':'mati');
+};
+$('full').onclick=()=>{
+  if(document.fullscreenElement)document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.().catch(()=>{});
+};
+document.onfullscreenchange=()=>$('full').textContent=document.fullscreenElement?'Keluar':'Layar penuh';
+async function awake(){try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('pointerdown',awake);
+document.addEventListener('visibilitychange',()=>{last=0;if(!document.hidden)awake()});
+mountains();resize();awake();requestAnimationFrame(draw);
+</script>
+</body>
+</html>

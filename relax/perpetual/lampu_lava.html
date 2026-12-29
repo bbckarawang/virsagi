@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#100b14">
+<title>Lampu Lava</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#100b14;color:#f2e8ea;font-family:system-ui,sans-serif;user-select:none}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+canvas{flex:1;min-height:0;width:100%;display:block;touch-action:none}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));width:100%;max-width:520px;margin:0 auto}
+button{min-height:50px;border:1px solid #ffffff2b;border-radius:25px;background:#ffffff0d;color:inherit;font:500 12px system-ui,sans-serif}
+button:active{background:#ffffff26}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Lampu lava"></canvas>
+<nav>
+<button id="color">Warna: jingga</button>
+<button id="heat">Gerak: pelan</button>
+<button id="sound">Suara: mati</button>
+<button id="full">Layar penuh</button>
+</nav>
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 res;uniform float time;uniform vec3 b[14],c1,c2;
+
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+1.),f.x),f.y);}
+float rect(vec2 p,vec2 c,vec2 s){vec2 d=abs(p-c)-s;return smoothstep(.006,-.006,max(d.x,d.y));}
+float width(float y){float u=(y+.55)/1.4;return mix(.31,.165,u)+.035*sin(u*3.1416);}
+vec3 metal(float u,float y){ // krom melengkung yang memantulkan lampu
+  float s=.05+.5*pow(max(0.,1.-abs(u+.5)*3.),2.)+.25*pow(max(0.,1.-abs(u-.65)*5.),2.)+.08*(1.-u*u);
+  return vec3(s)*vec3(.95,.93,1.)+c1*.22*smoothstep(.4,1.,abs(u))+.015*ns(vec2(u*3.,y*300.));
+}
+void main(){
+  float sc=min(res.x/1.35,res.y/2.35);
+  vec2 p=(gl_FragCoord.xy-.5*res)/sc;
+  vec3 mid=mix(c1,c2,.5);
+  // dinding kamar dan cahaya lampu
+  vec3 col=vec3(.045,.035,.06)*(.9+.2*ns(p*90.))+mid*.22*exp(-2.6*length((p-vec2(0.,.1))*vec2(1.3,.8)));
+  // jendela malam berhujan di kiri, bingkai foto di kanan
+  float win=rect(p,vec2(-.82,.5),vec2(.34,.55));
+  if(win>0.){
+    vec3 sky=mix(vec3(.08,.11,.2),vec3(.02,.03,.09),p.y);
+    for(int i=0;i<12;i++){float f=float(i);vec2 q=vec2(-1.1+hs(vec2(f,1.))*.55,.05+hs(vec2(f,2.))*.35);
+      sky+=mix(vec3(.9,.6,.25),vec3(.3,.55,.9),step(.6,hs(vec2(f,3.))))*.22*smoothstep(.04,.01,length(p-q));}
+    float rain=step(.93,ns(vec2(p.x*90.+p.y*8.,p.y*7.+time*5.)));
+    sky+=rain*.09;
+    if(abs(p.x+.82)<.012||abs(p.y-.52)<.012)sky=vec3(.09,.06,.07);
+    col=mix(col,sky,win);
+  }
+  col=mix(col,vec3(.1,.06,.045)+mid*.05,rect(p,vec2(.58,.55),vec2(.17,.23)));
+  col=mix(col,vec3(.03,.04,.07)+vec3(.12,.07,.09)*smoothstep(.09,.07,length(p-vec2(.58,.58))),rect(p,vec2(.58,.55),vec2(.14,.2)));
+  // meja kayu dengan pantulan cahaya
+  if(p.y<-1.){
+    float z=.12/(-.92-p.y);
+    float g=ns(vec2(p.x*z*3.,z*40.))*.6+ns(vec2(p.x*z*12.,z*130.))*.4;
+    col=mix(vec3(.055,.026,.012),vec3(.15,.075,.032),g);
+    col+=mid*.4*exp(-9.*dot((p-vec2(0.,-1.03))*vec2(1.,3.5),(p-vec2(0.,-1.03))*vec2(1.,3.5)));
+    col*=1.-.75*exp(-120.*(p.y+1.015)*(p.y+1.015))*smoothstep(.46,.3,abs(p.x));
+    col+=vec3(.05)*smoothstep(.012,0.,abs(p.y+1.003));
+  }
+  // buku di meja
+  col=mix(col,vec3(.14,.035,.045),rect(p,vec2(.57,-.96),vec2(.18,.035)));
+  col=mix(col,vec3(.04,.09,.1),rect(p,vec2(.59,-.895),vec2(.15,.03)));
+
+  float w=width(p.y);
+  if(p.y>-.55&&p.y<.85&&abs(p.x)<w){
+    float u=p.x/w;
+    vec3 liq=mix(c1*.5,c2*.16,smoothstep(-.55,.85,p.y));
+    float f=0.;vec2 gr=vec2(0.);
+    for(int i=0;i<14;i++){
+      vec2 d=p-b[i].xy;d.y*=.9;
+      float q=dot(d,d)+.0001,v=b[i].z*b[i].z/q;
+      v*=v;f+=v;gr-=4.*v*d/q;
+    }
+    float lo=max(p.y+.55,.004),hi=max(.85-p.y,.004);
+    float a=pow((.085+.012*sin(p.x*17.+time*.6))/lo,4.),t=pow(.035/hi,4.);
+    f+=a+t;gr.y+=-4.*a/lo+4.*t/hi;
+    liq+=mix(c1,c2,.3)*.18*smoothstep(.25,1.,f);
+    float h=sqrt(clamp(1.-1./sqrt(max(f,1.)),0.,1.));
+    vec3 n=normalize(vec3(-gr/(length(gr)+.001)*(1.-h),h+.12));
+    vec3 wax=mix(c1,c2,smoothstep(-.4,.65,p.y));
+    wax*=.55+.45*max(dot(n,normalize(vec3(0.,-.8,.6))),0.)+.6*exp(-(p.y+.55)*3.);
+    wax+=pow(max(dot(n,normalize(vec3(-.55,.45,.7))),0.),30.)*.55;
+    liq=mix(liq,wax,smoothstep(.93,1.07,f));
+    // lengkung kaca
+    liq*=1.-.55*pow(abs(u),5.);
+    liq+=.3*pow(max(0.,1.-abs(u+.66)*7.),2.)+.12*pow(max(0.,1.-abs(u-.78)*11.),2.)+mid*.25*pow(abs(u),12.);
+    col=liq;
+  }
+  // tutup dan alas logam
+  if(p.y>=.85&&p.y<1.05){float m=mix(.172,.11,(p.y-.85)/.2);if(abs(p.x)<m)col=metal(p.x/m,p.y);}
+  if(p.y>-1.01&&p.y<=-.55){
+    float u=(p.y+1.01)/.46,m=u<.55?mix(.39,.215,u/.55):mix(.215,.318,(u-.55)/.45);
+    if(abs(p.x)<m){col=metal(p.x/m,p.y);col*=1.-.5*smoothstep(.012,0.,abs(u-.55)*.46);
+      col+=c1*.5*smoothstep(.02,0.,abs(p.y+.56));}
+  }
+  col+=(hs(gl_FragCoord.xy+time)-.5)/200.;
+  gl_FragColor=vec4(col,1.);
+}
+</script>
+<script>
+const $=id=>document.getElementById(id),c=$('c'),gl=c.getContext('webgl',{powerPreference:'high-performance'});
+function fail(m){document.body.innerHTML='<p style="margin:auto;padding:24px">'+m+'</p>';throw m}
+if(!gl)fail('WebGL tidak aktif. Muat ulang halaman di Chrome.');
+const pr=gl.createProgram();
+[[gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'],[gl.FRAGMENT_SHADER,$('fs').textContent]].forEach(([type,src])=>{
+  const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))fail('Grafis gagal dimuat: '+gl.getShaderInfoLog(s));
+  gl.attachShader(pr,s);
+});
+gl.linkProgram(pr);
+if(!gl.getProgramParameter(pr,gl.LINK_STATUS))fail('Grafis gagal dimuat.');
+gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+const U=n=>gl.getUniformLocation(pr,n),uRes=U('res'),uTime=U('time'),uB=U('b[0]'),u1=U('c1'),u2=U('c2');
+
+// tiap gumpalan memanas di bawah, naik, mendingin di atas, lalu turun
+const rand=(a,b)=>a+Math.random()*(b-a);
+const blobs=Array.from({length:14},(_,i)=>({x:rand(-.12,.12),y:rand(-.45,.7),r:i<6?rand(.065,.1):rand(.03,.055),
+  v:0,h:Math.random(),rate:rand(.07,.17),ph:rand(0,7)}));
+const data=new Float32Array(42);
+const colors=[['jingga',[1,.28,.02],[1,.72,.08]],['ungu',[.85,.08,.55],[.45,.25,1]],['toska',[.02,.75,.55],[.1,.45,1]],['merah',[.9,.03,.08],[1,.3,.25]]];
+let ci=0,hi=0,last=0,time=0,audio=null,gain,on=false,lock=null,plop=2;
+const heats=[['pelan',1],['sedang',1.7],['ramai',2.6]];
+
+function step(dt){
+  blobs.forEach(o=>{
+    if(o.y<-.32)o.h+=o.rate*dt*1.6;else if(o.y>.6)o.h-=o.rate*dt*1.6;else o.h+=(.5-o.h)*dt*.015;
+    o.h=Math.max(0,Math.min(1,o.h));
+    o.v+=((o.h-.5)*(.2+o.r)-o.v)*dt*.8;
+    o.y+=o.v*dt;
+    if(o.y<-.48){o.y=-.48;o.v=0}
+    if(o.y>.77){o.y=.77;o.v=0}
+    const u=(o.y+.55)/1.4,lim=Math.max(0,.31-.145*u+.035*Math.sin(u*Math.PI)-o.r*.9);
+    o.x+=Math.sin(time*.3+o.ph)*.012*dt;
+    o.x=Math.max(-lim,Math.min(lim,o.x));
+  });
+}
+function bubble(){
+  const n=audio.currentTime,o=audio.createOscillator(),a=audio.createGain(),f=rand(160,320);
+  o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f*2,n+.18);
+  a.gain.setValueAtTime(0,n);a.gain.linearRampToValueAtTime(.09,n+.03);a.gain.exponentialRampToValueAtTime(.001,n+.3);
+  o.connect(a).connect(gain);o.start(n);o.stop(n+.32);
+}
+function draw(now){
+  const dt=last?Math.min((now-last)/1000,.05):0;last=now;
+  const d=dt*heats[hi][1];time+=d;step(d);
+  if(on&&(plop-=d)<0){bubble();plop=rand(.8,3.5)}
+  // resolusi dibatasi agar hemat baterai
+  const q=Math.min(devicePixelRatio||1,2),w=Math.round(c.clientWidth*q),h=Math.round(c.clientHeight*q);
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h;gl.viewport(0,0,w,h)}
+  blobs.forEach((o,i)=>data.set([o.x,o.y,o.r],i*3));
+  gl.uniform2f(uRes,w,h);gl.uniform1f(uTime,time%1000);gl.uniform3fv(uB,data);
+  gl.uniform3fv(u1,colors[ci][1]);gl.uniform3fv(u2,colors[ci][2]);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  requestAnimationFrame(draw);
+}
+c.onpointerdown=()=>blobs.forEach(o=>{if(o.y<0)o.h=Math.min(1,o.h+.4)});
+$('color').onclick=e=>{ci=(ci+1)%colors.length;e.target.textContent='Warna: '+colors[ci][0]};
+$('heat').onclick=e=>{hi=(hi+1)%3;e.target.textContent='Gerak: '+heats[hi][0]};
+$('sound').onclick=e=>{
+  on=!on;
+  if(!audio){
+    audio=new AudioContext();gain=audio.createGain();gain.gain.value=0;gain.connect(audio.destination);
+    [110,164.8,220,277.2].forEach((f,i)=>{const o=audio.createOscillator(),a=audio.createGain();o.frequency.value=f;a.gain.value=.035/(1+i*.5);o.connect(a).connect(gain);o.start()});
+  }
+  audio.resume();gain.gain.setTargetAtTime(on?1:0,audio.currentTime,.5);
+  e.target.textContent='Suara: '+(on?'hidup':'mati');
+};
+$('full').onclick=()=>{
+  if(document.fullscreenElement)document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.().catch(()=>{});
+};
+document.onfullscreenchange=()=>$('full').textContent=document.fullscreenElement?'Keluar':'Layar penuh';
+async function awake(){try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('pointerdown',awake);
+document.addEventListener('visibilitychange',()=>{last=0;if(!document.hidden)awake()});
+awake();requestAnimationFrame(draw);
+</script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#d9d8d5">
+<title>Orbital Kinetik</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#d9d8d5;color:#26282b;font-family:system-ui,sans-serif;user-select:none}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+canvas{flex:1;min-height:0;width:100%;display:block;touch-action:none}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));width:100%;max-width:520px;margin:0 auto}
+button{min-height:50px;border:1px solid #0003;border-radius:25px;background:#fff8;color:inherit;font:500 12px system-ui,sans-serif}
+button:active{background:#fff}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Orbital kinetik 3D"></canvas>
+<nav>
+<button id="speed">Pelan</button>
+<button id="sound">Musik: mati</button>
+<button id="cam">Kamera: diam</button>
+<button id="full">Layar penuh</button>
+</nav>
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 res;uniform float yaw,pitch;
+uniform mat3 O,P,Q;uniform vec3 B1,B2,AX;
+
+float tor(vec3 p,float R,float r){return length(vec2(length(p.xy)-R,p.z))-r;}
+float cap(vec3 p,vec3 a,vec3 b,float r){
+  vec3 pa=p-a,ba=b-a;
+  return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.))-r;
+}
+float cyl(vec3 p,float r,float h){
+  vec2 d=vec2(length(p.xz)-r,abs(p.y)-h);
+  return min(max(d.x,d.y),0.)+length(max(d,0.))-.025;
+}
+void add(inout vec2 h,float d,float m){if(d<h.x)h=vec2(d,m);}
+vec2 map(vec3 p){
+  vec3 o=p*O;
+  vec2 h=vec2(tor(o,2.35,.065),1.);
+  add(h,length(o-vec3(0.,2.57,0.))-.21,1.);
+  add(h,cyl(o-vec3(0.,2.39,0.),.11,.03),1.);
+  add(h,cap(o,-AX*2.33,AX*2.33,.025),1.);
+  add(h,cap(o,AX*2.05,AX*2.3,.06),1.);
+  add(h,cap(o,-AX*2.05,-AX*2.3,.06),1.);
+  add(h,length(p)-.6,1.);
+  add(h,tor(p*P,1.62,.028),1.);
+  add(h,tor(p*Q,1.28,.028),1.);
+  add(h,length(p-B1)-.2,2.);
+  add(h,length(p-B2)-.2,2.);
+  vec3 s=vec3(abs(p.x),p.yz);
+  float arm=s.y<0.?length(vec2(length(s.xy)-2.78,s.z))-.085:length(s-vec3(2.78,0.,0.))-.085;
+  add(h,arm,1.);
+  add(h,cyl((s-vec3(2.66,0.,0.)).yxz,.21,.2),1.);
+  add(h,cyl(p-vec3(0.,-2.64,0.),.34,.19),1.);
+  add(h,cyl(p-vec3(0.,-3.08,0.),1.32,.29),3.);
+  return h;
+}
+vec3 nor(vec3 p){
+  vec2 e=vec2(.002,-.002);
+  return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);
+}
+float rnd(float n){return fract(sin(n)*43758.5);}
+vec3 env(vec3 d){
+  float a=atan(d.x,-d.z);
+  vec3 c=mix(vec3(.62,.61,.59),vec3(.9,.91,.93),smoothstep(-.1,.5,d.y));
+  // tanaman di kiri belakang, agak buram
+  for(int i=0;i<22;i++){
+    float n=float(i);
+    vec2 q=vec2(a+.2,d.y+.02)-vec2((rnd(n+1.)-.5)*.22,(rnd(n+7.)-.5)*.2);
+    float an=rnd(n+3.)*6.28;
+    q=mat2(cos(an),-sin(an),sin(an),cos(an))*q;
+    float m=smoothstep(1.15,.75,length(q/vec2(.062,.032)));
+    c=mix(c,mix(vec3(.035,.11,.025),vec3(.22,.4,.09),rnd(n+9.))*(1.+q.y*9.),m);
+  }
+  c=mix(c,vec3(.8),smoothstep(.02,0.,max(abs(a+.2)-.11,abs(d.y+.17)-.055)));
+  // jendela untuk kilau krom
+  c+=vec3(1.6)*smoothstep(.3,.18,abs(a-2.2))*smoothstep(.35,.22,abs(d.y-.35));
+  c*=1.-.82*smoothstep(.25,.1,abs(abs(a)-1.7))*smoothstep(.6,.3,abs(d.y-.1));
+  return c;
+}
+float box(vec3 o,vec3 d,vec3 c,vec3 b,out vec3 n){
+  vec3 m=1./d,q=m*(o-c),k=abs(m)*b,t1=-q-k,t2=-q+k;
+  float a=max(max(t1.x,t1.y),t1.z),z=min(min(t2.x,t2.y),t2.z);
+  n=-sign(d)*step(t1.yzx,t1)*step(t1.zxy,t1);
+  return a<z&&a>0.?a:1e5;
+}
+float shadow(vec3 p){
+  vec3 L=normalize(vec3(-.4,1.,.5));float s=1.,t=.05;
+  for(int i=0;i<32;i++){
+    float h=map(p+L*t).x;
+    s=min(s,7.*h/t);t+=clamp(h,.06,.5);
+    if(s<.02||t>7.)break;
+  }
+  return clamp(s,0.,1.);
+}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*res)/min(res.x,res.y*.85);
+  vec3 tg=vec3(0.,-.3,0.);
+  vec3 o=tg+17.*vec3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch));
+  vec3 f=normalize(tg-o),r=normalize(cross(f,vec3(0.,1.,0.))),u=cross(r,f);
+  vec3 d=normalize(f*2.3+r*uv.x+u*uv.y);
+  vec3 col=vec3(0.),k=vec3(1.);
+  bool open=true;
+  for(int b=0;b<3;b++){
+    float T=1e5,M=0.;vec3 N=vec3(0.,1.,0.),n;
+    float bq=dot(o,d),hh=bq*bq-dot(o,o)+15.2;
+    if(hh>0.){
+      float t=max(-bq-sqrt(hh),0.),end=-bq+sqrt(hh);
+      for(int i=0;i<90;i++){
+        vec2 h=map(o+d*t);
+        if(h.x<.0015){T=t;M=h.y;break;}
+        t+=h.x*.95;if(t>end)break;
+      }
+    }
+    float tp=(-3.37-o.y)/d.y;
+    if(tp>0.&&tp<T){T=tp;M=4.;}
+    float t=box(o,d,vec3(4.,-3.,-4.),vec3(2.,.33,1.3),n);
+    if(t<T){T=t;M=5.;N=n;}
+    t=box(o,d,vec3(4.2,-2.36,-4.1),vec3(1.8,.3,1.2),n);
+    if(t<T){T=t;M=6.;N=n;}
+    if(M==0.)break;
+    vec3 p=o+d*T;
+    if(M<3.5)N=nor(p);
+    else if(M==4.)N=vec3(0.,1.,0.);
+    float fr=pow(1.-clamp(dot(-d,N),0.,1.),5.);
+    if(M==1.){k*=mix(vec3(.74,.76,.78),vec3(1.),fr);}
+    else if(M==2.){col+=k*vec3(.006);k*=.05+.8*fr;}
+    else if(M==3.){col+=k*vec3(.014)*(1.+2.*max(N.y,0.));k*=.025+.3*fr;}
+    else if(M==4.){
+      float g=sin(p.z*9.+sin(p.x*.8)*2.5+sin(p.x*2.7+p.z*4.)*.5);
+      vec3 w=vec3(.17,.15,.135)*(1.+.22*g+.12*sin(p.z*47.+sin(p.x*4.)*2.));
+      w*=1.-.6*smoothstep(.03,0.,abs(fract(p.z*.36)-.5)*2.78);
+      float ao=mix(.35,1.,smoothstep(1.2,2.4,length(p.xz)));
+      col+=k*w*(.45*ao+.9*shadow(p));k*=.02+.25*fr;
+    }else{
+      vec3 w=M==5.?vec3(.35,.025,.02):vec3(.03,.03,.035);
+      if(abs(N.y)<.5&&abs(fract(p.y*1.55+.1)-.5)<.3)w=vec3(.7,.68,.62);
+      col+=k*w*(.6+.6*max(N.y,0.));open=false;break;
+    }
+    o=p+N*.006;d=reflect(d,N);
+  }
+  if(open)col+=k*env(d);
+  col=col*(1.+col*.2)/(1.+col*.32);
+  col=pow(col,vec3(.4545));
+  vec2 v=gl_FragCoord.xy/res-.5;
+  col*=1.-.25*dot(v,v);
+  gl_FragColor=vec4(col,1.);
+}
+</script>
+<script>
+const $=id=>document.getElementById(id),c=$('c'),gl=c.getContext('webgl',{powerPreference:'high-performance'});
+function fail(m){document.body.innerHTML='<p style="margin:auto;padding:24px">'+m+'</p>';throw m}
+if(!gl)fail('WebGL tidak aktif. Muat ulang halaman di Chrome.');
+const pr=gl.createProgram();
+[[gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'],[gl.FRAGMENT_SHADER,$('fs').textContent]].forEach(([type,src])=>{
+  const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))fail('Grafis gagal dimuat: '+gl.getShaderInfoLog(s));
+  gl.attachShader(pr,s);
+});
+gl.linkProgram(pr);
+if(!gl.getProgramParameter(pr,gl.LINK_STATUS))fail('Grafis gagal dimuat.');
+gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+const U=n=>gl.getUniformLocation(pr,n),u={};
+['res','yaw','pitch','O','P','Q','B1','B2','AX'].forEach(n=>u[n]=U(n));
+
+const rot=(v,a,t)=>{ // putar vektor v mengelilingi sumbu a
+  const C=Math.cos(t),S=Math.sin(t),d=(a[0]*v[0]+a[1]*v[1]+a[2]*v[2])*(1-C);
+  return [v[0]*C+(a[1]*v[2]-a[2]*v[1])*S+a[0]*d,v[1]*C+(a[2]*v[0]-a[0]*v[2])*S+a[1]*d,v[2]*C+(a[0]*v[1]-a[1]*v[0])*S+a[2]*d];
+};
+const X=[1,0,0],AX=[-.707,.707,0],speeds=[['Pelan',.6],['Sedang',1],['Cepat',1.6]];
+let si=0,time=2,last=0,yaw=.18,pitch=.2,moving=false,drag=null,lock=null,audio=null,gain,on=false;
+let q=Math.min(devicePixelRatio||1,1.4),sum=0,frames=0,clock=0;
+
+function ring(uni,ball,axis,side,spin,orbit,R){
+  // cincin berputar pada porosnya, bola hitam mengelilingi cincin
+  const e1=axis,e2=rot(side,axis,spin),e3=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+  gl.uniformMatrix3fv(uni,false,[...e1,...e2,...e3]);
+  gl.uniform3fv(ball,e1.map((v,i)=>R*(v*Math.cos(orbit)+e2[i]*Math.sin(orbit))));
+}
+function draw(t){
+  const ms=last?t-last:16;last=t;
+  const dt=Math.min(ms,50)/1000;clock+=dt;time+=dt*speeds[si][1];
+  sum+=Math.min(ms,100);
+  if(++frames===45){if(sum/45>26&&q>.7)q-=.15;sum=frames=0}
+  const w=Math.round(c.clientWidth*q),h=Math.round(c.clientHeight*q);
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h;gl.viewport(0,0,w,h)}
+
+  const tilt=.55*Math.sin(time*.45),ax=rot(AX,X,tilt),side=rot([.707,.707,0],X,tilt);
+  gl.uniformMatrix3fv(u.O,false,[...X,...rot([0,1,0],X,tilt),...rot([0,0,1],X,tilt)]);
+  ring(u.P,u.B1,ax,side,time*.55,time*1.1+1,1.62);
+  ring(u.Q,u.B2,side,ax,-time*.8+1,-time*1.4+3.8,1.28);
+  gl.uniform3fv(u.AX,AX);
+  gl.uniform2f(u.res,w,h);
+  gl.uniform1f(u.yaw,yaw+(moving?Math.sin(clock*.12)*.3:0));
+  gl.uniform1f(u.pitch,pitch);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  requestAnimationFrame(draw);
+}
+c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{
+  if(!drag)return;
+  yaw=Math.max(-.8,Math.min(.8,yaw-(e.clientX-drag[0])*.006));
+  pitch=Math.max(.04,Math.min(.6,pitch+(e.clientY-drag[1])*.004));
+  drag=[e.clientX,e.clientY];
+};
+c.onpointerup=c.onpointercancel=()=>drag=null;
+$('speed').onclick=e=>{si=(si+1)%3;e.target.textContent=speeds[si][0]};
+$('cam').onclick=e=>{moving=!moving;e.target.textContent='Kamera: '+(moving?'gerak':'diam')};
+$('sound').onclick=e=>{
+  on=!on;
+  if(!audio){
+    audio=new AudioContext();gain=audio.createGain();gain.gain.value=0;gain.connect(audio.destination);
+    [174.6,220,261.6,329.6].forEach((f,i)=>{ // akor lembut yang mengalun
+      const o=audio.createOscillator(),g=audio.createGain(),l=audio.createOscillator(),d=audio.createGain();
+      o.frequency.value=f;g.gain.value=.025;l.frequency.value=.05+i*.023;d.gain.value=.018;
+      l.connect(d).connect(g.gain);o.connect(g).connect(gain);o.start();l.start();
+    });
+  }
+  audio.resume();gain.gain.setTargetAtTime(on?1:0,audio.currentTime,.6);
+  e.target.textContent='Musik: '+(on?'hidup':'mati');
+};
+$('full').onclick=()=>{
+  if(document.fullscreenElement)document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.().catch(()=>{});
+};
+document.onfullscreenchange=()=>$('full').textContent=document.fullscreenElement?'Keluar':'Layar penuh';
+async function awake(){try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('pointerdown',awake);
+document.addEventListener('visibilitychange',()=>{last=0;if(!document.hidden)awake()});
+awake();requestAnimationFrame(draw);
+</script>
+</body>
+</html>

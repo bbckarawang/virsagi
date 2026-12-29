@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a1430">
+<title>Rolling Ball Sculpture</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0a1430;color:#e9eefc;font-family:system-ui,sans-serif;user-select:none}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+#stage{flex:1;min-height:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));width:100%;max-width:520px;margin:0 auto}
+button{min-height:50px;border:1px solid #ffffff30;border-radius:25px;background:#ffffff10;color:inherit;font:500 12px system-ui,sans-serif}
+button:active{background:#ffffff28}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="bg"></canvas></div>
+<nav>
+<button id="speed">Pelan</button>
+<button id="sound">Suara: mati</button>
+<button id="cam">Kamera: diam</button>
+<button id="full">Layar penuh</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),stage=$('stage');
+if(!window.THREE){stage.innerHTML='<p style="padding:24px">Perlu internet untuk memuat grafis 3D. Sambungkan lalu muat ulang.</p>';throw 0}
+const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z);
+const ren=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
+ren.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
+ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.15;
+stage.appendChild(ren.domElement);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,1,200);
+
+// latar: danau malam dengan bulan
+function painting(cv,w,h){
+  cv.width=w;cv.height=h;const g=cv.getContext('2d'),hz=h*.34;
+  let s=g.createLinearGradient(0,0,0,h);
+  [[0,'#070d24'],[.34,'#2b3f73'],[.35,'#17284f'],[1,'#050b1a']].forEach(a=>s.addColorStop(...a));
+  g.fillStyle=s;g.fillRect(0,0,w,h);
+  for(let i=0;i<110;i++){g.fillStyle=`rgba(255,255,255,${Math.random()*.7})`;g.fillRect(Math.random()*w,Math.random()*hz*.8,1.5,1.5)}
+  g.shadowColor='#cfe0ff';g.shadowBlur=40;g.fillStyle='#f3f1e2';g.beginPath();g.arc(w*.76,h*.1,Math.min(w,h)*.055,0,7);g.fill();g.shadowBlur=0;
+  [['#1a2a55',.09],['#0b1631',.045]].forEach(([col,a],k)=>{
+    g.fillStyle=col;g.beginPath();g.moveTo(0,hz);
+    for(let x=0;x<=w+20;x+=20)g.lineTo(x,hz-h*a*(.6+.4*Math.sin(x*.013+k*2))-Math.sin(x*.047+k)*6);
+    g.lineTo(w,hz);g.fill();
+  });
+  for(let i=0;i<70;i++){
+    const y=hz+Math.random()**1.5*(h-hz),l=8+Math.random()*30;
+    g.fillStyle=`rgba(200,220,255,${.05+Math.random()*.2})`;g.fillRect(w*.76+(Math.random()-.5)*(y-hz)*.5-l/2,y,l,1.5);
+  }
+}
+
+// lingkungan pantulan logam
+const env=new T.Scene();
+env.background=new T.Color(0x34436b);
+[[0xffe2b8,-8,6,6,5],[0xbcd4ff,9,4,-3,4],[0xffffff,0,10,0,6],[0x6a4830,0,-10,0,14]].forEach(([c,x,y,z,s])=>{
+  const m=new T.Mesh(new T.SphereGeometry(s/2,16,12),new T.MeshBasicMaterial({color:c}));m.position.set(x,y,z);env.add(m);
+});
+scene.environment=new T.PMREMGenerator(ren).fromScene(env,.04).texture;
+
+const tc=document.createElement('canvas');tc.width=tc.height=512;
+{const g=tc.getContext('2d');g.fillStyle='#b9793d';g.fillRect(0,0,512,512);
+for(let i=0;i<170;i++){g.strokeStyle=`rgba(${Math.random()<.6?'80,40,12':'235,180,110'},${.1+Math.random()*.3})`;g.lineWidth=1+Math.random()*4;
+const y=Math.random()*512;g.beginPath();g.moveTo(0,y);g.bezierCurveTo(170,y+Math.random()*24-12,340,y+Math.random()*24-12,512,y);g.stroke()}}
+const wtex=new T.CanvasTexture(tc);wtex.encoding=T.sRGBEncoding;
+const wood=new T.MeshStandardMaterial({map:wtex,roughness:.5,metalness:0,side:T.DoubleSide});
+const chrome=new T.MeshStandardMaterial({color:0xe8edf5,metalness:1,roughness:.12});
+const gold=new T.MeshStandardMaterial({color:0xf2c66d,metalness:1,roughness:.16});
+function add(geo,mat,x=0,y=0,z=0){
+  const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;scene.add(m);return m;
+}
+add(new T.BoxGeometry(10,.6,5.6),wood,-.5,-.3,0);
+
+// lintasan: daftar titik beserta waktu tempuh
+const path=[],R=.22;let clock=0;
+function seg(pts,speed,tag){
+  pts.forEach((p,i)=>{
+    if(path.length){const d=p.distanceTo(path[path.length-1].p);if(d<.001)return;clock+=d/(speed||1.5+1.15*Math.sqrt(Math.max(0,5.7-p.y)))}
+    path.push({p,t:clock,tag:i?'':tag});
+  });
+}
+const curve=a=>new T.CatmullRomCurve3(a.map(q=>V(...q))).getPoints(120);
+function rails(pts){
+  [-.17,.17].forEach(s=>{
+    const c=new T.CatmullRomCurve3(pts.map((p,i)=>{
+      const d=pts[Math.min(i+1,pts.length-1)].clone().sub(pts[Math.max(i-1,0)]);
+      const side=V(-d.z,0,d.x).normalize();
+      return p.clone().addScaledVector(side,s).add(V(0,-.2,0));
+    }));
+    add(new T.TubeGeometry(c,pts.length*2,.045,8),chrome);
+  });
+}
+function post(p){
+  const h=p.y-.3;if(h<.1)return;
+  add(new T.CylinderGeometry(.06,.06,h,12),chrome,p.x,h/2,p.z);
+  add(new T.BoxGeometry(.46,.07,.14),wood,p.x,h,p.z);
+}
+const bowl=[];
+for(let i=0;i<=160;i++){
+  const u=i/160,a=-.75*Math.PI+u*3.5*Math.PI,r=1.25-1.25*u*u;
+  bowl.push(V(-3+r*Math.cos(a),4.77+.38*r/1.25+(u<.08?.2*(1-u/.08):0),r*Math.sin(a)));
+}
+seg(bowl,0,'bowl');
+const lead=curve([[-3,4.77,0],[-3,4.15,-.15],[-2.3,3.9,-1.3],[-.8,3.72,-1.95],[.6,3.64,-2.08],[1.8,3.6,-2.05]]);
+seg(lead);
+const spiral=[];
+for(let i=1;i<=300;i++){
+  const u=i/300,a=-Math.PI/2+u*5*Math.PI,r=2.05-.15*u+.0;
+  spiral.push(V(1.8+r*Math.cos(a),3.6-1.7*u,r*Math.sin(a)));
+}
+seg(spiral);
+rails(lead.slice(20).concat(spiral));
+// lompatan parabola
+const g=7,t1=(1.8+Math.sqrt(1.8*1.8+2*g*.55))/g;
+for(let i=1;i<=50;i++){
+  const t=t1*i/50;clock+=t1/50;
+  path.push({p:V(1.8-3*t,1.9+1.8*t-g*t*t/2,1.9),t:clock,tag:i===50?'catch':''});
+}
+const land=path[path.length-1].p;
+seg([land,V(land.x,.75,1.9)],3);
+const back=curve([[land.x,.75,1.9],[-1,.45,1.9],[-2.1,.33,1.75],[-3.3,.33,1.25],[-4.05,.42,.4],[-4.65,1.3,-.2],[-4.9,3,-.5],[-4.7,4.6,-.7],[-4.3,5.4,-.82],bowl[0].toArray()]);
+seg(back);rails(back);
+const total=clock;
+[0,75,150,225,300].forEach(i=>post(spiral[Math.max(i-1,0)]));
+[back[62],back[85]].forEach(post);
+
+// mangkuk dan corong
+const lathe=a=>new T.LatheGeometry(a.map(q=>new T.Vector2(...q)),64);
+add(lathe([[.27,4.55],[1.3,4.92],[1.45,5.3],[1.6,5.3],[1.55,4.75],[.4,4.35],[.27,4.55]]),wood,-3,0,0);
+add(lathe([[.26,.85],[.3,1.0],[.66,1.5],[.76,1.5],[.4,.95],[.36,.85]]),chrome,land.x,0,1.9);
+[[-4,.9],[-2,-.9]].forEach(([x,z])=>add(new T.CylinderGeometry(.09,.09,4.6,14),chrome,x,2.3,z));
+const pad=add(new T.BoxGeometry(1,.14,.7),new T.MeshStandardMaterial({color:0x223044,emissive:0x2f8cff,emissiveIntensity:.3}),-3.95,.07,.55);
+
+const balls=[],N=10;
+const bg=new T.SphereGeometry(R,32,24),stripe=new T.TorusGeometry(R*.99,.008,6,40);
+for(let i=0;i<N;i++){
+  const b=add(bg,i%3?chrome:gold);b.add(new T.Mesh(stripe,i%3?gold:chrome));
+  balls.push(b);
+}
+
+// kunang-kunang
+const dot=document.createElement('canvas');dot.width=dot.height=32;
+{const g=dot.getContext('2d'),r=g.createRadialGradient(16,16,0,16,16,16);r.addColorStop(0,'#fff8c0');r.addColorStop(1,'#fff00000');g.fillStyle=r;g.fillRect(0,0,32,32)}
+const base=[];for(let i=0;i<45;i++)base.push((Math.random()-.5)*16,Math.random()*9,(Math.random()-.5)*10);
+const fg=new T.BufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute(base,3));
+scene.add(new T.Points(fg,new T.PointsMaterial({map:new T.CanvasTexture(dot),size:.3,transparent:true,depthWrite:false,blending:T.AdditiveBlending})));
+
+scene.add(new T.HemisphereLight(0xaac4ff,0x3a2815,.55));
+const sun=new T.DirectionalLight(0xffe4bd,1.7);sun.position.set(-5,12,8);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.001;
+Object.assign(sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8});scene.add(sun);
+const rim=new T.DirectionalLight(0x7fa8ff,.8);rim.position.set(7,6,-6);scene.add(rim);
+
+let yaw=.12,pitch=.42,moving=false,drag=null,dist=30,audio=null,on=false,lock=null,si=0,last=0,time=0,wall=0;
+const speeds=[['Pelan',.6],['Sedang',1],['Cepat',1.5]],notes=[523,587,659,784,880];
+function resize(){
+  const w=stage.clientWidth,h=stage.clientHeight,k=Math.tan(16*Math.PI/180);
+  ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+  dist=Math.max(5.6/(k*cam.aspect),4.8/k)+1;
+  painting($('bg'),w,h);
+}
+new ResizeObserver(resize).observe(stage);
+function ting(f,v,len){
+  if(!on)return;
+  const t=audio.currentTime,o=audio.createOscillator(),a=audio.createGain();
+  o.frequency.value=f;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+len);
+  o.connect(a).connect(audio.destination);o.start(t);o.stop(t+len);
+}
+function draw(now){
+  const dt=last?Math.min((now-last)/1000,.05):0;last=now;wall+=dt;time+=dt*speeds[si][1];
+  balls.forEach((b,i)=>{
+    const t=(time+i*total/N)%total;
+    let lo=0,hi=path.length-1;
+    while(hi-lo>1){const m=(lo+hi)>>1;path[m].t<t?lo=m:hi=m}
+    const A=path[lo],B=path[hi],p=A.p.clone().lerp(B.p,(t-A.t)/(B.t-A.t||1));
+    const move=p.clone().sub(b.position),d=move.length();
+    if(d>0&&d<1){const ax=V(move.z,0,-move.x);if(ax.lengthSq()>1e-8)b.rotateOnWorldAxis(ax.normalize(),d/R)}
+    b.position.copy(p);
+    const zone=p.distanceTo(land)<.3;
+    if(zone&&!b.hit){ting(notes[i%5],.12,1.2);pad.material.emissiveIntensity=.3}
+    b.hit=zone;
+    if(p.distanceTo(pad.position)<.5)pad.material.emissiveIntensity=1.4;
+  });
+  pad.material.emissiveIntensity+=(.3-pad.material.emissiveIntensity)*dt*3;
+  const a=fg.attributes.position;
+  for(let i=0;i<45;i++)a.setXYZ(i,base[i*3]+Math.sin(wall*.3+i)*.7,base[i*3+1]+Math.sin(wall*.5+i*2)*.4,base[i*3+2]);
+  a.needsUpdate=true;
+  const y=yaw+(moving?Math.sin(wall*.12)*.4:0);
+  cam.position.set(-.5+dist*Math.sin(y)*Math.cos(pitch),2.6+dist*Math.sin(pitch),dist*Math.cos(y)*Math.cos(pitch));
+  cam.lookAt(-.5,2.5,0);
+  ren.render(scene,cam);
+  requestAnimationFrame(draw);
+}
+const c=ren.domElement;
+c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{
+  if(!drag)return;
+  yaw-=(e.clientX-drag[0])*.006;
+  pitch=Math.max(.1,Math.min(1.1,pitch+(e.clientY-drag[1])*.004));
+  drag=[e.clientX,e.clientY];
+};
+c.onpointerup=c.onpointercancel=()=>drag=null;
+$('speed').onclick=e=>{si=(si+1)%3;e.target.textContent=speeds[si][0]};
+$('cam').onclick=e=>{moving=!moving;e.target.textContent='Kamera: '+(moving?'gerak':'diam')};
+$('sound').onclick=e=>{
+  on=!on;if(on){audio=audio||new AudioContext();audio.resume()}
+  e.target.textContent='Suara: '+(on?'hidup':'mati');ting(659,.12,1);
+};
+$('full').onclick=()=>{
+  if(document.fullscreenElement)document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.().catch(()=>{});
+};
+document.onfullscreenchange=()=>$('full').textContent=document.fullscreenElement?'Keluar':'Layar penuh';
+async function awake(){try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('pointerdown',awake);
+document.addEventListener('visibilitychange',()=>{last=0;if(!document.hidden)awake()});
+resize();awake();requestAnimationFrame(draw);
+</script>
+</body>
+</html>

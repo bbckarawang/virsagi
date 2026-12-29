@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f2d9bd">
+<title>Roda Bhaskara</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#f2d9bd;color:#3a2a1c;font-family:system-ui,sans-serif;user-select:none}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+#stage{flex:1;min-height:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));width:100%;max-width:520px;margin:0 auto}
+button{min-height:50px;border:1px solid #0000002b;border-radius:25px;background:#fff7;color:inherit;font:500 12px system-ui,sans-serif}
+button:active{background:#fff}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<nav>
+<button id="speed">Pelan</button>
+<button id="sound">Suara: mati</button>
+<button id="liquid">Cairan: air biru</button>
+<button id="full">Layar penuh</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),stage=$('stage');
+if(!window.THREE){stage.innerHTML='<p style="padding:24px">Perlu internet untuk memuat grafis 3D. Sambungkan lalu muat ulang.</p>';throw 0}
+const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z);
+const ren=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+ren.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
+ren.outputEncoding=T.sRGBEncoding;
+stage.appendChild(ren.domElement);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,1,300);
+scene.background=new T.Color(0xf2d9bd);scene.fog=new T.Fog(0xf2d9bd,35,130);
+
+function tex(draw,rep){
+  const c=document.createElement('canvas');c.width=c.height=512;draw(c.getContext('2d'));
+  const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=8;return t;
+}
+const stone=tex(g=>{
+  g.fillStyle='#6f665c';g.fillRect(0,0,512,512);
+  for(let y=0;y<4;y++)for(let x=-1;x<4;x++){const v=130+Math.random()*35;g.fillStyle=`rgb(${v+8},${v},${v-12})`;g.fillRect(x*128+(y%2)*64+3,y*128+3,122,122)}
+  for(let i=0;i<5000;i++){g.fillStyle=Math.random()<.5?'#0002':'#fff2';g.fillRect(Math.random()*512,Math.random()*512,3,3)}
+},30);
+const grain=tex(g=>{
+  g.fillStyle='#8a4f28';g.fillRect(0,0,512,512);
+  for(let i=0;i<150;i++){g.fillStyle=Math.random()<.6?'#3b1c0a44':'#d9955a33';g.fillRect(Math.random()*512,0,1+Math.random()*6,512)}
+},1);
+const M=(o)=>new T.MeshStandardMaterial(o);
+const wood=M({map:grain,roughness:.6}),brass=M({color:0xd8a64f,metalness:.75,roughness:.28}),
+  rock=M({color:0x8d8377,roughness:.95}),leaf=M({color:0x4f7a35,roughness:.8}),bamboo=M({color:0x8ea04a,roughness:.6});
+function add(geo,mat,x=0,y=0,z=0,parent=scene){
+  const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m;
+}
+const cyl=(a,b,h,n=20)=>new T.CylinderGeometry(a,b,h,n);
+function beam(a,b,r,mat){
+  const d=b.clone().sub(a),m=add(cyl(r,r,d.length()),mat);
+  m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());
+}
+
+// pelataran batu, gunung, dan rumpun bambu
+const floor=add(new T.PlaneGeometry(300,300),M({map:stone,roughness:.95}));floor.rotation.x=-Math.PI/2;floor.castShadow=false;
+[[-14,-95,34,22,0x7f8da6],[30,-105,30,13,0x94a0b0],[-45,-90,28,10,0x8f9d8c]].forEach(([x,z,r,h,c])=>
+  add(new T.ConeGeometry(r,h,48),M({color:c,roughness:1}),x,h/2,z).castShadow=false);
+for(const [x,z] of [[-7,-9],[7.5,-11],[-10,-18],[11,-22]]){
+  for(let i=0;i<6;i++){
+    const h=5+Math.random()*4,px=x+Math.random()*2-1,pz=z+Math.random()*2-1;
+    add(cyl(.09,.12,h,8),bamboo,px,h/2,pz);
+    for(let k=0;k<14;k++){
+      const l=add(new T.SphereGeometry(.5,8,6),leaf,px+Math.random()*1.6-.8,h*.6+Math.random()*h*.45,pz+Math.random()-.5);
+      l.scale.set(1,.12,.3);l.rotation.set(Math.random()-.5,Math.random()*6,Math.random()-.5);
+    }
+  }
+}
+
+// rangka penyangga di atas umpak batu
+const H=4;
+for(const z of [-.75,.75]){
+  for(const x of [-2.3,2.3]){
+    beam(V(x,.3,z*1.5),V(0,H,z),.17,wood);
+    add(cyl(.38,.5,.35,8),rock,x,.17,z*1.5);
+  }
+  beam(V(-1.45,1.65,z*1.3),V(1.45,1.65,z*1.3),.1,wood);
+}
+beam(V(0,H,-1),V(0,H,1),.14,brass);
+
+// roda
+const wheel=new T.Group();wheel.position.y=H;scene.add(wheel);
+for(const z of [-.3,.3]){
+  add(new T.TorusGeometry(3.05,.11,12,96),wood,0,0,z,wheel);
+  add(new T.TorusGeometry(.48,.1,10,40),brass,0,0,z,wheel);
+}
+const hub=add(cyl(.42,.42,.75,32),wood,0,0,0,wheel);hub.rotation.x=Math.PI/2;
+add(new T.SphereGeometry(.2,24,16),brass,0,0,1.02);
+const glass=M({color:0x9fc4d6,transparent:true,opacity:.38,roughness:.05,metalness:.3,depthWrite:false});
+const water=M({color:0x1687d9,roughness:.1,metalness:.35,emissive:0x0b3c66,emissiveIntensity:.5});
+const N=12,S=48,FILL=19,tubes=[];
+for(let i=0;i<N;i++){
+  const a=i/N*Math.PI*2,pts=[];
+  for(let j=0;j<S;j++){
+    const u=j/(S-1),r=.55+2.35*u,an=a-.95*u;
+    pts.push(V(r*Math.cos(an),r*Math.sin(an),0));
+  }
+  const g=add(new T.TubeGeometry(new T.CatmullRomCurve3(pts),48,.2,14),glass,0,0,0,wheel);
+  g.castShadow=false;g.renderOrder=2;
+  add(new T.SphereGeometry(.22,16,12),brass,pts[0].x,pts[0].y,0,wheel);
+  add(new T.SphereGeometry(.22,16,12),brass,pts[S-1].x,pts[S-1].y,0,wheel);
+  [-.3,.3].forEach(z=>add(new T.SphereGeometry(.07,10,8),brass,3.05*Math.cos(a-.95),3.05*Math.sin(a-.95),z,wheel));
+  tubes.push({pts,pos:-1,vel:0});
+}
+const drops=new T.InstancedMesh(new T.SphereGeometry(.165,14,10),water,N*FILL);
+drops.frustumCulled=false;drops.castShadow=true;wheel.add(drops);
+
+scene.add(new T.HemisphereLight(0xfff1df,0x5b5040,.8));
+const sun=new T.DirectionalLight(0xffd29a,1.25);sun.position.set(-9,13,9);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.001;
+Object.assign(sun.shadow.camera,{left:-9,right:9,top:10,bottom:-7});scene.add(sun);
+
+let yaw=.22,pitch=.17,drag=null,dist=25,audio=null,gain,on=false,lock=null,si=0,ci=0,last=0,angle=0;
+const speeds=[['Pelan',.25],['Sedang',.5],['Cepat',.85]];
+const colors=[['air biru',0x1687d9,0x0b3c66],['merkuri',0xd5dbe2,0x222222],['madu',0xf2a516,0x6b3d00]];
+function resize(){
+  const w=stage.clientWidth,h=stage.clientHeight,k=Math.tan(17*Math.PI/180);
+  ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+  dist=Math.max(3.8/(k*cam.aspect),4.8/k)+1;
+}
+new ResizeObserver(resize).observe(stage);
+const dummy=new T.Object3D();
+function draw(now){
+  const dt=last?Math.min((now-last)/1000,.05):0;last=now;
+  angle-=speeds[si][1]*dt;wheel.rotation.z=angle;
+  const s=Math.sin(angle),c=Math.cos(angle);
+  const max=S-FILL;
+  tubes.forEach((tb,i)=>{
+    // satu kolom cairan utuh yang meluncur di dalam tabung mengikuti gravitasi
+    const y=x=>{const j=Math.min(S-2,Math.floor(x)),f=x-j,a=tb.pts[j],b=tb.pts[j+1];
+      return (a.x+(b.x-a.x)*f)*s+(a.y+(b.y-a.y)*f)*c};
+    if(tb.pos<0)tb.pos=y(FILL-1)<y(S-1)?0:max;
+    const slope=y(tb.pos+FILL-1)-y(tb.pos);
+    tb.vel+=(-slope*110-tb.vel*6)*dt;
+    tb.pos+=tb.vel*dt;
+    if(tb.pos<0||tb.pos>max){tb.pos=Math.max(0,Math.min(max,tb.pos));tb.vel=0}
+    for(let k=0;k<FILL;k++){
+      const x=tb.pos+k,j=Math.min(S-2,Math.floor(x));
+      dummy.position.lerpVectors(tb.pts[j],tb.pts[j+1],x-j);dummy.updateMatrix();
+      drops.setMatrixAt(i*FILL+k,dummy.matrix);
+    }
+  });
+  drops.instanceMatrix.needsUpdate=true;
+  cam.position.set(dist*Math.sin(yaw)*Math.cos(pitch),3.6+dist*Math.sin(pitch),dist*Math.cos(yaw)*Math.cos(pitch));
+  cam.lookAt(0,3.6,0);
+  ren.render(scene,cam);
+  requestAnimationFrame(draw);
+}
+const cv=ren.domElement;
+cv.onpointerdown=e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{
+  if(!drag)return;
+  yaw=Math.max(-.9,Math.min(.9,yaw-(e.clientX-drag[0])*.006));
+  pitch=Math.max(.04,Math.min(.6,pitch+(e.clientY-drag[1])*.004));
+  drag=[e.clientX,e.clientY];
+};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+$('speed').onclick=e=>{si=(si+1)%3;e.target.textContent=speeds[si][0]};
+$('liquid').onclick=e=>{
+  ci=(ci+1)%3;const [n,col,em]=colors[ci];
+  water.color.set(col);water.emissive.set(em);water.metalness=ci===1?1:.35;water.roughness=ci===1?.25:.1;
+  e.target.textContent='Cairan: '+n;
+};
+function startAudio(){ // gemericik air dari derau yang disaring
+  audio=new AudioContext();gain=audio.createGain();gain.gain.value=0;gain.connect(audio.destination);
+  const buf=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  [[500,.09,.21],[1100,.04,.37],[2300,.015,.53]].forEach(([f,v,rate])=>{
+    const n=audio.createBufferSource(),fl=audio.createBiquadFilter(),g=audio.createGain(),l=audio.createOscillator(),a=audio.createGain();
+    n.buffer=buf;n.loop=true;fl.type='bandpass';fl.frequency.value=f;fl.Q.value=2;g.gain.value=v;
+    l.frequency.value=rate;a.gain.value=f*.25;l.connect(a).connect(fl.frequency);
+    n.connect(fl).connect(g).connect(gain);n.start();l.start();
+  });
+}
+$('sound').onclick=e=>{
+  on=!on;if(!audio)startAudio();audio.resume();
+  gain.gain.setTargetAtTime(on?1:0,audio.currentTime,.4);
+  e.target.textContent='Suara: '+(on?'hidup':'mati');
+};
+$('full').onclick=()=>{
+  if(document.fullscreenElement)document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.().catch(()=>{});
+};
+document.onfullscreenchange=()=>$('full').textContent=document.fullscreenElement?'Keluar':'Layar penuh';
+async function awake(){try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('pointerdown',awake);
+document.addEventListener('visibilitychange',()=>{last=0;if(!document.hidden)awake()});
+resize();awake();requestAnimationFrame(draw);
+</script>
+</body>
+</html>
