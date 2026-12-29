@@ -41,6 +41,7 @@ const Tracker = {
     this.bindUI();
     this.initDuoMap();
     this.initForecastModal();
+    if (window.Cuaca) window.Cuaca.init();
     this.updateNetworkBadge();
     if (navigator.connection) {
       navigator.connection.addEventListener('change', () => this.updateNetworkBadge());
@@ -524,6 +525,7 @@ const Tracker = {
   renderDuoCards() {
     this.fillCard('cardIrfan', 'Irfan');
     this.fillCard('cardDesy', 'Desy');
+    if (window.Cuaca) window.Cuaca.updateFromState();
     if (this.map) {
       this.renderDuoMap();
     }
