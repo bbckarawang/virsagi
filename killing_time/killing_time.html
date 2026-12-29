@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Killing Time • VirSagi</title>
   <style>
     :root {
@@ -50,7 +50,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 14px 16px;
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
       border-bottom: 1px solid var(--border);
       background: rgba(15, 18, 33, 0.72);
       backdrop-filter: blur(10px);
@@ -102,72 +102,90 @@
     main {
       flex: 1;
       overflow-y: auto;
-      padding: 16px;
+      padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
       position: relative;
     }
 
-    /* Hub Menu Grid */
+    /* Hub: papan mainan */
     .menu-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
-      padding-bottom: 24px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(5, minmax(100px, 1fr)) 52px;
+      gap: 10px;
+      min-height: 100%;
     }
 
     .toy-card {
-      background: linear-gradient(160deg, var(--surface-2), var(--surface));
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 14px;
+      --h: 230;
+      border: 0;
+      border-radius: 22px;
+      padding: 8px 6px;
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
-      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+      font-family: inherit;
       cursor: pointer;
-      position: relative;
-      transition: transform 0.12s ease, border-color 0.15s ease;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+      color: #15172b;
+      background: hsl(var(--h) 85% 74%);
+      box-shadow: inset 0 2px 0 rgba(255,255,255,.45), 0 6px 0 hsl(var(--h) 45% 44%);
+      margin-bottom: 6px;
+      transition: transform .08s ease, box-shadow .08s ease;
     }
 
     .toy-card:active {
-      transform: scale(0.96);
+      transform: translateY(5px);
+      box-shadow: inset 0 2px 0 rgba(255,255,255,.3), 0 1px 0 hsl(var(--h) 45% 44%);
     }
 
-    .toy-card.ready:hover {
-      border-color: rgba(124, 140, 255, 0.45);
-    }
+    .toy-card:focus-visible, .shuffle:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    .toy-card.soon { opacity: .55; }
+    .toy-emoji { font-size: 36px; line-height: 1; }
+    .toy-name { font-size: 13px; font-weight: 800; line-height: 1.15; }
+    .toy-desc { display: none; font-size: 12px; font-weight: 600; line-height: 1.3; opacity: .78; }
 
-    .toy-card.soon {
-      opacity: 0.55;
+    .toy-card[data-id="spinner"] { grid-column: span 2; grid-row: span 2; border-radius: 32px; gap: 10px; }
+    [data-id="spinner"] .toy-emoji {
+      font-size: 80px;
+      width: 120px;
+      height: 120px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: rgba(255,255,255,.4);
     }
+    [data-id="spinner"] .toy-emoji span { display: block; animation: spin 5s linear infinite; }
+    [data-id="spinner"] .toy-name { font-size: 19px; }
+    [data-id="spinner"] .toy-desc { display: block; padding: 0 12px; }
 
-    .toy-emoji {
-      font-size: 30px;
-      line-height: 1;
-    }
+    .toy-card[data-id="windup"] { grid-column: 1 / -1; flex-direction: row; gap: 14px; padding: 8px 18px; text-align: left; justify-content: flex-start; }
+    [data-id="windup"] .toy-emoji { font-size: 46px; }
+    [data-id="windup"] .toy-text { display: flex; flex-direction: column; gap: 3px; }
+    [data-id="windup"] .toy-name { font-size: 16px; }
+    [data-id="windup"] .toy-desc { display: block; }
+    .toy-text { display: contents; }
 
-    .toy-name {
-      font-size: 15px;
-      font-weight: 700;
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { [data-id="spinner"] .toy-emoji span { animation: none; } }
+
+    .shuffle {
+      grid-column: 1 / -1;
+      border: 2px dashed rgba(255,255,255,.28);
+      border-radius: 18px;
+      background: transparent;
       color: var(--text);
+      font: 700 14px inherit;
+      font-family: inherit;
+      font-size: 14px;
+      cursor: pointer;
     }
-
-    .toy-desc {
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.3;
-    }
+    .shuffle:active { background: var(--surface-2); }
 
     .badge {
-      position: absolute;
-      top: 10px;
-      right: 10px;
       font-size: 10px;
       font-weight: 700;
-      padding: 3px 7px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--muted);
     }
 
     /* Stage */
@@ -274,16 +292,16 @@
     };
 
     const TOYS = [
-      { id: 'spinner',    name: 'Fidget Spinner',  emoji: '🌀', desc: 'Geser cepat & rasakan putarannya', file: 'kt_spinner.js',    ready: true },
-      { id: 'bubblewrap', name: 'Bubble Wrap',     emoji: '🫧', desc: 'Pecahkan gelembung satu per satu', file: 'kt_bubblewrap.js', ready: true },
-      { id: 'popit',      name: 'Pop-It Silicon',  emoji: '🟣', desc: 'Tekan tombol silikon & flip balik', file: 'kt_popit.js',      ready: true },
-      { id: 'keyswitch',  name: 'Key Switch',      emoji: '⌨️', desc: 'Clicky, Tactile & Thocky switch',  file: 'kt_keyswitch.js',  ready: true },
-      { id: 'switch',     name: 'Sakelar On/Off',  emoji: '💡', desc: 'Sakelar tegas dengan lampu',       file: 'kt_switch.js',     ready: true },
-      { id: 'zipper',     name: 'Zipper',          emoji: '🤐', desc: 'Tarik resleting naik-turun',       file: 'kt_zipper.js',     ready: true },
-      { id: 'knob',       name: 'Knop Volume',     emoji: '🎛️', desc: 'Putar melingkar bunyi tek-tek',    file: 'kt_knob.js',       ready: true },
-      { id: 'squishy',    name: 'Squishy',         emoji: '🧸', desc: 'Tekan tahan & mengembang pelan',   file: 'kt_squishy.js',    ready: true },
-      { id: 'pen',        name: 'Bolpoin Cetek',   emoji: '🖊️', desc: 'Cetek-cetek ujung tinta',          file: 'kt_pen.js',        ready: true },
-      { id: 'windup',     name: 'Wind-Up Toy',     emoji: '🤖', desc: 'Putar kuncinya lalu jalan sendiri', file: 'kt_windup.js',     ready: true }
+      { id: 'spinner',    hue: 230, name: 'Fidget Spinner',  emoji: '🌀', desc: 'Geser cepat & rasakan putarannya', file: 'kt_spinner.js',    ready: true },
+      { id: 'bubblewrap', hue: 195, name: 'Bubble Wrap',     emoji: '🫧', desc: 'Pecahkan gelembung satu per satu', file: 'kt_bubblewrap.js', ready: true },
+      { id: 'popit',      hue: 275, name: 'Pop-It Silicon',  emoji: '🟣', desc: 'Tekan tombol silikon & flip balik', file: 'kt_popit.js',      ready: true },
+      { id: 'keyswitch',  hue: 155, name: 'Key Switch',      emoji: '⌨️', desc: 'Clicky, Tactile & Thocky switch',  file: 'kt_keyswitch.js',  ready: true },
+      { id: 'switch',     hue: 48, name: 'Sakelar On/Off',  emoji: '💡', desc: 'Sakelar tegas dengan lampu',       file: 'kt_switch.js',     ready: true },
+      { id: 'zipper',     hue: 22, name: 'Zipper',          emoji: '🤐', desc: 'Tarik resleting naik-turun',       file: 'kt_zipper.js',     ready: true },
+      { id: 'knob',       hue: 210, name: 'Knop Volume',     emoji: '🎛️', desc: 'Putar melingkar bunyi tek-tek',    file: 'kt_knob.js',       ready: true },
+      { id: 'squishy',    hue: 335, name: 'Squishy',         emoji: '🧸', desc: 'Tekan tahan & mengembang pelan',   file: 'kt_squishy.js',    ready: true },
+      { id: 'pen',        hue: 95, name: 'Bolpoin Cetek',   emoji: '🖊️', desc: 'Cetek-cetek ujung tinta',          file: 'kt_pen.js',        ready: true },
+      { id: 'windup',     hue: 8, name: 'Wind-Up Toy',     emoji: '🤖', desc: 'Putar kuncinya lalu jalan sendiri', file: 'kt_windup.js',     ready: true }
     ];
 
     const menuView = document.getElementById('menu-view');
@@ -303,15 +321,20 @@
         const card = document.createElement('button');
         card.type = 'button';
         card.className = `toy-card ${toy.ready ? 'ready' : 'soon'}`;
+        card.dataset.id = toy.id;
+        card.style.setProperty('--h', toy.hue);
         card.innerHTML = `
           ${toy.ready ? '' : '<span class="badge">Segera</span>'}
-          <span class="toy-emoji">${toy.emoji}</span>
-          <span class="toy-name">${toy.name}</span>
-          <span class="toy-desc">${toy.desc}</span>
+          <span class="toy-emoji" aria-hidden="true"><span>${toy.emoji}</span></span>
+          <span class="toy-text">
+            <span class="toy-name">${toy.name}</span>
+            <span class="toy-desc">${toy.desc}</span>
+          </span>
         `;
         card.addEventListener('click', () => {
           KTAudio.unlock();
           KTAudio.clickSoft();
+          navigator.vibrate?.(15);
           if (!toy.ready) {
             KT.toast(`${toy.name} menyusul di tahap berikutnya`);
             return;
@@ -320,6 +343,19 @@
         });
         menuView.appendChild(card);
       });
+
+      const shuffle = document.createElement('button');
+      shuffle.type = 'button';
+      shuffle.className = 'shuffle';
+      shuffle.textContent = '🎲 Pilihkan mainan acak';
+      shuffle.addEventListener('click', () => {
+        KTAudio.unlock();
+        KTAudio.clickSoft();
+        navigator.vibrate?.(15);
+        const ready = TOYS.filter(t => t.ready);
+        openToy(ready[Math.floor(Math.random() * ready.length)]);
+      });
+      menuView.appendChild(shuffle);
     }
 
     function loadScript(src) {
