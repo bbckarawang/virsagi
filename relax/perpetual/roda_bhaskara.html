@@ -2,17 +2,65 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#f2d9bd">
 <title>Roda Bhaskara</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;background:#f2d9bd;color:#3a2a1c;font-family:system-ui,sans-serif;user-select:none}
-body{display:flex;flex-direction:column;height:100vh;height:100dvh}
-#stage{flex:1;min-height:0;position:relative}
-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));width:100%;max-width:520px;margin:0 auto}
-button{min-height:50px;border:1px solid #0000002b;border-radius:25px;background:#fff7;color:inherit;font:500 12px system-ui,sans-serif}
+html,body{
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  background:#f2d9bd;
+  color:#3a2a1c;
+  font-family:system-ui,sans-serif;
+  user-select:none;
+}
+body{
+  position:fixed;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  height:100%;
+  height:100dvh;
+}
+#stage{
+  flex:1 1 auto;
+  min-height:0;
+  position:relative;
+  overflow:hidden;
+}
+canvas{
+  display:block;
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  touch-action:none;
+}
+nav{
+  flex:0 0 auto;
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:8px;
+  padding:10px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  width:100%;
+  max-width:520px;
+  margin:0 auto;
+  background:#f2d9bd;
+  position:relative;
+  z-index:10;
+}
+button{
+  min-height:48px;
+  padding:4px 6px;
+  border:1px solid #0000002b;
+  border-radius:24px;
+  background:#fff8;
+  color:inherit;
+  font:500 12px/1.15 system-ui,sans-serif;
+  cursor:pointer;
+}
 button:active{background:#fff}
 </style>
 </head>
@@ -95,7 +143,8 @@ for(const z of [-.3,.3]){
   add(new T.TorusGeometry(.48,.1,10,40),brass,0,0,z,wheel);
 }
 const hub=add(cyl(.42,.42,.75,32),wood,0,0,0,wheel);hub.rotation.x=Math.PI/2;
-add(new T.SphereGeometry(.2,24,16),brass,0,0,1.02);
+// Sudah diperbaiki: ditambahkan parameter wheel agar tidak jatuh ke lantai
+add(new T.SphereGeometry(.2,24,16),brass,0,0,1.02,wheel);
 const glass=M({color:0x9fc4d6,transparent:true,opacity:.38,roughness:.05,metalness:.3,depthWrite:false});
 const water=M({color:0x1687d9,roughness:.1,metalness:.35,emissive:0x0b3c66,emissiveIntensity:.5});
 const N=12,S=48,FILL=19,tubes=[];
@@ -125,10 +174,14 @@ const speeds=[['Pelan',.25],['Sedang',.5],['Cepat',.85]];
 const colors=[['air biru',0x1687d9,0x0b3c66],['merkuri',0xd5dbe2,0x222222],['madu',0xf2a516,0x6b3d00]];
 function resize(){
   const w=stage.clientWidth,h=stage.clientHeight,k=Math.tan(17*Math.PI/180);
+  if(!w||!h)return;
   ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
   dist=Math.max(3.8/(k*cam.aspect),4.8/k)+1;
 }
 new ResizeObserver(resize).observe(stage);
+window.addEventListener('resize',resize);
+if(window.visualViewport)window.visualViewport.addEventListener('resize',resize);
+
 const dummy=new T.Object3D();
 function draw(now){
   const dt=last?Math.min((now-last)/1000,.05):0;last=now;
@@ -136,7 +189,6 @@ function draw(now){
   const s=Math.sin(angle),c=Math.cos(angle);
   const max=S-FILL;
   tubes.forEach((tb,i)=>{
-    // satu kolom cairan utuh yang meluncur di dalam tabung mengikuti gravitasi
     const y=x=>{const j=Math.min(S-2,Math.floor(x)),f=x-j,a=tb.pts[j],b=tb.pts[j+1];
       return (a.x+(b.x-a.x)*f)*s+(a.y+(b.y-a.y)*f)*c};
     if(tb.pos<0)tb.pos=y(FILL-1)<y(S-1)?0:max;
@@ -171,7 +223,7 @@ $('liquid').onclick=e=>{
   water.color.set(col);water.emissive.set(em);water.metalness=ci===1?1:.35;water.roughness=ci===1?.25:.1;
   e.target.textContent='Cairan: '+n;
 };
-function startAudio(){ // gemericik air dari derau yang disaring
+function startAudio(){
   audio=new AudioContext();gain=audio.createGain();gain.gain.value=0;gain.connect(audio.destination);
   const buf=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate),d=buf.getChannelData(0);
   for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
