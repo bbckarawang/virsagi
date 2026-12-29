@@ -19,6 +19,9 @@ const Ibadah = {
   prayerTimings: null,
   isRamadhan: false,
   countdownTimer: null,
+  hijriCalOpen: false,
+  hijriYearView: new Date().getFullYear(),
+  hijriMonthView: new Date().getMonth() + 1,
 
   init() {
     this.buildCompassTicks();
@@ -96,6 +99,17 @@ const Ibadah = {
 
     document.getElementById('btnEnableCompass')?.addEventListener('click', () => this.toggleCompass());
     document.getElementById('btnFindMosque')?.addEventListener('click', () => this.findNearbyMosques());
+    document.getElementById('btnToggleHijriCal')?.addEventListener('click', () => this.toggleHijriCalendar());
+    document.getElementById('btnHijriPrev')?.addEventListener('click', () => {
+      this.hijriMonthView -= 1;
+      if (this.hijriMonthView < 1) { this.hijriMonthView = 12; this.hijriYearView -= 1; }
+      this.loadHijriCalendar(this.hijriMonthView, this.hijriYearView);
+    });
+    document.getElementById('btnHijriNext')?.addEventListener('click', () => {
+      this.hijriMonthView += 1;
+      if (this.hijriMonthView > 12) { this.hijriMonthView = 1; this.hijriYearView += 1; }
+      this.loadHijriCalendar(this.hijriMonthView, this.hijriYearView);
+    });
   },
 
   // ========== TASBIH RING 33 MANIK-MANIK ==========
@@ -228,13 +242,96 @@ const Ibadah = {
     window.App.toast('Pegang HP mendatar & jauhkan dari magnet.');
   },
 
-  // ========== JADWAL SHOLAT & COUNTDOWN BERBUKA ==========
+  // ========== JADWAL SHOLAT (SUN ARC) & KALENDER HIJRIAH ==========
+  toggleHijriCalendar() {
+    const card = document.getElementById('hijriCalendarCard');
+    const lbl = document.getElementById('hijriToggleLabel');
+    if (!card) return;
+    this.hijriCalOpen = !this.hijriCalOpen;
+    card.style.display = this.hijriCalOpen ? 'flex' : 'none';
+    if (lbl) lbl.textContent = this.hijriCalOpen ? 'Tutup Kalender ▴' : 'Kalender Hijriah ▾';
+    if (this.hijriCalOpen) {
+      this.loadHijriCalendar(this.hijriMonthView, this.hijriYearView);
+    }
+  },
+
+  async loadHijriCalendar(month, year) {
+    const grid = document.getElementById('hijriCalGrid');
+    const titleEl = document.getElementById('hijriCalTitle');
+    const subEl = document.getElementById('hijriCalSubtitle');
+    if (!grid) return;
+
+    grid.innerHTML = `<div class="muted" style="grid-column:1/-1;padding:12px">Memuat kalender Hijriah...</div>`;
+    const mNamesId = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    try {
+      const res = await fetch(`https://api.aladhan.com/v1/gToHCalendar/${month}/${year}`);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const json = await res.json();
+      const days = json.data || [];
+      if (!days.length) throw new Error('Data kosong');
+
+      const firstHijri = days[0].hijri;
+      const lastHijri = days[days.length - 1].hijri;
+      if (titleEl) {
+        titleEl.textContent = firstHijri.month.en === lastHijri.month.en
+          ? `${firstHijri.month.en} ${firstHijri.year} H`
+          : `${firstHijri.month.en} – ${lastHijri.month.en} ${lastHijri.year} H`;
+      }
+      if (subEl) subEl.textContent = `${mNamesId[month - 1]} ${year}`;
+
+      const wdMap = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
+      const firstDow = wdMap[days[0].gregorian.weekday.en] ?? 0;
+
+      const today = new Date();
+      const tDay = today.getDate();
+      const tMonth = today.getMonth() + 1;
+      const tYear = today.getFullYear();
+
+      const headers = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+      let html = headers.map(h => `<div class="cal-day head">${h}</div>`).join('');
+      for (let i = 0; i < firstDow; i++) {
+        html += `<div class="cal-day empty"></div>`;
+      }
+
+      days.forEach(item => {
+        const gDay = Number(item.gregorian.day);
+        const hDay = Number(item.hijri.day);
+        const isToday = gDay === tDay && month === tMonth && year === tYear;
+        html += `
+          <div class="cal-day cell ${isToday ? 'today' : ''}">
+            <span class="hijri-day-num">${hDay}</span>
+            <span class="hijri-greg-num">${gDay}</span>
+          </div>
+        `;
+      });
+      grid.innerHTML = html;
+    } catch (_) {
+      grid.innerHTML = `<div class="muted" style="grid-column:1/-1;padding:12px">Gagal memuat kalender Hijriah.</div>`;
+    }
+  },
+
+  async resolveLocationLabel(lat, lng) {
+    const pill = document.getElementById('prayerLocPillText');
+    if (!pill) return;
+    const geoKey = `${lat.toFixed(2)},${lng.toFixed(2)}`;
+    try {
+      const cached = localStorage.getItem(`virsagi_geo_${geoKey}`);
+      if (cached) {
+        pill.textContent = cached;
+        return;
+      }
+    } catch (_) {}
+    pill.textContent = 'Karawang';
+  },
+
   async loadPrayerTimes() {
     const lat = window.AppState.lastCoords?.lat || VIRSAGI_CONFIG.DEFAULT_LAT;
     const lng = window.AppState.lastCoords?.lng || VIRSAGI_CONFIG.DEFAULT_LNG;
     const today = new Date();
     const dStr = `${String(today.getDate()).padStart(2, '0')}-${String(today.getMonth() + 1).padStart(2, '0')}-${today.getFullYear()}`;
     const cacheKey = `${dStr}_${lat.toFixed(2)}_${lng.toFixed(2)}`;
+    this.resolveLocationLabel(lat, lng);
     if (this.prayerLoadedKey === cacheKey) return;
 
     this.updateQiblaFromCoords(lat, lng);
@@ -259,17 +356,18 @@ const Ibadah = {
       this.isRamadhan = hijri && Number(hijri.month?.number) === 9;
 
       if (dateLbl && hijri) {
-        dateLbl.textContent = `${hijri.day} ${hijri.month.en} ${hijri.year}H`;
+        dateLbl.textContent = `${hijri.day} ${hijri.month.en} ${hijri.year} H`;
       }
 
       const ramBadge = document.getElementById('ramadhanBadge');
       if (ramBadge) ramBadge.style.display = this.isRamadhan ? 'inline-block' : 'none';
 
       this.renderPrayerGrid();
+      this.renderSunArc();
       this.startCountdown();
       this.prayerLoadedKey = cacheKey;
     } catch (_) {
-      if (grid) grid.innerHTML = `<div class="muted">Gagal memuat jadwal sholat.</div>`;
+      if (grid) grid.innerHTML = `<div class="muted" style="grid-column:1/-1;text-align:center">Gagal memuat jadwal sholat.</div>`;
     }
   },
 
@@ -281,18 +379,93 @@ const Ibadah = {
     return d;
   },
 
+  getArcPoint(t) {
+    // Quadratic Bezier: P0(18,128), P1(170,-40), P2(322,128)
+    const u = 1 - t;
+    const x = u * u * 18 + 2 * u * t * 170 + t * t * 322;
+    const y = u * u * 128 + 2 * u * t * (-40) + t * t * 128;
+    return { x, y };
+  },
+
+  renderSunArc() {
+    const t = this.prayerTimings;
+    const nodesEl = document.getElementById('sunArcNodes');
+    const progPath = document.getElementById('sunArcProgressPath');
+    const orbEl = document.getElementById('sunArcOrb');
+    const orbCore = document.getElementById('sunArcOrbCore');
+    if (!t || !nodesEl || !progPath || !orbEl) return;
+
+    const slots = [
+      { label: 'Subuh', time: t.Fajr, pct: 0.05 },
+      { label: 'Terbit', time: t.Sunrise, pct: 0.22 },
+      { label: 'Dzuhur', time: t.Dhuhr, pct: 0.48 },
+      { label: 'Ashar', time: t.Asr, pct: 0.67 },
+      { label: 'Maghrib', time: t.Maghrib, pct: 0.85 },
+      { label: 'Isya', time: t.Isha, pct: 0.96 }
+    ];
+
+    // Gambar titik node di sepanjang lengkungan
+    nodesEl.innerHTML = slots.map(s => {
+      const pt = this.getArcPoint(s.pct);
+      return `
+        <g>
+          <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4.5" fill="#0d1528" stroke="#fde68a" stroke-width="1.4" />
+          <text x="${pt.x.toFixed(1)}" y="${(pt.y + 16).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="600" fill="rgba(241,245,249,0.85)">${s.label}</text>
+        </g>
+      `;
+    }).join('');
+
+    // Hitung posisi matahari/bulan saat ini di antara Subuh & Isya
+    const now = new Date();
+    const fajrDt = this.parseTodayTime(t.Fajr);
+    const ishaDt = this.parseTodayTime(t.Isha);
+    const sunriseDt = this.parseTodayTime(t.Sunrise);
+    const maghribDt = this.parseTodayTime(t.Maghrib);
+
+    let progress = 0;
+    if (fajrDt && ishaDt) {
+      const span = ishaDt.getTime() - fajrDt.getTime();
+      const raw = (now.getTime() - fajrDt.getTime()) / span;
+      progress = Math.max(0.02, Math.min(0.98, raw));
+    }
+
+    // Gambar garis progres dari t=0 sampai progress
+    const steps = 32;
+    let dStr = '';
+    for (let i = 0; i <= steps; i++) {
+      const ti = (i / steps) * progress;
+      const pt = this.getArcPoint(ti);
+      dStr += i === 0 ? `M ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}` : ` L ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`;
+    }
+    progPath.setAttribute('d', dStr);
+
+    const orbPt = this.getArcPoint(progress);
+    orbEl.setAttribute('transform', `translate(${orbPt.x.toFixed(1)} ${orbPt.y.toFixed(1)})`);
+
+    const isDay = sunriseDt && maghribDt && now >= sunriseDt && now < maghribDt;
+    if (orbCore) {
+      orbCore.setAttribute('fill', isDay ? '#fef08a' : '#e0e7ff');
+      orbCore.setAttribute('stroke', isDay ? '#f59e0b' : '#818cf8');
+    }
+  },
+
   renderPrayerGrid(nextKey = '') {
     const grid = document.getElementById('prayerTimesGrid');
     const t = this.prayerTimings;
     if (!grid || !t) return;
     const items = [
-      ['Imsak', t.Imsak], ['Subuh', t.Fajr], ['Dzuhur', t.Dhuhr],
-      ['Ashar', t.Asr], ['Maghrib', t.Maghrib], ['Isya', t.Isha]
+      ['Subuh', t.Fajr, '🌙'],
+      ['Terbit', t.Sunrise, '🌅'],
+      ['Dzuhur', t.Dhuhr, '☀️'],
+      ['Ashar', t.Asr, '🌤️'],
+      ['Maghrib', t.Maghrib, '🌆'],
+      ['Isya', t.Isha, '✨']
     ];
-    grid.innerHTML = items.map(([label, val]) => `
-      <div class="prayer-item ${label === nextKey ? 'next' : ''}">
-        <small>${label}</small>
-        <strong>${val ? val.slice(0, 5) : '—'}</strong>
+    grid.innerHTML = items.map(([label, val, icon]) => `
+      <div class="sun-strip-item ${label === nextKey ? 'next' : ''}">
+        <span class="sun-strip-icon">${icon}</span>
+        <span class="sun-strip-label">${label}</span>
+        <span class="sun-strip-time">${val ? val.slice(0, 5) : '—'}</span>
       </div>
     `).join('');
   },
@@ -304,6 +477,8 @@ const Ibadah = {
       if (!t) return;
       const now = new Date();
       const titleEl = document.getElementById('countdownTitle');
+      const nameEl = document.getElementById('nextPrayerName');
+      const timeNextEl = document.getElementById('nextPrayerTime');
       const timeEl = document.getElementById('prayerCountdown');
       const subEl = document.getElementById('countdownSubtitle');
 
@@ -311,42 +486,46 @@ const Ibadah = {
         const maghrib = this.parseTodayTime(t.Maghrib);
         if (maghrib && now < maghrib) {
           if (titleEl) titleEl.textContent = 'Countdown Berbuka Puasa';
+          if (nameEl) nameEl.textContent = 'Maghrib';
+          if (timeNextEl) timeNextEl.textContent = t.Maghrib.slice(0, 5);
           if (timeEl) timeEl.textContent = this.formatDiff(maghrib - now);
-          if (subEl) subEl.textContent = `Maghrib hari ini pukul ${t.Maghrib.slice(0, 5)}`;
+          if (subEl) subEl.textContent = `Imsak: ${t.Imsak ? t.Imsak.slice(0, 5) : '—'}`;
           this.renderPrayerGrid('Maghrib');
-          return;
-        }
-        const imsakTomorrow = this.parseTodayTime(t.Imsak);
-        if (imsakTomorrow) {
-          imsakTomorrow.setDate(imsakTomorrow.getDate() + 1);
-          if (titleEl) titleEl.textContent = 'Menuju Waktu Imsak';
-          if (timeEl) timeEl.textContent = this.formatDiff(imsakTomorrow - now);
-          if (subEl) subEl.textContent = `Imsak esok pukul ${t.Imsak.slice(0, 5)}`;
-          this.renderPrayerGrid('Imsak');
+          this.renderSunArc();
           return;
         }
       }
 
       const schedule = [
-        ['Imsak', t.Imsak], ['Subuh', t.Fajr], ['Dzuhur', t.Dhuhr],
+        ['Subuh', t.Fajr], ['Dzuhur', t.Dhuhr],
         ['Ashar', t.Asr], ['Maghrib', t.Maghrib], ['Isya', t.Isha]
       ];
       let target = null;
       let targetName = '';
+      let targetHHMM = '';
       for (const [name, hhmm] of schedule) {
         const dt = this.parseTodayTime(hhmm);
-        if (dt && dt > now) { target = dt; targetName = name; break; }
+        if (dt && dt > now) {
+          target = dt;
+          targetName = name;
+          targetHHMM = hhmm.slice(0, 5);
+          break;
+        }
       }
       if (!target) {
-        target = this.parseTodayTime(t.Imsak);
+        target = this.parseTodayTime(t.Fajr);
         if (target) target.setDate(target.getDate() + 1);
-        targetName = 'Imsak';
+        targetName = 'Subuh';
+        targetHHMM = t.Fajr ? t.Fajr.slice(0, 5) : '—';
       }
       if (target && timeEl) {
-        if (titleEl) titleEl.textContent = `Menuju Waktu ${targetName}`;
+        if (titleEl) titleEl.textContent = 'Sholat Berikutnya';
+        if (nameEl) nameEl.textContent = targetName;
+        if (timeNextEl) timeNextEl.textContent = targetHHMM;
         timeEl.textContent = this.formatDiff(target - now);
-        if (subEl) subEl.textContent = `${targetName} pukul ${String(target.getHours()).padStart(2, '0')}:${String(target.getMinutes()).padStart(2, '0')}`;
+        if (subEl) subEl.textContent = `Imsak: ${t.Imsak ? t.Imsak.slice(0, 5) : '—'}`;
         this.renderPrayerGrid(targetName);
+        this.renderSunArc();
       }
     };
     tick();
