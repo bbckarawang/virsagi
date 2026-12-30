@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Stay-llar & Yum-iverse — Peta Kuliner & Hotel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg-deep: #070b1a;
+      --bg-mid: #101733;
+      --card: rgba(20, 28, 58, 0.82);
+      --card-border: rgba(148, 163, 255, 0.18);
+      --text: #f1f5ff;
+      --muted: #9aa7cc;
+      --yum: #fb923c;
+      --yum-soft: rgba(251, 146, 60, 0.16);
+      --yum-border: rgba(251, 146, 60, 0.45);
+      --stay: #a78bfa;
+      --stay-soft: rgba(167, 139, 250, 0.16);
+      --stay-border: rgba(167, 139, 250, 0.45);
+      --cyan: #38bdf8;
+      --yellow: #facc15;
+      --success: #34d399;
+      --danger: #f87171;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(circle at 12% 8%, rgba(251, 146, 60, 0.18), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(167, 139, 250, 0.22), transparent 36%),
+        radial-gradient(circle at 50% 92%, rgba(56, 189, 248, 0.1), transparent 40%),
+        linear-gradient(180deg, var(--bg-deep) 0%, #0b1026 55%, var(--bg-deep) 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 120px;
+      overflow-x: hidden;
+    }
+
+    .stars {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(1.5px 1.5px at 24px 36px, #fff, transparent),
+        radial-gradient(1px 1px at 95px 130px, rgba(255,255,255,0.7), transparent),
+        radial-gradient(1.5px 1.5px at 180px 70px, rgba(167,139,250,0.85), transparent),
+        radial-gradient(1px 1px at 260px 190px, rgba(255,255,255,0.6), transparent),
+        radial-gradient(1.5px 1.5px at 315px 48px, rgba(251,146,60,0.8), transparent);
+      background-size: 340px 240px;
+      opacity: 0.42;
+      animation: twinkle 8s ease-in-out infinite alternate;
+    }
+    @keyframes twinkle { from { opacity: 0.3; } to { opacity: 0.56; } }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 16px 14px 28px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .brand h1 {
+      font-size: 1.24rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #fed7aa 0%, #fff 45%, #c4b5fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand p { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+
+    .icon-btn {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: transform 0.15s;
+      flex-shrink: 0;
+    }
+    .icon-btn:active { transform: scale(0.92); }
+    .icon-btn.spinning { animation: spin 0.9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Main Switch Tabs */
+    .main-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr 0.85fr;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--card-border);
+      padding: 5px;
+      border-radius: 16px;
+      margin-bottom: 12px;
+      backdrop-filter: blur(10px);
+    }
+    .main-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.8rem;
+      padding: 10px 6px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .main-tab .count {
+      font-size: 0.65rem;
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+    }
+    .main-tab.active-yum {
+      background: linear-gradient(135deg, #f97316, #facc15);
+      color: #1f1300;
+      box-shadow: 0 6px 18px rgba(249, 115, 22, 0.34);
+    }
+    .main-tab.active-yum .count { background: rgba(31, 19, 0, 0.14); color: #1f1300; }
+    .main-tab.active-stay {
+      background: linear-gradient(135deg, #7c3aed, #38bdf8);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(124, 58, 237, 0.34);
+    }
+    .main-tab.active-map {
+      background: linear-gradient(135deg, #0ea5e9, #34d399);
+      color: #062119;
+      box-shadow: 0 6px 18px rgba(14, 165, 233, 0.3);
+    }
+
+    /* Search Bar */
+    .search-box { position: relative; margin-bottom: 10px; }
+    .search-box input {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 11px 38px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.88rem;
+      outline: none;
+    }
+    .search-box input:focus { border-color: var(--yum); }
+    body.mode-stay .search-box input:focus { border-color: var(--stay); }
+    .search-icon {
+      position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+      font-size: 0.92rem; opacity: 0.7; pointer-events: none;
+    }
+    .clear-search {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: rgba(255,255,255,0.1); border: none; color: var(--text);
+      width: 22px; height: 22px; border-radius: 50%; font-size: 0.75rem;
+      cursor: pointer; display: none;
+    }
+
+    /* Filter Chips */
+    .filters {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px;
+      margin-bottom: 10px; scrollbar-width: none;
+    }
+    .filters::-webkit-scrollbar { display: none; }
+    .chip {
+      flex-shrink: 0; padding: 6px 11px; border-radius: 99px;
+      border: 1px solid var(--card-border); background: rgba(20, 28, 58, 0.55);
+      color: var(--muted); font-family: inherit; font-size: 0.73rem;
+      font-weight: 600; cursor: pointer;
+    }
+    .chip.active {
+      background: var(--yum-soft); border-color: var(--yum-border); color: #fed7aa;
+    }
+    body.mode-stay .chip.active {
+      background: var(--stay-soft); border-color: var(--stay-border); color: #ddd6fe;
+    }
+    body.mode-map .chip.active {
+      background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.55); color: #bae6fd;
+    }
+
+    /* Main Map View */
+    #mapView {
+      display: none;
+      margin-bottom: 12px;
+    }
+    #mainMap {
+      width: 100%;
+      height: 58vh;
+      min-height: 360px;
+      border-radius: 18px;
+      border: 1px solid var(--card-border);
+      overflow: hidden;
+      background: #0f172a;
+      z-index: 2;
+    }
+    .map-legend {
+      display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
+      font-size: 0.72rem; color: var(--muted); margin-top: 8px;
+    }
+    .legend-dot {
+      display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle;
+    }
+
+    /* Cards */
+    .list { display: flex; flex-direction: column; gap: 11px; }
+    .card {
+      background: linear-gradient(155deg, rgba(40, 27, 20, 0.72), rgba(18, 25, 50, 0.88));
+      border: 1px solid rgba(251, 146, 60, 0.28);
+      border-radius: var(--radius);
+      padding: 13px;
+      backdrop-filter: blur(8px);
+    }
+    .card.hotel-card {
+      background: linear-gradient(155deg, rgba(32, 24, 54, 0.78), rgba(16, 24, 48, 0.9));
+      border-color: rgba(167, 139, 250, 0.3);
+    }
+    .card.zonk-card {
+      border-color: rgba(248, 113, 113, 0.42);
+      background: linear-gradient(155deg, rgba(50, 20, 28, 0.72), rgba(18, 24, 44, 0.88));
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .badge {
+      font-size: 0.65rem; font-weight: 700; padding: 3px 8px;
+      border-radius: 99px; letter-spacing: 0.01em;
+    }
+    .b-yum { background: var(--yum-soft); color: #fed7aa; border: 1px solid var(--yum-border); }
+    .b-stay { background: var(--stay-soft); color: #ddd6fe; border: 1px solid var(--stay-border); }
+    .b-cat { background: rgba(255,255,255,0.08); color: #e2e8f0; }
+    .b-price { background: rgba(250, 204, 21, 0.14); color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.35); }
+    .b-v-wajib { background: rgba(52, 211, 153, 0.18); color: #a7f3d0; border: 1px solid rgba(52, 211, 153, 0.45); }
+    .b-v-oke { background: rgba(56, 189, 248, 0.16); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .b-v-zonk { background: rgba(248, 113, 113, 0.2); color: #fecaca; border: 1px solid rgba(248, 113, 113, 0.48); }
+
+    .score-pill {
+      flex-shrink: 0;
+      min-width: 52px;
+      text-align: center;
+      background: rgba(10, 15, 32, 0.72);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      border-radius: 12px;
+      padding: 5px 8px;
+    }
+    .score-pill strong { display: block; font-size: 1rem; color: var(--yellow); line-height: 1.1; }
+    .score-pill span { font-size: 0.58rem; color: var(--muted); font-weight: 700; }
+
+    .card-title { font-size: 0.98rem; font-weight: 800; color: #fff; line-height: 1.3; }
+    .card-meta {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px;
+      font-size: 0.74rem; color: var(--muted);
+    }
+    .card-must {
+      margin-top: 7px; font-size: 0.77rem; color: #e2e8f0;
+      background: rgba(255,255,255,0.05); border-left: 2px solid var(--yum);
+      padding: 5px 9px; border-radius: 0 8px 8px 0; line-height: 1.4;
+    }
+    .hotel-card .card-must { border-left-color: var(--stay); }
+
+    .card-actions {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      margin-top: 10px; padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,0.07);
+    }
+    .btn-sm {
+      flex: 1; min-width: fit-content;
+      border: 1px solid var(--card-border); background: rgba(255,255,255,0.06);
+      color: var(--text); font-family: inherit; font-size: 0.72rem; font-weight: 700;
+      padding: 7px 9px; border-radius: 10px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      text-decoration: none;
+    }
+    .btn-sm:active { transform: scale(0.95); }
+    .btn-checkin { background: linear-gradient(135deg, #f97316, #facc15); border-color: transparent; color: #1f1300; }
+    .hotel-card .btn-checkin { background: linear-gradient(135deg, #7c3aed, #38bdf8); color: #fff; }
+    .btn-del { flex: 0 0 auto; background: rgba(248, 113, 113, 0.1); border-color: rgba(248, 113, 113, 0.3); color: #fca5a5; padding: 7px 10px; }
+
+    /* Empty */
+    .empty {
+      text-align: center; padding: 36px 20px; color: var(--muted);
+      background: rgba(20, 28, 58, 0.42); border: 1px dashed var(--card-border);
+      border-radius: var(--radius);
+    }
+    .empty .emoji { font-size: 2.2rem; margin-bottom: 8px; }
+    .empty p { font-size: 0.84rem; line-height: 1.5; }
+
+    /* FAB */
+    .fab {
+      position: fixed; right: 16px; bottom: 20px; z-index: 20;
+      border: none; border-radius: 99px; padding: 12px 17px;
+      font-family: inherit; font-size: 0.84rem; font-weight: 800; cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
+      background: linear-gradient(135deg, #f97316, #facc15);
+      color: #1f1300;
+      box-shadow: 0 10px 24px rgba(249, 115, 22, 0.4);
+    }
+    body.mode-stay .fab {
+      background: linear-gradient(135deg, #7c3aed, #38bdf8);
+      color: #fff;
+      box-shadow: 0 10px 24px rgba(124, 58, 237, 0.4);
+    }
+    .fab:active { transform: scale(0.93); }
+
+    /* Modals */
+    .overlay {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(5, 8, 20, 0.8); backdrop-filter: blur(6px);
+      display: none; align-items: flex-end; justify-content: center; padding: 10px;
+    }
+    .overlay.show { display: flex; }
+    .modal {
+      width: 100%; max-width: 520px;
+      background: #121a36; border: 1px solid var(--card-border);
+      border-radius: 22px; padding: 16px 15px 20px;
+      max-height: 92vh; overflow-y: auto;
+      animation: slideUp 0.22s ease-out;
+    }
+    @keyframes slideUp { from { transform: translateY(28px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
+    .modal-head h2 { font-size: 1.02rem; font-weight: 800; }
+
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 0.72rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select, .field textarea {
+      width: 100%; background: rgba(7, 11, 26, 0.84);
+      border: 1px solid var(--card-border); border-radius: 11px;
+      padding: 9px 11px; color: var(--text); font-family: inherit; font-size: 0.86rem; outline: none;
+    }
+    .field textarea { resize: vertical; min-height: 58px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .section-divider {
+      font-size: 0.72rem; font-weight: 800; color: var(--yellow);
+      text-transform: uppercase; letter-spacing: 0.05em;
+      margin: 12px 0 8px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.14);
+    }
+
+    /* Map Picker inside Form */
+    .geo-search-row { display: flex; gap: 6px; margin-bottom: 7px; }
+    .geo-search-row input { flex: 1; }
+    .geo-btn {
+      flex-shrink: 0; border: 1px solid var(--card-border);
+      background: rgba(56, 189, 248, 0.16); color: #bae6fd;
+      border-radius: 11px; padding: 0 12px; font-family: inherit;
+      font-size: 0.76rem; font-weight: 700; cursor: pointer;
+    }
+    .geo-results {
+      background: rgba(7, 11, 26, 0.96); border: 1px solid var(--card-border);
+      border-radius: 11px; margin-bottom: 7px; overflow: hidden; display: none;
+      max-height: 150px; overflow-y: auto;
+    }
+    .geo-results.show { display: block; }
+    .geo-item {
+      padding: 8px 10px; font-size: 0.76rem; color: #e2e8f0;
+      border-bottom: 1px solid rgba(255,255,255,0.06); cursor: pointer; line-height: 1.35;
+    }
+    .geo-item:last-child { border-bottom: none; }
+    .geo-item:active { background: rgba(56, 189, 248, 0.2); }
+
+    #pickerMap {
+      width: 100%; height: 190px; border-radius: 12px;
+      border: 1px solid var(--card-border); background: #0f172a; margin-bottom: 6px;
+    }
+    .coord-hint {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.69rem; color: var(--muted); gap: 8px;
+    }
+    .gps-mini {
+      background: rgba(52, 211, 153, 0.16); border: 1px solid rgba(52, 211, 153, 0.4);
+      color: #a7f3d0; font-family: inherit; font-size: 0.68rem; font-weight: 700;
+      padding: 4px 9px; border-radius: 99px; cursor: pointer;
+    }
+
+    .score-slider { display: flex; align-items: center; gap: 8px; }
+    .score-slider input[type="range"] { flex: 1; padding: 0; accent-color: var(--yellow); }
+    .score-val { min-width: 28px; text-align: right; font-weight: 800; color: var(--yellow); font-size: 0.9rem; }
+
+    .btn-primary {
+      width: 100%; border: none; border-radius: 13px; padding: 12px;
+      font-family: inherit; font-size: 0.88rem; font-weight: 800; cursor: pointer;
+      background: linear-gradient(135deg, #f97316, #facc15); color: #1f1300; margin-top: 6px;
+    }
+    .btn-primary.purple { background: linear-gradient(135deg, #7c3aed, #38bdf8); color: #fff; }
+    .btn-primary.danger { background: rgba(248, 113, 113, 0.92); color: #fff; }
+
+    /* Visit History Items */
+    .visit-card {
+      background: rgba(7, 11, 26, 0.72); border: 1px solid var(--card-border);
+      border-radius: 13px; padding: 10px 12px; margin-bottom: 8px;
+    }
+    .visit-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
+    .visit-date { font-size: 0.76rem; font-weight: 800; color: #bae6fd; }
+    .visit-scores { font-size: 0.72rem; color: var(--yellow); font-weight: 700; }
+    .visit-note { font-size: 0.76rem; color: #e2e8f0; margin-top: 4px; line-height: 1.4; }
+    .visit-note b { color: #c4b5fd; }
+    .visit-note.sagi b { color: #fbcfe8; }
+
+    /* Leaflet custom dark popup tweak */
+    .leaflet-popup-content-wrapper {
+      background: #121a36; color: #f1f5ff; border: 1px solid rgba(148,163,255,0.28); border-radius: 12px;
+    }
+    .leaflet-popup-tip { background: #121a36; }
+    .popup-btn {
+      margin-top: 6px; display: inline-block; padding: 4px 10px; border-radius: 8px;
+      background: #facc15; color: #1f1300; font-size: 0.72rem; font-weight: 800;
+      border: none; cursor: pointer;
+    }
+
+    /* Loading Overlay */
+    .loader {
+      position: fixed; inset: 0; z-index: 90;
+      background: rgba(7, 11, 26, 0.8); backdrop-filter: blur(5px);
+      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    }
+    .loader.show { display: flex; }
+    .loader span { font-size: 0.84rem; color: #e2e8f0; font-weight: 700; }
+    .anim-box { display: none; }
+    .loader[data-anim="orbit"] .anim-orbit { display: block; }
+    .loader[data-anim="yum"] .anim-yum { display: flex; }
+    .loader[data-anim="stay"] .anim-stay { display: block; }
+
+    .anim-orbit {
+      width: 46px; height: 46px; border-radius: 50%;
+      border: 3px solid rgba(167,139,250,0.25);
+      border-top-color: var(--yum); border-right-color: var(--cyan);
+      animation: spin 0.85s linear infinite;
+    }
+    .anim-yum { font-size: 2.5rem; animation: bounceFood 0.7s ease-in-out infinite alternate; }
+    @keyframes bounceFood { from { transform: translateY(0) scale(1); } to { transform: translateY(-10px) scale(1.08); } }
+    .anim-stay { font-size: 2.4rem; animation: floatMoon 1.4s ease-in-out infinite alternate; }
+    @keyframes floatMoon { from { transform: translateY(0) rotate(-6deg); } to { transform: translateY(-8px) rotate(8deg); } }
+
+    /* Toast */
+    .toast {
+      position: fixed; top: 16px; left: 50%;
+      transform: translateX(-50%) translateY(-100px); z-index: 95;
+      background: rgba(17, 24, 52, 0.96); border: 1px solid var(--card-border);
+      color: #fff; padding: 10px 16px; border-radius: 99px;
+      font-size: 0.82rem; font-weight: 700; box-shadow: 0 10px 26px rgba(0,0,0,0.45);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .toast.ok { border-color: rgba(52, 211, 153, 0.6); color: #a7f3d0; }
+    .toast.err { border-color: rgba(248, 113, 113, 0.65); color: #fecaca; }
+  </style>
+</head>
+<body>
+  <div class="stars"></div>
+
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <h1>🪐 Stay-llar & Yum-iverse</h1>
+        <p>Peta kuliner, ulasan hotel & jejak kunjungan berdua</p>
+      </div>
+      <button class="icon-btn" id="btnRefresh" title="Muat ulang data">↻</button>
+    </header>
+
+    <nav class="main-tabs">
+      <button class="main-tab active-yum" id="tabYum" onclick="switchMode('Kuliner')">
+        🍽️ Kuliner <span class="count" id="countYum">0</span>
+      </button>
+      <button class="main-tab" id="tabStay" onclick="switchMode('Hotel')">
+        🏨 Hotel <span class="count" id="countStay">0</span>
+      </button>
+      <button class="main-tab" id="tabMap" onclick="switchMode('Map')">
+        🗺️ Peta
+      </button>
+    </nav>
+
+    <div class="search-box" id="searchWrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Cari tempat, area, atau menu wajib..." />
+      <button class="clear-search" id="clearSearch" aria-label="Hapus pencarian">✕</button>
+    </div>
+
+    <div class="filters" id="filterChips"></div>
+
+    <div id="mapView">
+      <div id="mainMap"></div>
+      <div class="map-legend">
+        <span><i class="legend-dot" style="background:#fb923c;"></i>Kuliner</span>
+        <span><i class="legend-dot" style="background:#a78bfa;"></i>Hotel</span>
+        <span><i class="legend-dot" style="background:#f87171;"></i>Zonk</span>
+      </div>
+    </div>
+
+    <main class="list" id="placeList"></main>
+  </div>
+
+  <button class="fab" id="btnAdd" onclick="openPlaceModal()">＋ Tambah Kuliner</button>
+
+  <!-- Modal Tambah / Edit Tempat (+ review kunjungan pertama jika baru) -->
+  <div class="overlay" id="placeOverlay" onclick="closeOnBackdrop(event, 'placeOverlay')">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="placeModalTitle">Tambah Kuliner Baru</h2>
+        <button class="icon-btn" onclick="closeModal('placeOverlay')">✕</button>
+      </div>
+      <form id="placeForm" onsubmit="submitPlace(event)">
+        <div class="row-2">
+          <div class="field">
+            <label>Jenis</label>
+            <select id="pType" onchange="syncFormTypeUI()">
+              <option value="Kuliner">🍽️ Kuliner</option>
+              <option value="Hotel">🏨 Hotel</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Kategori</label>
+            <select id="pCategory"></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label id="lblPlaceName">Nama Kafe / Tempat Makan</label>
+          <input type="text" id="pName" required placeholder="Contoh: Kopi Kenangan Senja" />
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label>Area / Kota</label>
+            <input type="text" id="pArea" placeholder="Contoh: Karawang Barat" />
+          </div>
+          <div class="field">
+            <label>Range Harga</label>
+            <select id="pPrice">
+              <option value="Hemat">💸 Hemat</option>
+              <option value="Sedang" selected>💰 Sedang</option>
+              <option value="Sultan">👑 Sultan</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label>Status / Verdict</label>
+            <select id="pVerdict">
+              <option value="Wajib Balik">💚 Wajib Balik</option>
+              <option value="Oke" selected>💙 Oke</option>
+              <option value="Zonk">💔 Zonk</option>
+            </select>
+          </div>
+          <div class="field">
+            <label id="lblMustTry">Menu Wajib</label>
+            <input type="text" id="pMustTry" placeholder="Contoh: Kopi Susu Gula Aren" />
+          </div>
+        </div>
+
+        <!-- Peta & Pencarian Lokasi -->
+        <div class="section-divider">📍 Tandai Lokasi di Peta</div>
+        <div class="geo-search-row">
+          <input type="text" id="geoQuery" placeholder="Cari nama tempat / alamat di peta..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchGeo();}" />
+          <button type="button" class="geo-btn" onclick="searchGeo()">Cari</button>
+        </div>
+        <div class="geo-results" id="geoResults"></div>
+        <div id="pickerMap"></div>
+        <div class="coord-hint">
+          <span id="coordText">Tap peta atau cari lokasi di atas</span>
+          <button type="button" class="gps-mini" onclick="useMyGPS()">📍 GPS Saat Ini</button>
+        </div>
+        <input type="hidden" id="pLat" />
+        <input type="hidden" id="pLng" />
+
+        <!-- Review Kunjungan Pertama (hanya saat tambah baru) -->
+        <div id="firstVisitWrap">
+          <div class="section-divider">⭐ Review Kunjungan Pertama (opsional)</div>
+          <div class="field">
+            <label>Tanggal Kunjungan</label>
+            <input type="date" id="fvDate" />
+          </div>
+          <div class="field">
+            <label id="lblFvS1">Rasa (1–10)</label>
+            <div class="score-slider">
+              <input type="range" id="fvS1" min="1" max="10" step="0.5" value="8" oninput="$('fvS1Val').textContent=this.value" />
+              <span class="score-val" id="fvS1Val">8</span>
+            </div>
+          </div>
+          <div class="field">
+            <label id="lblFvS2">Tempat / Suasana (1–10)</label>
+            <div class="score-slider">
+              <input type="range" id="fvS2" min="1" max="10" step="0.5" value="8" oninput="$('fvS2Val').textContent=this.value" />
+              <span class="score-val" id="fvS2Val">8</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Highlight (Menu dicoba / info parkir & fasilitas)</label>
+            <input type="text" id="fvHighlight" placeholder="Opsional" />
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>♍ Catatan Virgo</label>
+              <textarea id="fvVirgo" placeholder="Kesan Irfan..."></textarea>
+            </div>
+            <div class="field">
+              <label>♐ Catatan Sagi</label>
+              <textarea id="fvSagi" placeholder="Kesan Desy..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary" id="btnSavePlace">Simpan Tempat</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Check-in (+1 Kunjungan) -->
+  <div class="overlay" id="visitOverlay" onclick="closeOnBackdrop(event, 'visitOverlay')">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>✨ Check-in Kunjungan Baru</h2>
+        <button class="icon-btn" onclick="closeModal('visitOverlay')">✕</button>
+      </div>
+      <p id="visitPlaceLabel" style="font-size:0.86rem; font-weight:700; color:#fed7aa; margin-bottom:10px;"></p>
+      <form onsubmit="submitVisit(event)">
+        <div class="row-2">
+          <div class="field">
+            <label>Tanggal</label>
+            <input type="date" id="vDate" required />
+          </div>
+          <div class="field">
+            <label>Update Verdict</label>
+            <select id="vVerdict">
+              <option value="Wajib Balik">💚 Wajib Balik</option>
+              <option value="Oke">💙 Oke</option>
+              <option value="Zonk">💔 Zonk</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label id="lblVS1">Rasa (1–10)</label>
+          <div class="score-slider">
+            <input type="range" id="vS1" min="1" max="10" step="0.5" value="8" oninput="$('vS1Val').textContent=this.value" />
+            <span class="score-val" id="vS1Val">8</span>
+          </div>
+        </div>
+        <div class="field">
+          <label id="lblVS2">Tempat / Suasana (1–10)</label>
+          <div class="score-slider">
+            <input type="range" id="vS2" min="1" max="10" step="0.5" value="8" oninput="$('vS2Val').textContent=this.value" />
+            <span class="score-val" id="vS2Val">8</span>
+          </div>
+        </div>
+        <div class="field">
+          <label id="lblVHighlight">Menu Dicoba / Highlight</label>
+          <input type="text" id="vHighlight" placeholder="Opsional" />
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label>♍ Catatan Virgo</label>
+            <textarea id="vVirgo" placeholder="Kesan Irfan..."></textarea>
+          </div>
+          <div class="field">
+            <label>♐ Catatan Sagi</label>
+            <textarea id="vSagi" placeholder="Kesan Desy..."></textarea>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary" id="btnSaveVisit">Simpan Kunjungan (+1)</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Riwayat Kunjungan -->
+  <div class="overlay" id="historyOverlay" onclick="closeOnBackdrop(event, 'historyOverlay')">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="historyTitle">Riwayat Kunjungan</h2>
+        <button class="icon-btn" onclick="closeModal('historyOverlay')">✕</button>
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Hapus -->
+  <div class="overlay" id="delOverlay" onclick="closeOnBackdrop(event, 'delOverlay')">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Hapus Data?</h2>
+        <button class="icon-btn" onclick="closeModal('delOverlay')">✕</button>
+      </div>
+      <p id="delText" style="font-size:0.86rem; color:#cbd5e1; margin-bottom:14px; line-height:1.5;"></p>
+      <div class="row-2">
+        <button class="btn-sm" style="padding:11px;" onclick="closeModal('delOverlay')">Batal</button>
+        <button class="btn-primary danger" style="margin-top:0;" onclick="confirmDelete()">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Loader -->
+  <div class="loader" id="loader" data-anim="orbit">
+    <div class="anim-box anim-orbit"></div>
+    <div class="anim-box anim-yum">🍜</div>
+    <div class="anim-box anim-stay">🌙</div>
+    <span id="loaderText">Menghubungkan ke galaksi rasa...</span>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbyH_LC11adRUJgEi8Wr-4SZnr16pDKZfESIq9do8n8wHo_7CtwctqrmPCxGIp5ea_r6Qw/exec';
+    const DEFAULT_CENTER = [-6.3065, 107.3025]; // Karawang
+
+    const CATEGORIES = {
+      Kuliner: ['Kafe', 'Resto', 'Street Food', 'Fast Food', 'Dessert', 'Angkringan', 'Lainnya'],
+      Hotel: ['Hotel', 'Villa', 'Penginapan', 'Resort', 'Lainnya']
+    };
+
+    const state = {
+      mode: 'Kuliner', // 'Kuliner' | 'Hotel' | 'Map'
+      search: '',
+      chipFilter: 'Semua',
+      places: [],
+      visits: [],
+      editingPlaceId: null,
+      checkinPlaceId: null,
+      deleteTarget: null, // { kind: 'place'|'visit', id, label }
+    };
+
+    let mainMap = null;
+    let mainMarkers = [];
+    let pickerMap = null;
+    let pickerMarker = null;
+
+    const $ = id => document.getElementById(id);
+
+    document.addEventListener('DOMContentLoaded', () => {
+      $('searchInput').addEventListener('input', e => {
+        state.search = e.target.value.trim().toLowerCase();
+        $('clearSearch').style.display = state.search ? 'block' : 'none';
+        renderCurrentView();
+      });
+      $('clearSearch').addEventListener('click', () => {
+        $('searchInput').value = '';
+        state.search = '';
+        $('clearSearch').style.display = 'none';
+        renderCurrentView();
+      });
+      $('btnRefresh').addEventListener('click', () => fetchAll(true));
+      fetchAll(false);
+    });
+
+    async function fetchAll(isManual) {
+      setLoading(true, isManual ? 'Menyegarkan peta rasa...' : 'Memuat Stay-llar & Yum-iverse...', 'orbit');
+      $('btnRefresh').classList.add('spinning');
+      try {
+        const res = await fetch(`${API_URL}?t=${Date.now()}`);
+        const json = await res.json();
+        if (json.status !== 'ok') throw new Error(json.message || 'Gagal memuat data');
+        state.places = Array.isArray(json.places) ? json.places : [];
+        state.visits = Array.isArray(json.visits) ? json.visits : [];
+        updateCounts();
+        renderChips();
+        renderCurrentView();
+        if (isManual) showToast('Data berhasil diperbarui', 'ok');
+      } catch (err) {
+        showToast('Gagal memuat: ' + err.message, 'err');
+      } finally {
+        setLoading(false);
+        $('btnRefresh').classList.remove('spinning');
+      }
+    }
+
+    async function postAction(action, data, msg = 'Menyimpan...', anim = 'orbit') {
+      setLoading(true, msg, anim);
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, data })
+        });
+        const json = await res.json();
+        if (json.status !== 'ok') throw new Error(json.message || 'Aksi gagal');
+        return json;
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // =====================================
+    // NAVIGATION & RENDERING
+    // =====================================
+    function switchMode(mode) {
+      state.mode = mode;
+      state.chipFilter = 'Semua';
+
+      document.body.classList.toggle('mode-stay', mode === 'Hotel');
+      document.body.classList.toggle('mode-map', mode === 'Map');
+
+      $('tabYum').className = 'main-tab' + (mode === 'Kuliner' ? ' active-yum' : '');
+      $('tabStay').className = 'main-tab' + (mode === 'Hotel' ? ' active-stay' : '');
+      $('tabMap').className = 'main-tab' + (mode === 'Map' ? ' active-map' : '');
+
+      $('btnAdd').textContent = mode === 'Hotel' ? '＋ Tambah Hotel' : '＋ Tambah Kuliner';
+      $('searchWrap').style.display = mode === 'Map' ? 'none' : 'block';
+      $('mapView').style.display = mode === 'Map' ? 'block' : 'none';
+      $('placeList').style.display = mode === 'Map' ? 'none' : 'flex';
+
+      renderChips();
+      renderCurrentView();
+
+      if (mode === 'Map') {
+        initMainMap();
+        setTimeout(() => { mainMap.invalidateSize(); renderMainMarkers(); }, 120);
+      }
+    }
+
+    function updateCounts() {
+      $('countYum').textContent = state.places.filter(p => p.type === 'Kuliner').length;
+      $('countStay').textContent = state.places.filter(p => p.type === 'Hotel').length;
+    }
+
+    function renderChips() {
+      const chips = state.mode === 'Map'
+        ? ['Semua', 'Kuliner', 'Hotel', 'Wajib Balik', 'Zonk']
+        : ['Semua', 'Wajib Balik', 'Oke', 'Zonk', 'Hemat', 'Sedang', 'Sultan'];
+
+      $('filterChips').innerHTML = chips.map(c =>
+        `<button class="chip ${state.chipFilter === c ? 'active' : ''}" onclick="setChip('${c}')">${c}</button>`
+      ).join('');
+    }
+
+    function setChip(c) {
+      state.chipFilter = c;
+      renderChips();
+      renderCurrentView();
+    }
+
+    function getFilteredPlaces(forMap = false) {
+      let list = state.places.slice();
+      if (!forMap) {
+        list = list.filter(p => p.type === state.mode);
+        if (state.chipFilter !== 'Semua') {
+          list = list.filter(p => p.verdict === state.chipFilter || p.price_tier === state.chipFilter);
+        }
+        if (state.search) {
+          list = list.filter(p =>
+            `${p.name} ${p.category} ${p.area} ${p.must_try} ${p.verdict}`.toLowerCase().includes(state.search)
+          );
+        }
+      } else {
+        if (state.chipFilter === 'Kuliner' || state.chipFilter === 'Hotel') {
+          list = list.filter(p => p.type === state.chipFilter);
+        } else if (state.chipFilter === 'Wajib Balik' || state.chipFilter === 'Zonk') {
+          list = list.filter(p => p.verdict === state.chipFilter);
+        }
+      }
+      return list;
+    }
+
+    function renderCurrentView() {
+      if (state.mode === 'Map') {
+        if (mainMap) renderMainMarkers();
+        return;
+      }
+
+      const items = getFilteredPlaces(false);
+      const container = $('placeList');
+
+      if (!items.length) {
+        container.innerHTML = `
+          <div class="empty">
+            <div class="emoji">${state.mode === 'Hotel' ? '🏨' : '🍽️'}</div>
+            <p>${state.search ? 'Tidak ada tempat yang cocok dengan pencarian.' : `Belum ada catatan ${state.mode.toLowerCase()}. Yuk tambah tempat pertama kalian!`}</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = items.map(renderPlaceCard).join('');
+    }
+
+    function renderPlaceCard(p) {
+      const isHotel = p.type === 'Hotel';
+      const isZonk = p.verdict === 'Zonk';
+      const cardCls = `card ${isHotel ? 'hotel-card' : ''} ${isZonk ? 'zonk-card' : ''}`;
+      const vBadge = p.verdict === 'Wajib Balik' ? 'b-v-wajib' : (isZonk ? 'b-v-zonk' : 'b-v-oke');
+      const score = p.avg_score !== '' && p.avg_score !== undefined ? Number(p.avg_score).toFixed(1) : '—';
+      const hasCoord = p.lat !== '' && p.lng !== '' && !isNaN(Number(p.lat)) && !isNaN(Number(p.lng));
+      const gmapsUrl = hasCoord ? `https://www.google.com/maps?q=${p.lat},${p.lng}` : '';
+      const lastInfo = formatLastVisited(p.last_visited);
+
+      return `
+        <article class="${cardCls}">
+          <div class="card-head">
+            <div>
+              <div class="badges" style="margin-bottom:6px;">
+                <span class="badge ${isHotel ? 'b-stay' : 'b-yum'}">${isHotel ? '🏨 ' : '🍽️ '}${esc(p.category || p.type)}</span>
+                <span class="badge ${vBadge}">${esc(p.verdict || 'Oke')}</span>
+                <span class="badge b-price">${esc(p.price_tier || 'Sedang')}</span>
+              </div>
+              <div class="card-title">${esc(p.name)}</div>
+            </div>
+            <div class="score-pill">
+              <strong>${score}</strong>
+              <span>/ 10</span>
+            </div>
+          </div>
+
+          <div class="card-meta">
+            ${p.area ? `<span>📍 ${esc(p.area)}</span>` : ''}
+            <span>🔁 ${Number(p.visit_count) || 0}x ke sini</span>
+            <span>🕒 ${lastInfo}</span>
+          </div>
+
+          ${p.must_try ? `<div class="card-must"><b>${isHotel ? 'Tipe kamar:' : 'Menu wajib:'}</b> ${esc(p.must_try)}</div>` : ''}
+
+          <div class="card-actions">
+            <button class="btn-sm btn-checkin" onclick="openVisitModal('${esc(p.id)}')">＋ Kunjungan</button>
+            <button class="btn-sm" onclick="openHistoryModal('${esc(p.id)}')">📜 Riwayat</button>
+            ${hasCoord ? `<a class="btn-sm" href="${gmapsUrl}" target="_blank" rel="noopener">🗺️ Maps</a>` : ''}
+            <button class="btn-sm" onclick="openPlaceModal('${esc(p.id)}')">✏️</button>
+            <button class="btn-sm btn-del" onclick="askDelete('place', '${esc(p.id)}', '${escAttr(p.name)}')">🗑️</button>
+          </div>
+        </article>
+      `;
+    }
+
+    // =====================================
+    // LEAFLET MAIN MAP
+    // =====================================
+    function initMainMap() {
+      if (mainMap) return;
+      mainMap = L.map('mainMap', { zoomControl: true }).setView(DEFAULT_CENTER, 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap',
+        maxZoom: 19
+      }).addTo(mainMap);
+    }
+
+    function makePinIcon(color) {
+      return L.divIcon({
+        className: 'custom-pin',
+        html: `<div style="width:18px;height:18px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.45);"></div>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      });
+    }
+
+    function renderMainMarkers() {
+      if (!mainMap) return;
+      mainMarkers.forEach(m => mainMap.removeLayer(m));
+      mainMarkers = [];
+
+      const places = getFilteredPlaces(true).filter(p =>
+        p.lat !== '' && p.lng !== '' && !isNaN(Number(p.lat)) && !isNaN(Number(p.lng))
+      );
+
+      const bounds = [];
+      places.forEach(p => {
+        const lat = Number(p.lat), lng = Number(p.lng);
+        const color = p.verdict === 'Zonk' ? '#f87171' : (p.type === 'Hotel' ? '#a78bfa' : '#fb923c');
+        const marker = L.marker([lat, lng], { icon: makePinIcon(color) }).addTo(mainMap);
+        const score = p.avg_score !== '' && p.avg_score !== undefined ? Number(p.avg_score).toFixed(1) : '—';
+        marker.bindPopup(`
+          <div style="min-width:160px;font-family:Plus Jakarta Sans,sans-serif;">
+            <strong style="font-size:0.9rem;">${esc(p.name)}</strong><br/>
+            <span style="font-size:0.72rem;color:#9aa7cc;">${esc(p.category || p.type)} • ⭐ ${score}/10</span><br/>
+            <span style="font-size:0.72rem;color:#e2e8f0;">${Number(p.visit_count) || 0}x • ${formatLastVisited(p.last_visited)}</span><br/>
+            <button class="popup-btn" onclick="openHistoryModal('${esc(p.id)}')">Lihat Riwayat</button>
+          </div>
+        `);
+        mainMarkers.push(marker);
+        bounds.push([lat, lng]);
+      });
+
+      if (bounds.length === 1) mainMap.setView(bounds[0], 15);
+      else if (bounds.length > 1) mainMap.fitBounds(bounds, { padding: [36, 36] });
+    }
+
+    // =====================================
+    // MAP PICKER & NOMINATIM SEARCH
+    // =====================================
+    function initPickerMap(lat, lng) {
+      const start = (lat && lng) ? [Number(lat), Number(lng)] : DEFAULT_CENTER;
+      if (!pickerMap) {
+        pickerMap = L.map('pickerMap').setView(start, (lat && lng) ? 16 : 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '© OSM',
+          maxZoom: 19
+        }).addTo(pickerMap);
+        pickerMap.on('click', e => setPickerPoint(e.latlng.lat, e.latlng.lng));
+      } else {
+        pickerMap.setView(start, (lat && lng) ? 16 : 12);
+      }
+
+      if (lat && lng) setPickerPoint(Number(lat), Number(lng));
+      else {
+        if (pickerMarker) { pickerMap.removeLayer(pickerMarker); pickerMarker = null; }
+        $('pLat').value = '';
+        $('pLng').value = '';
+        $('coordText').textContent = 'Tap peta atau cari lokasi di atas';
+      }
+
+      setTimeout(() => pickerMap.invalidateSize(), 180);
+    }
+
+    function setPickerPoint(lat, lng) {
+      const fLat = Number(lat).toFixed(6);
+      const fLng = Number(lng).toFixed(6);
+      $('pLat').value = fLat;
+      $('pLng').value = fLng;
+      $('coordText').textContent = `📍 ${fLat}, ${fLng}`;
+
+      if (pickerMarker) pickerMarker.setLatLng([lat, lng]);
+      else pickerMarker = L.marker([lat, lng]).addTo(pickerMap);
+      pickerMap.setView([lat, lng], Math.max(pickerMap.getZoom(), 15));
+    }
+
+    async function searchGeo() {
+      const q = $('geoQuery').value.trim();
+      if (!q) return;
+      const box = $('geoResults');
+      box.innerHTML = '<div class="geo-item">Mencari lokasi...</div>';
+      box.classList.add('show');
+
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=id&q=${encodeURIComponent(q)}`);
+        const items = await res.json();
+        if (!items.length) {
+          box.innerHTML = '<div class="geo-item">Tidak ketemu. Coba tambah nama kota atau tap langsung di peta.</div>';
+          return;
+        }
+        box.innerHTML = items.map(it => {
+          const safeName = escAttr(it.display_name);
+          return `<div class="geo-item" onclick="pickGeoResult(${it.lat}, ${it.lon}, '${safeName}')">📍 ${esc(it.display_name)}</div>`;
+        }).join('');
+      } catch {
+        box.innerHTML = '<div class="geo-item">Gagal mencari lokasi. Coba tap langsung di peta.</div>';
+      }
+    }
+
+    function pickGeoResult(lat, lon, displayName) {
+      setPickerPoint(lat, lon);
+      $('geoResults').classList.remove('show');
+      if (!$('pArea').value.trim()) {
+        const parts = displayName.split(',').map(s => s.trim());
+        $('pArea').value = parts.slice(1, 3).join(', ') || parts[0] || '';
+      }
+    }
+
+    function useMyGPS() {
+      if (!navigator.geolocation) {
+        showToast('Browser tidak mendukung GPS', 'err');
+        return;
+      }
+      $('coordText').textContent = 'Mengambil lokasi GPS...';
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          setPickerPoint(pos.coords.latitude, pos.coords.longitude);
+          showToast('Koordinat GPS terpasang!', 'ok');
+        },
+        () => {
+          $('coordText').textContent = 'Izin GPS ditolak / gagal';
+          showToast('Gagal mengambil GPS', 'err');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    // =====================================
+    // PLACE MODAL (ADD / EDIT)
+    // =====================================
+    function syncFormTypeUI(selectedCat = '') {
+      const t = $('pType').value;
+      const isHotel = t === 'Hotel';
+      $('pCategory').innerHTML = CATEGORIES[t].map(c =>
+        `<option value="${c}" ${c === selectedCat ? 'selected' : ''}>${c}</option>`
+      ).join('');
+      $('lblPlaceName').textContent = isHotel ? 'Nama Hotel / Villa' : 'Nama Kafe / Tempat Makan';
+      $('pName').placeholder = isHotel ? 'Contoh: Hotel Santika Karawang' : 'Contoh: Kopi Kenangan Senja';
+      $('lblMustTry').textContent = isHotel ? 'Tipe Kamar Favorit' : 'Menu Wajib';
+      $('pMustTry').placeholder = isHotel ? 'Contoh: Deluxe King' : 'Contoh: Kopi Susu Gula Aren';
+      $('lblFvS1').textContent = isHotel ? 'Kenyamanan Kamar (1–10)' : 'Rasa (1–10)';
+      $('lblFvS2').textContent = isHotel ? 'Kebersihan & Fasilitas (1–10)' : 'Tempat / Suasana (1–10)';
+      $('btnSavePlace').className = isHotel ? 'btn-primary purple' : 'btn-primary';
+    }
+
+    function openPlaceModal(editId = null) {
+      $('placeForm').reset();
+      $('geoResults').classList.remove('show');
+      state.editingPlaceId = editId;
+
+      if (editId) {
+        const p = state.places.find(x => String(x.id) === String(editId));
+        if (!p) return;
+        $('placeModalTitle').textContent = 'Edit Tempat';
+        $('pType').value = p.type || 'Kuliner';
+        syncFormTypeUI(p.category);
+        $('pName').value = p.name || '';
+        $('pArea').value = p.area || '';
+        $('pPrice').value = p.price_tier || 'Sedang';
+        $('pVerdict').value = p.verdict || 'Oke';
+        $('pMustTry').value = p.must_try || '';
+        $('firstVisitWrap').style.display = 'none';
+        $('btnSavePlace').textContent = 'Simpan Perubahan';
+        $('placeOverlay').classList.add('show');
+        initPickerMap(p.lat, p.lng);
+      } else {
+        const defaultType = state.mode === 'Hotel' ? 'Hotel' : 'Kuliner';
+        $('placeModalTitle').textContent = defaultType === 'Hotel' ? 'Tambah Hotel Baru' : 'Tambah Kuliner Baru';
+        $('pType').value = defaultType;
+        syncFormTypeUI();
+        $('fvDate').value = todayISO();
+        $('fvS1').value = 8; $('fvS1Val').textContent = '8';
+        $('fvS2').value = 8; $('fvS2Val').textContent = '8';
+        $('firstVisitWrap').style.display = 'block';
+        $('btnSavePlace').textContent = 'Simpan Tempat';
+        $('placeOverlay').classList.add('show');
+        initPickerMap('', '');
+      }
+    }
+
+    async function submitPlace(e) {
+      e.preventDefault();
+      const type = $('pType').value;
+      const anim = type === 'Hotel' ? 'stay' : 'yum';
+
+      try {
+        if (state.editingPlaceId) {
+          const res = await postAction('update_place', {
+            id: state.editingPlaceId,
+            type,
+            category: $('pCategory').value,
+            name: $('pName').value.trim(),
+            area: $('pArea').value.trim(),
+            price_tier: $('pPrice').value,
+            verdict: $('pVerdict').value,
+            must_try: $('pMustTry').value.trim(),
+            lat: $('pLat').value,
+            lng: $('pLng').value
+          }, 'Memperbarui tempat...', anim);
+          const idx = state.places.findIndex(p => String(p.id) === String(state.editingPlaceId));
+          if (idx !== -1) state.places[idx] = res.place;
+          showToast('Data tempat diperbarui!', 'ok');
+        } else {
+          const hasNote = $('fvVirgo').value.trim() || $('fvSagi').value.trim() || $('fvHighlight').value.trim();
+          const res = await postAction('add_place', {
+            type,
+            category: $('pCategory').value,
+            name: $('pName').value.trim(),
+            area: $('pArea').value.trim(),
+            price_tier: $('pPrice').value,
+            verdict: $('pVerdict').value,
+            must_try: $('pMustTry').value.trim(),
+            lat: $('pLat').value,
+            lng: $('pLng').value,
+            first_visit: {
+              visit_date: $('fvDate').value || todayISO(),
+              score_1: $('fvS1').value,
+              score_2: $('fvS2').value,
+              highlight: $('fvHighlight').value.trim(),
+              note_virgo: $('fvVirgo').value.trim(),
+              note_sagi: $('fvSagi').value.trim()
+            }
+          }, type === 'Hotel' ? 'Menyimpan ulasan hotel...' : 'Menyimpan jejak kuliner...', anim);
+          state.places.unshift(res.place);
+          if (res.visit) state.visits.unshift(res.visit);
+          showToast('Tempat & review tersimpan!', 'ok');
+        }
+
+        closeModal('placeOverlay');
+        updateCounts();
+        renderCurrentView();
+      } catch (err) {
+        showToast('Gagal menyimpan: ' + err.message, 'err');
+      }
+    }
+
+    // =====================================
+    // CHECK-IN (+1 KUNJUNGAN)
+    // =====================================
+    function openVisitModal(placeId) {
+      const p = state.places.find(x => String(x.id) === String(placeId));
+      if (!p) return;
+      state.checkinPlaceId = p.id;
+      const isHotel = p.type === 'Hotel';
+
+      $('visitPlaceLabel').textContent = `${isHotel ? '🏨' : '🍽️'} ${p.name}`;
+      $('vDate').value = todayISO();
+      $('vVerdict').value = p.verdict || 'Oke';
+      $('lblVS1').textContent = isHotel ? 'Kenyamanan Kamar (1–10)' : 'Rasa (1–10)';
+      $('lblVS2').textContent = isHotel ? 'Kebersihan & Fasilitas (1–10)' : 'Tempat / Suasana (1–10)';
+      $('lblVHighlight').textContent = isHotel ? 'Tipe Kamar / Catatan Praktis' : 'Menu Dicoba / Highlight';
+      $('vS1').value = 8; $('vS1Val').textContent = '8';
+      $('vS2').value = 8; $('vS2Val').textContent = '8';
+      $('vHighlight').value = '';
+      $('vVirgo').value = '';
+      $('vSagi').value = '';
+      $('btnSaveVisit').className = isHotel ? 'btn-primary purple' : 'btn-primary';
+      $('visitOverlay').classList.add('show');
+    }
+
+    async function submitVisit(e) {
+      e.preventDefault();
+      const p = state.places.find(x => String(x.id) === String(state.checkinPlaceId));
+      if (!p) return;
+      try {
+        const res = await postAction('add_visit', {
+          place_id: p.id,
+          visit_date: $('vDate').value || todayISO(),
+          verdict: $('vVerdict').value,
+          score_1: $('vS1').value,
+          score_2: $('vS2').value,
+          highlight: $('vHighlight').value.trim(),
+          note_virgo: $('vVirgo').value.trim(),
+          note_sagi: $('vSagi').value.trim()
+        }, 'Mencatat kunjungan baru...', p.type === 'Hotel' ? 'stay' : 'yum');
+
+        state.visits.unshift(res.visit);
+        const idx = state.places.findIndex(x => String(x.id) === String(p.id));
+        if (idx !== -1 && res.place) state.places[idx] = res.place;
+
+        closeModal('visitOverlay');
+        renderCurrentView();
+        showToast('Kunjungan +1 tercatat!', 'ok');
+      } catch (err) {
+        showToast('Gagal menyimpan: ' + err.message, 'err');
+      }
+    }
+
+    // =====================================
+    // RIWAYAT KUNJUNGAN
+    // =====================================
+    function openHistoryModal(placeId) {
+      const p = state.places.find(x => String(x.id) === String(placeId));
+      if (!p) return;
+      const isHotel = p.type === 'Hotel';
+      $('historyTitle').textContent = `📜 ${p.name}`;
+
+      const list = state.visits
+        .filter(v => String(v.place_id) === String(placeId))
+        .sort((a, b) => String(b.visit_date).localeCompare(String(a.visit_date)));
+
+      if (!list.length) {
+        $('historyList').innerHTML = '<div class="empty"><div class="emoji">📝</div><p>Belum ada catatan kunjungan.</p></div>';
+      } else {
+        $('historyList').innerHTML = list.map(v => `
+          <div class="visit-card">
+            <div class="visit-top">
+              <span class="visit-date">📅 ${esc(String(v.visit_date).slice(0, 10))}</span>
+              <span class="visit-scores">${isHotel ? 'Kamar' : 'Rasa'} ${v.score_1 || '-'} • ${isHotel ? 'Bersih' : 'Tempat'} ${v.score_2 || '-'}</span>
+            </div>
+            ${v.highlight ? `<div class="visit-note">✨ ${esc(v.highlight)}</div>` : ''}
+            ${v.note_virgo ? `<div class="visit-note"><b>♍ Virgo:</b> ${esc(v.note_virgo)}</div>` : ''}
+            ${v.note_sagi ? `<div class="visit-note sagi"><b>♐ Sagi:</b> ${esc(v.note_sagi)}</div>` : ''}
+            <div style="text-align:right;margin-top:6px;">
+              <button class="btn-sm btn-del" style="padding:4px 9px;font-size:0.68rem;" onclick="askDelete('visit','${esc(v.visit_id)}','kunjungan ${esc(String(v.visit_date).slice(0,10))}')">🗑️ Hapus</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      $('historyOverlay').classList.add('show');
+    }
+
+    // =====================================
+    // DELETE
+    // =====================================
+    function askDelete(kind, id, label) {
+      state.deleteTarget = { kind, id, label };
+      $('delText').textContent = kind === 'place'
+        ? `Yakin hapus "${label}" beserta seluruh riwayat kunjungannya?`
+        : `Yakin hapus catatan ${label}?`;
+      $('delOverlay').classList.add('show');
+    }
+
+    async function confirmDelete() {
+      if (!state.deleteTarget) return;
+      const { kind, id } = state.deleteTarget;
+      try {
+        if (kind === 'place') {
+          await postAction('delete_place', { id }, 'Menghapus tempat...', 'orbit');
+          state.places = state.places.filter(p => String(p.id) !== String(id));
+          state.visits = state.visits.filter(v => String(v.place_id) !== String(id));
+        } else {
+          const res = await postAction('delete_visit', { visit_id: id }, 'Menghapus kunjungan...', 'orbit');
+          state.visits = state.visits.filter(v => String(v.visit_id) !== String(id));
+          if (res.place) {
+            const idx = state.places.findIndex(p => String(p.id) === String(res.place.id));
+            if (idx !== -1) state.places[idx] = res.place;
+          }
+          closeModal('historyOverlay');
+        }
+        closeModal('delOverlay');
+        updateCounts();
+        renderCurrentView();
+        showToast('Berhasil dihapus', 'ok');
+      } catch (err) {
+        showToast('Gagal hapus: ' + err.message, 'err');
+      }
+    }
+
+    // =====================================
+    // HELPERS
+    // =====================================
+    function formatLastVisited(dateStr) {
+      if (!dateStr) return 'Belum tercatat';
+      const clean = String(dateStr).slice(0, 10);
+      const d = new Date(clean + 'T00:00:00');
+      if (isNaN(d)) return clean;
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diff = Math.round((today - d) / 86400000);
+      if (diff === 0) return 'Hari ini';
+      if (diff === 1) return 'Kemarin';
+      if (diff > 1 && diff < 60) return `${diff} hari lalu`;
+      return clean;
+    }
+
+    function todayISO() {
+      const n = new Date();
+      return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+    }
+
+    function closeModal(id) { $(id).classList.remove('show'); }
+    function closeOnBackdrop(e, id) { if (e.target.id === id) closeModal(id); }
+
+    function setLoading(show, text = '', anim = 'orbit') {
+      const l = $('loader');
+      l.setAttribute('data-anim', anim);
+      l.classList.toggle('show', show);
+      if (text) $('loaderText').textContent = text;
+    }
+
+    let toastTimer;
+    function showToast(msg, type = 'ok') {
+      const t = $('toast');
+      t.textContent = msg;
+      t.className = `toast show ${type}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function escAttr(str) {
+      return esc(str).replace(/\\/g, '\\\\');
+    }
+  </script>
+</body>
+</html>
