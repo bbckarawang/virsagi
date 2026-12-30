@@ -355,26 +355,6 @@ async function saveHouseCloudData(toastMsg = "", includeDrawingPayload = false, 
   syncWallPaintingImage();
   refreshHouseModalsIfOpen();
 
-  if (typeof sendPacket === "function") {
-    const packet = {
-      type: "house_sync",
-      wallNotes: houseCloudData.wallNotes,
-      mailbox: houseCloudData.mailbox,
-      plushies: houseCloudData.plushies,
-      petName: houseCloudData.petName,
-      plant: houseCloudData.plant,
-      tableDish: houseCloudData.tableDish,
-      tvMedia: houseCloudData.tvMedia,
-      dailyCapsule: houseCloudData.dailyCapsule,
-      explicitDeletedIds: explicitDeletedId ? [explicitDeletedId] : []
-    };
-    if (includeDrawingPayload || houseCloudData.canvasDrawing) {
-      packet.canvasDrawing = houseCloudData.canvasDrawing;
-    }
-    sendPacket(packet);
-  }
-  publishRetainedHouseState(explicitDeletedId);
-
   if (isSyncingCloud) {
     pendingCloudSave = true;
     if (toastMsg) pendingToastMsg = toastMsg;
@@ -383,11 +363,14 @@ async function saveHouseCloudData(toastMsg = "", includeDrawingPayload = false, 
 
   isSyncingCloud = true;
   try {
+    // WAJIB berhasil tarik data terbaru dulu sebelum boleh menimpa npoint.io
     const getRes = await fetch(`${NPOINT_API_URL}?t=${Date.now()}`, { cache: "no-store" });
-    if (getRes.ok) {
-      const remoteData = await getRes.json();
-      smartMergeHouseData(remoteData, false);
+    if (!getRes.ok) {
+      throw new Error("Gagal membaca npoint (HTTP " + getRes.status + "), simpan dibatalkan agar data tidak tertimpa.");
     }
+
+    const remoteData = await getRes.json();
+    smartMergeHouseData(remoteData, false);
 
     if (explicitDeletedId) {
       houseCloudData.wallNotes = houseCloudData.wallNotes.filter(n => n.id !== explicitDeletedId);
@@ -395,13 +378,19 @@ async function saveHouseCloudData(toastMsg = "", includeDrawingPayload = false, 
       houseCloudData.plushies = houseCloudData.plushies.filter(p => p.id !== explicitDeletedId);
     }
 
+    // Gabungkan dengan remoteData agar data lain (seperti cooking) tidak ikut terhapus
+    const payloadToSave = {
+      ...(remoteData && typeof remoteData === "object" ? remoteData : {}),
+      ...houseCloudData
+    };
+
     const postRes = await fetch(NPOINT_API_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "Accept": "application/json"
       },
-      body: JSON.stringify(houseCloudData)
+      body: JSON.stringify(payloadToSave)
     });
 
     if (!postRes.ok) {
@@ -411,13 +400,32 @@ async function saveHouseCloudData(toastMsg = "", includeDrawingPayload = false, 
     persistLocalHouseBackup();
     publishRetainedHouseState(explicitDeletedId);
 
+    if (typeof sendPacket === "function") {
+      const packet = {
+        type: "house_sync",
+        wallNotes: houseCloudData.wallNotes,
+        mailbox: houseCloudData.mailbox,
+        plushies: houseCloudData.plushies,
+        petName: houseCloudData.petName,
+        plant: houseCloudData.plant,
+        tableDish: houseCloudData.tableDish,
+        tvMedia: houseCloudData.tvMedia,
+        dailyCapsule: houseCloudData.dailyCapsule,
+        explicitDeletedIds: explicitDeletedId ? [explicitDeletedId] : []
+      };
+      if (includeDrawingPayload || houseCloudData.canvasDrawing) {
+        packet.canvasDrawing = houseCloudData.canvasDrawing;
+      }
+      sendPacket(packet);
+    }
+
     if (toastMsg && typeof showToast === "function") {
       showToast(toastMsg);
     }
   } catch (e) {
-    console.error("Gagal menyimpan ke npoint.io:", e);
+    console.warn("Simpan ke cloud ditunda agar aman:", e);
     if (toastMsg && typeof showToast === "function") {
-      showToast(toastMsg + " (Tersimpan lokal)");
+      showToast(toastMsg + " (Menunggu koneksi npoint)");
     }
   } finally {
     isSyncingCloud = false;
