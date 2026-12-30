@@ -680,43 +680,172 @@ function drawBall(ctx) {
 }
 
 // ==========================================
-// IKON TANGAN KECIL MENGUSAP (KEPALA / LEHER)
+// VIGI 3D (Three.js). Jika gagal dimuat, otomatis kembali ke gambar 2D
 // ==========================================
-function drawPetHand(ctx, x, y, swayX, angle) {
-    ctx.save();
-    ctx.translate(x + swayX, y);
-    ctx.rotate(angle);
+let cat3d = null;
 
-    // Pergelangan tangan lembut
-    ctx.fillStyle = "#fde6d2";
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 1.9;
-    ctx.lineJoin = "round";
-
-    // Bentuk telapak tangan mungil ala ilustrasi tangan
-    ctx.beginPath();
-    ctx.moveTo(-12, 0);
-    ctx.quadraticCurveTo(-14, -10, -4, -11);
-    ctx.quadraticCurveTo(2, -13, 8, -9);
-    ctx.quadraticCurveTo(15, -6, 13, 2);
-    ctx.quadraticCurveTo(11, 8, 3, 7);
-    ctx.quadraticCurveTo(-6, 9, -12, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Garis jari mungil
-    ctx.strokeStyle = "rgba(130, 88, 72, 0.55)";
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(-3, -2);
-    ctx.lineTo(-2, 4);
-    ctx.moveTo(3, -3);
-    ctx.lineTo(4, 3.5);
-    ctx.stroke();
-
-    ctx.restore();
+function furTexture(T, base, stripe) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 256;
+    const g = c.getContext("2d");
+    g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = stripe; g.lineWidth = 9; g.lineCap = "round";
+    for (let x = 16; x < 256; x += 34) {
+        g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 14, 70, x - 12, 150, x + 6, 256); g.stroke();
+    }
+    g.lineWidth = 1;
+    for (let i = 0; i < 2600; i++) { // serat bulu
+        const x = (i * 97) % 256, y = (i * 57 + (i >> 3)) % 256;
+        g.strokeStyle = i % 2 ? "rgba(255,255,255,0.22)" : "rgba(40,28,22,0.2)";
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + 2, y + 6); g.stroke();
+    }
+    const tex = new T.CanvasTexture(c);
+    tex.colorSpace = T.SRGBColorSpace;
+    return tex;
 }
+
+function buildCat(T) {
+    const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const el = renderer.domElement;
+    el.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;";
+    if (getComputedStyle(petStage).position === "static") petStage.style.position = "relative";
+    stageCanvas.after(el);
+
+    const scene = new T.Scene();
+    const cam = new T.OrthographicCamera(0, 1, 1, 0, 1, 1000);
+    cam.position.z = 500;
+    scene.add(new T.HemisphereLight(0xfff4ea, 0x54406e, 2.2));
+    const sun = new T.DirectionalLight(0xffffff, 1.6);
+    sun.position.set(-0.4, 0.8, 1);
+    scene.add(sun);
+
+    const mat = o => new T.MeshStandardMaterial({ roughness: 0.95, ...o });
+    const fur = mat({ map: furTexture(T, "#9b8b80", "#584a43") });
+    const white = mat({ map: furTexture(T, "#f4eee6", "#f4eee6") });
+    const pink = mat({ color: 0xd99a98 }), dark = mat({ color: 0x17110f, roughness: 0.2 });
+    const iris = mat({ color: 0xb7b64a, roughness: 0.25 });
+    const ball3 = new T.SphereGeometry(1, 20, 16);
+    const tube = new T.CylinderGeometry(1, 1, 1, 14, 1, true);
+    const add = (parent, geo, m, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => {
+        const o = new T.Mesh(geo, m);
+        o.position.set(x, y, z); o.scale.set(sx, sy, sz);
+        parent.add(o);
+        return o;
+    };
+    // ruas tubuh bulat di antara dua titik
+    const limb = (parent, m) => ({ c: add(parent, tube, m), a: add(parent, ball3, m), b: add(parent, ball3, m) });
+    const up = new T.Vector3(0, 1, 0), va = new T.Vector3(), vb = new T.Vector3();
+    const place = (l, x1, y1, z1, x2, y2, z2, r1, r2 = r1) => {
+        va.set(x1, y1, z1); vb.set(x2, y2, z2);
+        l.a.position.copy(va); l.a.scale.setScalar(r1);
+        l.b.position.copy(vb); l.b.scale.setScalar(r2);
+        l.c.position.copy(va).add(vb).multiplyScalar(0.5);
+        vb.sub(va);
+        l.c.scale.set((r1 + r2) / 2, vb.length(), (r1 + r2) / 2);
+        l.c.quaternion.setFromUnitVectors(up, vb.normalize());
+    };
+
+    const root = new T.Group(), body = new T.Group(), head = new T.Group();
+    scene.add(root); root.add(body, head);
+    const torso = limb(body, fur), belly = limb(body, white), neck = limb(root, fur);
+    const legs = [0, 1, 2, 3].map(() => ({ top: limb(body, fur), low: limb(body, white), paw: add(body, ball3, white, 0, 0, 0, 5.5, 3.5, 4.5) }));
+    const tail = Array.from({ length: 12 }, (_, i) => limb(root, i > 8 ? white : fur));
+
+    add(head, ball3, fur, 0, 0, 0, 15, 14, 14.5);
+    add(head, ball3, white, 8, -5, 0, 9, 7, 10);
+    add(head, ball3, pink, 17, -3, 0, 1.8, 1.4, 2.4);
+    const cone = new T.ConeGeometry(1, 1, 16);
+    const eyes = [-1, 1].map(s => {
+        const ear = add(head, cone, fur, -2, 15, s * 9, 6, 13, 6);
+        ear.rotation.x = s * 0.35;
+        add(ear, cone, pink, 0.35, -0.08, 0, 0.7, 0.75, 0.7);
+        const eye = new T.Group();
+        eye.position.set(12.4, 2, s * 6); eye.rotation.y = -s * 0.4;
+        head.add(eye);
+        add(eye, ball3, iris, 0, 0, 0, 2, 3, 3.3);
+        add(eye, ball3, dark, 1.6, 0, 0, 0.8, 2.6, 1.1);
+        add(eye, ball3, white, 2.3, 1.2, s * 0.7, 0.6);
+        const pts = [];
+        [-3, 0, 3].forEach(k => pts.push(new T.Vector3(14, -5, s * 4), new T.Vector3(13, -5 + k * 1.8, s * 24)));
+        head.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color: 0xffffff })));
+        return eye;
+    });
+    const collar = add(root, new T.TorusGeometry(1, 0.17, 8, 28), mat({ color: 0xec4899 }));
+    const bell = add(root, ball3, mat({ color: 0xfcd34d, metalness: 0.5, roughness: 0.3 }), 0, 0, 0, 3.3);
+    const yarn = add(head, ball3, mat({ color: 0xdb2777 }), 17, -12, 0, 7);
+    return { T, renderer, scene, cam, root, body, head, torso, belly, neck, legs, tail, eyes, collar, bell, yarn, place, w: 0, h: 0, yaw: 0 };
+}
+
+function render3D(p, t, dt, breathe) {
+    const c = cat3d, place = c.place;
+    if (c.w !== SW || c.h !== SH) {
+        c.w = SW; c.h = SH;
+        c.renderer.setSize(SW, SH);
+        c.cam.right = SW; c.cam.top = SH;
+        c.cam.updateProjectionMatrix();
+    }
+    // berbalik badan secara 3D, sedikit serong ke arah penonton
+    const goalYaw = vigi.facing > 0 ? -0.45 : -Math.PI + 0.45;
+    c.yaw += (goalYaw - c.yaw) * Math.min(1, dt * 7);
+    c.root.position.set(vigi.x, SH - FLOOR_Y - vigi.y, 0);
+    c.root.rotation.y = c.yaw;
+
+    // berguling: hanya badan & kaki yang berputar, kepala tetap tegak
+    const roll = -p.r * 2.3 * vigi.facing;
+    const axis = -(p.hy + p.sy) / 2;
+    c.body.position.set(0, axis, 0);
+    c.body.rotation.x = roll;
+    const Y = y => -y - axis;
+
+    place(c.torso, p.hx, Y(p.hy), 0, p.sx, Y(p.sy), 0, 15 + breathe * 0.4, 14 + breathe * 0.5);
+    place(c.belly, p.hx + 3, Y(p.hy) - 5, 0, p.sx + 1, Y(p.sy) - 4, 0, 11.5);
+
+    const anchors = [[p.hx, p.hy, 9, p.f0x, p.f0y, -1], [p.hx, p.hy, -9, p.f1x, p.f1y, -1], [p.sx, p.sy, 8, p.f2x, p.f2y, 1], [p.sx, p.sy, -8, p.f3x, p.f3y, 1]];
+    anchors.forEach(([ax, ay, z, fx, fy, bend], i) => {
+        const L = 16, x0 = ax, y0 = Y(ay), dx = fx - x0, dy = Y(fy - 3) - y0;
+        const len = Math.hypot(dx, dy) || 1, d = Math.max(4, Math.min(2 * L - 0.5, len));
+        // lutut belakang menekuk ke depan, siku depan ke belakang
+        const a = Math.atan2(dy, dx) - bend * Math.acos(d / (2 * L));
+        const jx = x0 + Math.cos(a) * L, jy = y0 + Math.sin(a) * L;
+        const ex = x0 + dx / len * d, ey = y0 + dy / len * d;
+        const leg = c.legs[i];
+        place(leg.top, x0, y0, z * 0.9, jx, jy, z, i < 2 ? 7.5 : 6, 4.2);
+        place(leg.low, jx, jy, z, ex, ey, z, 4.2, 3.4);
+        leg.paw.position.set(ex + 2, ey, z);
+    });
+
+    const hx = p.kx, hy = -p.ky;
+    c.head.position.set(hx, hy, 0);
+    const look = vigi.state === "petted" || vigi.state === "roll" ? -0.7 : -0.15; // menoleh ke penonton
+    c.head.rotation.set(vigi.state === "petted" ? Math.sin(t * 3) * 0.14 : 0, look * vigi.facing, -p.kr, "YXZ");
+    place(c.neck, p.sx + 3, -p.sy + 2, 0, hx - 4, hy - 4, 0, 10, 9);
+
+    const nx = p.sx + (hx - p.sx) * 0.55, ny = -p.sy + (hy + p.sy) * 0.55;
+    c.collar.position.set(nx, ny, 0);
+    c.collar.scale.setScalar(11);
+    c.collar.lookAt(c.root.localToWorld(new c.T.Vector3(hx, hy, 0)));
+    c.bell.position.set(nx + 8, ny - 8, 0);
+
+    const closed = vigi.state === "sleep" || vigi.state === "petted" || vigi.happyEyesTimer > 0 || vigi.isBlinking;
+    c.eyes.forEach(e => { e.scale.y = closed ? 0.12 : 1; });
+    c.yarn.visible = vigi.state === "bite" && ball.active && ball.heldByCat;
+
+    let x = p.hx - 12, y = -p.hy + 3, a = Math.PI - 0.35;
+    c.tail.forEach((seg, i) => {
+        const fast = vigi.state === "chase" || vigi.state === "bite";
+        a += (p.tail > 0.5 ? (i < 6 ? 0.2 : 0.03) : -0.15 + i * 0.004) + Math.sin(t * (fast ? 7 : 1.8) - i * 0.45) * 0.02 * (1 + i * 0.35);
+        const x2 = x + Math.cos(a) * 4.2, y2 = Math.max(4, y + Math.sin(a) * 4.2);
+        const z = p.tail * i * i * 0.13; // ekor melingkar ke samping
+        place(seg, x, y, z, x2, y2, z, 5 - i * 0.17);
+        x = x2; y = y2;
+    });
+    c.renderer.render(c.scene, c.cam);
+}
+
+import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js")
+    .then(T => { cat3d = buildCat(T); })
+    .catch(err => console.warn("3D tidak aktif, memakai 2D:", err));
 
 // ==========================================
 // KUCING VIGI REALISTIS (rangka + pose halus)
@@ -973,6 +1102,18 @@ function drawVigi(ctx, t) {
     ctx.save();
     ctx.fillStyle = "rgba(0,0,0,0.3)";
     ctx.beginPath(); ctx.ellipse(vigi.x, FLOOR_Y + 3, 36, 6, 0, 0, Math.PI * 2); ctx.fill();
+    if (cat3d) {
+        try {
+            render3D(p, t, dt, breathe);
+            ctx.restore();
+            drawSleepZ(ctx, t);
+            return;
+        } catch (err) {
+            console.warn("3D gagal, memakai 2D:", err);
+            cat3d.renderer.domElement.remove();
+            cat3d = null;
+        }
+    }
     ctx.translate(vigi.x, FLOOR_Y + vigi.y);
     ctx.scale(sx, 1);
 
@@ -995,13 +1136,12 @@ function drawVigi(ctx, t) {
 
     drawHead(ctx, p, t);
 
-    if (vigi.state === "petted" && vigi.petHandTimer > 0) {
-        const sway = Math.sin(t * 7) * 6;
-        if (vigi.petZone === "head") drawPetHand(ctx, p.kx, p.ky - 21, sway, -0.18);
-        else if (vigi.petZone === "neck") drawPetHand(ctx, p.kx + 4, p.ky + 20, sway * 0.8, 0.28);
-    }
     ctx.restore();
 
+    drawSleepZ(ctx, t);
+}
+
+function drawSleepZ(ctx, t) {
     if (vigi.state === "sleep") {
         const z = (t * 14) % 30;
         ctx.fillStyle = `rgba(196,181,253,${1 - z / 30})`;
