@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vigi • Kucing Virtual VirSagi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <!-- OneSignal Web Push SDK v16 -->
+    <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+    <script>
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        OneSignalDeferred.push(async function(OneSignal) {
+            await OneSignal.init({
+                appId: "1e1ba4e9-0098-4cc8-b8dd-0b6d8f01e3d4",
+                serviceWorkerPath: "virsagi/OneSignalSDKWorker.js",
+                serviceWorkerParam: { scope: "/virsagi/" }
+            });
+        });
+    </script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        poppins: ['Poppins', 'sans-serif'],
+                        quicksand: ['Quicksand', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #060714;
+            color: #f8fafc;
+            font-family: 'Poppins', sans-serif;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .nebula-blob {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(110px);
+            opacity: 0.32;
+            z-index: 0;
+            pointer-events: none;
+            animation: nebulaMove 18s ease-in-out infinite alternate;
+        }
+        @keyframes nebulaMove {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(24px, -18px) scale(1.1); }
+        }
+
+        .glass {
+            background: rgba(17, 20, 44, 0.52);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+        }
+
+        .glass-card {
+            background: linear-gradient(135deg, rgba(30, 27, 75, 0.55), rgba(15, 23, 42, 0.65));
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(232, 121, 249, 0.22);
+            box-shadow:
+                0 0 40px rgba(139, 92, 246, 0.15),
+                inset 0 0 24px rgba(255, 255, 255, 0.03);
+        }
+
+        .actor-active {
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.5), rgba(236, 72, 153, 0.45)) !important;
+            border-color: rgba(244, 114, 182, 0.8) !important;
+            color: #fff !important;
+            box-shadow: 0 0 18px rgba(232, 121, 249, 0.3);
+        }
+
+        /* Speech Bubble */
+        .speech-bubble {
+            position: relative;
+            background: rgba(255, 255, 255, 0.09);
+            border: 1px solid rgba(244, 114, 182, 0.35);
+            border-radius: 1.25rem;
+            padding: 0.9rem 1.15rem;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+        }
+        .speech-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -9px;
+            left: 50%;
+            transform: translateX(-50%) rotate(45deg);
+            width: 16px;
+            height: 16px;
+            background: rgba(34, 29, 72, 0.92);
+            border-right: 1px solid rgba(244, 114, 182, 0.35);
+            border-bottom: 1px solid rgba(244, 114, 182, 0.35);
+        }
+
+        /* Vigi SVG Animations */
+        .cat-body-group {
+            transform-origin: 150px 185px;
+            animation: catBreathe 3.2s ease-in-out infinite;
+        }
+        @keyframes catBreathe {
+            0%, 100% { transform: scaleY(1) translateY(0); }
+            50% { transform: scaleY(1.035) translateY(-2px); }
+        }
+
+        .cat-tail {
+            transform-origin: 202px 170px;
+            animation: tailWag 2.8s ease-in-out infinite;
+        }
+        @keyframes tailWag {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(12deg); }
+        }
+
+        .cat-happy {
+            animation: catJump 0.5s ease-in-out 2 !important;
+        }
+        @keyframes catJump {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-14px) scale(1.04); }
+        }
+
+        .cat-purr {
+            animation: catPurr 0.22s ease-in-out infinite !important;
+        }
+        @keyframes catPurr {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(2px); }
+        }
+
+        .blink {
+            transform-origin: center;
+            animation: catBlink 4.8s infinite;
+        }
+        @keyframes catBlink {
+            0%, 92%, 100% { transform: scaleY(1); }
+            95%, 97% { transform: scaleY(0.1); }
+        }
+
+        .zzz-float {
+            animation: zzzUp 2.6s ease-in-out infinite;
+        }
+        @keyframes zzzUp {
+            0% { transform: translateY(0) scale(0.8); opacity: 0; }
+            30% { opacity: 0.9; }
+            100% { transform: translateY(-28px) translateX(12px) scale(1.15); opacity: 0; }
+        }
+
+        .stink-wave {
+            animation: stinkRise 2.2s ease-in-out infinite;
+        }
+        @keyframes stinkRise {
+            0%, 100% { transform: translateY(0); opacity: 0.2; }
+            50% { transform: translateY(-7px); opacity: 0.8; }
+        }
+
+        .heart-particle {
+            position: absolute;
+            pointer-events: none;
+            font-size: 1.25rem;
+            animation: heartUp 1.1s ease-out forwards;
+            z-index: 30;
+        }
+        @keyframes heartUp {
+            0% { transform: translate(-50%, 0) scale(0.7); opacity: 1; }
+            100% { transform: translate(-50%, -68px) scale(1.3); opacity: 0; }
+        }
+
+        .stat-bar-fill {
+            transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .action-btn {
+            transition: transform 0.14s ease, filter 0.15s ease, opacity 0.15s ease;
+        }
+        .action-btn:active {
+            transform: scale(0.94);
+        }
+        .action-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col relative pb-10 select-none">
+
+    <!-- Background Galaksi -->
+    <canvas id="galaxyCanvas" class="fixed inset-0 w-full h-full z-0 pointer-events-none"></canvas>
+    <div class="nebula-blob w-80 h-80 bg-purple-600/40 -top-20 -left-20"></div>
+    <div class="nebula-blob w-80 h-80 bg-pink-500/30 bottom-0 -right-20" style="animation-delay: -7s;"></div>
+
+    <!-- Header -->
+    <header class="sticky top-0 z-20 px-4 pt-4">
+        <nav class="glass max-w-md mx-auto rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
+            <a href="galax-yard.html" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-indigo-100/85 hover:text-white hover:bg-white/10 transition-all">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
+                <span>Kembali</span>
+            </a>
+
+            <div class="text-center">
+                <h1 class="font-quicksand font-bold text-base bg-gradient-to-r from-indigo-200 via-purple-200 to-pink-200 bg-clip-text text-transparent">
+                    Vigi 🐾
+                </h1>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+                <button id="soundToggleBtn" type="button" title="Suara" class="p-2 rounded-xl text-xs bg-white/5 border border-white/10 text-indigo-100 hover:bg-white/10 transition-all">
+                    🔊
+                </button>
+                <button id="refreshBtn" type="button" title="Muat Ulang" class="p-2 rounded-xl text-xs bg-white/5 border border-white/10 text-indigo-100 hover:bg-white/10 transition-all">
+                    🔄
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 w-full max-w-md mx-auto px-4 pt-4 z-10 relative space-y-4">
+
+        <!-- Pilih Siapa yang Merawat -->
+        <div class="glass rounded-2xl p-2 flex items-center justify-between gap-2">
+            <button type="button" data-actor="Irfan" class="actor-btn flex-1 py-2 rounded-xl text-xs font-semibold text-indigo-100/80 border border-transparent hover:bg-white/5 transition-all">
+                🌙 Irfan (Papa)
+            </button>
+            <button type="button" data-actor="Desy" class="actor-btn flex-1 py-2 rounded-xl text-xs font-semibold text-indigo-100/80 border border-transparent hover:bg-white/5 transition-all">
+                ✨ Desy (Mama)
+            </button>
+        </div>
+
+        <!-- Panggung Utama Vigi -->
+        <section class="glass-card rounded-3xl p-4 sm:p-5 relative overflow-hidden">
+            <!-- Status Badge & Last Actor -->
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <span id="statusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span>Memuat...</span>
+                </span>
+                <span id="lastActorLabel" class="text-[11px] text-indigo-200/70">
+                    Terakhir: -
+                </span>
+            </div>
+
+            <!-- Speech Bubble dari Gemini -->
+            <div class="speech-bubble mb-3 min-h-[60px] flex items-center justify-center text-center">
+                <p id="speechText" class="text-xs sm:text-sm text-indigo-50 leading-relaxed font-quicksand font-medium">
+                    Meong... sedang menyiapkan ruang buat Papa & Mama...
+                </p>
+            </div>
+
+            <!-- Area Interaksi Kucing (Elus / Tap langsung) -->
+            <div id="petStage" class="relative w-full h-56 flex items-end justify-center cursor-pointer touch-none">
+                <!-- Hint kecil -->
+                <div id="petHint" class="absolute top-1 right-1 text-[10px] text-pink-200/60 bg-black/25 px-2 py-0.5 rounded-full pointer-events-none">
+                    Usap / ketuk Vigi
+                </div>
+
+                <!-- Ilustrasi SVG Ruangan + Vigi + Mangkuk + Kotak Pasir -->
+                <svg id="vigiSvg" viewBox="0 0 320 220" class="w-full h-full max-w-[320px]" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Lantai Hangat / Karpet -->
+                    <ellipse cx="160" cy="196" rx="135" ry="18" fill="rgba(139, 92, 246, 0.16)"/>
+                    <ellipse cx="160" cy="195" rx="95" ry="11" fill="rgba(244, 114, 182, 0.12)"/>
+
+                    <!-- Mangkuk Makan (Kiri) -->
+                    <g id="foodBowl" transform="translate(28, 165)">
+                        <ellipse cx="26" cy="24" rx="22" ry="6" fill="#0f172a" opacity="0.45"/>
+                        <!-- Isi makanan (tampil jika hunger >= 35) -->
+                        <g id="foodFill">
+                            <ellipse cx="26" cy="10" rx="15" ry="6" fill="#d97706"/>
+                            <circle cx="20" cy="9" r="3" fill="#b45309"/>
+                            <circle cx="26" cy="7" r="3.2" fill="#f59e0b"/>
+                            <circle cx="32" cy="9" r="3" fill="#b45309"/>
+                        </g>
+                        <path d="M7 10 L11 23 Q26 28 41 23 L45 10 Z" fill="#ec4899"/>
+                        <ellipse cx="26" cy="10" rx="19" ry="6" fill="none" stroke="#fbcfe8" stroke-width="2"/>
+                    </g>
+
+                    <!-- Kotak Pasir (Kanan) -->
+                    <g id="litterBox" transform="translate(232, 158)">
+                        <ellipse cx="32" cy="34" rx="28" ry="6" fill="#0f172a" opacity="0.45"/>
+                        <rect x="6" y="14" width="52" height="20" rx="5" fill="#6366f1"/>
+                        <rect x="4" y="12" width="56" height="6" rx="3" fill="#a5b4fc"/>
+                        <!-- Pasir -->
+                        <ellipse cx="32" cy="14" rx="24" ry="4" fill="#cbd5e1"/>
+                        <!-- Kotoran & efek bau (muncul jika litterLevel >= 50) -->
+                        <g id="litterDirty" class="hidden">
+                            <ellipse cx="28" cy="12" rx="6" ry="3.5" fill="#78350f"/>
+                            <ellipse cx="34" cy="13" rx="5" ry="3" fill="#92400e"/>
+                            <ellipse cx="30" cy="9" rx="3.5" ry="2.5" fill="#78350f"/>
+                            <path d="M22 4 Q20 -2 22 -8" stroke="#a3e635" stroke-width="2" fill="none" stroke-linecap="round" class="stink-wave"/>
+                            <path d="M32 2 Q30 -4 32 -10" stroke="#a3e635" stroke-width="2" fill="none" stroke-linecap="round" class="stink-wave" style="animation-delay:0.6s"/>
+                            <path d="M42 4 Q40 -2 42 -8" stroke="#a3e635" stroke-width="2" fill="none" stroke-linecap="round" class="stink-wave" style="animation-delay:1.2s"/>
+                        </g>
+                    </g>
+
+                    <!-- Kucing Vigi (Tengah) -->
+                    <g id="catRoot" transform="translate(10, 4)">
+                        <!-- Bayangan -->
+                        <ellipse cx="150" cy="191" rx="46" ry="9" fill="#000" opacity="0.35"/>
+
+                        <!-- Ekor -->
+                        <path class="cat-tail" d="M188 172 Q216 155 212 126 Q210 118 202 120" stroke="#f1f5f9" stroke-width="13" stroke-linecap="round" fill="none"/>
+                        <path class="cat-tail" d="M188 172 Q216 155 212 126 Q210 118 202 120" stroke="#a78bfa" stroke-width="13" stroke-linecap="round" stroke-dasharray="14 26" fill="none" opacity="0.7"/>
+
+                        <g id="catBody" class="cat-body-group">
+                            <!-- Badan -->
+                            <ellipse cx="150" cy="156" rx="42" ry="34" fill="#f8fafc"/>
+                            <!-- Bercak ungu lembut di punggung (vibe VirSagi) -->
+                            <ellipse cx="164" cy="148" rx="18" ry="15" fill="#c4b5fd" opacity="0.55"/>
+                            <!-- Perut krem -->
+                            <ellipse cx="144" cy="162" rx="22" ry="20" fill="#fce7f3" opacity="0.65"/>
+
+                            <!-- Kaki depan -->
+                            <rect x="126" y="170" width="16" height="22" rx="8" fill="#f8fafc"/>
+                            <rect x="154" y="170" width="16" height="22" rx="8" fill="#f8fafc"/>
+                            <ellipse cx="134" cy="190" rx="8" ry="4" fill="#e2e8f0"/>
+                            <ellipse cx="162" cy="190" rx="8" ry="4" fill="#e2e8f0"/>
+
+                            <!-- Telinga Kiri & Kanan -->
+                            <polygon points="116,96 108,58 140,80" fill="#f8fafc"/>
+                            <polygon points="118,90 113,66 134,82" fill="#f9a8d4"/>
+                            <polygon points="184,96 192,58 160,80" fill="#c4b5fd"/>
+                            <polygon points="182,90 187,66 166,82" fill="#f9a8d4"/>
+
+                            <!-- Kepala -->
+                            <ellipse cx="150" cy="108" rx="42" ry="35" fill="#f8fafc"/>
+                            <!-- Bercak telinga kanan -->
+                            <path d="M156 75 Q186 78 190 108 Q166 102 156 75 Z" fill="#c4b5fd" opacity="0.5"/>
+
+                            <!-- Kalung Bintang VirSagi -->
+                            <path d="M122 135 Q150 146 178 135" stroke="#ec4899" stroke-width="5" stroke-linecap="round" fill="none"/>
+                            <circle cx="150" cy="142" r="5" fill="#fcd34d" stroke="#fff" stroke-width="1.2"/>
+
+                            <!-- Ekspresi Mata Normal -->
+                            <g id="eyesNormal" class="blink">
+                                <ellipse cx="134" cy="104" rx="5.5" ry="6.5" fill="#1e1b4b"/>
+                                <circle cx="132" cy="101.5" r="2" fill="#fff"/>
+                                <ellipse cx="166" cy="104" rx="5.5" ry="6.5" fill="#1e1b4b"/>
+                                <circle cx="164" cy="101.5" r="2" fill="#fff"/>
+                            </g>
+
+                            <!-- Ekspresi Mata Senang / Dielus (^ ^) -->
+                            <g id="eyesHappy" class="hidden">
+                                <path d="M127 106 Q134 97 141 106" stroke="#1e1b4b" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+                                <path d="M159 106 Q166 97 173 106" stroke="#1e1b4b" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+                            </g>
+
+                            <!-- Ekspresi Mata Tidur / Lemas (- -) -->
+                            <g id="eyesSleep" class="hidden">
+                                <path d="M127 105 Q134 109 141 105" stroke="#1e1b4b" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+                                <path d="M159 105 Q166 109 173 105" stroke="#1e1b4b" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+                            </g>
+
+                            <!-- Pipi Merona -->
+                            <ellipse cx="122" cy="113" rx="6" ry="3.5" fill="#f472b6" opacity="0.4"/>
+                            <ellipse cx="178" cy="113" rx="6" ry="3.5" fill="#f472b6" opacity="0.4"/>
+
+                            <!-- Hidung & Mulut -->
+                            <polygon points="146.5,112 153.5,112 150,116" fill="#f472b6"/>
+                            <path id="mouthHappy" d="M142 119 Q146 123 150 116 Q154 123 158 119" stroke="#312e81" stroke-width="2" fill="none" stroke-linecap="round"/>
+                            <path id="mouthSad" class="hidden" d="M143 122 Q150 117 157 122" stroke="#312e81" stroke-width="2" fill="none" stroke-linecap="round"/>
+
+                            <!-- Kumis -->
+                            <line x1="112" y1="111" x2="124" y2="112" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round"/>
+                            <line x1="111" y1="117" x2="124" y2="116" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round"/>
+                            <line x1="188" y1="111" x2="176" y2="112" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round"/>
+                            <line x1="189" y1="117" x2="176" y2="116" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round"/>
+                        </g>
+
+                        <!-- Zzz saat jam tidur malam -->
+                        <g id="sleepZzz" class="hidden">
+                            <text x="190" y="84" fill="#c4b5fd" font-family="Quicksand" font-weight="700" font-size="14" class="zzz-float">Z</text>
+                            <text x="202" y="72" fill="#f9a8d4" font-family="Quicksand" font-weight="700" font-size="11" class="zzz-float" style="animation-delay:0.9s">z</text>
+                            <text x="210" y="60" fill="#a5b4fc" font-family="Quicksand" font-weight="700" font-size="9" class="zzz-float" style="animation-delay:1.8s">z</text>
+                        </g>
+                    </g>
+                </svg>
+            </div>
+
+            <!-- Bar Status -->
+            <div class="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-white/10">
+                <div>
+                    <div class="flex justify-between text-[11px] mb-1">
+                        <span class="text-indigo-200/80">🐟 Kenyang</span>
+                        <span id="hungerVal" class="font-semibold text-white">-%</span>
+                    </div>
+                    <div class="h-2 rounded-full bg-white/10 overflow-hidden">
+                        <div id="hungerBar" class="stat-bar-fill h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-[11px] mb-1">
+                        <span class="text-indigo-200/80">✨ Mood</span>
+                        <span id="moodVal" class="font-semibold text-white">-%</span>
+                    </div>
+                    <div class="h-2 rounded-full bg-white/10 overflow-hidden">
+                        <div id="moodBar" class="stat-bar-fill h-full rounded-full bg-gradient-to-r from-pink-400 to-fuchsia-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-[11px] mb-1">
+                        <span class="text-indigo-200/80">⚡ Energi</span>
+                        <span id="energyVal" class="font-semibold text-white">-%</span>
+                    </div>
+                    <div class="h-2 rounded-full bg-white/10 overflow-hidden">
+                        <div id="energyBar" class="stat-bar-fill h-full rounded-full bg-gradient-to-r from-cyan-400 to-indigo-400" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-[11px] mb-1">
+                        <span class="text-indigo-200/80">🧹 Kebersihan</span>
+                        <span id="cleanVal" class="font-semibold text-white">-%</span>
+                    </div>
+                    <div class="h-2 rounded-full bg-white/10 overflow-hidden">
+                        <div id="cleanBar" class="stat-bar-fill h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-400" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tombol Aksi Merawat Vigi -->
+        <section class="grid grid-cols-4 gap-2.5">
+            <button data-action="feed" type="button" class="action-btn glass rounded-2xl py-3 px-2 flex flex-col items-center gap-1 hover:bg-white/10">
+                <span class="text-xl">🐟</span>
+                <span class="text-[11px] font-semibold text-white">Makan</span>
+            </button>
+            <button data-action="clean_litter" type="button" class="action-btn glass rounded-2xl py-3 px-2 flex flex-col items-center gap-1 hover:bg-white/10 relative">
+                <span id="litterDot" class="hidden absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-lime-400 animate-ping"></span>
+                <span class="text-xl">🧹</span>
+                <span class="text-[11px] font-semibold text-white">Pasir</span>
+            </button>
+            <button data-action="pet" type="button" class="action-btn glass rounded-2xl py-3 px-2 flex flex-col items-center gap-1 hover:bg-white/10">
+                <span class="text-xl">🤍</span>
+                <span class="text-[11px] font-semibold text-white">Elus</span>
+            </button>
+            <button data-action="play" type="button" class="action-btn glass rounded-2xl py-3 px-2 flex flex-col items-center gap-1 hover:bg-white/10">
+                <span class="text-xl">🧶</span>
+                <span class="text-[11px] font-semibold text-white">Main</span>
+            </button>
+        </section>
+
+        <!-- Aktivasi Notifikasi HP ini -->
+        <div class="flex justify-center pt-1">
+            <button id="enablePushBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium text-pink-100 bg-purple-500/20 border border-pink-400/30 hover:bg-purple-500/30 transition-all">
+                <span>🔔</span>
+                <span>Aktifkan Notif Vigi di HP ini</span>
+            </button>
+        </div>
+
+    </main>
+
+    <!-- Custom Toast Notification -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 glass px-4 py-2.5 rounded-2xl text-xs sm:text-sm text-white border border-pink-400/35 shadow-2xl opacity-0 pointer-events-none translate-y-4 transition-all duration-300 flex items-center gap-2 max-w-[90vw]">
+        <span id="toastIcon">🐾</span>
+        <span id="toastMessage">Memuat...</span>
+    </div>
+
+    <script>
+        const VIGI_GAS_URL = "https://script.google.com/macros/s/AKfycbwsr-31-t7TkzomcKVIVKhrG-61GfJjROzdtw9puqyg675ncIEgyQCfU-ULGVsug--VwQ/exec";
+
+        let currentActor = localStorage.getItem("vigi_actor") || "Irfan";
+        let soundEnabled = true;
+        let isBusy = false;
+        let audioCtx = null;
+
+        // ==========================================
+        // TOAST KUSTOM (TANPA alert())
+        // ==========================================
+        let toastTimer;
+        function showToast(msg, icon = "🐾") {
+            const toast = document.getElementById("toast");
+            document.getElementById("toastIcon").textContent = icon;
+            document.getElementById("toastMessage").textContent = msg;
+            toast.classList.remove("opacity-0", "pointer-events-none", "translate-y-4");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add("opacity-0", "pointer-events-none", "translate-y-4");
+            }, 3000);
+        }
+
+        // ==========================================
+        // WEB AUDIO API (Suara Meong, Dengkuran, Makan, Bersih, Main)
+        // ==========================================
+        function getAudioCtx() {
+            if (!soundEnabled) return null;
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) audioCtx = new AC();
+            }
+            if (audioCtx && audioCtx.state === "suspended") {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function playSound(type) {
+            const ctx = getAudioCtx();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+
+            if (type === "meow") {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = "triangle";
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(780, now + 0.14);
+                osc.frequency.exponentialRampToValueAtTime(420, now + 0.36);
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.14, now + 0.06);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            } else if (type === "purr") {
+                const osc = ctx.createOscillator();
+                const lfo = ctx.createOscillator();
+                const lfoGain = ctx.createGain();
+                const gain = ctx.createGain();
+                osc.type = "sawtooth";
+                osc.frequency.setValueAtTime(28, now);
+                lfo.frequency.setValueAtTime(24, now);
+                lfoGain.gain.setValueAtTime(0.04, now);
+                gain.gain.setValueAtTime(0.05, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                lfo.connect(lfoGain);
+                lfoGain.connect(gain.gain);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                lfo.start(now);
+                osc.stop(now + 0.46);
+                lfo.stop(now + 0.46);
+            } else if (type === "feed") {
+                [0, 0.12, 0.24].forEach((delay, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = "square";
+                    osc.frequency.setValueAtTime(240 + idx * 45, now + delay);
+                    gain.gain.setValueAtTime(0.06, now + delay);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.09);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + delay);
+                    osc.stop(now + delay + 0.1);
+                });
+            } else if (type === "clean") {
+                [523, 659, 784, 1046].forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = "sine";
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+                    gain.gain.setValueAtTime(0.08, now + idx * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + idx * 0.07);
+                    osc.stop(now + idx * 0.07 + 0.26);
+                });
+            } else if (type === "play") {
+                [440, 587, 659].forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = "triangle";
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                    gain.gain.setValueAtTime(0.11, now + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.22);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.24);
+                });
+            }
+        }
+
+        function spawnHeart(x, y, emoji = "💗") {
+            const stage = document.getElementById("petStage");
+            const rect = stage.getBoundingClientRect();
+            const el = document.createElement("span");
+            el.className = "heart-particle";
+            el.textContent = emoji;
+            el.style.left = `${x - rect.left}px`;
+            el.style.top = `${y - rect.top}px`;
+            stage.appendChild(el);
+            setTimeout(() => el.remove(), 1100);
+        }
+
+        function triggerCatAnim(cls, duration = 1000) {
+            const body = document.getElementById("catBody");
+            const normal = document.getElementById("eyesNormal");
+            const happy = document.getElementById("eyesHappy");
+            const sleep = document.getElementById("eyesSleep");
+            body.classList.add(cls);
+            normal.classList.add("hidden");
+            sleep.classList.add("hidden");
+            happy.classList.remove("hidden");
+            setTimeout(() => {
+                body.classList.remove(cls);
+                happy.classList.add("hidden");
+                normal.classList.remove("hidden");
+                if (lastStats) renderStats(lastStats);
+            }, duration);
+        }
+
+        // ==========================================
+        // PILIH AKTOR (Irfan / Desy)
+        // ==========================================
+        function updateActorUI() {
+            document.querySelectorAll(".actor-btn").forEach(btn => {
+                btn.classList.toggle("actor-active", btn.dataset.actor === currentActor);
+            });
+        }
+        document.querySelectorAll(".actor-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                currentActor = btn.dataset.actor;
+                localStorage.setItem("vigi_actor", currentActor);
+                updateActorUI();
+                showToast(`Halo ${currentActor === "Desy" ? "Mama Desy" : "Papa Irfan"}!`, "✨");
+                fetchVigiState();
+            });
+        });
+        updateActorUI();
+
+        // Toggle Suara
+        const soundToggleBtn = document.getElementById("soundToggleBtn");
+        soundToggleBtn.addEventListener("click", () => {
+            soundEnabled = !soundEnabled;
+            soundToggleBtn.textContent = soundEnabled ? "🔊" : "🔇";
+            showToast(soundEnabled ? "Suara Vigi aktif" : "Suara Vigi senyap", soundEnabled ? "🔊" : "🔇");
+        });
+
+        // ==========================================
+        // AMBIL & TAMPILKAN STATUS VIGI
+        // ==========================================
+        let lastStats = null;
+
+        function renderStats(s) {
+            lastStats = s;
+            document.getElementById("hungerVal").textContent = `${s.hunger}%`;
+            document.getElementById("hungerBar").style.width = `${s.hunger}%`;
+
+            document.getElementById("moodVal").textContent = `${s.mood}%`;
+            document.getElementById("moodBar").style.width = `${s.mood}%`;
+
+            document.getElementById("energyVal").textContent = `${s.energy}%`;
+            document.getElementById("energyBar").style.width = `${s.energy}%`;
+
+            document.getElementById("cleanVal").textContent = `${s.cleanliness}%`;
+            document.getElementById("cleanBar").style.width = `${s.cleanliness}%`;
+
+            document.getElementById("speechText").textContent = s.speech || "Meong! Hai Papa & Mama 🐾";
+            document.getElementById("lastActorLabel").textContent = `Terakhir dirawat: ${s.lastActor}`;
+
+            // Status Badge
+            const badge = document.getElementById("statusBadge");
+            if (s.isSleeping) {
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span><span>Tidur Malam (23-06)</span>`;
+            } else if (s.litterLevel >= 80) {
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-lime-400 animate-ping"></span><span>Pasir Penuh!</span>`;
+            } else if (s.hunger <= 25) {
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span><span>Lapar Banget</span>`;
+            } else {
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Aktif & Sehat</span>`;
+            }
+
+            // Visual Mangkuk Makan
+            document.getElementById("foodFill").classList.toggle("hidden", s.hunger < 30);
+
+            // Visual Kotak Pasir
+            const isDirty = s.needsLitterClean || s.litterLevel >= 50;
+            document.getElementById("litterDirty").classList.toggle("hidden", !isDirty);
+            document.getElementById("litterDot").classList.toggle("hidden", !isDirty);
+
+            // Ekspresi Mata & Mulut
+            const eyesNormal = document.getElementById("eyesNormal");
+            const eyesSleep = document.getElementById("eyesSleep");
+            const sleepZzz = document.getElementById("sleepZzz");
+            const mouthHappy = document.getElementById("mouthHappy");
+            const mouthSad = document.getElementById("mouthSad");
+
+            if (s.isSleeping) {
+                eyesNormal.classList.add("hidden");
+                eyesSleep.classList.remove("hidden");
+                sleepZzz.classList.remove("hidden");
+                mouthHappy.classList.remove("hidden");
+                mouthSad.classList.add("hidden");
+            } else {
+                eyesSleep.classList.add("hidden");
+                sleepZzz.classList.add("hidden");
+                eyesNormal.classList.remove("hidden");
+                const isSad = s.hunger <= 30 || s.mood <= 40 || s.litterLevel >= 80;
+                mouthHappy.classList.toggle("hidden", isSad);
+                mouthSad.classList.toggle("hidden", !isSad);
+            }
+        }
+
+        async function fetchVigiState() {
+            try {
+                const res = await fetch(`${VIGI_GAS_URL}?action=get&viewer=${encodeURIComponent(currentActor)}`);
+                const json = await res.json();
+                if (json && json.ok && json.data) {
+                    renderStats(json.data);
+                }
+            } catch (err) {
+                console.warn("Gagal memuat status Vigi:", err);
+                showToast("Gagal menyambung ke rumah Vigi.", "⚠️");
+            }
+        }
+
+        document.getElementById("refreshBtn").addEventListener("click", () => {
+            showToast("Mengecek kabar Vigi...", "🔄");
+            fetchVigiState();
+        });
+
+        // ==========================================
+        // AKSI MERAWAT VIGI (POST ke GAS)
+        // ==========================================
+        function setActionsDisabled(disabled) {
+            isBusy = disabled;
+            document.querySelectorAll(".action-btn").forEach(b => b.disabled = disabled);
+        }
+
+        async function sendAction(action) {
+            if (isBusy) return;
+            setActionsDisabled(true);
+
+            const stageRect = document.getElementById("petStage").getBoundingClientRect();
+            const cx = stageRect.left + stageRect.width / 2;
+            const cy = stageRect.top + stageRect.height / 2;
+
+            if (action === "feed") {
+                playSound("feed");
+                spawnHeart(cx, cy, "🐟");
+                triggerCatAnim("cat-happy", 950);
+            } else if (action === "clean_litter") {
+                playSound("clean");
+                spawnHeart(cx + 60, cy + 20, "✨");
+                triggerCatAnim("cat-happy", 950);
+            } else if (action === "pet") {
+                playSound("purr");
+                if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+                spawnHeart(cx, cy - 20, "💗");
+                triggerCatAnim("cat-purr", 900);
+            } else if (action === "play") {
+                playSound("play");
+                if (navigator.vibrate) navigator.vibrate(40);
+                spawnHeart(cx - 20, cy - 10, "🧶");
+                triggerCatAnim("cat-happy", 1000);
+            }
+
+            try {
+                const res = await fetch(VIGI_GAS_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify({ action: action, actor: currentActor })
+                });
+                const json = await res.json();
+                if (json && json.ok && json.data) {
+                    renderStats(json.data);
+                } else {
+                    await fetchVigiState();
+                }
+            } catch (err) {
+                console.warn("Action error:", err);
+                showToast("Koneksi terganggu, coba lagi ya.", "⚠️");
+            } finally {
+                setActionsDisabled(false);
+            }
+        }
+
+        document.querySelectorAll(".action-btn").forEach(btn => {
+            btn.addEventListener("click", () => sendAction(btn.dataset.action));
+        });
+
+        // Interaksi Usap / Ketuk Langsung pada Vigi
+        const petStage = document.getElementById("petStage");
+        let lastRubAt = 0;
+        let rubCount = 0;
+
+        petStage.addEventListener("click", (e) => {
+            playSound("meow");
+            if (navigator.vibrate) navigator.vibrate(25);
+            spawnHeart(e.clientX, e.clientY, "🤍");
+            triggerCatAnim("cat-purr", 650);
+            rubCount++;
+            if (rubCount >= 3 && !isBusy) {
+                rubCount = 0;
+                sendAction("pet");
+            }
+        });
+
+        petStage.addEventListener("pointermove", (e) => {
+            if (e.buttons !== 1) return;
+            const now = Date.now();
+            if (now - lastRubAt > 260) {
+                lastRubAt = now;
+                playSound("purr");
+                if (navigator.vibrate) navigator.vibrate(15);
+                spawnHeart(e.clientX, e.clientY, "💗");
+                rubCount++;
+                if (rubCount >= 4 && !isBusy) {
+                    rubCount = 0;
+                    sendAction("pet");
+                }
+            }
+        });
+
+        // ==========================================
+        // AKTIFKAN ONESIGNAL DI HP INI
+        // ==========================================
+        const enablePushBtn = document.getElementById("enablePushBtn");
+        enablePushBtn.addEventListener("click", async () => {
+            const userId = currentActor.toLowerCase();
+            try {
+                window.OneSignalDeferred = window.OneSignalDeferred || [];
+                window.OneSignalDeferred.push(async function(OneSignal) {
+                    await OneSignal.Notifications.requestPermission();
+                    await OneSignal.login(userId);
+                });
+                showToast(`Notif Vigi aktif untuk ${currentActor}!`, "🔔");
+                enablePushBtn.innerHTML = `<span>✅</span><span>Notif aktif (${currentActor})</span>`;
+            } catch (err) {
+                showToast("Gagal mengaktifkan notifikasi.", "⚠️");
+            }
+        });
+
+        // ==========================================
+        // CANVAS GALAKSI
+        // ==========================================
+        const canvas = document.getElementById("galaxyCanvas");
+        const ctx = canvas.getContext("2d");
+        let w, h, stars = [];
+        function resize() {
+            w = canvas.width = window.innerWidth;
+            h = canvas.height = window.innerHeight;
+            stars = Array.from({ length: Math.floor((w * h) / 5500) }, () => ({
+                x: Math.random() * w,
+                y: Math.random() * h,
+                r: Math.random() * 1.4 + 0.3,
+                a: Math.random(),
+                s: (Math.random() * 0.012 + 0.003) * (Math.random() < 0.5 ? 1 : -1)
+            }));
+        }
+        function drawStars() {
+            ctx.clearRect(0, 0, w, h);
+            for (const s of stars) {
+                s.a += s.s;
+                if (s.a <= 0.15 || s.a >= 1) s.s = -s.s;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fillStyle = "#e0e7ff";
+                ctx.globalAlpha = Math.max(0.15, Math.min(1, s.a));
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            requestAnimationFrame(drawStars);
+        }
+        window.addEventListener("resize", resize);
+        resize();
+        drawStars();
+
+        // Mulai Muat Status Vigi
+        fetchVigiState();
+    </script>
+</body>
+</html>
