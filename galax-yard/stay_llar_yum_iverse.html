@@ -240,6 +240,21 @@
     .b-v-wajib { background: rgba(52, 211, 153, 0.18); color: #a7f3d0; border: 1px solid rgba(52, 211, 153, 0.45); }
     .b-v-oke { background: rgba(56, 189, 248, 0.16); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.4); }
     .b-v-zonk { background: rgba(248, 113, 113, 0.2); color: #fecaca; border: 1px solid rgba(248, 113, 113, 0.48); }
+    .b-pending-v { background: rgba(52, 211, 153, 0.08); color: #6ee7b7; border: 1px dashed rgba(52, 211, 153, 0.55); }
+    .b-pending-s { background: rgba(244, 114, 182, 0.08); color: #f9a8d4; border: 1px dashed rgba(244, 114, 182, 0.55); }
+
+    .date-filters {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      margin-bottom: 10px;
+    }
+    .date-filters select {
+      width: 100%; background: rgba(15, 23, 42, 0.84);
+      border: 1px solid var(--card-border); border-radius: 12px;
+      padding: 8px 10px; color: var(--text); font-family: inherit;
+      font-size: 0.78rem; font-weight: 600; outline: none; cursor: pointer;
+    }
+    .date-filters select:focus { border-color: var(--yum); }
+    body.mode-stay .date-filters select:focus { border-color: var(--stay); }
 
     .score-pill {
       flex-shrink: 0; min-width: 52px; text-align: center;
@@ -494,6 +509,15 @@
       <span class="search-icon">🔍</span>
       <input type="text" id="searchInput" placeholder="Cari tempat, area, atau menu wajib..." />
       <button class="clear-search" id="clearSearch" aria-label="Hapus pencarian">✕</button>
+    </div>
+
+    <div class="date-filters" id="dateFilterWrap">
+      <select id="filterYear" onchange="setDateFilter('year', this.value)" aria-label="Filter Tahun">
+        <option value="Semua">📅 Semua Tahun</option>
+      </select>
+      <select id="filterMonth" onchange="setDateFilter('month', this.value)" aria-label="Filter Bulan">
+        <option value="Semua">🗓️ Semua Bulan</option>
+      </select>
     </div>
 
     <div class="filters" id="filterChips"></div>
@@ -802,6 +826,8 @@
       mode: 'Kuliner',
       search: '',
       chipFilter: 'Semua',
+      yearFilter: 'Semua',
+      monthFilter: 'Semua',
       places: [],
       visits: [],
       editingPlaceId: null,
@@ -847,6 +873,7 @@
         state.places = Array.isArray(json.places) ? json.places : [];
         state.visits = Array.isArray(json.visits) ? json.visits : [];
         updateCounts();
+        renderDateFilters();
         renderChips();
         renderCurrentView();
         if (isManual) showToast('Data berhasil diperbarui', 'ok');
@@ -887,6 +914,8 @@
 
       $('btnAdd').textContent = mode === 'Hotel' ? '＋ Tambah Hotel' : '＋ Tambah Kuliner';
       $('searchWrap').style.display = mode === 'Map' ? 'none' : 'block';
+      $('dateFilterWrap').style.display = mode === 'Map' ? 'none' : 'grid';
+      renderDateFilters();
       $('mapView').style.display = mode === 'Map' ? 'block' : 'none';
       $('placeList').style.display = mode === 'Map' ? 'none' : 'flex';
 
@@ -920,10 +949,49 @@
       renderCurrentView();
     }
 
+    const MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    function renderDateFilters() {
+      const yearEl = $('filterYear');
+      const monthEl = $('filterMonth');
+      if (!yearEl || !monthEl) return;
+
+      const modePlaces = state.places.filter(p => p.type === state.mode);
+      const years = [...new Set(modePlaces
+        .map(p => String(p.last_visited || '').slice(0, 4))
+        .filter(y => /^\d{4}$/.test(y))
+      )].sort((a, b) => b.localeCompare(a));
+
+      if (state.yearFilter !== 'Semua' && !years.includes(state.yearFilter)) {
+        state.yearFilter = 'Semua';
+      }
+
+      yearEl.innerHTML = `<option value="Semua">📅 Semua Tahun</option>` +
+        years.map(y => `<option value="${y}" ${state.yearFilter === y ? 'selected' : ''}>${y}</option>`).join('');
+
+      monthEl.innerHTML = `<option value="Semua">🗓️ Semua Bulan</option>` +
+        MONTH_NAMES.map((name, idx) => {
+          const mm = String(idx + 1).padStart(2, '0');
+          return `<option value="${mm}" ${state.monthFilter === mm ? 'selected' : ''}>${name}</option>`;
+        }).join('');
+    }
+
+    function setDateFilter(kind, val) {
+      if (kind === 'year') state.yearFilter = val;
+      if (kind === 'month') state.monthFilter = val;
+      renderCurrentView();
+    }
+
     function getFilteredPlaces(forMap = false) {
       let list = state.places.slice();
       if (!forMap) {
         list = list.filter(p => p.type === state.mode);
+        if (state.yearFilter !== 'Semua') {
+          list = list.filter(p => String(p.last_visited || '').slice(0, 4) === state.yearFilter);
+        }
+        if (state.monthFilter !== 'Semua') {
+          list = list.filter(p => String(p.last_visited || '').slice(5, 7) === state.monthFilter);
+        }
         if (state.chipFilter !== 'Semua') {
           list = list.filter(p => p.verdict === state.chipFilter || p.price_tier === state.chipFilter);
         }
@@ -939,6 +1007,13 @@
           list = list.filter(p => p.verdict === state.chipFilter);
         }
       }
+      // Urutkan berdasarkan last_visited terbaru di paling atas
+      list.sort((a, b) => {
+        const da = a.last_visited ? String(a.last_visited).slice(0, 10) : '';
+        const db = b.last_visited ? String(b.last_visited).slice(0, 10) : '';
+        if (db !== da) return db.localeCompare(da);
+        return String(b.id || '').localeCompare(String(a.id || ''));
+      });
       return list;
     }
 
@@ -972,6 +1047,13 @@
       const hasCoord = p.lat !== '' && p.lng !== '' && !isNaN(Number(p.lat)) && !isNaN(Number(p.lng));
       const gmapsUrl = hasCoord ? `https://www.google.com/maps?q=${p.lat},${p.lng}` : '';
       const lastInfo = formatLastVisited(p.last_visited);
+      const pVisits = state.visits.filter(v => String(v.place_id) === String(p.id));
+      const virgoRated = pVisits.some(v => (v.score_1_virgo !== '' && v.score_1_virgo !== undefined) || (v.score_2_virgo !== '' && v.score_2_virgo !== undefined));
+      const sagiRated = pVisits.some(v => (v.score_1_sagi !== '' && v.score_1_sagi !== undefined) || (v.score_2_sagi !== '' && v.score_2_sagi !== undefined));
+      const pendingBadges = [
+        !virgoRated ? `<span class="badge b-pending-v">⏳ Virgo belum rating</span>` : '',
+        !sagiRated ? `<span class="badge b-pending-s">⏳ Sagi belum rating</span>` : ''
+      ].join('');
 
       return `
         <article class="${cardCls}">
@@ -981,6 +1063,7 @@
                 <span class="badge ${isHotel ? 'b-stay' : 'b-yum'}">${isHotel ? '🏨 ' : '🍽️ '}${esc(p.category || p.type)}</span>
                 <span class="badge ${vBadge}">${esc(p.verdict || 'Oke')}</span>
                 <span class="badge b-price">${esc(p.price_tier || 'Sedang')}</span>
+                ${pendingBadges}
               </div>
               <div class="card-title">${esc(p.name)}</div>
             </div>
