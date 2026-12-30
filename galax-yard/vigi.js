@@ -719,524 +719,308 @@ function drawPetHand(ctx, x, y, swayX, angle) {
 }
 
 // ==========================================
-// GAMBAR VIGI REBAH / BERGULING ALAMI (Perut ke atas, kaki tertekuk, goyang kanan-kiri)
+// KUCING VIGI REALISTIS (rangka + pose halus)
 // ==========================================
-function drawVigiRollingBellyUp(ctx, t) {
-    const cx = vigi.x;
-    const cy = FLOOR_Y;
-    const sway = Math.sin(t * 7.5);
+const FUR = { base: "#efe9e1", shade: "#cfc4b8", patch: "#8d7f76", stripe: "#5f534d", belly: "#fffaf3", line: "rgba(62,48,42,0.55)", skin: "#d99a98", iris: "#b7b64a" };
+const rig = { pose: null, t: 0, x: null, phase: 0, walk: 0, face: 1, idle: 0 };
+const mix = (a, b, k) => a + (b - a) * k;
+const smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
-    ctx.save();
-    // Bayangan lebar di lantai
-    ctx.fillStyle = "rgba(0,0,0,0.34)";
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + 5, 38, 8.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+// Pose dasar: h = pinggul, s = bahu, k = kepala, f0/f1 = kaki belakang, f2/f3 = kaki depan
+const STAND = { hx: -17, hy: -29, sx: 14, sy: -30, kx: 30, ky: -47, kr: 0, r: 0, f0x: -16, f0y: 0, f1x: -23, f1y: 0, f2x: 18, f2y: 0, f3x: 11, f3y: 0, tail: 0 };
+const POSES = {
+    stand: STAND,
+    sit:   { ...STAND, hx: -13, hy: -15, sx: 9, sy: -33, kx: 18, ky: -55, f0x: 1, f1x: -5, f2x: 17, f3x: 11, tail: 1 },
+    eat:   { ...STAND, hy: -30, sx: 16, sy: -21, kx: 34, ky: -23, kr: 0.55, f2x: 27, f3x: 20, tail: 0.2 },
+    sleep: { ...STAND, hx: -13, hy: -14, sx: 10, sy: -15, kx: 22, ky: -15, kr: 0.3, f0x: 0, f1x: -4, f2x: 26, f3x: 22, tail: 1 },
+    pounce:{ ...STAND, hy: -30, sx: 17, sy: -18, kx: 34, ky: -25, kr: 0.15, f2x: 34, f3x: 28, tail: 0.1 },
+    belly: { ...STAND, hx: -16, hy: -15, sx: 13, sy: -16, kx: 32, ky: -20, kr: -0.45, r: 1, f0x: -28, f0y: -36, f1x: -10, f1y: -39, f2x: 10, f2y: -37, f3x: 27, f3y: -34, tail: 0.3 }
+};
 
-    ctx.translate(cx, cy - 16);
-    ctx.scale(vigi.facing, 1);
-    // Bergoyang manja kanan-kiri (bukan putar 360 derajat!)
-    ctx.rotate(sway * 0.22);
+function targetPose(t, moving) {
+    const s = vigi.state;
+    if (moving) return { ...STAND };
+    if (s === "eating") {
+        const c = t % 2.6;
+        const p = { ...POSES.eat };
+        if (c > 1.8) { p.ky -= 9; p.kr = 0.15; } // angkat kepala sambil mengunyah
+        else { p.ky += Math.sin(t * 9) * 1.6; p.kx += Math.sin(t * 4.5); }
+        return p;
+    }
+    if (s === "sleep") return { ...POSES.sleep };
+    if (s === "bite") return { ...POSES.pounce, kr: 0.15 + Math.sin(t * 24) * 0.16 };
+    if (s === "chase") return { ...POSES.pounce };
+    if (s === "roll") {
+        // rebah dulu, berguling telentang, menggeliat, lalu bangun
+        const p = 1 - Math.max(0, vigi.stateTimer) / 2;
+        if (p < 0.18 || p > 0.86) return { ...POSES.sleep, kr: 0 };
+        const q = { ...POSES.belly };
+        const w = Math.sin(t * 5.5);
+        q.kr += w * 0.18; q.hx -= w * 2; q.sx += w * 2;
+        ["f0", "f1", "f2", "f3"].forEach((f, i) => {
+            q[f + "x"] += Math.sin(t * 6 + i * 1.7) * 3;
+            q[f + "y"] += Math.cos(t * 7 + i * 2.1) * 4;
+        });
+        return q;
+    }
+    if (s === "groom") {
+        const lick = Math.sin(t * 8);
+        return { ...POSES.sit, kx: 19, ky: -46 + lick * 2.5, kr: 0.45 + lick * 0.08, f2x: 26 + lick, f2y: -33 + lick * 3 };
+    }
+    if (s === "petted") {
+        const p = { ...POSES.sit };
+        p.kr = vigi.headTilt;
+        p.ky += vigi.bodySquish * 5;
+        p.kx += Math.sin(t * 4) * 1.5; // mendorong kepala ke tangan
+        return p;
+    }
+    return { ...(rig.idle > 1.1 ? POSES.sit : STAND) };
+}
 
-    // Ekor bergibas pelan di belakang badan
-    ctx.save();
-    ctx.translate(-26, 2);
-    ctx.rotate((-15 + Math.sin(t * 9) * 18) * Math.PI / 180);
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 14;
+// Kaki dua ruas (inverse kinematics)
+function drawLeg(ctx, ax, ay, fx, fy, bend, color, hind) {
+    const L1 = hind ? 17 : 16, L2 = L1;
+    let dx = fx - ax, dy = (fy - 3) - ay;
+    const d = Math.max(4, Math.min(L1 + L2 - 0.5, Math.hypot(dx, dy)));
+    const a = Math.atan2(dy, dx) + bend * Math.acos(d / (2 * L1));
+    const jx = ax + Math.cos(a) * L1, jy = Math.min(-3, ay + Math.sin(a) * L1);
+    const ex = ax + dx / Math.hypot(dx, dy || 0.01) * d, ey = ay + dy / Math.hypot(dx, dy || 0.01) * d;
     ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(-18, -8, -22, -24);
-    ctx.stroke();
-    ctx.strokeStyle = "#f1f5f9";
-    ctx.lineWidth = 10;
-    ctx.stroke();
-    ctx.strokeStyle = "#a78bfa";
-    ctx.setLineDash([7, 11]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    // Badan rebah menghadap atas (perut bulat kelihatan!)
-    ctx.fillStyle = "#f8fafc";
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 32, 18, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Perut lembut warna krem-pink di atas
-    ctx.fillStyle = "#fce7f3";
-    ctx.beginPath();
-    ctx.ellipse(-2, -4, 21, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Bercak ungu lembut di samping
-    ctx.fillStyle = "rgba(196, 181, 253, 0.55)";
-    ctx.beginPath();
-    ctx.ellipse(-18, 6, 12, 7, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 4 kaki mungil tertekuk ke atas sambil goyang lucu
-    const pawWave = Math.sin(t * 10) * 0.25;
-    const drawCurledPaw = (px, py, rotOffset) => {
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.rotate(rotOffset + pawWave);
-        ctx.fillStyle = "#f8fafc";
-        ctx.strokeStyle = OUTLINE_COLOR;
-        ctx.lineWidth = 2;
-        drawRoundedRect(ctx, -5, -14, 10, 15, 5);
-        ctx.fill();
-        ctx.stroke();
-        // Bantal telapak kaki pink
-        ctx.fillStyle = "#f9a8d4";
-        ctx.beginPath();
-        ctx.arc(0, -10, 2.6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+    const seg = (x1, y1, x2, y2, w) => {
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+        ctx.strokeStyle = FUR.line; ctx.lineWidth = w + 1.6; ctx.stroke();
+        ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
     };
-    drawCurledPaw(-17, -10, -0.35);
-    drawCurledPaw(-7, -12, -0.15);
-    drawCurledPaw(10, -12, 0.25);
-    drawCurledPaw(20, -9, 0.45);
+    seg(ax, ay, jx, jy, hind ? 12 : 9.5);
+    seg(jx, jy, ex, ey, 6.5);
+    ctx.fillStyle = color; ctx.strokeStyle = FUR.line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(ex + 2, ey + 0.5, 5.6, 3.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ex + 3, ey + 1); ctx.lineTo(ex + 3, ey + 3.5); ctx.moveTo(ex + 5.5, ey + 0.5); ctx.lineTo(ex + 5.5, ey + 2.8); ctx.stroke();
+}
 
-    // Kepala sedikit miring menatap senang
-    ctx.save();
-    ctx.translate(22, -16);
-    ctx.rotate(-0.35 + sway * 0.14);
-
-    // Telinga
-    ctx.fillStyle = "#c4b5fd";
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(2, -14);
-    ctx.lineTo(12, -32);
-    ctx.lineTo(18, -12);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#f8fafc";
-    ctx.beginPath();
-    ctx.moveTo(-16, -12);
-    ctx.lineTo(-12, -32);
-    ctx.lineTo(2, -15);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Kepala bulat
-    ctx.fillStyle = "#f8fafc";
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 2.3;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 22, 19, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Mata senang ^ ^
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 2.4;
+function drawTail(ctx, p, t) {
+    let x = p.hx - 11, y = p.hy - 3, a = Math.PI + 0.35;
+    const fast = vigi.state === "chase" || vigi.state === "bite";
+    const pts = [[x, y]];
+    for (let i = 0; i < 14; i++) {
+        const up = 0.15 - i * 0.004;                    // ekor tegak saat berdiri
+        const wrap = i < 3 ? -0.32 : (i < 7 ? -0.12 : -0.02); // ekor melingkar saat duduk/tidur
+        const wave = Math.sin(t * (fast ? 7 : 1.8) - i * 0.45) * 0.02 * (1 + i * 0.35);
+        a += mix(up, wrap, p.tail) + wave;
+        x += Math.cos(a) * 3.6;
+        y = Math.min(-3.5, y + Math.sin(a) * 3.6);
+        pts.push([x, y]);
+    }
     ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.arc(-6, -1, 4, Math.PI * 1.1, Math.PI * 1.9);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(11, -1, 4, Math.PI * 1.1, Math.PI * 1.9);
-    ctx.stroke();
+    [[1.8, () => FUR.line], [0, i => (i > 4 && i % 3 === 0 ? FUR.stripe : FUR.patch)]].forEach(([extra, col]) => {
+        for (let i = 1; i < pts.length; i++) {
+            ctx.strokeStyle = col(i);
+            ctx.lineWidth = 9 - i * 0.28 + extra;
+            ctx.beginPath(); ctx.moveTo(...pts[i - 1]); ctx.lineTo(...pts[i]); ctx.stroke();
+        }
+    });
+}
 
-    // Pipi merona
-    ctx.fillStyle = "rgba(244, 114, 182, 0.65)";
-    ctx.beginPath();
-    ctx.ellipse(-12, 5, 4.5, 2.5, 0, 0, Math.PI * 2);
-    ctx.ellipse(16, 5, 4.5, 2.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Mulut kecil senang
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-1, 6);
-    ctx.quadraticCurveTo(2, 9, 4, 5);
-    ctx.quadraticCurveTo(6, 9, 9, 6);
-    ctx.stroke();
-
+function drawTorso(ctx, p, breathe) {
+    const { hx, hy, sx, sy, r } = p;
+    const path = new Path2D();
+    path.moveTo(hx - 3, hy - 13);
+    path.bezierCurveTo(hx + 9, hy - 16 - breathe, sx - 12, sy - 11 - breathe, sx + 2, sy - 13);
+    path.bezierCurveTo(sx + 17, sy - 11, sx + 17, sy + 9, sx + 3, sy + 12);
+    path.bezierCurveTo(sx - 10, sy + 14 + breathe, hx + 14, hy + 10 + breathe, hx + 3, hy + 13);
+    path.bezierCurveTo(hx - 17, hy + 16, hx - 20, hy - 10, hx - 3, hy - 13);
+    ctx.fillStyle = FUR.base; ctx.fill(path);
+    ctx.save(); ctx.clip(path);
+    const mx = (hx + sx) / 2, my = (hy + sy) / 2, flip = 1 - 2 * r;
+    const ang = Math.atan2(sy - hy, sx - hx);
+    ctx.translate(mx, my); ctx.rotate(ang);
+    ctx.fillStyle = FUR.belly;
+    ctx.beginPath(); ctx.ellipse(6, 11 * flip, 24, 8 + r * 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = FUR.patch;
+    ctx.beginPath(); ctx.ellipse(-12, -11 * flip, 19, 10, 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = FUR.stripe; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+    for (let i = 0; i < 4; i++) {
+        ctx.beginPath(); ctx.moveTo(-24 + i * 8, -15 * flip); ctx.quadraticCurveTo(-20 + i * 8, -10 * flip, -23 + i * 8, -4 * flip); ctx.stroke();
+    }
+    ctx.lineWidth = 0.8; ctx.strokeStyle = "rgba(110,92,80,0.28)"; // tekstur bulu
+    for (let i = 0; i < 90; i++) {
+        const x = ((i * 37) % 64) - 32, y = ((i * 23) % 30) - 15;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 1.5); ctx.stroke();
+    }
     ctx.restore();
+    ctx.strokeStyle = FUR.line; ctx.lineWidth = 1.2; ctx.stroke(path);
+}
+
+function drawHead(ctx, p, t) {
+    ctx.save();
+    ctx.translate(p.kx, p.ky);
+    ctx.rotate(p.kr);
+    const twitch = (t % 5.3) < 0.2 ? Math.sin(t * 45) * 2 : 0;
+    const flat = vigi.state === "bite" ? 5 : 0;
+    const ear = (x, tipX, tipY, col) => {
+        ctx.fillStyle = col; ctx.strokeStyle = FUR.line; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(x - 7, -8);
+        ctx.quadraticCurveTo(tipX - 4, tipY + 6, tipX, tipY);
+        ctx.quadraticCurveTo(tipX + 5, tipY + 7, x + 7, -9);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = FUR.skin;
+        ctx.beginPath(); ctx.moveTo(x - 3, -10); ctx.lineTo(tipX, tipY + 5); ctx.lineTo(x + 4, -11); ctx.fill();
+    };
+    ear(8, 13 - flat, -27 + flat, FUR.patch);
+    ear(-8, -13 - flat + twitch, -27 + flat, FUR.patch);
+
+    // Bentuk kepala dengan jambul bulu di pipi
+    const head = new Path2D();
+    head.moveTo(0, -15);
+    head.bezierCurveTo(12, -15, 17, -6, 16, 2);
+    head.lineTo(19, 7); head.lineTo(13, 8);
+    head.bezierCurveTo(9, 15, -7, 16, -12, 9);
+    head.lineTo(-19, 8); head.lineTo(-15, 2);
+    head.bezierCurveTo(-17, -8, -11, -15, 0, -15);
+    ctx.fillStyle = FUR.base; ctx.fill(head);
+    ctx.save(); ctx.clip(head);
+    ctx.fillStyle = FUR.patch;
+    ctx.beginPath(); ctx.moveTo(-20, -18); ctx.lineTo(20, -18); ctx.lineTo(20, 0);
+    ctx.quadraticCurveTo(8, -6, 3, -10); ctx.quadraticCurveTo(-4, -2, -20, 0); ctx.fill();
+    ctx.strokeStyle = FUR.stripe; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(-3, -15); ctx.lineTo(-2, -9); ctx.moveTo(3, -15); ctx.lineTo(3, -10); ctx.moveTo(9, -14); ctx.lineTo(8, -9); ctx.stroke();
+    ctx.fillStyle = FUR.belly;
+    ctx.beginPath(); ctx.ellipse(4, 8, 10, 7.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = FUR.line; ctx.lineWidth = 1.2; ctx.stroke(head);
+
+    // Mata almond dengan pupil vertikal
+    const closed = vigi.state === "sleep" || vigi.state === "petted" || vigi.happyEyesTimer > 0 || vigi.isBlinking;
+    const hunting = vigi.state === "chase" || vigi.state === "bite" || vigi.state === "roll";
+    [-5.5, 10].forEach(x => {
+        ctx.strokeStyle = "#3a2c27"; ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        if (closed) { ctx.moveTo(x - 4, -1); ctx.quadraticCurveTo(x, 2, x + 4, -1); ctx.stroke(); return; }
+        ctx.moveTo(x - 4.5, -0.5); ctx.quadraticCurveTo(x, -5.5, x + 4.5, -1.5); ctx.quadraticCurveTo(x, 3.5, x - 4.5, -0.5);
+        ctx.fillStyle = FUR.iris; ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#17110f";
+        ctx.beginPath(); ctx.ellipse(x, -1, hunting ? 2.6 : 1.1, 3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.fillRect(x - 1.8, -3, 1.4, 1.4);
+    });
+
+    // Hidung, mulut, lidah
+    ctx.fillStyle = FUR.skin;
+    ctx.beginPath(); ctx.moveTo(1.5, 4); ctx.quadraticCurveTo(4, 2.8, 6.5, 4); ctx.lineTo(4, 6.8); ctx.fill();
+    const chewing = vigi.state === "eating" ? Math.abs(Math.sin(t * 9)) * 2 : 0;
+    ctx.strokeStyle = FUR.line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(4, 6.5); ctx.lineTo(4, 8.5);
+    ctx.quadraticCurveTo(2, 11 + chewing, -0.5, 9); ctx.moveTo(4, 8.5); ctx.quadraticCurveTo(6, 11 + chewing, 8.5, 9); ctx.stroke();
+    if ((vigi.state === "groom" && Math.sin(t * 8) > 0) || (vigi.state === "eating" && (t % 2.6) > 2.25)) {
+        ctx.fillStyle = "#e78b95";
+        ctx.beginPath(); ctx.ellipse(4, 11.5, 2.2, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    for (let i = -1; i <= 1; i++) {
+        ctx.moveTo(-1, 7 + i); ctx.quadraticCurveTo(-13, 5 + i * 4, -24, 7 + i * 7);
+        ctx.moveTo(9, 7 + i); ctx.quadraticCurveTo(21, 5 + i * 4, 31, 7 + i * 7);
+    }
+    ctx.stroke();
+
+    if (vigi.state === "bite" && ball.active && ball.heldByCat) {
+        ctx.fillStyle = "#db2777"; ctx.strokeStyle = OUTLINE_COLOR; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(7, 15, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
     ctx.restore();
 }
 
-// ==========================================
-// GAMBAR KUCING VIGI UTAMA (Berjalan, Makan Luwes, Elus Kepala vs Leher, Tidur)
-// ==========================================
 function drawVigi(ctx, t) {
-    if (vigi.state === "roll") {
-        drawVigiRollingBellyUp(ctx, t);
-        return;
-    }
+    const dt = rig.t ? Math.max(0, Math.min(0.05, t - rig.t)) : 0.016;
+    rig.t = t;
+    const moving = vigi.state === "walk" || vigi.state === "go_eat" || (vigi.state === "chase" && Math.abs(ball.x - vigi.x) > 36);
+    const moved = rig.x === null ? 0 : Math.min(8, Math.abs(vigi.x - rig.x));
+    rig.x = vigi.x;
+    rig.idle = (vigi.state === "idle" || vigi.state === "petted") ? rig.idle + dt : 0;
+    rig.walk = mix(rig.walk, moving ? 1 : 0, Math.min(1, dt * 9));
+    rig.face = mix(rig.face, vigi.facing, Math.min(1, dt * 10));
 
-    const cx = vigi.x;
-    const cy = FLOOR_Y + vigi.y;
+    const goal = targetPose(t, moving);
+    if (!rig.pose) rig.pose = { ...goal };
+    const k = 1 - Math.exp(-dt * (vigi.state === "bite" ? 18 : 8));
+    for (const key in goal) rig.pose[key] = mix(rig.pose[key], goal[key], k);
+    const p = { ...rig.pose };
 
-    ctx.save();
-    // Bayangan lantai
-    ctx.fillStyle = "rgba(0,0,0,0.34)";
-    ctx.beginPath();
-    ctx.ellipse(cx, FLOOR_Y + 4, 34, 7.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.translate(cx, cy);
-    ctx.scale(vigi.facing, 1);
-
-    const breathe = Math.sin(t * 3.1) * 1.5;
-    const isMoving = vigi.state === "walk" || vigi.state === "go_eat" || vigi.state === "chase";
-    const walkSin = isMoving ? Math.sin(vigi.walkPhase) : 0;
-
-    // Penyesuaian pose badan untuk makan & elus
-    const eatCrouch = vigi.bodyLean; // 0..1 saat makan
-    const petSquishY = vigi.bodySquish; // > 0 saat kepala dielus (merendah), < 0 saat leher dielus (mendongak)
-
-    // =====================================
-    // 1. EKOR (menyatu tepat di belakang pinggul)
-    // =====================================
-    ctx.save();
-    const tailSpeed = vigi.state === "chase" ? 7.5 : (vigi.state === "petted" ? 5.5 : (vigi.state === "eating" ? 2.1 : 3));
-    const tailAmp = vigi.state === "eating" ? 7 : 12;
-    const tailWag = Math.sin(t * tailSpeed) * tailAmp;
-    ctx.translate(-19, -18 + eatCrouch * 5);
-    ctx.rotate((-12 + tailWag) * Math.PI / 180);
-
-    // Outline ekor hangat
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 15;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.bezierCurveTo(-18, -6, -24, -26, -12, -40);
-    ctx.stroke();
-
-    ctx.strokeStyle = "#f1f5f9";
-    ctx.lineWidth = 10.5;
-    ctx.stroke();
-
-    ctx.strokeStyle = "#a78bfa";
-    ctx.lineWidth = 10.5;
-    ctx.setLineDash([8, 12]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    // =====================================
-    // 2. KAKI BELAKANG
-    // =====================================
-    ctx.fillStyle = "#e2e8f0";
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 2;
-
-    ctx.save();
-    ctx.translate(-14, -13);
-    ctx.rotate(walkSin * 0.42);
-    drawRoundedRect(ctx, -6, 0, 12, 16, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.save();
-    ctx.translate(14, -13 + eatCrouch * 3);
-    ctx.rotate(-walkSin * 0.42 + eatCrouch * 0.25);
-    drawRoundedRect(ctx, -6, 0, 12, 16, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    // =====================================
-    // 3. BADAN UTAMA (condong ke depan saat makan, agak merendah saat elus kepala)
-    // =====================================
-    ctx.save();
-    ctx.translate(eatCrouch * 6, -24 + breathe * 0.6 + eatCrouch * 5 + petSquishY * 4);
-    ctx.rotate(eatCrouch * 0.28);
-
-    ctx.fillStyle = "#f8fafc";
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 29, 21 + (isMoving ? 0 : 1.2) - petSquishY * 2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Bercak ungu lembut di punggung
-    ctx.fillStyle = "rgba(196, 181, 253, 0.58)";
-    ctx.beginPath();
-    ctx.ellipse(-9, -6, 14, 11, -0.25, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Perut lembut
-    ctx.fillStyle = "rgba(252, 231, 243, 0.7)";
-    ctx.beginPath();
-    ctx.ellipse(6, 7, 15, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // =====================================
-    // 4. KAKI DEPAN
-    // =====================================
-    ctx.fillStyle = "#f8fafc";
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 2;
-
-    ctx.save();
-    ctx.translate(-10, -13);
-    ctx.rotate(-walkSin * 0.42);
-    drawRoundedRect(ctx, -6, 0, 12, 16, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.save();
-    if (vigi.state === "groom") {
-        ctx.translate(18, -22);
-        ctx.rotate(-0.9 + Math.sin(t * 7) * 0.2);
-    } else {
-        ctx.translate(18 + eatCrouch * 4, -13 + eatCrouch * 2);
-        ctx.rotate(walkSin * 0.42 + eatCrouch * 0.18);
-    }
-    drawRoundedRect(ctx, -6, 0, 12, 16, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    // =====================================
-    // 5. KALUNG & LONCENG VIRSAGI
-    // =====================================
-    const headBaseX = 18 + eatCrouch * 10;
-    const headBaseY = -43 + breathe * 0.7 + vigi.headDrop * 24 + petSquishY * 7;
-
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 7;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(headBaseX - 15, headBaseY + 18);
-    ctx.quadraticCurveTo(headBaseX - 2, headBaseY + 25, headBaseX + 12, headBaseY + 18);
-    ctx.stroke();
-
-    ctx.strokeStyle = "#ec4899";
-    ctx.lineWidth = 4.2;
-    ctx.stroke();
-
-    ctx.fillStyle = "#fcd34d";
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(headBaseX + 6, headBaseY + 22, 4.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // =====================================
-    // 6. KEPALA (bisa menunduk halus saat makan, mendongak saat leher dielus)
-    // =====================================
-    ctx.save();
-    ctx.translate(headBaseX, headBaseY);
-    const eatBob = vigi.state === "eating" ? Math.sin(t * 10.5) * 0.08 + 0.36 : 0;
-    const biteShake = vigi.state === "bite" ? Math.sin(t * 28) * 0.14 : 0;
-    ctx.rotate(vigi.headTilt + eatBob + biteShake);
-
-    // Telinga Belakang
-    ctx.fillStyle = "#c4b5fd";
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 2.1;
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    ctx.moveTo(2, -16);
-    ctx.lineTo(13, -38);
-    ctx.lineTo(20, -14);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#f9a8d4";
-    ctx.beginPath();
-    ctx.moveTo(6, -18);
-    ctx.lineTo(12, -31);
-    ctx.lineTo(17, -17);
-    ctx.closePath();
-    ctx.fill();
-
-    // Telinga Depan
-    ctx.fillStyle = "#f8fafc";
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 2.1;
-    ctx.beginPath();
-    ctx.moveTo(-18, -14);
-    ctx.lineTo(-14, -38);
-    ctx.lineTo(2, -18);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#f9a8d4";
-    ctx.beginPath();
-    ctx.moveTo(-14, -17);
-    ctx.lineTo(-12, -30);
-    ctx.lineTo(-2, -19);
-    ctx.closePath();
-    ctx.fill();
-
-    // Bentuk Kepala dengan outline lembut
-    ctx.fillStyle = "#f8fafc";
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 26, 22, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Bercak ungu lembut di dahi
-    ctx.fillStyle = "rgba(196, 181, 253, 0.55)";
-    ctx.beginPath();
-    ctx.ellipse(10, -11, 13, 10, 0.35, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Mata
-    const showHappy = vigi.state === "petted" || vigi.state === "eating" || vigi.happyEyesTimer > 0;
-    const showSleep = vigi.state === "sleep";
-
-    if (showHappy) {
-        ctx.strokeStyle = OUTLINE_COLOR;
-        ctx.lineWidth = 2.7;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.arc(-6, 0, 4.6, Math.PI * 1.1, Math.PI * 1.9);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(13, 0, 4.6, Math.PI * 1.1, Math.PI * 1.9);
-        ctx.stroke();
-    } else if (showSleep || vigi.isBlinking) {
-        ctx.strokeStyle = OUTLINE_COLOR;
-        ctx.lineWidth = 2.3;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(-10, 1);
-        ctx.lineTo(-2, 1);
-        ctx.moveTo(9, 1);
-        ctx.lineTo(17, 1);
-        ctx.stroke();
-    } else {
-        ctx.fillStyle = OUTLINE_COLOR;
-        ctx.beginPath();
-        ctx.ellipse(-6, -1, 4.2, 5, 0, 0, Math.PI * 2);
-        ctx.ellipse(13, -1, 4.2, 5, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(-7.2, -3, 1.6, 0, Math.PI * 2);
-        ctx.arc(11.8, -3, 1.6, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    // Pipi merona
-    ctx.fillStyle = `rgba(244, 114, 182, ${vigi.blush})`;
-    ctx.beginPath();
-    ctx.ellipse(-13, 6, 4.8, 2.8, 0, 0, Math.PI * 2);
-    ctx.ellipse(19, 6, 4.8, 2.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Hidung
-    ctx.fillStyle = "#f472b6";
-    ctx.beginPath();
-    ctx.moveTo(2, 4);
-    ctx.lineTo(7, 4);
-    ctx.lineTo(4.5, 7);
-    ctx.closePath();
-    ctx.fill();
-
-    // Mulut
-    const isSad = lastStats.hunger <= 30 || lastStats.mood <= 40 || lastStats.litterLevel >= 80;
-    ctx.strokeStyle = OUTLINE_COLOR;
-    ctx.lineWidth = 1.8;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    if (isSad && !showHappy) {
-        ctx.moveTo(-1, 11);
-        ctx.quadraticCurveTo(4.5, 7, 10, 11);
-    } else if (vigi.state === "eating") {
-        const chew = Math.abs(Math.sin(t * 10.5)) * 3.2;
-        ctx.ellipse(4.5, 9.5, 3, 1.4 + chew, 0, 0, Math.PI * 2);
-    } else {
-        ctx.moveTo(-1, 9);
-        ctx.quadraticCurveTo(2, 12, 4.5, 7.5);
-        ctx.quadraticCurveTo(7, 12, 10, 9);
-    }
-    ctx.stroke();
-
-    // Kumis
-    ctx.strokeStyle = "#94a3b8";
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(-14, 4);
-    ctx.lineTo(-24, 3);
-    ctx.moveTo(-14, 8);
-    ctx.lineTo(-24, 9);
-    ctx.moveTo(20, 4);
-    ctx.lineTo(30, 3);
-    ctx.moveTo(20, 8);
-    ctx.lineTo(30, 9);
-    ctx.stroke();
-
-    // Bola digigit di mulut saat state "bite"
-    if (vigi.state === "bite" && ball.active && ball.heldByCat) {
-        ctx.fillStyle = "#db2777";
-        ctx.strokeStyle = OUTLINE_COLOR;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(10, 11, 9, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.strokeStyle = "rgba(255,255,255,0.6)";
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(10, 11, 6, 0, 2.2);
-        ctx.stroke();
-    }
-
-    ctx.restore(); // selesai kepala
-
-    // =====================================
-    // 7. IKON TANGAN MENGUSAP (di atas kepala vs di bawah dagu/leher)
-    // =====================================
-    if (vigi.state === "petted" && vigi.petHandTimer > 0) {
-        const rubSway = Math.sin(t * 11) * 7;
-        if (vigi.petZone === "head") {
-            drawPetHand(ctx, headBaseX, headBaseY - 27, rubSway, -0.18 + Math.sin(t * 11) * 0.12);
-        } else if (vigi.petZone === "neck") {
-            drawPetHand(ctx, headBaseX + 4, headBaseY + 27, rubSway * 0.85, 0.28 + Math.sin(t * 11) * 0.1);
+    // Langkah: kaki menapak tidak meluncur, fase mengikuti jarak tempuh
+    const run = vigi.state === "chase";
+    const stride = run ? 30 : 18, duty = run ? 0.42 : 0.65;
+    rig.phase = (rig.phase + moved / (stride / duty)) % 1;
+    const offsets = run ? [0, 0.12, 0.5, 0.62] : [0, 0.5, 0.25, 0.75];
+    const home = [-17, -17, 16, 16];
+    offsets.forEach((off, i) => {
+        const c = (rig.phase + off) % 1;
+        let x, y = 0;
+        if (c < duty) x = stride * (0.5 - c / duty);
+        else {
+            const u = (c - duty) / (1 - duty);
+            x = stride * (smooth(u) - 0.5);
+            y = -Math.sin(u * Math.PI) * (run ? 11 : 6);
         }
-    }
+        p["f" + i + "x"] = mix(p["f" + i + "x"], home[i] + x, rig.walk);
+        p["f" + i + "y"] = mix(p["f" + i + "y"], y, rig.walk);
+    });
+    const bob = Math.sin(rig.phase * Math.PI * 4) * (run ? 2.5 : 1) * rig.walk;
+    p.sy += bob; p.ky += bob * 0.6; p.hy -= bob * 0.7;
 
-    // Efek Zzz saat tidur malam
-    if (showSleep) {
-        ctx.save();
-        ctx.scale(vigi.facing, 1);
-        const zOff = (t * 18) % 30;
-        ctx.fillStyle = `rgba(196, 181, 253, ${1 - zOff / 30})`;
-        ctx.font = "700 13px Quicksand";
-        ctx.fillText("Z", (vigi.facing === 1 ? 30 : -40), -58 - zOff);
-        ctx.fillStyle = `rgba(249, 168, 212, ${1 - ((zOff + 14) % 30) / 30})`;
-        ctx.font = "700 10px Quicksand";
-        ctx.fillText("z", (vigi.facing === 1 ? 42 : -52), -50 - ((zOff + 14) % 30));
-        ctx.restore();
-    }
+    const breathe = Math.sin(t * (vigi.state === "sleep" ? 1.7 : 2.8)) * 0.9;
+    const sx = (rig.face < 0 ? -1 : 1) * Math.max(0.3, Math.abs(rig.face));
 
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,0.3)";
+    ctx.beginPath(); ctx.ellipse(vigi.x, FLOOR_Y + 3, 36, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(vigi.x, FLOOR_Y + vigi.y);
+    ctx.scale(sx, 1);
+
+    const bendH = 1 - 2 * p.r; // arah lutut berbalik saat telentang
+    drawLeg(ctx, p.hx + 4, p.hy, p.f1x, p.f1y, -bendH, FUR.shade, true);
+    drawLeg(ctx, p.sx + 1, p.sy, p.f3x, p.f3y, bendH, FUR.shade, false);
+    drawTail(ctx, p, t);
+    drawTorso(ctx, p, breathe);
+    drawLeg(ctx, p.hx, p.hy + 2, p.f0x, p.f0y, -bendH, FUR.base, true);
+    drawLeg(ctx, p.sx + 5, p.sy + 2, p.f2x, p.f2y, bendH, FUR.base, false);
+
+    // Kalung & lonceng
+    const nx = mix(p.sx, p.kx, 0.55), ny = mix(p.sy, p.ky, 0.55);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = FUR.base; ctx.lineWidth = 17;
+    ctx.beginPath(); ctx.moveTo(p.sx + 3, p.sy - 2); ctx.lineTo(p.kx - 3, p.ky + 3); ctx.stroke();
+    ctx.strokeStyle = "#ec4899"; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(nx - 7, ny + 2); ctx.quadraticCurveTo(nx + 1, ny + 10, nx + 9, ny + 6); ctx.stroke();
+    ctx.fillStyle = "#fcd34d"; ctx.beginPath(); ctx.arc(nx + 4, ny + 10, 3.2, 0, Math.PI * 2); ctx.fill();
+
+    drawHead(ctx, p, t);
+
+    if (vigi.state === "petted" && vigi.petHandTimer > 0) {
+        const sway = Math.sin(t * 7) * 6;
+        if (vigi.petZone === "head") drawPetHand(ctx, p.kx, p.ky - 21, sway, -0.18);
+        else if (vigi.petZone === "neck") drawPetHand(ctx, p.kx + 4, p.ky + 20, sway * 0.8, 0.28);
+    }
     ctx.restore();
+
+    if (vigi.state === "sleep") {
+        const z = (t * 14) % 30;
+        ctx.fillStyle = `rgba(196,181,253,${1 - z / 30})`;
+        ctx.font = "700 13px Quicksand";
+        ctx.fillText("z", vigi.x + vigi.facing * 30, FLOOR_Y - 38 - z);
+    }
 }
 
 // ==========================================
 // UPDATE LOGIKA & ANIMASI TIAP FRAME
 // ==========================================
+function easeStep(dx, max, dt) {
+    const want = Math.min(max, 14 + Math.abs(dx) * 2.2);
+    vigi.speed = (vigi.speed || 0) + (want - (vigi.speed || 0)) * Math.min(1, dt * 4);
+    return Math.sign(dx) * vigi.speed * dt;
+}
+
 function update(dt, t) {
+    if (!["walk", "go_eat", "chase"].includes(vigi.state)) vigi.speed = 0;
     vigi.animTime += dt;
     vigi.happyEyesTimer = Math.max(0, vigi.happyEyesTimer - dt);
     vigi.petHandTimer = Math.max(0, vigi.petHandTimer - dt);
@@ -1340,7 +1124,7 @@ function update(dt, t) {
             }
         } else {
             vigi.facing = dx > 0 ? 1 : -1;
-            vigi.x += Math.sign(dx) * 44 * dt;
+            vigi.x += easeStep(dx, 44, dt);
             vigi.walkPhase += dt * 7.5;
         }
     } else if (vigi.state === "go_eat") {
@@ -1353,7 +1137,7 @@ function update(dt, t) {
             setVigiState("eating", 4.2);
         } else {
             vigi.facing = dx > 0 ? 1 : -1;
-            vigi.x += Math.sign(dx) * 76 * dt;
+            vigi.x += easeStep(dx, 76, dt);
             vigi.walkPhase += dt * 10;
         }
     } else if (vigi.state === "eating") {
@@ -1395,7 +1179,7 @@ function update(dt, t) {
             }
         } else {
             vigi.facing = dx > 0 ? 1 : -1;
-            vigi.x += Math.sign(dx) * 125 * dt;
+            vigi.x += easeStep(dx, 125, dt);
             vigi.x = Math.max(40, Math.min(SW - 40, vigi.x));
             vigi.walkPhase += dt * 15;
         }
