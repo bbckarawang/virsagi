@@ -888,7 +888,7 @@
                 formattedMessage: buildFormattedMessage()
             };
 
-           try {
+            try {
                 await fetch(SCRIPT_URL, {
                     method: "POST",
                     mode: "no-cors",
@@ -896,7 +896,6 @@
                     body: JSON.stringify(payload)
                 });
 
-                // 👇 TAMBAHKAN BARIS INI
                 await sendNtfyFromBrowser(payload.sender, recipient, payload.timing);
 
                 sendStatusTitle.textContent = "Sudah sampai dengan aman ✨";
@@ -1115,8 +1114,37 @@
             animateGalaxy();
             updatePreview();
         };
-    // ============================================================================
-// ============================================================================
+
+        // ============================================================================
+        // PUSH NOTIFIKASI VIA CLOUDFLARE WORKER (ONESIGNAL)
+        // ============================================================================
+        const WORKER_NTFY_URL = "https://virsagi-ntfy.irfan-s8070.workers.dev";
+
+        async function sendNtfyFromBrowser(sender, recipient, timing) {
+            const message =
+                `Ada surat baru dari ${sender} di Safe Space.\n` +
+                `Waktu bahas: ${timing || "Kapan saja saat siap"}.\n` +
+                `Buka pas sudah tenang & senggang ya 🤍`;
+
+            try {
+                await fetch(WORKER_NTFY_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        recipient: recipient,
+                        title: "Safe Space Venting",
+                        message: message,
+                        priority: 4,
+                        tags: ["love_letter", "sparkles"],
+                        click: "https://bbckarawang.github.io/virsagi/galax-yard/safe_space_venting.html"
+                    })
+                });
+            } catch (err) {
+                console.warn("Gagal kirim notif via Worker:", err);
+            }
+        }
+
+        // ============================================================================
         // DAFTARKAN HP INI KE ONESIGNAL (SESUAI NAMA PENGIRIM: irfan / desy)
         // ============================================================================
         const enablePushBtn = document.getElementById("enablePushBtn");
