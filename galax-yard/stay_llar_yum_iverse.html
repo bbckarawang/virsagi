@@ -261,6 +261,7 @@
     }
     .hotel-card .card-must { border-left-color: var(--stay); }
 
+    /* 5 tombol sejajar satu baris di layar HP */
     .card-actions {
       display: flex; flex-wrap: nowrap; gap: 5px;
       margin-top: 10px; padding-top: 10px;
@@ -334,6 +335,7 @@
       margin: 12px 0 8px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.14);
     }
 
+    /* Separate rating box for Virgo / Sagi */
     .rater-box {
       background: rgba(7, 11, 26, 0.62);
       border: 1px solid rgba(52, 211, 153, 0.28);
@@ -360,7 +362,7 @@
     .score-slider input[type="range"] { flex: 1; padding: 0; accent-color: var(--yellow); }
     .score-val { min-width: 28px; text-align: right; font-weight: 800; color: var(--yellow); font-size: 0.9rem; }
 
-    .geo-search-row { display: flex; gap: 6px; margin-bottom: 6px; }
+    .geo-search-row { display: flex; gap: 6px; margin-bottom: 7px; }
     .geo-search-row input { flex: 1; }
     .geo-btn {
       flex-shrink: 0; border: 1px solid var(--card-border);
@@ -368,13 +370,10 @@
       border-radius: 11px; padding: 0 12px; font-family: inherit;
       font-size: 0.76rem; font-weight: 700; cursor: pointer;
     }
-    .geo-tip {
-      font-size: 0.68rem; color: var(--muted); margin-bottom: 7px; line-height: 1.4;
-    }
     .geo-results {
       background: rgba(7, 11, 26, 0.96); border: 1px solid var(--card-border);
       border-radius: 11px; margin-bottom: 7px; overflow: hidden; display: none;
-      max-height: 165px; overflow-y: auto;
+      max-height: 150px; overflow-y: auto;
     }
     .geo-results.show { display: block; }
     .geo-item {
@@ -382,7 +381,6 @@
       border-bottom: 1px solid rgba(255,255,255,0.06); cursor: pointer; line-height: 1.35;
     }
     .geo-item:last-child { border-bottom: none; }
-    .geo-item.warn { color: #fde68a; background: rgba(245, 158, 11, 0.12); cursor: default; }
     #pickerMap {
       width: 100%; height: 190px; border-radius: 12px;
       border: 1px solid var(--card-border); background: #0f172a; margin-bottom: 6px;
@@ -573,10 +571,9 @@
 
         <div class="section-divider">📍 Tandai Lokasi di Peta</div>
         <div class="geo-search-row">
-          <input type="text" id="geoQuery" placeholder="Nama tempat, koordinat, atau link Google Maps..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchGeo();}" />
+          <input type="text" id="geoQuery" placeholder="Cari nama, koordinat, atau URL Google Maps..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchGeo();}" />
           <button type="button" class="geo-btn" onclick="searchGeo()">Cari</button>
         </div>
-        <div class="geo-tip">💡 Jika hotel tidak ketemu di pencarian, tempel <b>koordinat</b> (mis. <code>-6.524817, 107.394782</code>) atau <b>URL Google Maps panjang</b> ke kotak di atas lalu tekan Cari.</div>
         <div class="geo-results" id="geoResults"></div>
         <div id="pickerMap"></div>
         <div class="coord-hint">
@@ -586,6 +583,7 @@
         <input type="hidden" id="pLat" />
         <input type="hidden" id="pLng" />
 
+        <!-- Review Kunjungan Pertama (terpisah Virgo & Sagi, boleh salah satu saja) -->
         <div id="firstVisitWrap">
           <div class="section-divider">⭐ Review Kunjungan Pertama (Isi yang Mau Nilai)</div>
           <div class="row-2">
@@ -663,7 +661,7 @@
     </div>
   </div>
 
-  <!-- Modal Tambah / Edit Kunjungan -->
+  <!-- Modal Tambah / Edit Kunjungan (Check-in atau Susul Rating) -->
   <div class="overlay" id="visitOverlay" onclick="closeOnBackdrop(event, 'visitOverlay')">
     <div class="modal">
       <div class="modal-head">
@@ -1011,6 +1009,9 @@
       `;
     }
 
+    // =====================================
+    // LEAFLET MAIN MAP
+    // =====================================
     function initMainMap() {
       if (mainMap) return;
       mainMap = L.map('mainMap', { zoomControl: true }).setView(DEFAULT_CENTER, 12);
@@ -1060,6 +1061,9 @@
       else if (bounds.length > 1) mainMap.fitBounds(bounds, { padding: [36, 36] });
     }
 
+    // =====================================
+    // MAP PICKER & NOMINATIM SEARCH
+    // =====================================
     function initPickerMap(lat, lng) {
       const start = (lat && lng) ? [Number(lat), Number(lng)] : DEFAULT_CENTER;
       if (!pickerMap) {
@@ -1096,22 +1100,39 @@
       pickerMap.setView([lat, lng], Math.max(pickerMap.getZoom(), 15));
     }
 
-    // Parse koordinat langsung atau dari URL Google Maps panjang
-    function parseCoordsFromInput(raw) {
-      const text = raw.trim();
-      // 1. Koordinat langsung: "-6.524817, 107.394782"
-      const direct = text.match(/^(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)$/);
-      if (direct) return { lat: Number(direct[1]), lng: Number(direct[2]) };
-      // 2. Pola !3dLAT!4dLNG (paling akurat untuk pin tempat di Google Maps)
-      const exactPin = text.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/);
-      if (exactPin) return { lat: Number(exactPin[1]), lng: Number(exactPin[2]) };
-      // 3. Pola @LAT,LNG pada URL Google Maps
-      const atPin = text.match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/);
-      if (atPin) return { lat: Number(atPin[1]), lng: Number(atPin[2]) };
-      // 4. Pola ?q=LAT,LNG atau ll=LAT,LNG
-      const qPin = text.match(/[?&](?:q|ll)=(-?\d{1,2}\.\d+)(?:,|%2C)(-?\d{1,3}\.\d+)/i);
-      if (qPin) return { lat: Number(qPin[1]), lng: Number(qPin[2]) };
-      return null;
+    function parseCoordsOrMapsUrl(raw) {
+      const s = raw.trim();
+
+      // 1. Short link Google Maps (diblokir CORS di browser)
+      if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(s) || /(maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(s)) {
+        return { type: 'shortlink' };
+      }
+
+      // 2. Koordinat langsung: contoh "-6.524817, 107.394782" atau "-6.524817 107.394782"
+      const coordMatch = s.match(/^\s*(-?\d{1,3}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
+      if (coordMatch) {
+        const lat = parseFloat(coordMatch[1]);
+        const lng = parseFloat(coordMatch[2]);
+        if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+          return { type: 'coords', lat, lng };
+        }
+      }
+
+      // 3. URL panjang Google Maps: prioritaskan !3dLAT!4dLNG (pin lokasi asli), lalu @LAT,LNG, lalu ?q=LAT,LNG / ll=LAT,LNG
+      const d3d4 = s.match(/!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/);
+      if (d3d4) {
+        return { type: 'coords', lat: parseFloat(d3d4[1]), lng: parseFloat(d3d4[2]) };
+      }
+      const atMatch = s.match(/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/);
+      if (atMatch) {
+        return { type: 'coords', lat: parseFloat(atMatch[1]), lng: parseFloat(atMatch[2]) };
+      }
+      const qMatch = s.match(/[?&](?:q|ll)=(-?\d{1,3}\.\d+)(?:%2C|,)(-?\d{1,3}\.\d+)/i);
+      if (qMatch) {
+        return { type: 'coords', lat: parseFloat(qMatch[1]), lng: parseFloat(qMatch[2]) };
+      }
+
+      return { type: 'query' };
     }
 
     async function searchGeo() {
@@ -1119,72 +1140,74 @@
       if (!q) return;
       const box = $('geoResults');
 
-      // Cek 1: Koordinat langsung atau URL Google Maps panjang
-      const parsed = parseCoordsFromInput(q);
-      if (parsed && !isNaN(parsed.lat) && !isNaN(parsed.lng)) {
+      const parsed = parseCoordsOrMapsUrl(q);
+
+      if (parsed.type === 'shortlink') {
+        box.innerHTML = '<div class="geo-item">⚠️ Link pendek <b>maps.app.goo.gl</b> tidak bisa dibaca otomatis karena batas keamanan browser (CORS). Silakan <b>buka link di browser lalu salin URL panjangnya</b>, atau <b>tekan-tahan pin di Google Maps</b> untuk menyalin koordinatnya.</div>';
+        box.classList.add('show');
+        showToast('Buka link pendek untuk salin URL panjang/koordinat', 'err');
+        return;
+      }
+
+      if (parsed.type === 'coords') {
         setPickerPoint(parsed.lat, parsed.lng);
         box.classList.remove('show');
-        showToast('Pin berhasil dipasang dari koordinat / link!', 'ok');
+        showToast('Pin dipindahkan ke koordinat!', 'ok');
         return;
       }
 
-      // Cek 2: Link pendek Google Maps (diblokir CORS di browser)
-      if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(q)) {
-        box.innerHTML = '<div class="geo-item warn">⚠️ Link pendek <b>maps.app.goo.gl</b> tidak bisa dibaca langsung dari browser. Buka link-nya di browser lalu salin <b>URL panjang</b> (yang ada angka <code>@lat,lng</code>) atau tekan-tahan pin di Google Maps untuk menyalin <b>koordinatnya</b>, lalu tempel di sini.</div>';
-        box.classList.add('show');
-        return;
-      }
-
-      // Cek 3: Pencarian teks gabungan (Nominatim + Photon OSM fallback)
-      box.innerHTML = '<div class="geo-item">Mencari lokasi...</div>';
+      box.innerHTML = '<div class="geo-item">Mencari lokasi di Nominatim &amp; Photon...</div>';
       box.classList.add('show');
 
-      try {
-        const [nomRes, phoRes] = await Promise.allSettled([
-          fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=id&q=${encodeURIComponent(q)}`).then(r => r.json()),
-          fetch(`https://photon.komoot.io/api/?limit=5&lang=default&q=${encodeURIComponent(q)}`).then(r => r.json())
-        ]);
+      const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=id&q=${encodeURIComponent(q)}`;
+      const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5&lang=default`;
 
-        const results = [];
-        const seen = new Set();
+      const [nomRes, photonRes] = await Promise.allSettled([
+        fetch(nomUrl).then(r => r.json()),
+        fetch(photonUrl).then(r => r.json())
+      ]);
 
-        if (nomRes.status === 'fulfilled' && Array.isArray(nomRes.value)) {
-          nomRes.value.forEach(it => {
-            const key = `${Number(it.lat).toFixed(4)},${Number(it.lon).toFixed(4)}`;
-            if (!seen.has(key)) {
-              seen.add(key);
-              results.push({ lat: Number(it.lat), lon: Number(it.lon), name: it.display_name });
-            }
-          });
-        }
+      const combined = [];
+      const seen = new Set();
 
-        if (phoRes.status === 'fulfilled' && phoRes.value && Array.isArray(phoRes.value.features)) {
-          phoRes.value.features.forEach(f => {
-            const coords = f.geometry && f.geometry.coordinates;
-            const p = f.properties || {};
-            if (!coords || coords.length < 2) return;
-            if (p.countrycode && p.countrycode !== 'ID') return;
-            const lon = Number(coords[0]), lat = Number(coords[1]);
-            const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
-            if (!seen.has(key)) {
-              seen.add(key);
-              const label = [p.name, p.street, p.city || p.county, p.state].filter(Boolean).join(', ');
-              if (label) results.push({ lat, lon, name: label });
-            }
-          });
-        }
+      const addResult = (lat, lon, displayName, source) => {
+        const nLat = Number(lat);
+        const nLon = Number(lon);
+        if (isNaN(nLat) || isNaN(nLon)) return;
+        const key = `${nLat.toFixed(4)},${nLon.toFixed(4)}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        combined.push({ lat: nLat, lon: nLon, display_name: displayName, source });
+      };
 
-        if (!results.length) {
-          box.innerHTML = '<div class="geo-item warn">Tidak ketemu. Coba tempel <b>koordinat</b> dari Google Maps (tekan-tahan pin → salin angka) atau tap langsung di peta.</div>';
-          return;
-        }
-
-        box.innerHTML = results.slice(0, 6).map(it =>
-          `<div class="geo-item" onclick="pickGeoResult(${it.lat}, ${it.lon}, '${escAttr(it.name)}')">📍 ${esc(it.name)}</div>`
-        ).join('');
-      } catch {
-        box.innerHTML = '<div class="geo-item warn">Gagal mencari lokasi. Coba tempel koordinat dari Google Maps atau tap langsung di peta.</div>';
+      if (nomRes.status === 'fulfilled' && Array.isArray(nomRes.value)) {
+        nomRes.value.forEach(it => addResult(it.lat, it.lon, it.display_name, 'Nominatim'));
       }
+
+      if (photonRes.status === 'fulfilled' && photonRes.value && Array.isArray(photonRes.value.features)) {
+        photonRes.value.features.forEach(f => {
+          const coords = f.geometry && f.geometry.coordinates;
+          if (!coords || coords.length < 2) return;
+          const p = f.properties || {};
+          const parts = [p.name, p.street, p.district || p.city || p.county, p.state, p.country].filter(Boolean);
+          const displayName = parts.join(', ') || `${coords[1].toFixed(5)}, ${coords[0].toFixed(5)}`;
+          addResult(coords[1], coords[0], displayName, 'Photon');
+        });
+      }
+
+      if (nomRes.status === 'rejected' && photonRes.status === 'rejected') {
+        box.innerHTML = '<div class="geo-item">Gagal mencari lokasi. Coba tap langsung di peta atau tempel koordinat.</div>';
+        return;
+      }
+
+      if (!combined.length) {
+        box.innerHTML = '<div class="geo-item">Tidak ketemu. Coba tambah nama kota, tempel koordinat, atau tap langsung di peta.</div>';
+        return;
+      }
+
+      box.innerHTML = combined.map(it =>
+        `<div class="geo-item" onclick="pickGeoResult(${it.lat}, ${it.lon}, '${escAttr(it.display_name)}')">📍 ${esc(it.display_name)} <span style="opacity:.6;font-size:0.65rem;">(${it.source})</span></div>`
+      ).join('');
     }
 
     function pickGeoResult(lat, lon, displayName) {
@@ -1215,6 +1238,9 @@
       );
     }
 
+    // =====================================
+    // PLACE MODAL (ADD / EDIT)
+    // =====================================
     function syncFormTypeUI(selectedCat = '') {
       const t = $('pType').value;
       const isHotel = t === 'Hotel';
@@ -1336,6 +1362,9 @@
       }
     }
 
+    // =====================================
+    // CHECK-IN (+1 KUNJUNGAN) / EDIT KUNJUNGAN
+    // =====================================
     function openVisitModal(placeId, visitId = null) {
       const p = state.places.find(x => String(x.id) === String(placeId));
       if (!p) return;
@@ -1457,6 +1486,9 @@
       }
     }
 
+    // =====================================
+    // RIWAYAT KUNJUNGAN
+    // =====================================
     function renderPersonReviewHtml(label, cls, s1, s2, note, isHotel) {
       const hasScore = (s1 !== '' && s1 !== undefined) || (s2 !== '' && s2 !== undefined);
       const l1 = isHotel ? 'Kamar' : 'Rasa';
@@ -1505,6 +1537,9 @@
       $('historyOverlay').classList.add('show');
     }
 
+    // =====================================
+    // DELETE
+    // =====================================
     function askDelete(kind, id, label) {
       state.deleteTarget = { kind, id, label };
       $('delText').textContent = kind === 'place'
@@ -1539,6 +1574,9 @@
       }
     }
 
+    // =====================================
+    // HELPERS
+    // =====================================
     function formatLastVisited(dateStr) {
       if (!dateStr) return 'Belum tercatat';
       const clean = String(dateStr).slice(0, 10);
@@ -1583,7 +1621,7 @@
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
     function escAttr(str) {
-      return esc(str).replace(/\/g, '\\');
+      return esc(str).replace(/\\/g, '\\\\');
     }
   </script>
 </body>
