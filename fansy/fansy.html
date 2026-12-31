@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dunia Paralel Kita</title>
+  <style>
+    :root {
+      --bg-dark: #0f1021;
+      --card-bg: rgba(20, 22, 42, 0.86);
+      --gold: #f6d38b;
+      --rose: #ff9eb5;
+      --sky: #8ad6ff;
+      --text-main: #f7f4eb;
+      --text-muted: #c9c3d8;
+      --border-soft: rgba(246, 211, 139, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #090a14;
+      color: var(--text-main);
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    /* Frame Mobile-First Portrait */
+    .app-shell {
+      position: relative;
+      width: 100%;
+      max-width: 460px;
+      height: 100dvh;
+      max-height: 920px;
+      background: linear-gradient(180deg, #24214d 0%, #5b3b6e 50%, #d98880 100%);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+      transition: background 1s ease;
+    }
+
+    /* Atmosfer Dinamis */
+    .atm-sunset { background: linear-gradient(180deg, #2b1d52 0%, #7d3e6f 45%, #e58e73 82%, #f9c68d 100%); }
+    .atm-night { background: linear-gradient(180deg, #0b1026 0%, #19244f 55%, #2b3568 100%); }
+    .atm-magic { background: linear-gradient(180deg, #160d33 0%, #3a1f6e 50%, #7842a8 100%); }
+    .atm-beach { background: linear-gradient(180deg, #1e4b7a 0%, #3f8fb8 50%, #f5b990 88%, #ffd79e 100%); }
+    .atm-royal { background: linear-gradient(180deg, #2d142c 0%, #510a32 45%, #801336 80%, #c78b56 100%); }
+    .atm-rain { background: linear-gradient(180deg, #1a2433 0%, #2d3c52 55%, #4b5d75 100%); }
+
+    /* Canvas Partikel */
+    #fxCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* Flash Overlay */
+    #flashOverlay {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 40;
+      transition: opacity 0.25s ease;
+    }
+
+    /* Efek Kamera */
+    .fx-shake { animation: shakeAnim 0.45s ease; }
+    .fx-zoom { animation: zoomAnim 0.8s ease; }
+    @keyframes shakeAnim {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-8px, 4px); }
+      40% { transform: translate(8px, -5px); }
+      60% { transform: translate(-6px, -3px); }
+      80% { transform: translate(6px, 4px); }
+    }
+    @keyframes zoomAnim {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+      100% { transform: scale(1); }
+    }
+
+    /* Layar */
+    .screen {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: none;
+      flex-direction: column;
+      padding: 16px;
+    }
+    .screen.active { display: flex; }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+      margin-bottom: 10px;
+    }
+    .badge-pill {
+      background: rgba(15, 16, 33, 0.65);
+      border: 1px solid var(--border-soft);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--gold);
+      backdrop-filter: blur(8px);
+    }
+    .icon-row { display: flex; gap: 8px; }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border-soft);
+      background: rgba(15, 16, 33, 0.65);
+      color: var(--text-main);
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+    .icon-btn:active { transform: scale(0.92); }
+
+    /* Menu Utama */
+    .menu-header {
+      text-align: center;
+      margin-top: 26px;
+      margin-bottom: 18px;
+    }
+    .menu-title {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #fff6dc;
+      text-shadow: 0 3px 16px rgba(0,0,0,0.45);
+    }
+    .menu-subtitle {
+      margin-top: 6px;
+      font-size: 13px;
+      color: #f0e4f7;
+      opacity: 0.9;
+    }
+    .theme-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 10px;
+      overflow-y: auto;
+      padding-bottom: 14px;
+    }
+    .theme-card {
+      background: rgba(16, 18, 38, 0.72);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 14px 16px;
+      text-align: left;
+      color: var(--text-main);
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+    .theme-card:active { transform: scale(0.98); border-color: var(--rose); }
+    .theme-emoji { font-size: 28px; }
+    .theme-info h3 { font-size: 15px; color: var(--gold); margin-bottom: 2px; }
+    .theme-info p { font-size: 12px; color: var(--text-muted); line-height: 1.35; }
+
+    .secondary-btn {
+      margin-top: auto;
+      width: 100%;
+      padding: 13px;
+      border-radius: 14px;
+      border: 1px solid var(--border-soft);
+      background: rgba(15, 16, 33, 0.78);
+      color: var(--gold);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .secondary-btn:active { transform: scale(0.98); }
+
+    /* Panggung Karakter */
+    .stage-area {
+      position: relative;
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      gap: 16px;
+      padding-bottom: 10px;
+      z-index: 6;
+    }
+
+    .char-slot {
+      width: 45%;
+      max-width: 170px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.35s ease, filter 0.35s ease;
+    }
+    .char-avatar {
+      position: relative;
+      width: 130px;
+      height: 155px;
+      border-radius: 26px;
+      border: 2px solid rgba(255, 240, 200, 0.65);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.38);
+      overflow: hidden;
+    }
+    .char-irfan .char-avatar {
+      background: linear-gradient(160deg, #3c6997 0%, #243b55 100%);
+    }
+    .char-desy .char-avatar {
+      background: linear-gradient(160deg, #6d597a 0%, #355070 100%);
+    }
+    .char-face { font-size: 56px; line-height: 1; margin-bottom: 6px; transition: transform 0.2s ease; }
+    .char-name-tag {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(15, 16, 33, 0.72);
+      color: var(--gold);
+    }
+    .char-mood-tag {
+      margin-top: 5px;
+      font-size: 11px;
+      color: #f4eefc;
+      background: rgba(0, 0, 0, 0.38);
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: capitalize;
+    }
+
+    /* Animasi Ekspresi */
+    .exp-bounce { animation: charBounce 0.5s ease; }
+    .exp-blush .char-avatar { box-shadow: 0 0 22px rgba(255, 140, 175, 0.75); border-color: var(--rose); }
+    .exp-shocked { animation: shakeAnim 0.4s ease; }
+    @keyframes charBounce {
+      0%, 100% { transform: translateY(0); }
+      40% { transform: translateY(-12px); }
+      70% { transform: translateY(-4px); }
+    }
+
+    /* Kotak Dialog Novel Visual */
+    .vn-panel {
+      position: relative;
+      z-index: 10;
+      background: var(--card-bg);
+      border: 1.5px solid var(--border-soft);
+      border-radius: 20px;
+      padding: 14px 14px 12px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 -6px 30px rgba(0, 0, 0, 0.4);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .narration-text {
+      font-size: 13px;
+      line-height: 1.48;
+      color: #ebe4f5;
+      font-style: italic;
+    }
+    .dialogue-box {
+      background: rgba(255, 255, 255, 0.06);
+      border-left: 3px solid var(--gold);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #fff;
+      white-space: pre-line;
+      min-height: 68px;
+      max-height: 150px;
+      overflow-y: auto;
+      cursor: pointer;
+    }
+    .skip-hint {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-align: right;
+      margin-top: -6px;
+    }
+
+    /* Pilihan Aksi */
+    .choices-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .choice-btn {
+      width: 100%;
+      border: 1px solid rgba(246, 211, 139, 0.55);
+      background: linear-gradient(135deg, rgba(66, 48, 107, 0.9), rgba(38, 32, 74, 0.95));
+      color: #fff;
+      border-radius: 13px;
+      padding: 11px 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.2s ease;
+    }
+    .choice-btn:active { transform: scale(0.98); border-color: var(--rose); }
+    .choice-btn strong { display: block; font-size: 13px; color: var(--gold); }
+    .choice-btn span { display: block; font-size: 11px; color: #ddd6ea; margin-top: 2px; }
+
+    /* Loading Overlay */
+    #loadingOverlay {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      background: rgba(11, 12, 26, 0.72);
+      backdrop-filter: blur(5px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+      padding: 20px;
+    }
+    #loadingOverlay.show { display: flex; }
+    .spinner {
+      width: 42px;
+      height: 42px;
+      border: 3px solid rgba(246, 211, 139, 0.25);
+      border-top-color: var(--gold);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Modal Koleksi Ending */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      background: rgba(8, 9, 20, 0.8);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-height: 82%;
+      background: #181a33;
+      border: 1px solid var(--border-soft);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-head h3 { font-size: 16px; color: var(--gold); }
+    .ending-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 360px;
+    }
+    .ending-item {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(246, 211, 139, 0.28);
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .ending-item strong { color: var(--rose); display: block; margin-bottom: 3px; }
+
+    /* Toast Kustom */
+    #toast {
+      position: absolute;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      z-index: 50;
+      background: rgba(20, 22, 42, 0.95);
+      border: 1px solid var(--gold);
+      color: #fff6dc;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.28s ease;
+      white-space: nowrap;
+      max-width: 90%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="app-shell atm-sunset" id="appShell">
+    <canvas id="fxCanvas"></canvas>
+    <div id="flashOverlay"></div>
+    <div id="toast"></div>
+
+    <!-- Layar Menu Utama -->
+    <section class="screen active" id="menuScreen">
+      <div class="top-bar">
+        <div class="badge-pill">VirSagi Standalone</div>
+        <div class="icon-row">
+          <button class="icon-btn" id="btnSoundMenu" title="Suara">🔊</button>
+        </div>
+      </div>
+
+      <div class="menu-header">
+        <h1 class="menu-title">Dunia Paralel Kita</h1>
+        <p class="menu-subtitle">Pilih semesta tempat Irfan & Desy tersesat hari ini</p>
+      </div>
+
+      <div class="theme-list">
+        <button class="theme-card" data-theme="Zaman Kerajaan Fantasi (Ada naga ramah, pasar malam kerajaan, dan mie ayam legendaris)">
+          <span class="theme-emoji">🏰</span>
+          <div class="theme-info">
+            <h3>Zaman Kerajaan</h3>
+            <p>Jadi kesatria dadakan dan putri tersesat di balik dinding kastil.</p>
+          </div>
+        </button>
+
+        <button class="theme-card" data-theme="Akademi Sihir Klasik (Nuansa asrama kuno, perpustakaan melayang, dan mantra receh)">
+          <span class="theme-emoji">🪄</span>
+          <div class="theme-info">
+            <h3>Akademi Sihir</h3>
+            <p>Ujian praktik mantra yang selalu berakhir kocak dan manis.</p>
+          </div>
+        </button>
+
+        <button class="theme-card" data-theme="Pemburu Harta Karun di Pantai Senja (Peta tua, kapal layar, dan rahasia matahari terbenam)">
+          <span class="theme-emoji">🧭</span>
+          <div class="theme-info">
+            <h3>Pemburu Harta Karun</h3>
+            <p>Menyusuri pulau senja mencari peti rahasia penuh kejutan.</p>
+          </div>
+        </button>
+
+        <button class="theme-card" data-theme="Time Traveler Lintas Era (Mesin waktu eror yang membawa mereka ke tempat tak terduga)">
+          <span class="theme-emoji">⏳</span>
+          <div class="theme-info">
+            <h3>Time Traveler</h3>
+            <p>Terlempar dari satu era ke era lain dengan misi mencari jalan pulang.</p>
+          </div>
+        </button>
+      </div>
+
+      <button class="secondary-btn" id="btnOpenGallery">📖 Koleksi Ending (<span id="endingCount">0</span>)</button>
+    </section>
+
+    <!-- Layar Permainan -->
+    <section class="screen" id="gameScreen">
+      <div class="top-bar">
+        <div class="badge-pill" id="turnBadge">Babak 1 / 6</div>
+        <div class="icon-row">
+          <button class="icon-btn" id="btnSoundGame" title="Suara">🔊</button>
+          <button class="icon-btn" id="btnHome" title="Menu">🏠</button>
+        </div>
+      </div>
+
+      <div class="stage-area" id="stageArea">
+        <div class="char-slot char-irfan" id="slotIrfan">
+          <div class="char-avatar">
+            <div class="char-face" id="faceIrfan">🙂</div>
+            <div class="char-name-tag">Irfan</div>
+          </div>
+          <div class="char-mood-tag" id="moodIrfan">smile</div>
+        </div>
+
+        <div class="char-slot char-desy" id="slotDesy">
+          <div class="char-avatar">
+            <div class="char-face" id="faceDesy">😊</div>
+            <div class="char-name-tag">Desy</div>
+          </div>
+          <div class="char-mood-tag" id="moodDesy">smile</div>
+        </div>
+      </div>
+
+      <div class="vn-panel">
+        <div class="narration-text" id="narrationText">Mempersiapkan dunia paralel...</div>
+        <div class="dialogue-box" id="dialogueBox"></div>
+        <div class="skip-hint" id="skipHint">Ketuk dialog untuk mempercepat teks</div>
+        <div class="choices-wrap" id="choicesWrap"></div>
+      </div>
+    </section>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay">
+      <div class="spinner"></div>
+      <div id="loadingText" style="font-size:13px; color:#f6d38b; font-weight:600;">Sutradara sedang menyusun adegan...</div>
+    </div>
+
+    <!-- Modal Koleksi Ending -->
+    <div class="modal-backdrop" id="galleryModal">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>📖 Koleksi Ending</h3>
+          <button class="icon-btn" id="btnCloseGallery">✕</button>
+        </div>
+        <div class="ending-list" id="endingList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwIHVpWegpuCRJaWMQEQHQDn-aRNLIgFLFpdXInM3otOxSiJTEPP6LczaPwjmi-Frs1/exec";
+    const MAX_TURNS = 6;
+    const STORAGE_KEY = "dpk_unlocked_endings_v1";
+
+    const EXPRESSION_EMOJI = {
+      neutral: "😌",
+      smile: "😊",
+      laugh: "😆",
+      shocked: "😲",
+      blush: "☺️",
+      nervous: "😅",
+      pout: "😤"
+    };
+
+    let state = {
+      theme: "",
+      turnCount: 1,
+      history: [],
+      soundOn: true,
+      typingTimer: null,
+      fullDialogue: "",
+      isTyping: false,
+      particleMode: "petals"
+    };
+
+    // Audio Synthesizer (Web Audio API)
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+    function playTone(freq = 520, dur = 0.08, type = "sine", vol = 0.08) {
+      if (!state.soundOn) return;
+      ensureAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    }
+    function playChime() {
+      playTone(523.25, 0.14, "sine", 0.07);
+      setTimeout(() => playTone(659.25, 0.16, "sine", 0.07), 90);
+      setTimeout(() => playTone(783.99, 0.25, "triangle", 0.06), 180);
+    }
+
+    // Toast
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    // Toggle Suara
+    function toggleSound() {
+      state.soundOn = !state.soundOn;
+      const icon = state.soundOn ? "🔊" : "🔇";
+      document.getElementById("btnSoundMenu").textContent = icon;
+      document.getElementById("btnSoundGame").textContent = icon;
+      showToast(state.soundOn ? "Suara diaktifkan" : "Suara dimatikan");
+      if (state.soundOn) playTone(600, 0.08);
+    }
+    document.getElementById("btnSoundMenu").addEventListener("click", toggleSound);
+    document.getElementById("btnSoundGame").addEventListener("click", toggleSound);
+
+    // Canvas Partikel Bergerak
+    const canvas = document.getElementById("fxCanvas");
+    const ctx = canvas.getContext("2d");
+    let particles = [];
+    function resizeCanvas() {
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function initParticles() {
+      particles = Array.from({ length: 28 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 3 + 1.5,
+        vx: (Math.random() - 0.5) * 0.7,
+        vy: Math.random() * 1.1 + 0.4,
+        alpha: Math.random() * 0.65 + 0.25
+      }));
+    }
+    initParticles();
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const mode = state.particleMode;
+      particles.forEach(p => {
+        if (mode === "rain") {
+          p.y += p.vy * 6.5;
+          p.x -= 1.2;
+          ctx.strokeStyle = `rgba(200, 225, 255, ${p.alpha})`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - 3, p.y + 12);
+          ctx.stroke();
+        } else if (mode === "stars") {
+          p.y -= p.vy * 0.15;
+          ctx.fillStyle = `rgba(255, 245, 200, ${p.alpha})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * 0.8, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // petals / sparkles
+          p.y += p.vy;
+          p.x += Math.sin(p.y * 0.02) * 0.6 + p.vx;
+          ctx.fillStyle = mode === "sparkles"
+            ? `rgba(246, 211, 139, ${p.alpha})`
+            : `rgba(255, 195, 215, ${p.alpha})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (p.y > canvas.height + 10) { p.y = -10; p.x = Math.random() * canvas.width; }
+        if (p.y < -15) { p.y = canvas.height + 10; p.x = Math.random() * canvas.width; }
+        if (p.x > canvas.width + 10) p.x = -10;
+        if (p.x < -10) p.x = canvas.width + 10;
+      });
+      requestAnimationFrame(animateParticles);
+    }
+    animateParticles();
+
+    // Galeri Ending (localStorage)
+    function loadEndings() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
+      catch { return []; }
+    }
+    function saveEnding(title, theme, narration) {
+      const list = loadEndings();
+      list.unshift({
+        title: title || "Ending Bahagia Bersama",
+        theme,
+        narration,
+        date: new Date().toLocaleDateString("id-ID")
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 30)));
+      updateEndingCounter();
+    }
+    function updateEndingCounter() {
+      document.getElementById("endingCount").textContent = loadEndings().length;
+    }
+    updateEndingCounter();
+
+    document.getElementById("btnOpenGallery").addEventListener("click", () => {
+      playTone(480, 0.07);
+      const list = loadEndings();
+      const box = document.getElementById("endingList");
+      if (!list.length) {
+        box.innerHTML = `<div class="ending-item" style="text-align:center;color:#c9c3d8;">Belum ada ending tersimpan. Yuk mainkan satu cerita!</div>`;
+      } else {
+        box.innerHTML = list.map(e => `
+          <div class="ending-item">
+            <strong>✨ ${e.title}</strong>
+            <div style="font-size:10px;color:#f6d38b;margin-bottom:4px;">${e.theme.split("(")[0].trim()} • ${e.date}</div>
+            <div>${e.narration}</div>
+          </div>
+        `).join("");
+      }
+      document.getElementById("galleryModal").classList.add("show");
+    });
+    document.getElementById("btnCloseGallery").addEventListener("click", () => {
+      playTone(360, 0.06);
+      document.getElementById("galleryModal").classList.remove("show");
+    });
+
+    // Navigasi Layar
+    function showScreen(id) {
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+    }
+    document.getElementById("btnHome").addEventListener("click", () => {
+      playTone(420, 0.07);
+      clearInterval(state.typingTimer);
+      showScreen("menuScreen");
+    });
+
+    // Terapkan Atmosfer & Efek Layar
+    function applyVisuals(atm, effect, irfanExp, desyExp) {
+      const shell = document.getElementById("appShell");
+      const a = (atm || "").toLowerCase();
+      shell.className = "app-shell";
+      if (a.includes("night") || a.includes("malam") || a.includes("star")) {
+        shell.classList.add("atm-night"); state.particleMode = "stars";
+      } else if (a.includes("rain") || a.includes("hujan") || a.includes("storm")) {
+        shell.classList.add("atm-rain"); state.particleMode = "rain";
+      } else if (a.includes("magic") || a.includes("akademi") || a.includes("sihir")) {
+        shell.classList.add("atm-magic"); state.particleMode = "sparkles";
+      } else if (a.includes("beach") || a.includes("pantai") || a.includes("sea")) {
+        shell.classList.add("atm-beach"); state.particleMode = "sparkles";
+      } else if (a.includes("royal") || a.includes("kastil") || a.includes("kerajaan")) {
+        shell.classList.add("atm-royal"); state.particleMode = "petals";
+      } else {
+        shell.classList.add("atm-sunset"); state.particleMode = "petals";
+      }
+
+      if (effect === "sparkles") state.particleMode = "sparkles";
+      if (effect === "shake") {
+        void shell.offsetWidth;
+        shell.classList.add("fx-shake");
+      } else if (effect === "zoom_in") {
+        void shell.offsetWidth;
+        shell.classList.add("fx-zoom");
+      } else if (effect === "flash") {
+        const fl = document.getElementById("flashOverlay");
+        fl.style.opacity = "0.75";
+        setTimeout(() => fl.style.opacity = "0", 220);
+      }
+
+      // Ekspresi Karakter
+      const slotI = document.getElementById("slotIrfan");
+      const slotD = document.getElementById("slotDesy");
+      slotI.className = "char-slot char-irfan";
+      slotD.className = "char-slot char-desy";
+
+      document.getElementById("faceIrfan").textContent = EXPRESSION_EMOJI[irfanExp] || "🙂";
+      document.getElementById("moodIrfan").textContent = irfanExp || "smile";
+      document.getElementById("faceDesy").textContent = EXPRESSION_EMOJI[desyExp] || "😊";
+      document.getElementById("moodDesy").textContent = desyExp || "smile";
+
+      void slotI.offsetWidth;
+      if (irfanExp === "blush") slotI.classList.add("exp-blush");
+      else if (irfanExp === "shocked") slotI.classList.add("exp-shocked");
+      else slotI.classList.add("exp-bounce");
+
+      if (desyExp === "blush") slotD.classList.add("exp-blush");
+      else if (desyExp === "shocked") slotD.classList.add("exp-shocked");
+      else slotD.classList.add("exp-bounce");
+    }
+
+    // Typewriter Dialog
+    function typeDialogue(text) {
+      clearInterval(state.typingTimer);
+      state.fullDialogue = text || "";
+      state.isTyping = true;
+      const box = document.getElementById("dialogueBox");
+      const hint = document.getElementById("skipHint");
+      box.textContent = "";
+      hint.style.visibility = "visible";
+      let i = 0;
+      state.typingTimer = setInterval(() => {
+        if (i < state.fullDialogue.length) {
+          box.textContent += state.fullDialogue[i];
+          box.scrollTop = box.scrollHeight;
+          i++;
+        } else {
+          clearInterval(state.typingTimer);
+          state.isTyping = false;
+          hint.style.visibility = "hidden";
+        }
+      }, 22);
+    }
+
+    document.getElementById("dialogueBox").addEventListener("click", () => {
+      if (state.isTyping) {
+        clearInterval(state.typingTimer);
+        document.getElementById("dialogueBox").textContent = state.fullDialogue;
+        document.getElementById("skipHint").style.visibility = "hidden";
+        state.isTyping = false;
+        playTone(620, 0.04);
+      }
+    });
+
+    // Panggil Backend Gemini (Apps Script)
+    async function requestNextScene(userChoice = "") {
+      const loading = document.getElementById("loadingOverlay");
+      const loadingText = document.getElementById("loadingText");
+      loadingText.textContent = state.turnCount === MAX_TURNS
+        ? "Merangkai happy ending spesial..."
+        : "Sutradara sedang menyusun adegan...";
+      loading.classList.add("show");
+
+      try {
+        const res = await fetch(WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            theme: state.theme,
+            turnCount: state.turnCount,
+            history: state.history,
+            userChoice
+          })
+        });
+
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error || "Gagal memproses cerita");
+
+        const scene = json.data;
+        renderScene(scene, userChoice);
+      } catch (err) {
+        console.error(err);
+        showToast("Koneksi agak lambat, coba ketuk lagi ya!");
+        renderRetryButton(userChoice);
+      } finally {
+        loading.classList.remove("show");
+      }
+    }
+
+    function renderRetryButton(lastChoice) {
+      const wrap = document.getElementById("choicesWrap");
+      wrap.innerHTML = "";
+      const btn = document.createElement("button");
+      btn.className = "choice-btn";
+      btn.innerHTML = `<strong>🔄 Coba Lagi</strong><span>Gagal terhubung ke server cerita</span>`;
+      btn.addEventListener("click", () => requestNextScene(lastChoice));
+      wrap.appendChild(btn);
+    }
+
+    function renderScene(scene, lastChoice) {
+      if (lastChoice) {
+        state.history.push({
+          turn: state.turnCount - 1,
+          choice: lastChoice,
+          narration: scene.narration
+        });
+      }
+
+      document.getElementById("turnBadge").textContent = scene.isEnding
+        ? "✨ Ending"
+        : `Babak ${state.turnCount} / ${MAX_TURNS}`;
+
+      applyVisuals(scene.visualAtmosphere, scene.screenEffect, scene.irfanExpression, scene.desyExpression);
+      document.getElementById("narrationText").textContent = scene.narration || "";
+      typeDialogue(scene.dialogue || "");
+      playChime();
+
+      const wrap = document.getElementById("choicesWrap");
+      wrap.innerHTML = "";
+
+      if (scene.isEnding || state.turnCount >= MAX_TURNS) {
+        const title = scene.endingTitle || "Bahagia di Dunia Paralel";
+        saveEnding(title, state.theme, scene.narration);
+        showToast(`Ending terbuka: ${title}`);
+
+        const btnReplay = document.createElement("button");
+        btnReplay.className = "choice-btn";
+        btnReplay.innerHTML = `<strong>✨ ${title}</strong><span>Ending tersimpan di koleksi • Ketuk untuk main lagi</span>`;
+        btnReplay.addEventListener("click", () => {
+          playTone(540, 0.08);
+          showScreen("menuScreen");
+        });
+        wrap.appendChild(btnReplay);
+      } else {
+        (scene.choices || []).forEach(ch => {
+          const btn = document.createElement("button");
+          btn.className = "choice-btn";
+          btn.innerHTML = `<strong>${ch.text}</strong>${ch.hint ? `<span>${ch.hint}</span>` : ""}`;
+          btn.addEventListener("click", () => {
+            playTone(580, 0.07);
+            state.turnCount += 1;
+            requestNextScene(ch.text);
+          });
+          wrap.appendChild(btn);
+        });
+      }
+    }
+
+    // Mulai Permainan dari Tema
+    document.querySelectorAll(".theme-card").forEach(card => {
+      card.addEventListener("click", () => {
+        playTone(620, 0.08);
+        state.theme = card.dataset.theme;
+        state.turnCount = 1;
+        state.history = [];
+        document.getElementById("choicesWrap").innerHTML = "";
+        document.getElementById("dialogueBox").textContent = "";
+        showScreen("gameScreen");
+        requestNextScene("");
+      });
+    });
+  </script>
+</body>
+</html>
