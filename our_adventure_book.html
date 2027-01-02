@@ -44,6 +44,7 @@
       repeating-linear-gradient(90deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 2px, transparent 2px, transparent 14px);
     color: var(--parchment);
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
     overflow-x: hidden;
@@ -1579,12 +1580,36 @@
 
   @media (max-width: 640px) {
     .top-bar {
-      padding: 9px 10px;
+      padding: 6px 8px;
+      gap: 6px;
       justify-content: center;
     }
+    .btn-back, .btn-music {
+      padding: 5px 10px;
+      font-size: 0.76rem;
+    }
     .mode-btn {
+      padding: 5px 10px;
+      font-size: 0.76rem;
+    }
+    .btn-add {
+      padding: 6px 12px;
+      font-size: 0.76rem;
+    }
+    #book-view {
+      padding: 8px 8px 12px;
+      justify-content: space-between;
+    }
+    .book-controls {
+      margin-top: 8px;
       padding: 6px 10px;
-      font-size: 0.78rem;
+      gap: 6px;
+      width: 100%;
+    }
+    .nav-circle-btn {
+      width: 32px;
+      height: 32px;
+      font-size: 0.85rem;
     }
     .polaroid-hang-item {
       flex: 0 0 212px;
@@ -1826,7 +1851,7 @@
   <div class="lightbox" id="lightbox">
     <img id="lightbox-img" src="" alt="Zoom">
     <div class="lightbox-caption" id="lightbox-caption"></div>
-    <div class="lightbox-hint">Cubit dengan dua jari untuk zoom • Ketuk area luar untuk tutup</div>
+    <div class="lightbox-hint">Cubit dengan dua jari untuk zoom • Ketuk area luar atau tombol Back untuk tutup</div>
   </div>
 
   <!-- Custom Toast -->
@@ -2337,8 +2362,14 @@
     flipbookEl.appendChild(backCover);
 
     const isMobile = window.innerWidth < 768;
-    const bookWidth = isMobile ? Math.min(window.innerWidth - 28, 390) : 440;
-    const bookHeight = isMobile ? Math.min(window.innerHeight - 205, 540) : 580;
+    const topBarEl = document.querySelector('.top-bar');
+    const controlsEl = document.querySelector('.book-controls');
+    const topBarH = topBarEl ? topBarEl.getBoundingClientRect().height : 120;
+    const controlsH = controlsEl ? controlsEl.getBoundingClientRect().height : 90;
+    const viewportH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const availableMobileH = Math.max(300, Math.floor(viewportH - topBarH - controlsH - 36));
+    const bookWidth = isMobile ? Math.min(window.innerWidth - 24, 380) : 440;
+    const bookHeight = isMobile ? Math.min(availableMobileH, 500) : 580;
 
     pageFlipInstance = new St.PageFlip(flipbookEl, {
       width: bookWidth,
@@ -3190,14 +3221,17 @@
 
   document.addEventListener('DOMContentLoaded', initLightboxGestures);
 
+  let lightboxHistoryPushed = false;
+
   function openLightbox(url, caption) {
     if (isTwineReorderMode) return;
     document.getElementById('lightbox-img').src = url;
     document.getElementById('lightbox-caption').textContent = caption;
     resetLightboxTransform(false);
     document.getElementById('lightbox').classList.add('open');
-    if (!history.state || !history.state.lightboxOpen) {
-      history.pushState({ lightboxOpen: true }, '');
+    if (!lightboxHistoryPushed) {
+      history.pushState({ lightboxOpen: true }, '', '#zoom');
+      lightboxHistoryPushed = true;
     }
   }
 
@@ -3206,7 +3240,10 @@
     if (!lb.classList.contains('open')) return;
     lb.classList.remove('open');
     resetLightboxTransform(false);
-    if (!fromPopState && history.state && history.state.lightboxOpen) {
+    if (fromPopState) {
+      lightboxHistoryPushed = false;
+    } else if (lightboxHistoryPushed) {
+      lightboxHistoryPushed = false;
       history.back();
     }
   }
@@ -3215,6 +3252,8 @@
     const lb = document.getElementById('lightbox');
     if (lb && lb.classList.contains('open')) {
       closeLightbox(true);
+    } else {
+      lightboxHistoryPushed = false;
     }
   });
 
