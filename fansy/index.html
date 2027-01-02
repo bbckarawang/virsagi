@@ -126,7 +126,8 @@
       z-index: 5;
       display: none;
       flex-direction: column;
-      padding: 16px;
+      padding: 12px 14px 16px;
+      overflow-y: auto;
     }
     .screen.active { display: flex; }
 
@@ -323,8 +324,8 @@
       border: none !important;
       box-shadow: none !important;
       overflow: visible !important;
-      width: 162px;
-      height: 218px;
+      width: 148px;
+      height: 192px;
     }
     .char-sprite-img {
       width: 100%;
@@ -365,12 +366,13 @@
       background: var(--card-bg);
       border: 1.5px solid var(--border-soft);
       border-radius: 20px;
-      padding: 14px 14px 12px;
+      padding: 12px;
       backdrop-filter: blur(12px);
       box-shadow: 0 -6px 30px rgba(0, 0, 0, 0.45);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
+      flex-shrink: 0;
     }
     .narration-text {
       font-size: 13px;
@@ -633,8 +635,8 @@
     const SPRITE_BASE_URL = "./assets/sprites/";
     const BG_BASE_URL = "./assets/bg/";
 
-    // Daftar tema — mudah ditambah tanpa mengubah logika game
-    const THEMES = [
+    // Konfigurasi default (otomatis ditimpa oleh config.json jika berhasil dimuat)
+    let THEMES = [
       {
         emoji: "🏰",
         title: "Zaman Kerajaan",
@@ -667,7 +669,7 @@
       }
     ];
 
-    const BGM_TRACKS = {
+    let BGM_TRACKS = {
       romantic: "./assets/bgm/romantic.mp3",
       comedy: "./assets/bgm/comedy.mp3",
       adventurous: "./assets/bgm/adventurous.mp3",
@@ -675,8 +677,7 @@
       epic: "./assets/bgm/epic.mp3"
     };
 
-    // Map background yang tersedia di assets/bg/
-    const BG_MAP = {
+    let BG_MAP = {
       beach: "beach.jpg",
       forest: "forest.jpg",
       magic: "magic.jpg",
@@ -749,6 +750,22 @@
       });
     }
     renderThemes();
+
+    // Muat konfigurasi eksternal dari config.json
+    async function loadConfig() {
+      try {
+        const res = await fetch("./config.json?v=" + Date.now());
+        if (!res.ok) return;
+        const cfg = await res.json();
+        if (Array.isArray(cfg.themes) && cfg.themes.length) THEMES = cfg.themes;
+        if (cfg.backgrounds) BG_MAP = cfg.backgrounds;
+        if (cfg.bgm) BGM_TRACKS = cfg.bgm;
+        renderThemes();
+      } catch (err) {
+        console.warn("Pakai config bawaan:", err);
+      }
+    }
+    loadConfig();
 
     // Pilihan Pemain (Fango / Sygi)
     function syncPlayerUI() {
